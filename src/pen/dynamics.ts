@@ -767,7 +767,7 @@ export function synthesizeKinematics(
         sample.curvature,
       );
       if (widthEval) {
-        widthScale = clamp(widthEval.value, 0.2, 2.6);
+        widthScale = clamp(widthEval.value, 0.05, 8.0);
       }
 
       const wetEval = evalActiveEnvelopeChannel(
@@ -784,12 +784,12 @@ export function synthesizeKinematics(
             ? params.wetWaterAmount
             : ENVELOPE_CHANNEL_META.wetness.defaultVal,
           0,
-          1,
+          3.0,
         );
         wetness = clamp(
-          lerp(baseWet, clamp(wetEval.value, 0, 1), wetEval.mix),
+          lerp(baseWet, clamp(wetEval.value, 0, 3.0), wetEval.mix),
           0,
-          1,
+          3.0,
         );
       }
     }
@@ -837,7 +837,12 @@ export function computeStrokeWidthMm(
 ): number {
   const internal = sample as InternalKinematicsSample;
   const p = clamp(sample.pressure, 0, 1);
-  const sens = clamp(params.pressureSensitivity, 0, 1);
+  const rawSens = Number.isFinite(params.pressureSensitivity)
+    ? Math.max(0, params.pressureSensitivity)
+    : 0.4;
+  // In calibrated regime [0, 1], behavior matches standard [0, 1]; > 1 amplifies variance cleanly in Break mode
+  const sens = Math.min(rawSens, 1.0);
+  const sensBoost = rawSens > 1.0 ? 1 + (rawSens - 1.0) * 0.85 : 1.0;
 
   let width: number;
   if (internal.__widthOverrideMm !== undefined) {
@@ -846,16 +851,15 @@ export function computeStrokeWidthMm(
     // Logistic S-curve: delicate low-pressure tip, steep mid bloom, bend saturation near maxWidthMm
     const sig = logisticSCurve(p, 7.2, 0.5);
     const sWidth = lerp(params.minWidthMm, params.maxWidthMm, sig);
-    width = lerp(params.baseWidthMm, sWidth, sens);
+    width = lerp(params.baseWidthMm, sWidth, sens) * (rawSens > 1.0 ? lerp(0.55, 1.65, sig) * sensBoost : 1);
   } else if (params.category === 'nib') {
     // Crisp quadratic tine spread curve
     const eff = clamp(lerp(0.5, p, sens), 0, 1);
-    width =
-      params.minWidthMm +
-      (params.maxWidthMm - params.minWidthMm) * Math.pow(eff, 1.45);
+    const span = params.maxWidthMm - params.minWidthMm;
+    width = params.minWidthMm + span * Math.pow(eff, 1.45) * sensBoost;
   } else if (params.category === 'fineliner') {
-    // Stiff linear micro-response tightly clustered near baseWidthMm
-    const stiffResp = clamp(sens * 0.45, 0, 0.35);
+    // Stiff linear micro-response in normal regime; amplifies above 1.0 in Break-the-Pen mode
+    const stiffResp = rawSens <= 1.0 ? clamp(sens * 0.45, 0, 0.35) : clamp(rawSens * 0.45, 0, 2.2);
     const delta = (p - 0.5) * 2 * stiffResp;
     width =
       delta >= 0
@@ -864,21 +868,23 @@ export function computeStrokeWidthMm(
   } else {
     if (p >= 0.5) {
       const t = (p - 0.5) * 2;
-      width = lerp(params.baseWidthMm, params.maxWidthMm, t * sens);
+      width = lerp(params.baseWidthMm, params.maxWidthMm, t * sens * sensBoost);
     } else {
       const t = (0.5 - p) * 2;
-      width = lerp(params.baseWidthMm, params.minWidthMm, t * sens);
+      width = lerp(params.baseWidthMm, params.minWidthMm, t * sens * sensBoost);
     }
   }
 
-  // Speed thinning: rapid hand movement deposits a narrower line
+  // Speed thinning: rapid hand movement deposits a narrower line (supports extreme Break values)
+  const rawThin = Number.isFinite(params.speedThinning) ? Math.max(0, params.speedThinning) : 0;
   const speedExcess = Math.max(0, sample.speed - 0.72);
-  const speedScale = 1 / (1 + params.speedThinning * speedExcess * 0.52);
+  const speedScale = 1 / (1 + rawThin * speedExcess * 0.52);
   width *= speedScale;
 
-  // Dwell pooling: pausing at entry or exit widens the ink pool slightly
+  // Dwell pooling: pausing at entry or exit widens the ink pool
+  const rawDwell = Number.isFinite(params.dwellPoolFactor) ? Math.max(0, params.dwellPoolFactor) : 0;
   const maxDwell = Math.max(sample.dwellStart, sample.dwellEnd);
-  width *= 1 + params.dwellPoolFactor * 0.34 * maxDwell;
+  width *= 1 + rawDwell * 0.34 * maxDwell;
 
   // Taper-flick cap shaping (smooth attack & razor-sharp exit flick)
   if (params.capStyle === 'taper-flick') {
@@ -894,13 +900,16 @@ export function computeStrokeWidthMm(
       : 1;
   width *= widthScale;
 
-  const floorW = Math.min(0.035, params.minWidthMm * 0.3);
-  const ceilBase = Math.max(params.maxWidthMm, params.baseWidthMm);
-  const ceilW =
+  const floorW = Math.min(0.035, Math.max(0.02, params.minWidthMm * 0.3));
+  const ceilBase = Math.max(params.maxWidthMm, params.baseWidthMm, 0.5);
+  const dwellHeadroom = 1.32 + Math.max(0, rawDwell - 1) * 0.45 + (sensBoost > 1 ? sensBoost * 0.3 : 0);
+  const ceilW = Math.min(
+    64,
     (internal.__widthOverrideMm !== undefined
       ? Math.max(ceilBase, internal.__widthOverrideMm)
       : ceilBase) *
-    1.32 *
-    Math.max(1, widthScale);
-  return clamp(width, Math.max(0.02, floorW), ceilW);
+      dwellHeadroom *
+      Math.max(1, widthScale),
+  );
+  return clamp(Number.isFinite(width) ? width : params.baseWidthMm, Math.max(0.02, floorW), Math.max(0.1, ceilW));
 }

@@ -25,20 +25,25 @@ function buildPerturbedPassKinematics(
   }
 
   const rng = mulberry32(passSeed);
+  const safeJitter = clamp(Number.isFinite(jitterMm) ? jitterMm : 0.48, 0, 6.0);
   const freqScale = 0.065 + rng() * 0.055;
-  const globalBias = (rng() - 0.5) * jitterMm * 0.45;
-  const overshootStart = (rng() - 0.25) * jitterMm * 1.4;
-  const overshootEnd = (rng() - 0.25) * jitterMm * 1.4;
+  const globalBias = (rng() - 0.5) * safeJitter * 0.45;
+  const overshootStart = clamp((rng() - 0.25) * safeJitter * 1.4, -2, 6.5);
+  const overshootEnd = clamp((rng() - 0.25) * safeJitter * 1.4, -2, 6.5);
   const phaseShift = rng() * 17;
 
   const displacedPos: Vec2[] = new Array(n);
   for (let i = 0; i < n; i++) {
     const k = base[i];
+    if (safeJitter <= 1e-6) {
+      displacedPos[i] = { x: k.pos.x, y: k.pos.y };
+      continue;
+    }
     const u = k.u;
     const env = 0.3 + 0.7 * Math.sin(u * Math.PI);
     const wave =
       fbm1D(k.s * freqScale + phaseShift, passSeed ^ 0x41c64e6d, 2) *
-      jitterMm *
+      safeJitter *
       1.15;
     const offset = (globalBias + wave) * env;
 
@@ -98,8 +103,16 @@ export function generateSketchyMultipassStrategy(
   }
 
   const baseSeed = hashSeed(seed);
-  const passCount = clamp(Math.round(params.passCount || 4), 1, 8);
-  const jitterMm = Math.max(0.05, params.passJitterMm ?? 0.48);
+  const passCount = clamp(
+    Math.round(Number.isFinite(params.passCount) ? params.passCount : 4),
+    1,
+    16
+  );
+  const jitterMm = clamp(
+    Number.isFinite(params.passJitterMm) ? params.passJitterMm : 0.48,
+    0,
+    6.0
+  );
 
   const contours: VectorContour[] = [];
   let primaryLeft: Vec2[] = [];
@@ -116,7 +129,9 @@ export function generateSketchyMultipassStrategy(
       isPrimary
     );
 
-    const widthScale = isPrimary ? 1.0 : Math.max(0.48, 0.84 - p * 0.08);
+    const widthScale = isPrimary
+      ? 1.0
+      : clamp(0.84 - Math.min(p, 8) * 0.05, 0.42, 0.88);
     const passParams: PenParams = {
       ...params,
       baseWidthMm: params.baseWidthMm * widthScale,
@@ -138,7 +153,9 @@ export function generateSketchyMultipassStrategy(
     }
     allFoldClamps.push(...res.foldClamps);
 
-    const opacity = isPrimary ? 0.88 : clamp(0.48 - (p - 1) * 0.07, 0.22, 0.56);
+    const opacity = isPrimary
+      ? 0.88
+      : clamp(0.48 - Math.min(p - 1, 8) * 0.04, 0.16, 0.56);
     for (const c of res.contours) {
       contours.push({
         ...c,

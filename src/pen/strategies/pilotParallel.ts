@@ -109,33 +109,12 @@ function sweptPlateDistance(
     };
   }
 
-  // Outside: Euclidean distance to swept box is minimized at one of the finite boundary candidates
-  const candidates: number[] = [0, 1];
-  if (Math.abs(db) > 1e-9) {
-    candidates.push(
-      clamp01(eb0 / db),
-      clamp01((eb0 - halfW) / db),
-      clamp01((eb0 + halfW) / db)
-    );
-  }
-  if (Math.abs(dt) > 1e-9) {
-    candidates.push(
-      clamp01(et0 / dt),
-      clamp01((et0 - halfT) / dt),
-      clamp01((et0 + halfT) / dt)
-    );
-  }
-  // Also include closest point to moving center line
-  const lenSq = db * db + dt * dt;
-  if (lenSq > 1e-10) {
-    candidates.push(clamp01((eb0 * db + et0 * dt) / lenSq));
-  }
-
+  // Outside: Euclidean distance to swept box is minimized at one of the finite boundary candidates (zero-allocation)
   let bestDistSq = Infinity;
   let bestT = 0;
   let bestEb = eb0;
-  for (let c = 0; c < candidates.length; c++) {
-    const tc = candidates[c];
+  const evalCand = (tcRaw: number) => {
+    const tc = tcRaw <= 0 ? 0 : tcRaw >= 1 ? 1 : tcRaw;
     const eb = eb0 - tc * db;
     const et = et0 - tc * dt;
     const ox = Math.max(0, Math.abs(eb) - halfW);
@@ -146,6 +125,23 @@ function sweptPlateDistance(
       bestT = tc;
       bestEb = eb;
     }
+  };
+
+  evalCand(0);
+  evalCand(1);
+  if (Math.abs(db) > 1e-9) {
+    evalCand(eb0 / db);
+    evalCand((eb0 - halfW) / db);
+    evalCand((eb0 + halfW) / db);
+  }
+  if (Math.abs(dt) > 1e-9) {
+    evalCand(et0 / dt);
+    evalCand((et0 - halfT) / dt);
+    evalCand((et0 + halfT) / dt);
+  }
+  const lenSq = db * db + dt * dt;
+  if (lenSq > 1e-10) {
+    evalCand((eb0 * db + et0 * dt) / lenSq);
   }
 
   return {
@@ -188,16 +184,39 @@ export function generatePilotParallelStrategy(
   const primaryRgb = parseInkColorRgb(inkColor || params.defaultInkColor);
   const secondaryRgb = parseInkColorRgb(params.secondaryInkColor || '#1533A8');
 
-  const baseNibAngleRad = ((params.nibAngleDeg ?? 35) * Math.PI) / 180;
-  const plateW = Math.max(0.6, params.baseWidthMm || 3.8);
+  const baseNibAngleRad =
+    ((Number.isFinite(params.nibAngleDeg) ? params.nibAngleDeg : 35) * Math.PI) / 180;
+  const plateW = clamp(
+    Number.isFinite(params.baseWidthMm) && params.baseWidthMm > 0 ? params.baseWidthMm : 3.8,
+    0.25,
+    48
+  );
+  const thickRatio = clamp(
+    Number.isFinite(params.nibThicknessRatio) && params.nibThicknessRatio > 0
+      ? params.nibThicknessRatio
+      : 0.08,
+    0.02,
+    1.5
+  );
+  // Razor twin-steel-plate thickness stays ultra-fine for sharp corners
   const plateT = clamp(
-    plateW * (params.nibThicknessRatio || 0.08),
-    0.14,
-    0.48
+    plateW * thickRatio,
+    0.075,
+    thickRatio <= 0.25 ? 0.34 : Math.min(18, plateW * thickRatio)
   );
   const baseHalfW = plateW * 0.5;
   const halfT = plateT * 0.5;
-  const bleedReachMm = 0.28;
+  const edgeRoughMm = clamp(
+    Number.isFinite(params.edgeRoughnessMm) ? params.edgeRoughnessMm : 0.014,
+    0,
+    4.0
+  );
+  const bleedReachMm = clamp(0.18 + edgeRoughMm * 0.85, 0.14, 3.6);
+  const dwellPoolFactor = clamp(
+    Number.isFinite(params.dwellPoolFactor) ? params.dwellPoolFactor : 0.22,
+    0,
+    4.0
+  );
 
   const leftEdge: Vec2[] = new Array(n);
   const rightEdge: Vec2[] = new Array(n);
@@ -215,9 +234,9 @@ export function generatePilotParallelStrategy(
     sampleAngles[i] = localAngleRad;
     const wScale =
       k.widthScale !== undefined && Number.isFinite(k.widthScale)
-        ? clamp(k.widthScale, 0.2, 2.6)
+        ? clamp(k.widthScale, 0.05, 8.0)
         : 1;
-    const hw = Math.max(0.18, baseHalfW * wScale);
+    const hw = clamp(baseHalfW * wScale, 0.12, 26);
     sampleHalfW[i] = hw;
 
     const bladeDir = rotVec({ x: 1, y: 0 }, localAngleRad);
@@ -256,24 +275,32 @@ export function generatePilotParallelStrategy(
     rightEdge[i] = minPt;
   }
 
-  const padMm = Math.max(0.8, bleedReachMm + 0.5);
+  const padMm = clamp(Math.max(0.75, bleedReachMm + 0.45), 0.6, 26);
   const rawMinX = minX - padMm;
   const rawMinY = minY - padMm;
   const rawWidth = Math.max(0.5, maxX + padMm - rawMinX);
   const rawHeight = Math.max(0.5, maxY + padMm - rawMinY);
 
-  let effPxPerMm = clamp(pxPerMm, 4, 32);
+  let effPxPerMm = clamp(Number.isFinite(pxPerMm) ? pxPerMm : 14, 4, 32);
   const maxDimPx = 2200;
   if (rawWidth * effPxPerMm > maxDimPx || rawHeight * effPxPerMm > maxDimPx) {
     const scaleDown = Math.min(
       maxDimPx / (rawWidth * effPxPerMm),
       maxDimPx / (rawHeight * effPxPerMm)
     );
-    effPxPerMm = Math.max(2, effPxPerMm * scaleDown);
+    effPxPerMm = Math.max(1.5, effPxPerMm * scaleDown);
+  }
+  // Keep total pixel budget fast & OOM-safe when Break mode widens plate dramatically
+  const maxTotalPx = 1_100_000;
+  if (rawWidth * rawHeight * effPxPerMm * effPxPerMm > maxTotalPx) {
+    effPxPerMm = Math.max(
+      1.5,
+      Math.sqrt(maxTotalPx / Math.max(0.25, rawWidth * rawHeight))
+    );
   }
 
-  const widthPx = Math.max(1, Math.ceil(rawWidth * effPxPerMm));
-  const heightPx = Math.max(1, Math.ceil(rawHeight * effPxPerMm));
+  const widthPx = clamp(Math.ceil(rawWidth * effPxPerMm), 1, maxDimPx);
+  const heightPx = clamp(Math.ceil(rawHeight * effPxPerMm), 1, maxDimPx);
   const invPxPerMm = 1 / effPxPerMm;
 
   const boundsMm = {
@@ -293,12 +320,16 @@ export function generatePilotParallelStrategy(
   const bestArcU = new Float32Array(nPx);
   const bestArcMm = new Float32Array(nPx);
   const bestSpeed = new Float32Array(nPx);
+  const bestDwellEnd = new Float32Array(nPx);
 
   const segCount = Math.max(1, n - 1);
+  // In Break mode with giant plate widths (> 8 mm), stride dense sub-mm samples cleanly so interaction stays real-time
+  const segStride =
+    baseHalfW > 4.5 ? clamp(Math.floor(baseHalfW * 0.45), 1, 8) : 1;
 
-  for (let i = 0; i < segCount; i++) {
+  for (let i = 0; i < segCount; i += segStride) {
     const k0 = kinematics[i];
-    const i1 = Math.min(i + 1, n - 1);
+    const i1 = Math.min(i + segStride, n - 1);
     const k1 = kinematics[i1];
     const segAngle = 0.5 * (sampleAngles[i] + sampleAngles[i1]);
     const bladeDir = rotVec({ x: 1, y: 0 }, segAngle);
@@ -373,6 +404,7 @@ export function generatePilotParallelStrategy(
           bestArcU[idx] = k0.u + (k1.u - k0.u) * tProj;
           bestArcMm[idx] = k0.s + (k1.s - k0.s) * tProj;
           bestSpeed[idx] = k0.speed + (k1.speed - k0.speed) * tProj;
+          bestDwellEnd[idx] = k0.dwellEnd + (k1.dwellEnd - k0.dwellEnd) * tProj;
         }
       }
     }
@@ -380,9 +412,14 @@ export function generatePilotParallelStrategy(
 
   const paper = getPaperField(params.paperKind);
   const tileScaleMm = resolvePaperTileScaleMm(params.paperScaleMm);
-  const grainContrast = clamp(params.grainContrast ?? 0.42, 0.1, 1.0);
+  const grainContrast = clamp(
+    Number.isFinite(params.grainContrast) ? params.grainContrast : 0.42,
+    0,
+    3.5
+  );
   const rgba = new Uint8ClampedArray(nPx * 4);
-  const aaWidthMm = Math.max(0.035, invPxPerMm * 0.9);
+  // Crisp sub-pixel razor plate anti-aliasing preserves razor edges & ultra-fine steel corners
+  const aaWidthMm = Math.max(0.018, invPxPerMm * 0.62);
 
   for (let py = 0; py < heightPx; py++) {
     const yMm = topMm - (py + 0.5) * invPxPerMm;
@@ -390,8 +427,8 @@ export function generatePilotParallelStrategy(
 
     for (let px = 0; px < widthPx; px++) {
       const idx = rowOffset + px;
-      const sd = bestSignedDist[idx];
-      if (sd > bleedReachMm + aaWidthMm) continue;
+      const sdRaw = bestSignedDist[idx];
+      if (sdRaw > bleedReachMm + aaWidthMm) continue;
 
       const xMm = boundsMm.x + (px + 0.5) * invPxPerMm;
       const h = samplePaperHeight(paper, xMm, yMm, tileScaleMm);
@@ -400,42 +437,60 @@ export function generatePilotParallelStrategy(
       const arcU = clamp01(bestArcU[idx]);
       const sCurr = bestArcMm[idx];
       const speed = bestSpeed[idx];
+      const dwellEnd = bestDwellEnd[idx];
 
-      // 1. Crisp razor plate alpha with subpixel AA
-      const coreAlpha = 1 - smoothstep(-aaWidthMm * 0.35, aaWidthMm * 0.85, sd);
+      // Only roughen plate edge noticeably when edgeRoughnessMm is pushed above razor default
+      const edgeNoise =
+        edgeRoughMm > 0.025
+          ? fbm2D(xMm * 2.4, yMm * 2.4, seedNum + 503, 2) * (edgeRoughMm - 0.02) * 0.55
+          : 0;
+      const sd = sdRaw + edgeNoise;
+
+      // 1. Razor-crisp steel plate alpha with tight subpixel AA
+      const coreAlpha = 1 - smoothstep(-aaWidthMm * 0.45, aaWidthMm * 0.55, sd);
 
       // 2. Subtle wet capillary bleeding along outer blade rim driven by paper fibers
       let bleedAlpha = 0;
       if (sd > -aaWidthMm && sd <= bleedReachMm) {
         const fiberReach =
           bleedReachMm *
-          (0.45 + 0.55 * (1 - h)) *
-          (0.72 + 0.45 * (0.5 + 0.5 * fbm2D(xMm * 3.8, yMm * 3.8, seedNum + 733, 2)));
+          (0.38 + 0.62 * (1 - h)) *
+          (0.68 + 0.5 * (0.5 + 0.5 * fbm2D(xMm * 4.4, yMm * 4.4, seedNum + 733, 2)));
         if (sd < fiberReach) {
-          const rimFade = 1 - smoothstep(0, Math.max(0.04, fiberReach), Math.max(0, sd));
-          bleedAlpha = rimFade * rimFade * 0.34 * clamp(1.15 - speed * 0.25, 0.45, 1.1);
+          const rimFade = 1 - smoothstep(0, Math.max(0.03, fiberReach), Math.max(0, sd));
+          bleedAlpha = rimFade * rimFade * 0.28 * clamp(1.15 - speed * 0.25, 0.45, 1.1);
         }
       }
 
-      // Parallel-plate subtle micro-flow lines & delicate paper tooth bite
+      // Parallel-plate subtle micro-flow tracks & delicate paper tooth bite
       const plateStreak =
-        0.5 + 0.5 * fbm2D(bladeU * 4.5, sCurr * 0.22, seedNum + 211, 2);
-      const paperMod = 1 - grainContrast * 0.14 * (1 - h) * (0.7 + 0.3 * (1 - plateStreak));
+        0.5 + 0.5 * fbm2D(bladeU * 5.2, sCurr * 0.24, seedNum + 211, 2);
+      const paperMod =
+        1 - Math.min(0.65, grainContrast * 0.12) * (1 - h) * (0.68 + 0.32 * (1 - plateStreak));
 
-      const alpha = clamp01(Math.max(coreAlpha * 0.91 * paperMod, bleedAlpha));
+      // Darker, richer lift-off end pooling where twin steel plates snap off paper
+      const liftOffPool =
+        smoothstep(0.86, 0.995, arcU) *
+        (0.5 + 0.5 * clamp01(1.1 - speed * 0.45 + dwellEnd * 0.55)) *
+        clamp(0.55 + dwellPoolFactor * 1.4, 0.3, 2.2);
+      const touchDownMeniscus = smoothstep(0.07, 0.0, arcU) * 0.26;
+
+      const corePeak = Math.min(0.985, 0.92 + liftOffPool * 0.065);
+      const alpha = clamp01(Math.max(coreAlpha * corePeak * paperMod, bleedAlpha));
       if (alpha <= 0.005) continue;
 
-      // 3. Kubelka-Munk two-tone ink bleeding (primary -> secondary across blade & along stroke!)
-      // Models the classic Pilot Parallel "nib-kiss" gradient: one edge of the 3.8 mm steel plate
-      // carries secondary ink while the full blade transitions organically along arc length.
+      // 3. Kubelka-Munk two-tone ink bleeding: longitudinal sweep + contrasting lateral plate bleed!
+      // Models the authentic Pilot Parallel "nib-kiss": contrasting ink channels run along opposite
+      // steel corners while transitioning longitudinally along the stroke arc length.
       const bladeFrac = clamp01((bladeU + 1) * 0.5);
-      const fluidSwirl =
-        fbm2D(bladeU * 2.4, sCurr * 0.15, seedNum + 409, 3) * 0.1;
+      const lateralContrast = smoothstep(0.08, 0.92, bladeFrac) - 0.5;
+      const fluidFilament =
+        fbm2D(bladeU * 3.1, sCurr * 0.14, seedNum + 409, 3) * 0.11;
       const diagFront = clamp01(
-        arcU * 1.12 + (bladeFrac - 0.5) * 0.72 + fluidSwirl
+        arcU * 1.14 + lateralContrast * 0.86 + fluidFilament
       );
 
-      // Compensate for huge optical tinting-strength disparity when mixing carbon black
+      // Compensate for optical tinting-strength disparity when mixing carbon black
       // (K/S ~ 32) with translucent dye ink (K/S ~ 0.5..4) so the mid-stroke transition
       // reveals luminous intermediate indigo/teal hues instead of staying blackened until u=0.95.
       const lumA =
@@ -457,11 +512,15 @@ export function generatePilotParallelStrategy(
 
       const kmMixed = mixPigmentsKM(primaryRgb, secondaryRgb, mixT);
 
-      // Inner liquid rim concentration (fountain-pen meniscus along steel plate border)
+      // Inner liquid rim concentration + darker lift-off end pooling meniscus
       const innerRim =
-        sd <= 0 ? smoothstep(-0.24, -0.02, sd) * 0.34 : 0;
+        sd <= 0 ? smoothstep(-0.22, -0.015, sd) * 0.36 : 0;
       const slowPool = smoothstep(0.88, 0.35, speed) * 0.18;
-      const kmDepth = innerRim + slowPool - (sd > 0 ? 0.14 : 0);
+      const kmDepth = clamp(
+        innerRim + slowPool + liftOffPool * 0.54 + touchDownMeniscus * 0.25 - (sd > 0 ? 0.14 : 0),
+        -0.3,
+        1.6
+      );
       const [rOut, gOut, bOut] = deepenPigmentKM(kmMixed, kmDepth);
 
       const outIdx = idx * 4;
@@ -481,7 +540,7 @@ export function generatePilotParallelStrategy(
         pxPerMm: effPxPerMm,
         rgba,
         kind: 'pilot-parallel',
-        blendMode: 'multiply',
+        blendMode: params.blendMode ?? 'multiply',
       },
     ],
     contours: [],

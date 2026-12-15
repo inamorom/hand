@@ -1,9 +1,12 @@
 import type {
+  CapStyle,
   CompositionScene,
   CubicBezier,
   EvaluatedStroke,
+  PaperKind,
   PenParams,
   PenStrategyId,
+  SkeletalTemplateId,
   Stroke,
   StrokeMetrology,
   StrokeRenderOverlays,
@@ -55,6 +58,17 @@ export interface TrattoLabController extends StudioViewController {
 type SpinePresetId = 's-sweep' | 'hairpin-coil' | 'cusp-v' | 'cursive-a' | 'gambo-s';
 type SplineFitMode = 'hobby' | 'catmull';
 
+type MaterialSubGroupId =
+  | 'geometry-edge'
+  | 'halo'
+  | 'bristle'
+  | 'paper-wax-wash'
+  | 'ballpoint-chalk'
+  | 'nibs'
+  | 'skeletal-graphic';
+
+type PenSelectKey = 'capStyle' | 'blendMode' | 'paperKind' | 'skeletalTemplate';
+
 interface RecordedPointerSample {
   x: number;
   y: number;
@@ -71,79 +85,1114 @@ interface SliderDef {
   min: number;
   max: number;
   step: number;
+  breakMin: number;
+  breakMax: number;
+  breakStep?: number;
+  hardMin?: number;
+  hardMax?: number;
   unit?: string;
   percent?: boolean;
   integer?: boolean;
+  subGroup?: MaterialSubGroupId;
 }
 
+interface SelectDef {
+  key: PenSelectKey;
+  label: string;
+  subGroup: MaterialSubGroupId;
+  options: ReadonlyArray<{ value: string; label: string }>;
+}
+
+interface WobbleSliderDef {
+  key: keyof WobbleConfig;
+  label: string;
+  role: string;
+  valRole: string;
+  min: number;
+  max: number;
+  step: number;
+  breakMin: number;
+  breakMax: number;
+  breakStep: number;
+  hardMin: number;
+  hardMax: number;
+  unit?: string;
+}
+
+const DEFAULT_LAB_WOBBLE: WobbleConfig = {
+  normalAmpMm: 0,
+  normalFreq: 2.2,
+  curvatureAmp: 0,
+  curvatureFreq: 1.6,
+  jagAmpMm: 0,
+  jagDensity: 1.8,
+  endpointWindowPower: 2,
+};
+
 const WIDTH_DYNAMICS_SLIDERS: readonly SliderDef[] = [
-  { key: 'baseWidthMm', label: 'Base Width', min: 0.15, max: 11.0, step: 0.05, unit: 'mm' },
-  { key: 'minWidthMm', label: 'Min Width', min: 0.08, max: 6.5, step: 0.02, unit: 'mm' },
-  { key: 'maxWidthMm', label: 'Max Width', min: 0.25, max: 12.5, step: 0.05, unit: 'mm' },
-  { key: 'pressureSensitivity', label: 'Pressure Sensitivity', min: 0, max: 1.0, step: 0.02 },
-  { key: 'speedThinning', label: 'Speed Thinning', min: 0, max: 0.9, step: 0.02 },
-  { key: 'edgeRoughnessMm', label: 'Edge Roughness', min: 0, max: 0.35, step: 0.005, unit: 'mm' },
-  { key: 'dwellPoolFactor', label: 'Dwell Pool Factor', min: 0, max: 0.85, step: 0.02 },
+  {
+    key: 'baseWidthMm',
+    label: 'Base Width',
+    min: 0.15,
+    max: 11.0,
+    step: 0.05,
+    breakMin: 0.04,
+    breakMax: 24.0,
+    breakStep: 0.1,
+    hardMin: 0.02,
+    hardMax: 60.0,
+    unit: 'mm',
+  },
+  {
+    key: 'minWidthMm',
+    label: 'Min Width',
+    min: 0.05,
+    max: 6.5,
+    step: 0.02,
+    breakMin: 0.02,
+    breakMax: 12.0,
+    breakStep: 0.05,
+    hardMin: 0.01,
+    hardMax: 32.0,
+    unit: 'mm',
+  },
+  {
+    key: 'maxWidthMm',
+    label: 'Max Width',
+    min: 0.2,
+    max: 12.5,
+    step: 0.05,
+    breakMin: 0.05,
+    breakMax: 48.0,
+    breakStep: 0.1,
+    hardMin: 0.02,
+    hardMax: 96.0,
+    unit: 'mm',
+  },
+  {
+    key: 'pressureSensitivity',
+    label: 'Pressure Sensitivity',
+    min: 0,
+    max: 1.0,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 4.0,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 10.0,
+  },
+  {
+    key: 'speedThinning',
+    label: 'Speed Thinning',
+    min: 0,
+    max: 0.9,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 3.0,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 8.0,
+  },
+  {
+    key: 'edgeRoughnessMm',
+    label: 'Edge Roughness',
+    min: 0,
+    max: 0.35,
+    step: 0.005,
+    breakMin: 0,
+    breakMax: 4.0,
+    breakStep: 0.02,
+    hardMin: 0,
+    hardMax: 10.0,
+    unit: 'mm',
+  },
+  {
+    key: 'dwellPoolFactor',
+    label: 'Dwell Pool Factor',
+    min: 0,
+    max: 0.85,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 3.5,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 8.0,
+  },
+  {
+    key: 'sampleStepMm',
+    label: 'Spine Sample Step',
+    min: 0.12,
+    max: 1.0,
+    step: 0.02,
+    breakMin: 0.08,
+    breakMax: 4.0,
+    breakStep: 0.02,
+    hardMin: 0.08,
+    hardMax: 10.0,
+    unit: 'mm',
+  },
+];
+
+const MATERIAL_SUBGROUPS: ReadonlyArray<{ id: MaterialSubGroupId; label: string }> = [
+  { id: 'geometry-edge', label: 'Caps, Blending & Edge Grain' },
+  { id: 'halo', label: 'Marker Capillary Halo (S1)' },
+  { id: 'bristle', label: 'Bristle & Dry-Brush Physics (S2 / Hyper-Real)' },
+  { id: 'paper-wax-wash', label: 'Paper Tooth, Wax, Wash & Sumi (S3 / S4)' },
+  { id: 'ballpoint-chalk', label: 'Ballpoint, Chalk & Charcoal' },
+  { id: 'nibs', label: 'Fude, Brass, Chisel, Flex & Reed Nibs (S5)' },
+  { id: 'skeletal-graphic', label: 'Skeletal, Hybrid & Graphic Engines (S5 / S6)' },
+];
+
+const MATERIAL_SELECTS: readonly SelectDef[] = [
+  {
+    key: 'capStyle',
+    label: 'Cap Style',
+    subGroup: 'geometry-edge',
+    options: [
+      { value: 'round' satisfies CapStyle, label: 'Round' },
+      { value: 'flat' satisfies CapStyle, label: 'Flat / Chisel' },
+      { value: 'taper-flick' satisfies CapStyle, label: 'Taper Flick' },
+      { value: 'dwell-pool' satisfies CapStyle, label: 'Dwell Pool' },
+    ],
+  },
+  {
+    key: 'blendMode',
+    label: 'Ink Blend Mode',
+    subGroup: 'geometry-edge',
+    options: [
+      { value: 'normal', label: 'Normal (Opaque)' },
+      { value: 'multiply', label: 'Multiply (Translucent Ink)' },
+    ],
+  },
+  {
+    key: 'paperKind',
+    label: 'Paper Substrate (Pen Override)',
+    subGroup: 'paper-wax-wash',
+    options: [
+      { value: 'cold-press' satisfies PaperKind, label: 'Cold-Press (Rough)' },
+      { value: 'laid' satisfies PaperKind, label: 'Laid (Vergata)' },
+      { value: 'sketch' satisfies PaperKind, label: 'Sketch (Fine Tooth)' },
+      { value: 'smooth' satisfies PaperKind, label: 'Smooth (Bristol)' },
+      { value: 'raw-rice' satisfies PaperKind, label: 'Raw Rice (Xuan)' },
+    ],
+  },
+  {
+    key: 'skeletalTemplate',
+    label: 'Skeletal Master Template',
+    subGroup: 'skeletal-graphic',
+    options: [
+      { value: 'taper-brush' satisfies SkeletalTemplateId, label: 'Taper Brush' },
+      { value: 'dry-charcoal' satisfies SkeletalTemplateId, label: 'Dry Charcoal' },
+      { value: 'botanical-reed' satisfies SkeletalTemplateId, label: 'Botanical Reed' },
+    ],
+  },
 ];
 
 const MATERIAL_SLIDERS: readonly SliderDef[] = [
-  { key: 'waxTiltRatio', label: 'Woody Tilt (3–10 mm)', min: 0, max: 1.0, step: 0.02, percent: true },
-  { key: 'waxSmearAmount', label: 'Rudolf Wax Smear', min: 0, max: 1.0, step: 0.02, percent: true },
-  { key: 'wetWaterAmount', label: 'Wet Water (Dry ↔ Wash)', min: 0, max: 1.0, step: 0.02, percent: true },
-  { key: 'bristleCount', label: 'Bristle Count', min: 1, max: 48, step: 1, integer: true },
-  { key: 'bristleLagMm', label: 'Bristle Tip Lag', min: 0, max: 2.5, step: 0.05, unit: 'mm' },
-  { key: 'dryBrushThreshold', label: 'Dry-Brush Breakaway', min: 0, max: 1.0, step: 0.02 },
-  { key: 'chalkOpacity', label: 'Chalk Opacity', min: 0.15, max: 1.0, step: 0.02, percent: true },
-  { key: 'dustScatterMm', label: 'Dust Scatter Radius', min: 0, max: 3.0, step: 0.05, unit: 'mm' },
-  { key: 'smudgeAmount', label: 'Stump Smudge', min: 0, max: 1.0, step: 0.02, percent: true },
-  { key: 'globIntensity', label: 'Ballpoint Turn Globs', min: 0, max: 1.0, step: 0.02 },
-  { key: 'skipProbability', label: 'Starvation Skip Prob', min: 0, max: 0.8, step: 0.02, percent: true },
-  { key: 'quiltPatchMm', label: 'Quilt Patch Length', min: 3.0, max: 20.0, step: 0.5, unit: 'mm' },
-  { key: 'wickDistanceMm', label: 'Sumi Wick Distance', min: 0.2, max: 6.0, step: 0.1, unit: 'mm' },
-  { key: 'fiberAnisotropy', label: 'Fiber Anisotropy', min: 0, max: 1.0, step: 0.02 },
-  { key: 'fudeBendDeg', label: 'Fude Nib Bend', min: 20, max: 75, step: 1, unit: '°', integer: true },
-  { key: 'inkReservoirMm', label: 'Brass Ink Reservoir', min: 12, max: 120, step: 2, unit: 'mm', integer: true },
-  { key: 'nibAngleDeg', label: 'Chisel Nib Angle', min: 0, max: 85, step: 1, unit: '°', integer: true },
-  { key: 'flexSpread', label: 'Pointed Flex Spread', min: 0, max: 1.8, step: 0.05 },
-  { key: 'splitSlitRatio', label: 'Reed Split Slit Ratio', min: 0, max: 0.35, step: 0.01 },
-  { key: 'stippleDensity', label: 'Stipple Density', min: 0.2, max: 2.4, step: 0.05 },
-  { key: 'burinLineCount', label: 'Burin Groove Count', min: 2, max: 10, step: 1, integer: true },
-  { key: 'twistRate', label: '3D Ribbon Twist Rate', min: 0.5, max: 6.0, step: 0.1 },
-  { key: 'spatterDensity', label: 'Ruling Spatter Density', min: 0, max: 1.6, step: 0.05 },
+  // Caps, Blending & Edge Grain
+  {
+    key: 'roughnessCorrMm',
+    label: 'Edge Roughness Corr',
+    min: 0.15,
+    max: 2.5,
+    step: 0.05,
+    breakMin: 0.05,
+    breakMax: 12.0,
+    breakStep: 0.1,
+    hardMin: 0.02,
+    hardMax: 30.0,
+    unit: 'mm',
+    subGroup: 'geometry-edge',
+  },
+  // Marker Halo (S1)
+  {
+    key: 'haloWidthMul',
+    label: 'Marker Halo Width',
+    min: 1.0,
+    max: 2.8,
+    step: 0.05,
+    breakMin: 1.0,
+    breakMax: 6.0,
+    breakStep: 0.1,
+    hardMin: 1.0,
+    hardMax: 12.0,
+    unit: '×',
+    subGroup: 'halo',
+  },
+  {
+    key: 'haloAlpha',
+    label: 'Marker Halo Alpha',
+    min: 0,
+    max: 0.75,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 1.5,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 2.5,
+    percent: true,
+    subGroup: 'halo',
+  },
+  // Bristle & Dry-Brush (S2 / Hyper-Real)
+  {
+    key: 'bristleCount',
+    label: 'Bristle Count',
+    min: 1,
+    max: 48,
+    step: 1,
+    breakMin: 1,
+    breakMax: 96,
+    breakStep: 1,
+    hardMin: 1,
+    hardMax: 96,
+    integer: true,
+    subGroup: 'bristle',
+  },
+  {
+    key: 'bristleLagMm',
+    label: 'Bristle Tip Lag',
+    min: 0,
+    max: 2.5,
+    step: 0.05,
+    breakMin: 0,
+    breakMax: 12.0,
+    breakStep: 0.1,
+    hardMin: 0,
+    hardMax: 24.0,
+    unit: 'mm',
+    subGroup: 'bristle',
+  },
+  {
+    key: 'dryBrushThreshold',
+    label: 'Dry-Brush Breakaway',
+    min: 0,
+    max: 1.0,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 2.5,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 5.0,
+    subGroup: 'bristle',
+  },
+  {
+    key: 'inkDepletion',
+    label: 'Ink Depletion',
+    min: 0,
+    max: 1.0,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 3.0,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 6.0,
+    subGroup: 'bristle',
+  },
+  {
+    key: 'bristleSpreadFactor',
+    label: 'Bristle Splay Factor',
+    min: 0,
+    max: 1.2,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 5.0,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 10.0,
+    subGroup: 'bristle',
+  },
+  // Paper Tooth, Wax, Wash & Sumi (S3 / S4)
+  {
+    key: 'paperScaleMm',
+    label: 'Paper Grain Scale',
+    min: 0.4,
+    max: 3.5,
+    step: 0.05,
+    breakMin: 0.15,
+    breakMax: 12.0,
+    breakStep: 0.1,
+    hardMin: 0.1,
+    hardMax: 30.0,
+    unit: 'mm',
+    subGroup: 'paper-wax-wash',
+  },
+  {
+    key: 'grainContrast',
+    label: 'Paper Grain Contrast',
+    min: 0,
+    max: 1.2,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 3.5,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 6.0,
+    subGroup: 'paper-wax-wash',
+  },
+  {
+    key: 'pressureFill',
+    label: 'Valley Pressure Fill',
+    min: 0,
+    max: 1.0,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 2.5,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 5.0,
+    percent: true,
+    subGroup: 'paper-wax-wash',
+  },
+  {
+    key: 'waxTiltRatio',
+    label: 'Woody Tilt (3–10 mm)',
+    min: 0,
+    max: 1.0,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 2.5,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 5.0,
+    percent: true,
+    subGroup: 'paper-wax-wash',
+  },
+  {
+    key: 'waxSmearAmount',
+    label: 'Rudolf Wax Smear',
+    min: 0,
+    max: 1.0,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 4.0,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 8.0,
+    percent: true,
+    subGroup: 'paper-wax-wash',
+  },
+  {
+    key: 'wetWaterAmount',
+    label: 'Wet Water (Dry ↔ Wash)',
+    min: 0,
+    max: 1.0,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 3.0,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 6.0,
+    percent: true,
+    subGroup: 'paper-wax-wash',
+  },
+  {
+    key: 'edgeDarkening',
+    label: 'Wash Edge Darkening',
+    min: 0,
+    max: 1.0,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 3.0,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 6.0,
+    percent: true,
+    subGroup: 'paper-wax-wash',
+  },
+  {
+    key: 'quiltPatchMm',
+    label: 'Quilt Patch Length',
+    min: 3.0,
+    max: 20.0,
+    step: 0.5,
+    breakMin: 1.5,
+    breakMax: 40.0,
+    breakStep: 0.5,
+    hardMin: 1.0,
+    hardMax: 80.0,
+    unit: 'mm',
+    subGroup: 'paper-wax-wash',
+  },
+  {
+    key: 'wickDistanceMm',
+    label: 'Sumi Wick Distance',
+    min: 0.2,
+    max: 6.0,
+    step: 0.1,
+    breakMin: 0.1,
+    breakMax: 18.0,
+    breakStep: 0.2,
+    hardMin: 0.05,
+    hardMax: 24.0,
+    unit: 'mm',
+    subGroup: 'paper-wax-wash',
+  },
+  {
+    key: 'fiberAnisotropy',
+    label: 'Fiber Anisotropy',
+    min: 0,
+    max: 1.0,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 2.5,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 5.0,
+    subGroup: 'paper-wax-wash',
+  },
+  // Ballpoint, Chalk & Charcoal
+  {
+    key: 'globIntensity',
+    label: 'Ballpoint Turn Globs',
+    min: 0,
+    max: 1.0,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 5.0,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 10.0,
+    subGroup: 'ballpoint-chalk',
+  },
+  {
+    key: 'skipProbability',
+    label: 'Starvation Skip Prob',
+    min: 0,
+    max: 0.8,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 2.0,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 4.0,
+    percent: true,
+    subGroup: 'ballpoint-chalk',
+  },
+  {
+    key: 'chalkOpacity',
+    label: 'Chalk Opacity',
+    min: 0.15,
+    max: 1.0,
+    step: 0.02,
+    breakMin: 0.05,
+    breakMax: 2.0,
+    breakStep: 0.05,
+    hardMin: 0.02,
+    hardMax: 4.0,
+    percent: true,
+    subGroup: 'ballpoint-chalk',
+  },
+  {
+    key: 'dustScatterMm',
+    label: 'Dust Scatter Radius',
+    min: 0,
+    max: 3.0,
+    step: 0.05,
+    breakMin: 0,
+    breakMax: 10.0,
+    breakStep: 0.1,
+    hardMin: 0,
+    hardMax: 16.0,
+    unit: 'mm',
+    subGroup: 'ballpoint-chalk',
+  },
+  {
+    key: 'smudgeAmount',
+    label: 'Stump Smudge',
+    min: 0,
+    max: 1.0,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 4.0,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 8.0,
+    percent: true,
+    subGroup: 'ballpoint-chalk',
+  },
+  // Fude, Brass, Chisel, Flex & Reed Nibs (S5)
+  {
+    key: 'fudeBendDeg',
+    label: 'Fude Nib Bend',
+    min: 20,
+    max: 75,
+    step: 1,
+    breakMin: 5,
+    breakMax: 89,
+    breakStep: 1,
+    hardMin: 5,
+    hardMax: 89,
+    unit: '°',
+    integer: true,
+    subGroup: 'nibs',
+  },
+  {
+    key: 'nibAngleDeg',
+    label: 'Chisel Nib Angle',
+    min: 0,
+    max: 85,
+    step: 1,
+    breakMin: -90,
+    breakMax: 180,
+    breakStep: 1,
+    hardMin: -180,
+    hardMax: 360,
+    unit: '°',
+    integer: true,
+    subGroup: 'nibs',
+  },
+  {
+    key: 'nibThicknessRatio',
+    label: 'Nib Thickness Ratio',
+    min: 0.05,
+    max: 0.45,
+    step: 0.01,
+    breakMin: 0.01,
+    breakMax: 1.2,
+    breakStep: 0.02,
+    hardMin: 0.01,
+    hardMax: 3.0,
+    subGroup: 'nibs',
+  },
+  {
+    key: 'inkReservoirMm',
+    label: 'Brass Ink Reservoir',
+    min: 12,
+    max: 220,
+    step: 2,
+    breakMin: 4,
+    breakMax: 600,
+    breakStep: 4,
+    hardMin: 2,
+    hardMax: 2000,
+    unit: 'mm',
+    integer: true,
+    subGroup: 'nibs',
+  },
+  {
+    key: 'flexSpread',
+    label: 'Pointed Flex Spread',
+    min: 0,
+    max: 1.8,
+    step: 0.05,
+    breakMin: 0,
+    breakMax: 6.0,
+    breakStep: 0.1,
+    hardMin: 0,
+    hardMax: 12.0,
+    subGroup: 'nibs',
+  },
+  {
+    key: 'railroadThreshold',
+    label: 'Railroad Threshold',
+    min: 0.6,
+    max: 2.5,
+    step: 0.05,
+    breakMin: 0.15,
+    breakMax: 6.0,
+    breakStep: 0.05,
+    hardMin: 0.05,
+    hardMax: 12.0,
+    subGroup: 'nibs',
+  },
+  {
+    key: 'splitSlitRatio',
+    label: 'Reed Split Slit Ratio',
+    min: 0,
+    max: 0.35,
+    step: 0.01,
+    breakMin: 0,
+    breakMax: 0.85,
+    breakStep: 0.01,
+    hardMin: 0,
+    hardMax: 0.95,
+    subGroup: 'nibs',
+  },
+  {
+    key: 'shadingIntensity',
+    label: 'Nib Shading Intensity',
+    min: 0,
+    max: 1.5,
+    step: 0.05,
+    breakMin: 0,
+    breakMax: 4.0,
+    breakStep: 0.1,
+    hardMin: 0,
+    hardMax: 8.0,
+    subGroup: 'nibs',
+  },
+  {
+    key: 'spatterDensity',
+    label: 'Ruling Spatter Density',
+    min: 0,
+    max: 1.6,
+    step: 0.05,
+    breakMin: 0,
+    breakMax: 5.0,
+    breakStep: 0.1,
+    hardMin: 0,
+    hardMax: 10.0,
+    subGroup: 'nibs',
+  },
+  {
+    key: 'spatterThreshold',
+    label: 'Ruling Spatter Threshold',
+    min: 0.05,
+    max: 1.0,
+    step: 0.02,
+    breakMin: 0.01,
+    breakMax: 3.0,
+    breakStep: 0.05,
+    hardMin: 0.01,
+    hardMax: 6.0,
+    subGroup: 'nibs',
+  },
+  // Skeletal, Hybrid & Graphic Engines (S5 / S6)
+  {
+    key: 'headAnchorMm',
+    label: 'Skeletal Head Anchor',
+    min: 0.5,
+    max: 10.0,
+    step: 0.2,
+    breakMin: 0.1,
+    breakMax: 30.0,
+    breakStep: 0.5,
+    hardMin: 0.1,
+    hardMax: 60.0,
+    unit: 'mm',
+    subGroup: 'skeletal-graphic',
+  },
+  {
+    key: 'tailAnchorMm',
+    label: 'Skeletal Tail Anchor',
+    min: 0.5,
+    max: 12.0,
+    step: 0.2,
+    breakMin: 0.1,
+    breakMax: 30.0,
+    breakStep: 0.5,
+    hardMin: 0.1,
+    hardMax: 60.0,
+    unit: 'mm',
+    subGroup: 'skeletal-graphic',
+  },
+  {
+    key: 'nodeBudget',
+    label: 'Hybrid Node Budget',
+    min: 200,
+    max: 3000,
+    step: 50,
+    breakMin: 60,
+    breakMax: 8000,
+    breakStep: 50,
+    hardMin: 40,
+    hardMax: 8000,
+    integer: true,
+    subGroup: 'skeletal-graphic',
+  },
+  {
+    key: 'hatchSpacingMm',
+    label: 'Hatch Spacing',
+    min: 0.35,
+    max: 3.5,
+    step: 0.05,
+    breakMin: 0.15,
+    breakMax: 12.0,
+    breakStep: 0.1,
+    hardMin: 0.15,
+    hardMax: 24.0,
+    unit: 'mm',
+    subGroup: 'skeletal-graphic',
+  },
+  {
+    key: 'hatchLengthMm',
+    label: 'Hatch Length',
+    min: 0.5,
+    max: 6.0,
+    step: 0.1,
+    breakMin: 0.2,
+    breakMax: 24.0,
+    breakStep: 0.2,
+    hardMin: 0.1,
+    hardMax: 48.0,
+    unit: 'mm',
+    subGroup: 'skeletal-graphic',
+  },
+  {
+    key: 'stippleDensity',
+    label: 'Stipple Density',
+    min: 0.2,
+    max: 2.5,
+    step: 0.05,
+    breakMin: 0.05,
+    breakMax: 16.0,
+    breakStep: 0.1,
+    hardMin: 0.05,
+    hardMax: 160.0,
+    subGroup: 'skeletal-graphic',
+  },
+  {
+    key: 'burinLineCount',
+    label: 'Burin Groove Count',
+    min: 2,
+    max: 10,
+    step: 1,
+    breakMin: 1,
+    breakMax: 24,
+    breakStep: 1,
+    hardMin: 1,
+    hardMax: 24,
+    integer: true,
+    subGroup: 'skeletal-graphic',
+  },
+  {
+    key: 'passCount',
+    label: 'Multi-Pass Count',
+    min: 1,
+    max: 8,
+    step: 1,
+    breakMin: 1,
+    breakMax: 16,
+    breakStep: 1,
+    hardMin: 1,
+    hardMax: 16,
+    integer: true,
+    subGroup: 'skeletal-graphic',
+  },
+  {
+    key: 'passJitterMm',
+    label: 'Multi-Pass Jitter',
+    min: 0,
+    max: 1.5,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 6.0,
+    breakStep: 0.05,
+    hardMin: 0,
+    hardMax: 16.0,
+    unit: 'mm',
+    subGroup: 'skeletal-graphic',
+  },
+  {
+    key: 'twistRate',
+    label: '3D Ribbon Twist Rate',
+    min: 0.5,
+    max: 6.0,
+    step: 0.1,
+    breakMin: 0,
+    breakMax: 12.0,
+    breakStep: 0.1,
+    hardMin: 0,
+    hardMax: 24.0,
+    subGroup: 'skeletal-graphic',
+  },
 ];
 
-const RELEVANT_MATERIAL_KEYS: Partial<Record<PenStrategyId, ReadonlyArray<keyof PenParams>>> = {
-  's1-fineliner-308': [],
-  's1-lumocolor-halo': [],
-  's2-pocket-brush': ['bristleCount', 'bristleLagMm', 'dryBrushThreshold'],
-  's-pentel-hyperreal': ['bristleCount', 'bristleLagMm', 'dryBrushThreshold'],
-  's3-woody-dry': ['waxTiltRatio', 'waxSmearAmount'],
-  's3-woody-dry-side': ['waxTiltRatio', 'waxSmearAmount'],
-  's3-woody-wet': ['wetWaterAmount', 'waxSmearAmount'],
-  's-bic-ballpoint': ['globIntensity', 'skipProbability'],
-  's-gesso-pastel': ['chalkOpacity', 'dustScatterMm', 'smudgeAmount'],
-  's-gesso-conte': ['chalkOpacity', 'dustScatterMm', 'smudgeAmount', 'nibAngleDeg'],
-  's4-quilted-exemplar': ['quiltPatchMm'],
-  's-sumi-wick': ['wickDistanceMm', 'fiberAnisotropy', 'wetWaterAmount'],
-  's-sailor-fude': ['fudeBendDeg', 'nibAngleDeg'],
-  's-kakimori-brass': ['inkReservoirMm'],
-  's-pilot-parallel': ['nibAngleDeg'],
-  's-ruling-pen': ['nibAngleDeg', 'spatterDensity'],
-  's5-broad-nib': ['nibAngleDeg'],
-  's5-pointed-flex': ['flexSpread'],
-  's5-architect-nib': ['nibAngleDeg'],
-  's-dip-quill': ['flexSpread', 'skipProbability'],
-  's-bamboo-reed': ['nibAngleDeg', 'splitSlitRatio'],
-  's-graphite-pencil': [],
-  's-charcoal-vine': ['dustScatterMm', 'smudgeAmount'],
-  's5-skeletal-brush': [],
-  's6-hybrid-grain': [],
-  's-ink-hatch': [],
-  's-stipple-pointillism': ['stippleDensity'],
-  's-engraving-burin': ['burinLineCount'],
-  's-sketchy-multipass': [],
-  's-calligraphic-ribbon-3d': ['twistRate'],
+const WOBBLE_SLIDERS: readonly WobbleSliderDef[] = [
+  {
+    key: 'normalAmpMm',
+    label: 'Normal Amp',
+    role: 'wobble-normal',
+    valRole: 'wobble-normal-val',
+    min: 0,
+    max: 1.5,
+    step: 0.02,
+    breakMin: 0,
+    breakMax: 8.0,
+    breakStep: 0.05,
+    hardMin: -12.0,
+    hardMax: 16.0,
+    unit: 'mm',
+  },
+  {
+    key: 'normalFreq',
+    label: 'Normal Freq',
+    role: 'wobble-normal-freq',
+    valRole: 'wobble-normal-freq-val',
+    min: 0.05,
+    max: 5.0,
+    step: 0.05,
+    breakMin: 0.01,
+    breakMax: 16.0,
+    breakStep: 0.1,
+    hardMin: 0.01,
+    hardMax: 40.0,
+    unit: '/mm',
+  },
+  {
+    key: 'curvatureAmp',
+    label: 'Curvature Amp',
+    role: 'wobble-curv',
+    valRole: 'wobble-curv-val',
+    min: 0,
+    max: 0.4,
+    step: 0.01,
+    breakMin: 0,
+    breakMax: 4.0,
+    breakStep: 0.05,
+    hardMin: -6.0,
+    hardMax: 10.0,
+  },
+  {
+    key: 'curvatureFreq',
+    label: 'Curvature Freq',
+    role: 'wobble-curv-freq',
+    valRole: 'wobble-curv-freq-val',
+    min: 0.05,
+    max: 4.0,
+    step: 0.05,
+    breakMin: 0.01,
+    breakMax: 12.0,
+    breakStep: 0.1,
+    hardMin: 0.01,
+    hardMax: 30.0,
+    unit: '/mm',
+  },
+  {
+    key: 'jagAmpMm',
+    label: 'Jag Amp',
+    role: 'wobble-jag',
+    valRole: 'wobble-jag-val',
+    min: 0,
+    max: 0.4,
+    step: 0.01,
+    breakMin: 0,
+    breakMax: 6.0,
+    breakStep: 0.05,
+    hardMin: -10.0,
+    hardMax: 14.0,
+    unit: 'mm',
+  },
+  {
+    key: 'jagDensity',
+    label: 'Jag Density',
+    role: 'wobble-jag-density',
+    valRole: 'wobble-jag-density-val',
+    min: 0.1,
+    max: 6.0,
+    step: 0.1,
+    breakMin: 0.02,
+    breakMax: 24.0,
+    breakStep: 0.2,
+    hardMin: 0.01,
+    hardMax: 48.0,
+    unit: '/mm',
+  },
+  {
+    key: 'endpointWindowPower',
+    label: 'Endpoint Pin Power',
+    role: 'wobble-window-pow',
+    valRole: 'wobble-window-pow-val',
+    min: 0.25,
+    max: 5.0,
+    step: 0.05,
+    breakMin: 0.25,
+    breakMax: 12.0,
+    breakStep: 0.1,
+    hardMin: 0.25,
+    hardMax: 24.0,
+  },
+];
+
+const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParams>> = {
+  's1-fineliner-308': ['roughnessCorrMm', 'capStyle', 'blendMode'],
+  's1-lumocolor-halo': ['haloWidthMul', 'haloAlpha', 'roughnessCorrMm', 'capStyle', 'blendMode'],
+  's2-pocket-brush': [
+    'bristleCount',
+    'bristleLagMm',
+    'dryBrushThreshold',
+    'inkDepletion',
+    'bristleSpreadFactor',
+    'paperKind',
+    'paperScaleMm',
+    'roughnessCorrMm',
+    'capStyle',
+    'blendMode',
+  ],
+  's-pentel-hyperreal': [
+    'bristleCount',
+    'bristleLagMm',
+    'dryBrushThreshold',
+    'inkDepletion',
+    'bristleSpreadFactor',
+    'grainContrast',
+    'paperKind',
+    'paperScaleMm',
+    'capStyle',
+    'blendMode',
+  ],
+  's3-woody-dry': [
+    'waxTiltRatio',
+    'waxSmearAmount',
+    'grainContrast',
+    'pressureFill',
+    'paperKind',
+    'paperScaleMm',
+  ],
+  's3-woody-dry-side': [
+    'waxTiltRatio',
+    'waxSmearAmount',
+    'grainContrast',
+    'pressureFill',
+    'paperKind',
+    'paperScaleMm',
+  ],
+  's3-woody-wet': [
+    'wetWaterAmount',
+    'edgeDarkening',
+    'waxSmearAmount',
+    'grainContrast',
+    'pressureFill',
+    'paperKind',
+    'paperScaleMm',
+  ],
+  's-bic-ballpoint': [
+    'globIntensity',
+    'skipProbability',
+    'grainContrast',
+    'paperKind',
+    'paperScaleMm',
+    'blendMode',
+  ],
+  's-gesso-pastel': [
+    'chalkOpacity',
+    'dustScatterMm',
+    'smudgeAmount',
+    'grainContrast',
+    'pressureFill',
+    'paperKind',
+    'paperScaleMm',
+  ],
+  's-gesso-conte': [
+    'chalkOpacity',
+    'dustScatterMm',
+    'smudgeAmount',
+    'nibAngleDeg',
+    'nibThicknessRatio',
+    'grainContrast',
+    'pressureFill',
+    'paperKind',
+    'paperScaleMm',
+  ],
+  's4-quilted-exemplar': [
+    'quiltPatchMm',
+    'grainContrast',
+    'pressureFill',
+    'paperKind',
+    'paperScaleMm',
+    'capStyle',
+  ],
+  's-sumi-wick': [
+    'wickDistanceMm',
+    'fiberAnisotropy',
+    'wetWaterAmount',
+    'grainContrast',
+    'pressureFill',
+    'paperKind',
+    'paperScaleMm',
+    'capStyle',
+  ],
+  's-sailor-fude': [
+    'fudeBendDeg',
+    'nibAngleDeg',
+    'shadingIntensity',
+    'roughnessCorrMm',
+    'capStyle',
+    'blendMode',
+  ],
+  's-kakimori-brass': [
+    'inkReservoirMm',
+    'grainContrast',
+    'paperKind',
+    'paperScaleMm',
+    'roughnessCorrMm',
+    'blendMode',
+  ],
+  's-pilot-parallel': [
+    'nibAngleDeg',
+    'nibThicknessRatio',
+    'grainContrast',
+    'paperKind',
+    'paperScaleMm',
+    'blendMode',
+  ],
+  's-ruling-pen': [
+    'nibAngleDeg',
+    'spatterDensity',
+    'spatterThreshold',
+    'roughnessCorrMm',
+    'capStyle',
+    'blendMode',
+  ],
+  's5-broad-nib': ['nibAngleDeg', 'nibThicknessRatio', 'roughnessCorrMm', 'capStyle', 'blendMode'],
+  's5-pointed-flex': [
+    'flexSpread',
+    'railroadThreshold',
+    'roughnessCorrMm',
+    'capStyle',
+    'blendMode',
+  ],
+  's5-architect-nib': [
+    'nibAngleDeg',
+    'nibThicknessRatio',
+    'shadingIntensity',
+    'roughnessCorrMm',
+    'blendMode',
+  ],
+  's-dip-quill': [
+    'flexSpread',
+    'railroadThreshold',
+    'skipProbability',
+    'roughnessCorrMm',
+    'capStyle',
+    'blendMode',
+  ],
+  's-bamboo-reed': [
+    'nibAngleDeg',
+    'nibThicknessRatio',
+    'splitSlitRatio',
+    'roughnessCorrMm',
+    'blendMode',
+  ],
+  's-graphite-pencil': [
+    'grainContrast',
+    'pressureFill',
+    'smudgeAmount',
+    'paperKind',
+    'paperScaleMm',
+  ],
+  's-charcoal-vine': [
+    'dustScatterMm',
+    'smudgeAmount',
+    'grainContrast',
+    'pressureFill',
+    'paperKind',
+    'paperScaleMm',
+  ],
+  's5-skeletal-brush': [
+    'skeletalTemplate',
+    'headAnchorMm',
+    'tailAnchorMm',
+    'capStyle',
+    'blendMode',
+  ],
+  's6-hybrid-grain': [
+    'nodeBudget',
+    'grainContrast',
+    'pressureFill',
+    'paperKind',
+    'paperScaleMm',
+    'roughnessCorrMm',
+    'blendMode',
+  ],
+  's-ink-hatch': ['hatchSpacingMm', 'hatchLengthMm', 'blendMode'],
+  's-stipple-pointillism': ['stippleDensity', 'blendMode'],
+  's-engraving-burin': ['burinLineCount', 'blendMode'],
+  's-sketchy-multipass': ['passCount', 'passJitterMm', 'capStyle'],
+  's-calligraphic-ribbon-3d': ['twistRate', 'blendMode'],
 };
+
+const TOTAL_MATERIAL_CONTROL_COUNT = MATERIAL_SLIDERS.length + MATERIAL_SELECTS.length;
 
 const SPINE_PRESET_LABELS: ReadonlyArray<{ id: SpinePresetId; label: string }> = [
   { id: 's-sweep', label: 'S-Sweep + Flick' },
@@ -348,6 +1397,26 @@ function formatSliderVal(def: SliderDef, value: number): string {
   return `${value.toFixed(digits)}${def.unit ? ` ${def.unit}` : ''}`;
 }
 
+function formatRawNumber(step: number, integer: boolean | undefined, value: number): string {
+  if (integer) return String(Math.round(value));
+  const digits = step < 0.01 ? 3 : step < 0.1 ? 2 : 1;
+  return String(Number(value.toFixed(digits)));
+}
+
+function formatWobbleVal(def: WobbleSliderDef, value: number): string {
+  const digits = def.step < 0.05 ? 2 : def.step < 0.1 ? 2 : 1;
+  return `${value.toFixed(digits)}${def.unit ? ` ${def.unit}` : ''}`;
+}
+
+function quantizeRand(lo: number, hi: number, step: number, integer = false): number {
+  const safeLo = Math.min(lo, hi);
+  const safeHi = Math.max(lo, hi);
+  const raw = safeLo + Math.random() * (safeHi - safeLo);
+  if (integer) return Math.round(raw);
+  const q = Math.round(raw / step) * step;
+  return Number(clamp(q, safeLo, safeHi).toFixed(step < 0.01 ? 3 : 2));
+}
+
 function formatChalkCharacter(pct: number): string {
   const rounded = Math.round(pct);
   const mood =
@@ -377,19 +1446,12 @@ export function createTrattoLabView(
   let stylusStatusText = 'Desktop Pointer · Plamondon';
   let stylusActivePen = false;
   let showAllMaterialSliders = false;
+  let breakPenMode = false;
 
   let primaryInkColor = PEN_PRESETS[primaryPen].defaultInkColor;
   let secondaryInkColor = PEN_PRESETS[primaryPen].secondaryInkColor ?? '#1533A8';
   let paramOverrides: Partial<PenParams> = {};
-  let wobble: Partial<WobbleConfig> = {
-    normalAmpMm: 0,
-    normalFreq: 2.2,
-    curvatureAmp: 0,
-    curvatureFreq: 1.6,
-    jagAmpMm: 0,
-    jagDensity: 1.8,
-    endpointWindowPower: 2,
-  };
+  let wobble: WobbleConfig = { ...DEFAULT_LAB_WOBBLE };
   let seed = 'tratto-01';
 
   const overlays: StrokeRenderOverlays = {
@@ -438,11 +1500,49 @@ export function createTrattoLabView(
           <select class="atelier-select" data-testid="tratto-pen-select" aria-label="Primary Pen Engine"></select>
           <p class="card-subtitle" data-role="pen-description" style="margin-top:8px;"></p>
 
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px;flex-wrap:wrap;">
             <button type="button" class="btn btn-sm btn-toggle" data-testid="toggle-ab-compare" aria-pressed="false">
               A/B Split Compare
             </button>
-            <button type="button" class="btn btn-sm" data-role="reset-preset">Reset Preset</button>
+            <button type="button" class="btn btn-sm" data-testid="btn-reset-pen" data-role="reset-preset">
+              Reset to Real-Pen Default
+            </button>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:7px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button
+                type="button"
+                class="btn btn-sm btn-toggle"
+                data-testid="toggle-show-all-params"
+                data-role="toggle-all-material"
+                aria-pressed="false"
+              >
+                Show All Params
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-toggle"
+                data-testid="toggle-break-pen"
+                aria-pressed="false"
+              >
+                Break the Pen (Unnatural)
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm"
+                data-testid="btn-mutate-pen"
+                style="border-color:var(--amber-border);color:var(--amber);background:var(--amber-soft);font-weight:600;"
+              >
+                Mutate / Break
+              </button>
+            </div>
+            <div
+              data-role="break-mode-banner"
+              style="display:none;padding:6px 8px;border-radius:var(--radius-sm);background:var(--crimson-soft);border:1px solid var(--crimson-border);font-size:12px;line-height:1.35;color:var(--text);"
+            >
+              <strong style="color:var(--crimson);">Unnatural Break Range ON</strong> · Extended slider bounds &amp; direct numeric inputs unlocked for stress-testing.
+            </div>
           </div>
 
           <div data-role="compare-pen-box" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
@@ -519,9 +1619,9 @@ export function createTrattoLabView(
         <details class="control-group" open ${provAttrs('agent-math-infra', 'Parametri fisici dei 30 motori: smearing Rudolf, setole elastiche, acqua Kubelka-Munk, polvere/sfumatura Gessi e capillarità Sumi.')}>
           <summary>Material &amp; Strategy Physics</summary>
           <div class="control-group-body">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <span class="card-subtitle" style="margin:0;">Highlighted controls drive this engine directly.</span>
-              <button type="button" class="btn btn-sm" data-role="toggle-all-material">All 23</button>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span class="card-subtitle" data-role="material-count-hint" style="margin:0;">Highlighted controls drive this engine directly.</span>
+              <span class="badge badge-mono" data-role="material-count-badge">0 / ${TOTAL_MATERIAL_CONTROL_COUNT}</span>
             </div>
 
             <div
@@ -556,28 +1656,8 @@ export function createTrattoLabView(
         <details class="control-group" ${provAttrs('agent-math-infra', 'Wobble procedurale ancorato agli estremi (endpoint-pinned) con curvatura integrata e seed deterministico.')}>
           <summary>Curve Perturbation (Wobble &amp; Seed)</summary>
           <div class="control-group-body">
-            <div class="slider-row">
-              <div class="slider-head">
-                <span class="slider-label">Normal Amp</span>
-                <span class="slider-value" data-role="wobble-normal-val">0.00 mm</span>
-              </div>
-              <input type="range" min="0" max="1.5" step="0.02" value="0" data-role="wobble-normal" />
-            </div>
-            <div class="slider-row">
-              <div class="slider-head">
-                <span class="slider-label">Curvature Amp</span>
-                <span class="slider-value" data-role="wobble-curv-val">0.00</span>
-              </div>
-              <input type="range" min="0" max="0.4" step="0.01" value="0" data-role="wobble-curv" />
-            </div>
-            <div class="slider-row">
-              <div class="slider-head">
-                <span class="slider-label">Jag Amp</span>
-                <span class="slider-value" data-role="wobble-jag-val">0.00 mm</span>
-              </div>
-              <input type="range" min="0" max="0.4" step="0.01" value="0" data-role="wobble-jag" />
-            </div>
-            <div style="display:flex;align-items:center;gap:6px;">
+            <div data-role="wobble-sliders" style="display:flex;flex-direction:column;gap:8px;"></div>
+            <div style="display:flex;align-items:center;gap:6px;margin-top:2px;">
               <input type="text" class="atelier-input" value="${seed}" data-role="seed-input" aria-label="Deterministic Seed" />
               <button type="button" class="btn btn-sm" data-role="seed-random">Randomize</button>
             </div>
@@ -688,7 +1768,11 @@ export function createTrattoLabView(
   const penDescEl = container.querySelector<HTMLElement>('[data-role="pen-description"]')!;
   const abBtn = container.querySelector<HTMLButtonElement>('[data-testid="toggle-ab-compare"]')!;
   const comparePenBox = container.querySelector<HTMLElement>('[data-role="compare-pen-box"]')!;
-  const resetPresetBtn = container.querySelector<HTMLButtonElement>('[data-role="reset-preset"]')!;
+  const resetPresetBtn = container.querySelector<HTMLButtonElement>('[data-testid="btn-reset-pen"]')!;
+  const toggleAllMatBtn = container.querySelector<HTMLButtonElement>('[data-testid="toggle-show-all-params"]')!;
+  const breakPenBtn = container.querySelector<HTMLButtonElement>('[data-testid="toggle-break-pen"]')!;
+  const mutatePenBtn = container.querySelector<HTMLButtonElement>('[data-testid="btn-mutate-pen"]')!;
+  const breakModeBanner = container.querySelector<HTMLElement>('[data-role="break-mode-banner"]')!;
 
   const freehandBtn = container.querySelector<HTMLButtonElement>('[data-testid="tratto-freehand-toggle"]')!;
   const fitBtns = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-fit]'));
@@ -707,18 +1791,14 @@ export function createTrattoLabView(
 
   const widthSlidersHost = container.querySelector<HTMLElement>('[data-role="width-sliders"]')!;
   const materialSlidersHost = container.querySelector<HTMLElement>('[data-role="material-sliders"]')!;
-  const toggleAllMatBtn = container.querySelector<HTMLButtonElement>('[data-role="toggle-all-material"]')!;
+  const materialCountHint = container.querySelector<HTMLElement>('[data-role="material-count-hint"]')!;
+  const materialCountBadge = container.querySelector<HTMLElement>('[data-role="material-count-badge"]')!;
 
   const chalkCharWrap = container.querySelector<HTMLElement>('[data-role="chalk-character-wrap"]')!;
   const chalkCharSlider = container.querySelector<HTMLInputElement>('[data-testid="chalk-character-slider"]')!;
   const chalkCharVal = container.querySelector<HTMLElement>('[data-role="chalk-character-val"]')!;
 
-  const wobbleNormalInput = container.querySelector<HTMLInputElement>('[data-role="wobble-normal"]')!;
-  const wobbleNormalVal = container.querySelector<HTMLElement>('[data-role="wobble-normal-val"]')!;
-  const wobbleCurvInput = container.querySelector<HTMLInputElement>('[data-role="wobble-curv"]')!;
-  const wobbleCurvVal = container.querySelector<HTMLElement>('[data-role="wobble-curv-val"]')!;
-  const wobbleJagInput = container.querySelector<HTMLInputElement>('[data-role="wobble-jag"]')!;
-  const wobbleJagVal = container.querySelector<HTMLElement>('[data-role="wobble-jag-val"]')!;
+  const wobbleSlidersHost = container.querySelector<HTMLElement>('[data-role="wobble-sliders"]')!;
   const seedInput = container.querySelector<HTMLInputElement>('[data-role="seed-input"]')!;
   const seedRandomBtn = container.querySelector<HTMLButtonElement>('[data-role="seed-random"]')!;
 
@@ -814,7 +1894,34 @@ export function createTrattoLabView(
     },
   });
 
-  const sliderInputs = new Map<keyof PenParams, { input: HTMLInputElement; valEl: HTMLElement; row: HTMLElement; def: SliderDef }>();
+  interface MountedSliderItem {
+    input: HTMLInputElement;
+    numInput: HTMLInputElement;
+    valEl: HTMLElement;
+    row: HTMLElement;
+    def: SliderDef;
+    isMaterial: boolean;
+  }
+
+  interface MountedSelectItem {
+    select: HTMLSelectElement;
+    valEl: HTMLElement;
+    row: HTMLElement;
+    def: SelectDef;
+  }
+
+  interface MountedWobbleItem {
+    input: HTMLInputElement;
+    numInput: HTMLInputElement;
+    valEl: HTMLElement;
+    row: HTMLElement;
+    def: WobbleSliderDef;
+  }
+
+  const sliderInputs = new Map<keyof PenParams, MountedSliderItem>();
+  const selectInputs = new Map<PenSelectKey, MountedSelectItem>();
+  const materialGroupHeaders = new Map<MaterialSubGroupId, HTMLElement>();
+  const wobbleInputs = new Map<keyof WobbleConfig, MountedWobbleItem>();
 
   function updateStylusPill(text: string, isPen: boolean): void {
     stylusStatusText = text;
@@ -846,12 +1953,208 @@ export function createTrattoLabView(
     }
   }
 
-  function mountSliderList(host: HTMLElement, defs: readonly SliderDef[]): void {
-    host.innerHTML = '';
-    for (const def of defs) {
+  function styleOutOfRangeVisual(
+    valEl: HTMLElement,
+    numInput: HTMLInputElement,
+    val: number,
+    normMin: number,
+    normMax: number,
+  ): void {
+    const unnatural = val < normMin - 1e-6 || val > normMax + 1e-6;
+    valEl.style.color = unnatural ? 'var(--crimson)' : '';
+    valEl.style.fontWeight = unnatural ? '700' : '';
+    numInput.style.borderColor = unnatural ? 'var(--crimson-border)' : '';
+  }
+
+  function createNumericInputEl(ariaLabel: string, attrName: string, attrVal: string): HTMLInputElement {
+    const numInput = document.createElement('input');
+    numInput.type = 'number';
+    numInput.className = 'atelier-input';
+    numInput.setAttribute('aria-label', `${ariaLabel} numeric value`);
+    numInput.setAttribute(attrName, attrVal);
+    numInput.style.width = '74px';
+    numInput.style.flex = '0 0 74px';
+    numInput.style.padding = '3px 6px';
+    numInput.style.fontFamily = 'var(--font-mono)';
+    numInput.style.fontSize = '12px';
+    numInput.style.fontVariantNumeric = 'tabular-nums';
+    numInput.style.display = breakPenMode ? 'block' : 'none';
+    return numInput;
+  }
+
+  function createSliderRow(def: SliderDef, isMaterial: boolean): MountedSliderItem {
+    const row = document.createElement('div');
+    row.className = 'slider-row';
+    row.dataset.paramKey = String(def.key);
+
+    const head = document.createElement('div');
+    head.className = 'slider-head';
+    const label = document.createElement('span');
+    label.className = 'slider-label';
+    label.textContent = def.label;
+    const valEl = document.createElement('span');
+    valEl.className = 'slider-value';
+    head.append(label, valEl);
+
+    const ctrlLine = document.createElement('div');
+    ctrlLine.style.display = 'flex';
+    ctrlLine.style.alignItems = 'center';
+    ctrlLine.style.gap = '6px';
+
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = String(def.min);
+    input.max = String(def.max);
+    input.step = String(def.step);
+    input.style.flex = '1 1 0';
+    input.style.minWidth = '0';
+    input.setAttribute('aria-label', def.label);
+    input.setAttribute('data-param-input', String(def.key));
+
+    const numInput = createNumericInputEl(def.label, 'data-param-number', String(def.key));
+    numInput.min = String(def.hardMin ?? def.breakMin);
+    numInput.max = String(def.hardMax ?? def.breakMax);
+    numInput.step = String(def.breakStep ?? def.step);
+
+    const applyNumericValue = (rawVal: number, syncNumText: boolean): void => {
+      if (!Number.isFinite(rawVal)) return;
+      const lo = def.hardMin ?? def.breakMin;
+      const hi = def.hardMax ?? Math.max(def.breakMax, def.max);
+      const bounded = clamp(rawVal, lo, hi);
+      const val = def.integer ? Math.round(bounded) : bounded;
+      (paramOverrides as Record<string, number>)[def.key as string] = val;
+      valEl.textContent = formatSliderVal(def, val);
+      const activeMax = breakPenMode ? def.breakMax : def.max;
+      const activeMin = breakPenMode ? def.breakMin : def.min;
+      input.value = String(clamp(val, activeMin, activeMax));
+      if (syncNumText) {
+        numInput.value = formatRawNumber(def.step, def.integer, val);
+      }
+      styleOutOfRangeVisual(valEl, numInput, val, def.min, def.max);
+      if (
+        def.key === 'chalkOpacity' ||
+        def.key === 'dustScatterMm' ||
+        def.key === 'smudgeAmount'
+      ) {
+        syncChalkMacroUi(getActivePenParams());
+      }
+      evaluateAndRender();
+    };
+
+    input.addEventListener('input', () => {
+      applyNumericValue(parseFloat(input.value), true);
+    });
+
+    numInput.addEventListener('input', () => {
+      const parsed = parseFloat(numInput.value);
+      if (!Number.isFinite(parsed)) return;
+      applyNumericValue(parsed, false);
+    });
+
+    numInput.addEventListener('change', () => {
+      const parsed = parseFloat(numInput.value);
+      if (Number.isFinite(parsed)) {
+        applyNumericValue(parsed, true);
+      } else {
+        const current = getActivePenParams()[def.key];
+        const fallback = typeof current === 'number' && Number.isFinite(current) ? current : def.min;
+        numInput.value = formatRawNumber(def.step, def.integer, fallback);
+      }
+    });
+
+    ctrlLine.append(input, numInput);
+    row.append(head, ctrlLine);
+    return { input, numInput, valEl, row, def, isMaterial };
+  }
+
+  function createSelectRow(def: SelectDef): MountedSelectItem {
+    const row = document.createElement('div');
+    row.className = 'slider-row';
+    row.dataset.paramKey = def.key;
+
+    const head = document.createElement('div');
+    head.className = 'slider-head';
+    const label = document.createElement('span');
+    label.className = 'slider-label';
+    label.textContent = def.label;
+    const valEl = document.createElement('span');
+    valEl.className = 'slider-value';
+    head.append(label, valEl);
+
+    const select = document.createElement('select');
+    select.className = 'atelier-select';
+    select.setAttribute('aria-label', def.label);
+    select.setAttribute('data-param-input', def.key);
+    select.style.padding = '5px 8px';
+    select.style.fontSize = '12px';
+
+    for (const opt of def.options) {
+      const o = document.createElement('option');
+      o.value = opt.value;
+      o.textContent = opt.label;
+      select.appendChild(o);
+    }
+
+    select.addEventListener('change', () => {
+      const nextVal = select.value;
+      (paramOverrides as Record<string, string>)[def.key] = nextVal;
+      valEl.textContent = nextVal;
+      evaluateAndRender();
+    });
+
+    row.append(head, select);
+    return { select, valEl, row, def };
+  }
+
+  function mountWidthSliders(): void {
+    widthSlidersHost.innerHTML = '';
+    for (const def of WIDTH_DYNAMICS_SLIDERS) {
+      const item = createSliderRow(def, false);
+      widthSlidersHost.appendChild(item.row);
+      sliderInputs.set(def.key, item);
+    }
+  }
+
+  function mountMaterialControls(): void {
+    materialSlidersHost.innerHTML = '';
+    materialGroupHeaders.clear();
+    selectInputs.clear();
+
+    for (const sg of MATERIAL_SUBGROUPS) {
+      const hdr = document.createElement('div');
+      hdr.className = 'section-label';
+      hdr.textContent = sg.label;
+      hdr.dataset.materialSubgroup = sg.id;
+      hdr.style.margin = '6px 0 0';
+      hdr.style.paddingTop = '6px';
+      hdr.style.borderTop = '1px solid var(--border)';
+      hdr.style.display = 'none';
+      materialSlidersHost.appendChild(hdr);
+      materialGroupHeaders.set(sg.id, hdr);
+
+      for (const sdef of MATERIAL_SELECTS) {
+        if (sdef.subGroup !== sg.id) continue;
+        const item = createSelectRow(sdef);
+        materialSlidersHost.appendChild(item.row);
+        selectInputs.set(sdef.key, item);
+      }
+
+      for (const def of MATERIAL_SLIDERS) {
+        if (def.subGroup !== sg.id) continue;
+        const item = createSliderRow(def, true);
+        materialSlidersHost.appendChild(item.row);
+        sliderInputs.set(def.key, item);
+      }
+    }
+  }
+
+  function mountWobbleSliders(): void {
+    wobbleSlidersHost.innerHTML = '';
+    wobbleInputs.clear();
+    for (const def of WOBBLE_SLIDERS) {
       const row = document.createElement('div');
       row.className = 'slider-row';
-      row.dataset.paramKey = String(def.key);
+      row.dataset.wobbleKey = def.key;
 
       const head = document.createElement('div');
       head.className = 'slider-head';
@@ -860,38 +2163,75 @@ export function createTrattoLabView(
       label.textContent = def.label;
       const valEl = document.createElement('span');
       valEl.className = 'slider-value';
+      valEl.dataset.role = def.valRole;
       head.append(label, valEl);
+
+      const ctrlLine = document.createElement('div');
+      ctrlLine.style.display = 'flex';
+      ctrlLine.style.alignItems = 'center';
+      ctrlLine.style.gap = '6px';
 
       const input = document.createElement('input');
       input.type = 'range';
       input.min = String(def.min);
       input.max = String(def.max);
       input.step = String(def.step);
+      input.value = String(wobble[def.key]);
+      input.dataset.role = def.role;
+      input.style.flex = '1 1 0';
+      input.style.minWidth = '0';
       input.setAttribute('aria-label', def.label);
 
-      input.addEventListener('input', () => {
-        const raw = parseFloat(input.value);
-        const val = def.integer ? Math.round(raw) : raw;
-        (paramOverrides as Record<string, number>)[def.key as string] = val;
-        valEl.textContent = formatSliderVal(def, val);
-        if (
-          def.key === 'chalkOpacity' ||
-          def.key === 'dustScatterMm' ||
-          def.key === 'smudgeAmount'
-        ) {
-          syncChalkMacroUi(getActivePenParams());
+      const numInput = createNumericInputEl(def.label, 'data-wobble-number', def.key);
+      numInput.min = String(def.hardMin);
+      numInput.max = String(def.hardMax);
+      numInput.step = String(def.breakStep);
+      numInput.value = formatRawNumber(def.step, false, wobble[def.key]);
+
+      const applyWobbleVal = (rawVal: number, syncNumText: boolean): void => {
+        if (!Number.isFinite(rawVal)) return;
+        const val = clamp(rawVal, def.hardMin, def.hardMax);
+        wobble[def.key] = val;
+        valEl.textContent = formatWobbleVal(def, val);
+        const activeMin = breakPenMode ? def.breakMin : def.min;
+        const activeMax = breakPenMode ? def.breakMax : def.max;
+        input.value = String(clamp(val, activeMin, activeMax));
+        if (syncNumText) {
+          numInput.value = formatRawNumber(def.step, false, val);
         }
+        styleOutOfRangeVisual(valEl, numInput, val, def.min, def.max);
         evaluateAndRender();
+      };
+
+      input.addEventListener('input', () => {
+        applyWobbleVal(parseFloat(input.value), true);
       });
 
-      row.append(head, input);
-      host.appendChild(row);
-      sliderInputs.set(def.key, { input, valEl, row, def });
+      numInput.addEventListener('input', () => {
+        const parsed = parseFloat(numInput.value);
+        if (!Number.isFinite(parsed)) return;
+        applyWobbleVal(parsed, false);
+      });
+
+      numInput.addEventListener('change', () => {
+        const parsed = parseFloat(numInput.value);
+        if (Number.isFinite(parsed)) {
+          applyWobbleVal(parsed, true);
+        } else {
+          numInput.value = formatRawNumber(def.step, false, wobble[def.key]);
+        }
+      });
+
+      ctrlLine.append(input, numInput);
+      row.append(head, ctrlLine);
+      wobbleSlidersHost.appendChild(row);
+      wobbleInputs.set(def.key, { input, numInput, valEl, row, def });
     }
   }
 
-  mountSliderList(widthSlidersHost, WIDTH_DYNAMICS_SLIDERS);
-  mountSliderList(materialSlidersHost, MATERIAL_SLIDERS);
+  mountWidthSliders();
+  mountMaterialControls();
+  mountWobbleSliders();
 
   function getActivePenParams(): PenParams {
     return getPenParams(primaryPen, {
@@ -901,23 +2241,113 @@ export function createTrattoLabView(
     });
   }
 
+  function syncBreakModeUi(): void {
+    breakPenBtn.classList.toggle('is-active', breakPenMode);
+    breakPenBtn.setAttribute('aria-pressed', breakPenMode ? 'true' : 'false');
+    if (breakPenMode) {
+      breakPenBtn.style.background = 'var(--crimson-soft)';
+      breakPenBtn.style.borderColor = 'var(--crimson)';
+      breakPenBtn.style.color = 'var(--crimson)';
+      breakPenBtn.style.fontWeight = '700';
+    } else {
+      breakPenBtn.style.background = '';
+      breakPenBtn.style.borderColor = '';
+      breakPenBtn.style.color = '';
+      breakPenBtn.style.fontWeight = '';
+    }
+    breakModeBanner.style.display = breakPenMode ? 'block' : 'none';
+
+    for (const item of sliderInputs.values()) {
+      item.input.min = String(breakPenMode ? item.def.breakMin : item.def.min);
+      item.input.max = String(breakPenMode ? item.def.breakMax : item.def.max);
+      item.input.step = String(
+        breakPenMode ? (item.def.breakStep ?? item.def.step) : item.def.step,
+      );
+      item.numInput.style.display = breakPenMode ? 'block' : 'none';
+    }
+
+    for (const item of wobbleInputs.values()) {
+      item.input.min = String(breakPenMode ? item.def.breakMin : item.def.min);
+      item.input.max = String(breakPenMode ? item.def.breakMax : item.def.max);
+      item.input.step = String(breakPenMode ? item.def.breakStep : item.def.step);
+      item.numInput.style.display = breakPenMode ? 'block' : 'none';
+    }
+  }
+
+  function syncWobbleUi(): void {
+    for (const [key, item] of wobbleInputs.entries()) {
+      const val = wobble[key];
+      const activeMin = breakPenMode ? item.def.breakMin : item.def.min;
+      const activeMax = breakPenMode ? item.def.breakMax : item.def.max;
+      item.input.min = String(activeMin);
+      item.input.max = String(activeMax);
+      item.input.step = String(breakPenMode ? item.def.breakStep : item.def.step);
+      item.input.value = String(clamp(val, activeMin, activeMax));
+      item.numInput.value = formatRawNumber(item.def.step, false, val);
+      item.numInput.style.display = breakPenMode ? 'block' : 'none';
+      item.valEl.textContent = formatWobbleVal(item.def, val);
+      styleOutOfRangeVisual(item.valEl, item.numInput, val, item.def.min, item.def.max);
+    }
+    seedInput.value = seed;
+  }
+
   function syncSlidersToActivePen(): void {
     const activeParams = getActivePenParams();
-    const relevantSet = new Set<keyof PenParams>(RELEVANT_MATERIAL_KEYS[primaryPen] ?? []);
+    const globalPaper = ctx.getPaperConfig();
+    const relevantSet = new Set<keyof PenParams>(RELEVANT_MATERIAL_KEYS[primaryPen]);
+
+    let visibleMaterialCount = 0;
 
     for (const [key, item] of sliderInputs.entries()) {
-      const raw = activeParams[key];
+      let raw = activeParams[key];
+      if (key === 'paperScaleMm' && paramOverrides.paperScaleMm === undefined) {
+        raw = globalPaper.scaleMm;
+      }
       const numVal = typeof raw === 'number' && Number.isFinite(raw) ? raw : item.def.min;
-      item.input.value = String(numVal);
+      const activeMin = breakPenMode ? item.def.breakMin : item.def.min;
+      const activeMax = breakPenMode ? item.def.breakMax : item.def.max;
+      item.input.min = String(activeMin);
+      item.input.max = String(activeMax);
+      item.input.step = String(
+        breakPenMode ? (item.def.breakStep ?? item.def.step) : item.def.step,
+      );
+      item.input.value = String(clamp(numVal, activeMin, activeMax));
+      item.numInput.value = formatRawNumber(item.def.step, item.def.integer, numVal);
+      item.numInput.style.display = breakPenMode ? 'block' : 'none';
       item.valEl.textContent = formatSliderVal(item.def, numVal);
+      styleOutOfRangeVisual(item.valEl, item.numInput, numVal, item.def.min, item.def.max);
 
-      if (MATERIAL_SLIDERS.some((d) => d.key === key)) {
+      if (item.isMaterial) {
         const isRel = relevantSet.has(key);
         item.row.classList.toggle('is-relevant', isRel);
-        const shouldShow = showAllMaterialSliders || isRel || relevantSet.size === 0;
+        const shouldShow = showAllMaterialSliders || isRel;
         item.row.style.display = shouldShow ? 'flex' : 'none';
+        if (shouldShow) visibleMaterialCount++;
       }
     }
+
+    for (const [key, item] of selectInputs.entries()) {
+      const rawVal =
+        key === 'paperKind' && paramOverrides.paperKind === undefined
+          ? globalPaper.kind
+          : String(activeParams[key]);
+      item.select.value = rawVal;
+      item.valEl.textContent = rawVal;
+      const isRel = relevantSet.has(key);
+      item.row.classList.toggle('is-relevant', isRel);
+      const shouldShow = showAllMaterialSliders || isRel;
+      item.row.style.display = shouldShow ? 'flex' : 'none';
+      if (shouldShow) visibleMaterialCount++;
+    }
+
+    for (const [, hdr] of materialGroupHeaders.entries()) {
+      hdr.style.display = showAllMaterialSliders ? 'block' : 'none';
+    }
+
+    materialCountBadge.textContent = `${visibleMaterialCount} / ${TOTAL_MATERIAL_CONTROL_COUNT}`;
+    materialCountHint.textContent = showAllMaterialSliders
+      ? 'Showing all cross-family parameters (highlighted drive this pen).'
+      : 'Highlighted controls drive this engine directly.';
 
     syncChalkMacroUi(activeParams);
 
@@ -963,7 +2393,9 @@ export function createTrattoLabView(
     const presetB = PEN_PRESETS[comparePen];
     penBKindBadge.textContent = `Proposal ${presetB.proposalFamily ?? 'D'} · ${presetB.outputKind}`;
 
-    toggleAllMatBtn.textContent = showAllMaterialSliders ? 'Relevant Only' : 'Show All 23';
+    toggleAllMatBtn.classList.toggle('is-active', showAllMaterialSliders);
+    toggleAllMatBtn.setAttribute('aria-pressed', showAllMaterialSliders ? 'true' : 'false');
+    toggleAllMatBtn.textContent = showAllMaterialSliders ? 'Show All Params (ON)' : 'Show All Params';
     updateChalkBanner();
     if (ctx.isProvenanceViewActive()) {
       ctx.refreshProvenanceCounts();
@@ -995,9 +2427,9 @@ export function createTrattoLabView(
   ): CompositionScene {
     const scope = envelopeEditor.getScope();
     const hasWobble =
-      (wobble.normalAmpMm ?? 0) > 1e-4 ||
-      (wobble.curvatureAmp ?? 0) > 1e-4 ||
-      (wobble.jagAmpMm ?? 0) > 1e-4;
+      Math.abs(wobble.normalAmpMm) > 1e-4 ||
+      Math.abs(wobble.curvatureAmp) > 1e-4 ||
+      Math.abs(wobble.jagAmpMm) > 1e-4;
 
     if (scope === 'chain') {
       const chainSpines = buildThreeSegmentChainSpines();
@@ -1129,10 +2561,20 @@ export function createTrattoLabView(
       : Math.max(340, Math.min(480, Math.round(cssW * 0.56)));
   }
 
+  function getEffectivePaperA() {
+    const paper = ctx.getPaperConfig();
+    return {
+      ...paper,
+      ...(paramOverrides.paperKind !== undefined ? { kind: paramOverrides.paperKind } : {}),
+      ...(paramOverrides.paperScaleMm !== undefined ? { scaleMm: paramOverrides.paperScaleMm } : {}),
+    };
+  }
+
   function renderOnlyCanvases(): void {
     if (!lastSceneA || lastEvalsA.length === 0) return;
     overlays.paramEnvelope = envelopeEditor.getOverlayConfig();
     const paper = ctx.getPaperConfig();
+    const effectivePaperA = getEffectivePaperA();
     const isSlate = PAPER_SHEET_TONES[paper.sheetTone]?.isDark ?? false;
     const cam = cameraCtrl.getCamera();
 
@@ -1147,7 +2589,7 @@ export function createTrattoLabView(
         dpr: dprA,
         dark: isSlate,
         sheetTone: paper.sheetTone,
-        paperConfig: paper,
+        paperConfig: effectivePaperA,
         progress,
         overlays,
         paddingMm: 6,
@@ -1224,6 +2666,7 @@ export function createTrattoLabView(
     metrologyBadges.innerHTML = `
       <span class="badge badge-accent">Proposal ${famId}</span>
       <span class="badge">${preset.outputKind}</span>
+      ${breakPenMode ? '<span class="badge badge-crimson">Unnatural Break Mode</span>' : ''}
       ${provCounts.measured > 0 ? `<span class="badge badge-measured">${provCounts.measured} measured</span>` : ''}
       ${provCounts.manufacturer > 0 ? `<span class="badge badge-manufacturer">${provCounts.manufacturer} manufacturer</span>` : ''}
       ${provCounts.hypothesis > 0 ? `<span class="badge badge-hypothesis">${provCounts.hypothesis} hypothesis</span>` : ''}
@@ -1249,6 +2692,7 @@ export function createTrattoLabView(
 
   function evaluateAndRender(): void {
     const paper = ctx.getPaperConfig();
+    const effectivePaperA = getEffectivePaperA();
     const isSlate = PAPER_SHEET_TONES[paper.sheetTone]?.isDark ?? false;
     const mono = ctx.isMonochromeBlack() && !isSlate;
     const isSingle = envelopeEditor.getScope() === 'single';
@@ -1271,7 +2715,7 @@ export function createTrattoLabView(
     lastEvalsA = lastSceneA.strokes.map((st) =>
       evaluateStrokeGeometry(st, overridesA, {
         rasterPxPerMm: activeRasterPxPerMm,
-        paperConfig: paper,
+        paperConfig: effectivePaperA,
         monochromeBlack: mono,
         recordedPressures: isSingle ? recordedPressures : undefined,
         recordedTilts: isSingle ? recordedTilts : undefined,
@@ -1323,6 +2767,130 @@ export function createTrattoLabView(
     renderOnlyCanvases();
     envelopeEditor.renderGraph();
     renderMetrologyCard();
+  }
+
+  function resetToRealPenDefault(): void {
+    paramOverrides = {};
+    primaryInkColor = PEN_PRESETS[primaryPen].defaultInkColor;
+    secondaryInkColor = PEN_PRESETS[primaryPen].secondaryInkColor ?? '#1533A8';
+    wobble = { ...DEFAULT_LAB_WOBBLE };
+    seed = 'tratto-01';
+    syncSlidersToActivePen();
+    syncWobbleUi();
+    evaluateAndRender();
+    ctx.showToast(`Reset ${PEN_PRESETS[primaryPen].shortLabel} to calibrated real-pen defaults`);
+  }
+
+  function mutatePenForStressTest(): void {
+    if (!breakPenMode) {
+      breakPenMode = true;
+      syncBreakModeUi();
+    }
+
+    const preset = PEN_PRESETS[primaryPen];
+    const nextOverrides: Partial<PenParams> = {};
+
+    // Push width dynamics playfully into bold / unnatural stress-test territory
+    const baseLo = Math.max(1.0, preset.baseWidthMm * 1.35);
+    const baseHi = Math.min(18.0, Math.max(6.5, preset.baseWidthMm * 4.2));
+    const mutBase = quantizeRand(baseLo, baseHi, 0.1);
+    const mutMin = quantizeRand(0.06, Math.min(8.5, Math.max(0.4, mutBase * 0.55)), 0.05);
+    const mutMax = quantizeRand(
+      Math.max(mutBase * 1.3, 3.2),
+      Math.min(36.0, Math.max(11.0, mutBase * 2.5)),
+      0.1,
+    );
+
+    nextOverrides.baseWidthMm = mutBase;
+    nextOverrides.minWidthMm = mutMin;
+    nextOverrides.maxWidthMm = mutMax;
+    nextOverrides.pressureSensitivity = quantizeRand(1.15, 3.6, 0.05);
+    nextOverrides.speedThinning = quantizeRand(0.35, 2.4, 0.05);
+    nextOverrides.edgeRoughnessMm = quantizeRand(0.18, 2.2, 0.02);
+    nextOverrides.dwellPoolFactor = quantizeRand(0.45, 2.6, 0.05);
+
+    // Push active pen's directly-relevant material physics parameters playfully
+    const relKeys = RELEVANT_MATERIAL_KEYS[primaryPen];
+    for (const key of relKeys) {
+      const sliderItem = sliderInputs.get(key);
+      if (sliderItem) {
+        const d = sliderItem.def;
+        let val: number;
+        switch (key) {
+          case 'bristleCount':
+            val = quantizeRand(24, 88, 1, true);
+            break;
+          case 'nodeBudget':
+            val = quantizeRand(350, 3400, 50, true);
+            break;
+          case 'passCount':
+            val = quantizeRand(5, 14, 1, true);
+            break;
+          case 'burinLineCount':
+            val = quantizeRand(7, 20, 1, true);
+            break;
+          case 'stippleDensity':
+            val = quantizeRand(1.8, 6.5, 0.1);
+            break;
+          case 'hatchSpacingMm':
+            val = quantizeRand(0.35, 3.2, 0.05);
+            break;
+          case 'hatchLengthMm':
+            val = quantizeRand(2.5, 15.0, 0.2);
+            break;
+          case 'splitSlitRatio':
+            val = quantizeRand(0.3, 0.72, 0.01);
+            break;
+          case 'fudeBendDeg':
+            val = quantizeRand(10, 86, 1, true);
+            break;
+          case 'nibAngleDeg':
+            val = quantizeRand(-65, 145, 1, true);
+            break;
+          case 'paperScaleMm':
+            val = quantizeRand(0.35, 6.0, 0.1);
+            break;
+          default: {
+            const pushLo = d.min + (d.max - d.min) * 0.72;
+            const pushHi = d.max + (d.breakMax - d.max) * 0.85;
+            val = quantizeRand(pushLo, pushHi, d.breakStep ?? d.step, d.integer === true);
+            break;
+          }
+        }
+        (nextOverrides as Record<string, number>)[key] = val;
+        continue;
+      }
+
+      const selItem = selectInputs.get(key as PenSelectKey);
+      if (selItem && key !== 'blendMode') {
+        const opts = selItem.def.options;
+        const pick = opts[Math.floor(Math.random() * opts.length)];
+        if (pick) {
+          (nextOverrides as Record<string, string>)[key] = pick.value;
+        }
+      }
+    }
+
+    paramOverrides = nextOverrides;
+
+    // Push wobble into expressive playful stress-test perturbation
+    wobble = {
+      normalAmpMm: quantizeRand(0.45, 3.8, 0.05),
+      normalFreq: quantizeRand(0.35, 6.0, 0.1),
+      curvatureAmp: quantizeRand(0.15, 1.65, 0.05),
+      curvatureFreq: quantizeRand(0.25, 4.2, 0.1),
+      jagAmpMm: quantizeRand(0.2, 2.4, 0.05),
+      jagDensity: quantizeRand(0.6, 8.0, 0.2),
+      endpointWindowPower: quantizeRand(0.45, 3.2, 0.1),
+    };
+    seed = `break-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    syncSlidersToActivePen();
+    syncWobbleUi();
+    evaluateAndRender();
+    ctx.showToast(
+      `Mutated ${preset.shortLabel} into unnatural range (Break Mode ON · W ${mutBase.toFixed(1)} mm)`,
+    );
   }
 
   function selectPen(penId: PenStrategyId): void {
@@ -1454,7 +3022,9 @@ export function createTrattoLabView(
       const item = sliderInputs.get(k);
       if (item) {
         item.input.value = String(v);
+        item.numInput.value = formatRawNumber(item.def.step, item.def.integer, v);
         item.valEl.textContent = formatSliderVal(item.def, v);
+        styleOutOfRangeVisual(item.valEl, item.numInput, v, item.def.min, item.def.max);
       }
     };
     syncFine('chalkOpacity', nextOpacity);
@@ -1492,12 +3062,29 @@ export function createTrattoLabView(
   });
 
   resetPresetBtn.addEventListener('click', () => {
-    paramOverrides = {};
-    primaryInkColor = PEN_PRESETS[primaryPen].defaultInkColor;
-    secondaryInkColor = PEN_PRESETS[primaryPen].secondaryInkColor ?? '#1533A8';
+    resetToRealPenDefault();
+  });
+
+  toggleAllMatBtn.addEventListener('click', () => {
+    showAllMaterialSliders = !showAllMaterialSliders;
     syncSlidersToActivePen();
-    evaluateAndRender();
-    ctx.showToast(`Reset ${PEN_PRESETS[primaryPen].shortLabel} to default preset`);
+  });
+
+  breakPenBtn.addEventListener('click', () => {
+    breakPenMode = !breakPenMode;
+    syncBreakModeUi();
+    syncSlidersToActivePen();
+    syncWobbleUi();
+    renderMetrologyCard();
+    ctx.showToast(
+      breakPenMode
+        ? 'Break the Pen (Unnatural) ON · Extended bounds & numeric inputs unlocked'
+        : 'Break the Pen OFF · Standard calibrated slider ranges restored',
+    );
+  });
+
+  mutatePenBtn.addEventListener('click', () => {
+    mutatePenForStressTest();
   });
 
   for (const chip of spineChips) {
@@ -1723,32 +3310,6 @@ export function createTrattoLabView(
     evaluateAndRender();
   });
 
-  toggleAllMatBtn.addEventListener('click', () => {
-    showAllMaterialSliders = !showAllMaterialSliders;
-    syncSlidersToActivePen();
-  });
-
-  wobbleNormalInput.addEventListener('input', () => {
-    const v = parseFloat(wobbleNormalInput.value);
-    wobble.normalAmpMm = v;
-    wobbleNormalVal.textContent = `${v.toFixed(2)} mm`;
-    evaluateAndRender();
-  });
-
-  wobbleCurvInput.addEventListener('input', () => {
-    const v = parseFloat(wobbleCurvInput.value);
-    wobble.curvatureAmp = v;
-    wobbleCurvVal.textContent = v.toFixed(2);
-    evaluateAndRender();
-  });
-
-  wobbleJagInput.addEventListener('input', () => {
-    const v = parseFloat(wobbleJagInput.value);
-    wobble.jagAmpMm = v;
-    wobbleJagVal.textContent = `${v.toFixed(2)} mm`;
-    evaluateAndRender();
-  });
-
   seedInput.addEventListener('change', () => {
     seed = seedInput.value.trim() || 'tratto-01';
     evaluateAndRender();
@@ -1820,7 +3381,9 @@ export function createTrattoLabView(
     ctx.exportStrokesJson(lastSceneA.strokes, `tratto-${primaryPen}.segno.json`);
   });
 
+  syncBreakModeUi();
   syncSlidersToActivePen();
+  syncWobbleUi();
 
   return {
     selectPen,
@@ -1832,7 +3395,9 @@ export function createTrattoLabView(
     },
     getCamera: () => cameraCtrl.getCamera(),
     onActivate: () => {
+      syncBreakModeUi();
       syncSlidersToActivePen();
+      syncWobbleUi();
       evaluateAndRender();
     },
     onPaperChange: () => {
@@ -1853,6 +3418,17 @@ export function createTrattoLabView(
         freehandMode,
         splineFitMode,
         primaryInkColor,
+        secondaryInkColor,
+        showAllParams: showAllMaterialSliders,
+        breakPenMode,
+        paramOverrides: { ...paramOverrides },
+        wobble: { ...wobble },
+        exposedPenParamCount:
+          WIDTH_DYNAMICS_SLIDERS.length +
+          MATERIAL_SLIDERS.length +
+          MATERIAL_SELECTS.length +
+          2,
+        exposedWobbleParamCount: WOBBLE_SLIDERS.length,
         stylusMode: stylusStatusText,
         stylusActivePen,
         chalkCharacterPct: isChalkCharacterPen(primaryPen)

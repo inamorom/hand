@@ -7,14 +7,19 @@ import type {
   Vec2,
   VectorContour,
 } from '../../core/types';
-import { computeStrokeWidthMm } from '../dynamics';
+import { computeStrokeWidthMm, getEnvelopeTiltScale } from '../dynamics';
 import {
   buildDiscPolygon,
   cleanDifferencePolygons,
   cleanUnionPolygons,
 } from './ribbon';
 
+function finiteOr(v: number | undefined, fallback: number): number {
+  return v !== undefined && Number.isFinite(v) ? v : fallback;
+}
+
 function clamp(v: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return min;
   return v < min ? min : v > max ? max : v;
 }
 
@@ -57,9 +62,9 @@ function computeAnchorLayout(
   headAnchorMm: number,
   tailAnchorMm: number
 ): AnchorLayout {
-  const L = Math.max(1e-4, totalLenMm);
-  const reqHead = Math.max(0.2, headAnchorMm);
-  const reqTail = Math.max(0.2, tailAnchorMm);
+  const L = Math.max(1e-4, finiteOr(totalLenMm, 1));
+  const reqHead = clamp(finiteOr(headAnchorMm, 3.2), 0.2, 40.0);
+  const reqTail = clamp(finiteOr(tailAnchorMm, 4.5), 0.2, 40.0);
   const reqSum = reqHead + reqTail;
 
   let effHeadMm: number;
@@ -118,7 +123,10 @@ function mapArcSToTemplateU(s: number, layout: AnchorLayout): number {
 function buildMasterTemplate(
   id: SkeletalTemplateId,
   layout: AnchorLayout,
-  seed: number
+  seed: number,
+  edgeRoughnessMm: number,
+  roughnessCorrMm: number,
+  grainContrast: number
 ): SkeletalTemplate {
   const outer: UVPoint[] = [];
   const voids: UVPoint[][] = [];
@@ -128,7 +136,17 @@ function buildMasterTemplate(
   const bodyTiles = Math.max(1, layout.bodyLenMm / 16.0);
   const headSteps = 14;
   const tailSteps = 16;
-  const bodySteps = clamp(Math.ceil(layout.bodyLenMm / 0.85), 18, 100);
+  const bodySteps = clamp(Math.ceil(layout.bodyLenMm / 0.85), 18, 120);
+
+  // Align edgeRoughnessMm / roughnessCorrMm cleanly: 0 extra ripple at default 0.042 mm,
+  // smooth reduction toward 0, and expressive sculptural edge bite in Break mode (up to 4.0 mm).
+  const safeRough = clamp(finiteOr(edgeRoughnessMm, 0.042), 0, 4.0);
+  const roughFreq = 1 / clamp(finiteOr(roughnessCorrMm, 0.7), 0.12, 8.0);
+  const extraRoughAmp =
+    safeRough > 0.042
+      ? clamp((safeRough - 0.042) * 0.34, 0, 0.72)
+      : 0;
+  const baseRippleScale = safeRough < 0.042 ? clamp(safeRough / 0.042, 0.15, 1) : 1;
 
   const sampleUs: number[] = [];
   for (let i = 0; i < headSteps; i++) {
@@ -156,15 +174,19 @@ function buildMasterTemplate(
       const sMm = mapTemplateUToArcS(u, layout);
       const bodyWave = 0.94 + 0.1 * Math.sin(sMm * 0.32);
       const gritTop =
-        0.26 * fbm1D(sMm * 0.75, seed ^ 0x11223344, 3) +
-        0.1 * Math.sin(sMm * 2.1);
+        (0.26 * fbm1D(sMm * 0.75, seed ^ 0x11223344, 3) +
+          0.1 * Math.sin(sMm * 2.1)) *
+          baseRippleScale +
+        extraRoughAmp * fbm1D(sMm * roughFreq, seed ^ 0x22334455, 3);
       const gritBot =
-        0.26 * fbm1D(sMm * 0.75, seed ^ 0x55667788, 3) +
-        0.1 * Math.cos(sMm * 1.9);
+        (0.26 * fbm1D(sMm * 0.75, seed ^ 0x55667788, 3) +
+          0.1 * Math.cos(sMm * 1.9)) *
+          baseRippleScale +
+        extraRoughAmp * fbm1D(sMm * roughFreq, seed ^ 0x66778899, 3);
       const env = headEnv * tailEnv * bodyWave;
       return {
-        top: Math.max(0.03, env * (0.98 + gritTop)),
-        bot: -Math.max(0.03, env * (0.98 + gritBot)),
+        top: clamp(env * (0.98 + gritTop), 0.03, 2.4),
+        bot: -clamp(env * (0.98 + gritBot), 0.03, 2.4),
       };
     };
 
@@ -179,14 +201,20 @@ function buildMasterTemplate(
     outer.push({ u: 0, v: 0 }, ...top, { u: 1, v: 0 }, ...bot.reverse());
 
     // Proportional-mm interior paper-grain void windows distributed across the middle body
-    const voidCount = clamp(Math.round(bodyTiles * 3.2), 2, 12);
+    const grainBoost = grainContrast > 0 ? clamp(0.65 + 0.55 * grainContrast, 0.5, 1.8) : 1;
+    const voidCount = clamp(Math.round(bodyTiles * 3.2 * grainBoost), 2, 18);
     const rxU = clamp((1.1 / Math.max(6, layout.bodyLenMm)) * BODY_U_SPAN, 0.014, 0.065);
     for (let k = 0; k < voidCount; k++) {
       const frac = (k + 0.5) / voidCount;
       const uc = HEAD_U + (0.08 + frac * 0.84) * BODY_U_SPAN;
       const jitterV = fbm1D(k * 2.7, seed ^ 0x7733aa11, 2) * 0.24;
       const vc = (k % 2 === 0 ? 1 : -1) * 0.16 + jitterV;
-      const ry = 0.15 + 0.07 * Math.abs(Math.sin(k * 1.9 + 0.4));
+      const ry = clamp(
+        (0.15 + 0.07 * Math.abs(Math.sin(k * 1.9 + 0.4))) *
+          (grainContrast > 0 ? clamp(0.8 + 0.22 * grainContrast, 0.7, 1.45) : 1),
+        0.08,
+        0.34,
+      );
       const voidLoop: UVPoint[] = [];
       for (let a = 0; a < 8; a++) {
         const ang = (a / 8) * Math.PI * 2;
@@ -216,10 +244,14 @@ function buildMasterTemplate(
           : 0.1;
       const waist = 0.66 + nodeSwell;
       const asym = 0.1 * Math.sin(sMm * 0.24);
+      const roughTop =
+        extraRoughAmp > 0 ? extraRoughAmp * 0.75 * fbm1D(sMm * roughFreq, seed ^ 0x33445566, 3) : 0;
+      const roughBot =
+        extraRoughAmp > 0 ? extraRoughAmp * 0.75 * fbm1D(sMm * roughFreq, seed ^ 0x778899aa, 3) : 0;
       const env = headEnv * tailEnv;
       return {
-        top: Math.max(0.02, (waist + asym) * env),
-        bot: -Math.max(0.02, (waist - asym * 0.65) * env),
+        top: clamp((waist + asym + roughTop) * env, 0.02, 2.4),
+        bot: -clamp((waist - asym * 0.65 + roughBot) * env, 0.02, 2.4),
       };
     };
 
@@ -252,17 +284,22 @@ function buildMasterTemplate(
         tailEnv = Math.pow(Math.max(0, 1 - t), 1.28);
       }
 
-      // Middle body: gentle physical-mm painterly belly ripple + subtle dry-edge notches
+      // Middle body: gentle physical-mm painterly belly ripple + aligned edgeRoughness modulation
       const bodyRipple =
-        0.075 * fbm1D(sMm * 0.35, seed ^ 0xabcdef01, 2) +
-        0.045 * Math.sin(sMm * 0.22);
+        (0.075 * fbm1D(sMm * 0.35, seed ^ 0xabcdef01, 2) +
+          0.045 * Math.sin(sMm * 0.22)) *
+        baseRippleScale;
+      const extraTop =
+        extraRoughAmp > 0 ? extraRoughAmp * fbm1D(sMm * roughFreq, seed ^ 0x44112233, 3) : 0;
+      const extraBot =
+        extraRoughAmp > 0 ? extraRoughAmp * fbm1D(sMm * roughFreq, seed ^ 0x88556677, 3) : 0;
       const belly = 0.94 + bodyRipple;
       const asym = headHeel + 0.055 * Math.sin(sMm * 0.18);
       const env = headEnv * tailEnv;
 
       return {
-        top: Math.max(0.012, (belly + asym) * env),
-        bot: -Math.max(0.012, (belly - asym * 0.62) * env),
+        top: clamp((belly + asym + extraTop) * env, 0.012, 2.4),
+        bot: -clamp((belly - asym * 0.62 + extraBot) * env, 0.012, 2.4),
       };
     };
 
@@ -438,9 +475,9 @@ export function generateSkeletalStrategy(
   }
 
   const baseSeed = hashSeed(seed);
-  const totalLenMm = Math.max(1e-4, kinematics[n - 1].s);
-  const headAnchorMm = params.headAnchorMm ?? 3.2;
-  const tailAnchorMm = params.tailAnchorMm ?? 4.5;
+  const totalLenMm = Math.max(1e-4, finiteOr(kinematics[n - 1].s, 1));
+  const headAnchorMm = clamp(finiteOr(params.headAnchorMm, 3.2), 0.2, 40.0);
+  const tailAnchorMm = clamp(finiteOr(params.tailAnchorMm, 4.5), 0.2, 40.0);
   const layout = computeAnchorLayout(totalLenMm, headAnchorMm, tailAnchorMm);
 
   // Disable u-based taper-flick inside computeStrokeWidthMm because the mm-anchored template owns entry & exit taper
@@ -479,16 +516,24 @@ export function generateSkeletalStrategy(
         ),
       };
     }
-    halfWidths[i] = Math.max(
+    const tiltScale = getEnvelopeTiltScale(k, 1.05, 1.25);
+    halfWidths[i] = clamp(
+      Math.max(
+        0.04,
+        finiteOr(computeStrokeWidthMm(effSample, bodyWidthParams), 1.8) * 0.52 * tiltScale
+      ),
       0.04,
-      computeStrokeWidthMm(effSample, bodyWidthParams) * 0.52
+      30
     );
   }
 
   const tpl = buildMasterTemplate(
     params.skeletalTemplate || 'taper-brush',
     layout,
-    baseSeed
+    baseSeed,
+    finiteOr(params.edgeRoughnessMm, 0.042),
+    finiteOr(params.roughnessCorrMm, 0.7),
+    clamp(finiteOr(params.grainContrast, 0), 0, 3.5)
   );
 
   // Compute true warped leftEdge / rightEdge envelopes along kinematics samples

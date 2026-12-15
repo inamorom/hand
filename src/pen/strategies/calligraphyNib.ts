@@ -104,10 +104,38 @@ export function generateBroadNibStrategy(
   }
 
   const baseSeed = hashSeed(seed);
-  const nibAngleRad = ((params.nibAngleDeg ?? 35) * Math.PI) / 180;
-  const thicknessRatio = clamp(params.nibThicknessRatio || 0.14, 0.04, 0.6);
+  const nibAngleRad =
+    ((Number.isFinite(params.nibAngleDeg) ? params.nibAngleDeg : 35) * Math.PI) / 180;
+  const thicknessRatio = clamp(
+    Number.isFinite(params.nibThicknessRatio) && params.nibThicknessRatio > 0
+      ? params.nibThicknessRatio
+      : 0.14,
+    0.03,
+    1.5
+  );
+  const edgeRoughMm = clamp(
+    Number.isFinite(params.edgeRoughnessMm) ? params.edgeRoughnessMm : 0.014,
+    0,
+    4.0
+  );
+  const corrMm = clamp(
+    Number.isFinite(params.roughnessCorrMm) && params.roughnessCorrMm > 0
+      ? params.roughnessCorrMm
+      : 0.6,
+    0.08,
+    20
+  );
+  const dwellPoolFactor = clamp(
+    Number.isFinite(params.dwellPoolFactor) ? params.dwellPoolFactor : 0.14,
+    0,
+    4.0
+  );
 
   const stamps: Vec2[][] = new Array(n);
+  const bladeDirs: Vec2[] = new Array(n);
+  const thickDirs: Vec2[] = new Array(n);
+  const bladeWs = new Float64Array(n);
+  const bladeTs = new Float64Array(n);
   const leftEdge: Vec2[] = new Array(n);
   const rightEdge: Vec2[] = new Array(n);
   const foldClamps: Vec2[] = [];
@@ -117,15 +145,18 @@ export function generateBroadNibStrategy(
     const localAngleRad = nibAngleRad + getEnvelopeAzimuthDeltaRad(k);
     const bladeDir = rotVec({ x: 1, y: 0 }, localAngleRad);
     const thickDir = perpLeft(bladeDir);
+    bladeDirs[i] = bladeDir;
+    thickDirs[i] = thickDir;
 
     const baseW = computeStrokeWidthMm(k, params);
     const ler =
-      params.edgeRoughnessMm > 0
-        ? fbm1D(k.s / Math.max(0.2, params.roughnessCorrMm), baseSeed ^ 0x7711aa33, 2) *
-          params.edgeRoughnessMm
+      edgeRoughMm > 0
+        ? fbm1D(k.s / corrMm, baseSeed ^ 0x7711aa33, 2) * edgeRoughMm
         : 0;
-    const w = Math.max(0.08, baseW + ler);
-    const t = Math.max(0.04, w * thicknessRatio);
+    const w = clamp(baseW + ler, 0.06, 56);
+    const t = clamp(w * thicknessRatio, 0.04, 24);
+    bladeWs[i] = w;
+    bladeTs[i] = t;
 
     const halfBlade = scaleVec(bladeDir, w * 0.5);
     const halfThick = scaleVec(thickDir, t * 0.5);
@@ -183,10 +214,44 @@ export function generateBroadNibStrategy(
     contours.push({
       rings,
       fill: inkColor,
-      opacity: 1,
+      opacity: 0.92,
       blendMode: params.blendMode,
       role: 'broad-nib',
     });
+  }
+
+  // Subtle fountain-pen lift-off terminal ink pooling at stroke end
+  if (n >= 4 && dwellPoolFactor > 0.03) {
+    const poolStart = Math.max(0, Math.floor((n - 1) * 0.8));
+    const poolStamps: Vec2[][] = [];
+    for (let i = poolStart; i < n; i++) {
+      const k = kinematics[i];
+      const endFrac = smoothstep(0.8, 0.99, k.u);
+      const scale = lerp(0.58, 0.92, endFrac);
+      const hb = scaleVec(bladeDirs[i], Math.max(0.04, bladeWs[i] * scale * 0.5));
+      const ht = scaleVec(thickDirs[i], Math.max(0.03, bladeTs[i] * scale * 0.5));
+      poolStamps.push([
+        addVec(k.pos, addVec(hb, ht)),
+        addVec(k.pos, subVec(ht, hb)),
+        subVec(k.pos, addVec(hb, ht)),
+        addVec(k.pos, subVec(hb, ht)),
+      ]);
+    }
+    const poolHulls: Vec2[][] = [];
+    for (let j = 0; j < poolStamps.length - 1; j++) {
+      const h = convexHullCCW([...poolStamps[j], ...poolStamps[j + 1]]);
+      if (h.length >= 3) poolHulls.push(h);
+    }
+    const poolRings = cleanUnionPolygons(poolHulls);
+    if (poolRings.length > 0) {
+      contours.push({
+        rings: poolRings,
+        fill: inkColor,
+        opacity: clamp(0.16 + dwellPoolFactor * 0.22, 0.12, 0.36),
+        blendMode: 'multiply',
+        role: 'shading',
+      });
+    }
   }
 
   return {
@@ -203,6 +268,7 @@ export function generateBroadNibStrategy(
  * - Smooth downstroke tine spread (`maxWidthMm` when tangent points `-y`)
  * - Twin-tine nib railroading (clean white split gap between parallel tines) when
  *   high downward flex meets fast velocity (`speed > railroadThreshold`).
+ * - Subtle capillary lift-off terminal ink pooling.
  */
 export function generatePointedFlexStrategy(
   kinematics: KinematicsSample[],
@@ -220,7 +286,7 @@ export function generatePointedFlexStrategy(
     return { contours: [], leftEdge: [], rightEdge: [], foldClamps: [] };
   }
   if (n === 1) {
-    const r = Math.max(0.03, params.minWidthMm * 0.5);
+    const r = Math.max(0.03, (params.minWidthMm || 0.14) * 0.5);
     return {
       contours: [
         {
@@ -238,10 +304,42 @@ export function generatePointedFlexStrategy(
   }
 
   const baseSeed = hashSeed(seed);
-  const minW = Math.max(0.05, params.minWidthMm || 0.14);
-  const maxW = Math.max(minW * 1.5, params.maxWidthMm || 2.6);
-  const flexSpread = clamp(params.flexSpread ?? 1.0, 0, 1.5);
-  const rrThresh = params.railroadThreshold > 0 ? params.railroadThreshold : 1.38;
+  const minW = clamp(
+    Number.isFinite(params.minWidthMm) && params.minWidthMm > 0 ? params.minWidthMm : 0.14,
+    0.04,
+    24
+  );
+  const maxW = clamp(
+    Math.max(minW * 1.4, Number.isFinite(params.maxWidthMm) && params.maxWidthMm > 0 ? params.maxWidthMm : 2.6),
+    minW * 1.4,
+    48
+  );
+  const flexSpread = clamp(
+    Number.isFinite(params.flexSpread) ? params.flexSpread : 1.0,
+    0,
+    6.0
+  );
+  const rrThresh =
+    Number.isFinite(params.railroadThreshold) && params.railroadThreshold > 0
+      ? params.railroadThreshold
+      : 1.38;
+  const edgeRoughMm = clamp(
+    Number.isFinite(params.edgeRoughnessMm) ? params.edgeRoughnessMm : 0.012,
+    0,
+    4.0
+  );
+  const corrMm = clamp(
+    Number.isFinite(params.roughnessCorrMm) && params.roughnessCorrMm > 0
+      ? params.roughnessCorrMm
+      : 0.6,
+    0.08,
+    20
+  );
+  const dwellPoolFactor = clamp(
+    Number.isFinite(params.dwellPoolFactor) ? params.dwellPoolFactor : 0.24,
+    0,
+    4.0
+  );
 
   // Smooth directional downstroke factor across neighbors for silky transitions
   const rawDown = new Float64Array(n);
@@ -279,11 +377,12 @@ export function generatePointedFlexStrategy(
     normals[i] = k.normal;
 
     const pressureTerm = clamp(0.28 + 0.82 * k.pressure, 0.2, 1.08);
-    const swell = clamp(smoothDown[i] * flexSpread * pressureTerm, 0, 1.15);
+    const rawSwell = smoothDown[i] * flexSpread * pressureTerm;
+    const swell = flexSpread <= 1.5 ? clamp(rawSwell, 0, 1.15) : clamp(rawSwell, 0, 5.5);
 
     let w = lerp(minW, maxW, Math.pow(Math.min(1, swell), 1.15));
     if (swell > 1) {
-      w *= 1 + (swell - 1) * 0.25;
+      w *= 1 + (swell - 1) * (flexSpread <= 1.5 ? 0.25 : 0.48);
     }
 
     // Subtle release taper at flick end
@@ -292,13 +391,13 @@ export function generatePointedFlexStrategy(
     }
 
     if (k.widthScale !== undefined && Number.isFinite(k.widthScale)) {
-      w *= clamp(k.widthScale, 0.2, 2.6);
+      w *= clamp(k.widthScale, 0.05, 8.0);
     }
+    w = clamp(w, 0.04, 56);
 
     const ler =
-      params.edgeRoughnessMm > 0
-        ? fbm1D(k.s / Math.max(0.2, params.roughnessCorrMm), baseSeed ^ 0x336699cc, 2) *
-          params.edgeRoughnessMm
+      edgeRoughMm > 0
+        ? fbm1D(k.s / corrMm, baseSeed ^ 0x336699cc, 2) * edgeRoughMm
         : 0;
     let leftW = Math.max(0.03, w * 0.5 + ler * 0.5);
     let rightW = Math.max(0.03, w * 0.5 - ler * 0.5);
@@ -415,10 +514,50 @@ export function generatePointedFlexStrategy(
     contours.push({
       rings,
       fill: inkColor,
-      opacity: 1,
+      opacity: 0.93,
       blendMode: params.blendMode,
       role: 'pointed-flex',
     });
+  }
+
+  // Subtle terminal capillary ink pooling at the bottom of wide flex swells / stroke end
+  if (n >= 6 && dwellPoolFactor > 0.04) {
+    const endStart = Math.max(1, Math.floor((n - 1) * 0.78));
+    const subLen = n - endStart;
+    if (subLen >= 3) {
+      const pC: Vec2[] = new Array(subLen);
+      const pT: Vec2[] = new Array(subLen);
+      const pN: Vec2[] = new Array(subLen);
+      const pL: Vec2[] = new Array(subLen);
+      const pR: Vec2[] = new Array(subLen);
+      const pLW = new Float64Array(subLen);
+      const pRW = new Float64Array(subLen);
+      for (let j = 0; j < subLen; j++) {
+        const idx = endStart + j;
+        const ramp = smoothstep(0, Math.max(1, subLen * 0.45), j) *
+          lerp(0.5, 1.0, smoothstep(subLen - 1, Math.max(0, subLen - 3), j));
+        const lw = Math.max(0.015, leftWidths[idx] * 0.72 * ramp);
+        const rw = Math.max(0.015, rightWidths[idx] * 0.72 * ramp);
+        pC[j] = centers[idx];
+        pT[j] = tangents[idx];
+        pN[j] = normals[idx];
+        pLW[j] = lw;
+        pRW[j] = rw;
+        pL[j] = addVec(centers[idx], scaleVec(normals[idx], lw));
+        pR[j] = subVec(centers[idx], scaleVec(normals[idx], rw));
+      }
+      const pChunks = buildRibbonPolygonsFromEdges(pC, pT, pN, pL, pR, pLW, pRW);
+      const pRings = cleanUnionPolygons(pChunks);
+      if (pRings.length > 0) {
+        contours.push({
+          rings: pRings,
+          fill: inkColor,
+          opacity: clamp(0.16 + dwellPoolFactor * 0.18, 0.12, 0.34),
+          blendMode: 'multiply',
+          role: 'shading',
+        });
+      }
+    }
   }
 
   return {

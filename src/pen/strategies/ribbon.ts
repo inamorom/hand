@@ -42,6 +42,10 @@ function snapCoord(v: number): number {
   return Math.round(v * SNAP_SCALE) / SNAP_SCALE;
 }
 
+function clamp(v: number, min: number, max: number): number {
+  return v < min ? min : v > max ? max : v;
+}
+
 function normalizeSignedAngle(rad: number): number {
   let a = rad;
   while (a > Math.PI) a -= Math.PI * 2;
@@ -620,7 +624,23 @@ export function generateRibbonStrategy(
   }
 
   const baseSeed = hashSeed(seed);
-  const corrMm = Math.max(0.15, params.roughnessCorrMm);
+  const corrMm = clamp(
+    Number.isFinite(params.roughnessCorrMm) && params.roughnessCorrMm > 0
+      ? params.roughnessCorrMm
+      : 0.6,
+    0.05,
+    20
+  );
+  const safeEdgeRough = clamp(
+    Number.isFinite(params.edgeRoughnessMm) ? params.edgeRoughnessMm : 0,
+    0,
+    4.0
+  );
+  const safeDwellPool = clamp(
+    Number.isFinite(params.dwellPoolFactor) ? params.dwellPoolFactor : 0.15,
+    0,
+    4.0
+  );
   const centers: Vec2[] = new Array(n);
   const tangents: Vec2[] = new Array(n);
   const normals: Vec2[] = new Array(n);
@@ -637,27 +657,28 @@ export function generateRibbonStrategy(
     normals[i] = sample.normal;
 
     const width = computeStrokeWidthMm(sample, params);
-    const halfW = Math.max(0.015, width * 0.5);
+    const halfW = clamp(width * 0.5, 0.015, 32);
 
-    const roughnessScale = Math.min(
-      1,
-      halfW / Math.max(0.06, params.baseWidthMm * 0.25)
-    );
+    // Preserve exact calibrated scaling <= 0.5mm; allow dramatic Break-mode roughness > 0.5mm
+    const roughnessScale =
+      safeEdgeRough <= 0.5
+        ? Math.min(1, halfW / Math.max(0.06, params.baseWidthMm * 0.25))
+        : clamp(halfW / Math.max(0.06, params.baseWidthMm * 0.2), 0.35, 1.35);
     const lerL =
-      params.edgeRoughnessMm > 0
+      safeEdgeRough > 0
         ? fbm1D(sample.s / corrMm, baseSeed ^ 0x13579bdf, 3) *
-          params.edgeRoughnessMm *
+          safeEdgeRough *
           roughnessScale
         : 0;
     const lerR =
-      params.edgeRoughnessMm > 0
+      safeEdgeRough > 0
         ? fbm1D(sample.s / corrMm, baseSeed ^ 0x2468ace1, 3) *
-          params.edgeRoughnessMm *
+          safeEdgeRough *
           roughnessScale
         : 0;
 
-    let leftW = Math.max(0.01, halfW + lerL);
-    let rightW = Math.max(0.01, halfW + lerR);
+    let leftW = clamp(halfW + lerL, 0.01, 36);
+    let rightW = clamp(halfW + lerR, 0.01, 36);
 
     // Inner evolute curvature clamp combining analytical kappa and discrete local turn rate
     let kappaEff = sample.curvature;
@@ -745,20 +766,24 @@ export function generateRibbonStrategy(
       ensureWinding([rightEdge[n - 1], leftEdge[n - 1], endTip], true)
     );
   } else if (params.capStyle === 'dwell-pool') {
-    const dwellStartR =
+    const dwellStartR = Math.min(
+      26,
       startAvgR *
-      (1 +
-        0.42 *
-          Math.max(0.2, k0.dwellStart) *
-          Math.max(0.35, params.dwellPoolFactor));
+        (1 +
+          0.42 *
+            Math.max(0.2, k0.dwellStart) *
+            Math.max(0.35, safeDwellPool))
+    );
     chunkPolys.push(buildDiscPolygon(k0.pos, dwellStartR, 14));
 
-    const dwellEndR =
+    const dwellEndR = Math.min(
+      26,
       endAvgR *
-      (1 +
-        0.48 *
-          Math.max(0.2, kLast.dwellEnd) *
-          Math.max(0.35, params.dwellPoolFactor));
+        (1 +
+          0.48 *
+            Math.max(0.2, kLast.dwellEnd) *
+            Math.max(0.35, safeDwellPool))
+    );
     chunkPolys.push(buildDiscPolygon(kLast.pos, dwellEndR, 14));
   } else {
     // 'flat': clean flush square cuts already formed by chunk boundaries; seal degenerate zero-len edge only

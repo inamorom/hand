@@ -205,11 +205,11 @@ export function generatePentelHyperrealStrategy(
   const baseRgb = parseInkColorRgb(inkColor || params.defaultInkColor);
   const deepRgb = deepenPigmentKM(baseRgb, 0.95);
 
-  const bristleCount = clamp(Math.round(params.bristleCount || 36), 16, 64);
-  const bristleLagMm = Math.max(0.05, params.bristleLagMm ?? 1.05);
-  const dryThresh = clamp(params.dryBrushThreshold || 0.44, 0.08, 0.92);
-  const depletion = clamp(params.inkDepletion ?? 0.56, 0, 1);
-  const spreadFactor = clamp(params.bristleSpreadFactor ?? 0.46, 0.05, 1.5);
+  const bristleCount = clamp(Math.round(params.bristleCount || 36), 2, 96);
+  const bristleLagMm = clamp(Math.max(0, params.bristleLagMm ?? 1.05), 0, 12.0);
+  const dryThresh = clamp(params.dryBrushThreshold ?? 0.42, 0, 2.5);
+  const depletion = clamp(params.inkDepletion ?? 0.52, 0, 3.0);
+  const spreadFactor = clamp(params.bristleSpreadFactor ?? 0.44, 0, 5.0);
 
   const paper = getPaperField(params.paperKind);
   const paperProps = getPaperPhysicalProps(params.paperKind);
@@ -217,8 +217,8 @@ export function generatePentelHyperrealStrategy(
   const grainAmp = clamp(
     (params.grainContrast > 0 ? params.grainContrast : 0.68) *
       (0.55 + 0.55 * paperProps.roughness),
-    0.22,
-    1.15,
+    0.08,
+    3.0,
   );
 
   // 1. Solve primary inertial trailing bundle center & smooth lateral lag across sign flips
@@ -275,12 +275,12 @@ export function generatePentelHyperrealStrategy(
     }
     coreLatShift[i] = shift;
 
-    const reservoirEnv = clamp(1 - depletion * 0.65 * Math.pow(k.u, 1.15), 0.16, 1.0);
+    const reservoirEnv = clamp(1 - depletion * 0.65 * Math.pow(k.u, 1.15), 0.1, 1.0);
     const speedWet = 1 - clamp((k.speed - 0.52) / 1.38, 0, 1);
     const tiltDry = clamp((1.05 - k.tilt) * 0.32, 0, 0.3);
     const baseWet = clamp01(
-      k.pressure * 0.56 +
-        speedWet * 0.26 +
+      k.pressure * 0.58 +
+        speedWet * 0.24 +
         reservoirEnv * 0.22 +
         Math.max(k.dwellStart, k.dwellEnd) * 0.14 -
         tiltDry,
@@ -291,10 +291,10 @@ export function generatePentelHyperrealStrategy(
         : baseWet;
     bundleWetness[i] = wet;
 
-    // Capillary liquid bridge forms only when bundle is genuinely saturated & pressed;
-    // slightly narrower than full half-width so outer flanks always reveal fine micro-hairs!
-    const bridge = smoothstep(dryThresh + 0.08, dryThresh + 0.44, wet);
-    coreHalfW[i] = bridge > 0.04 ? hw * (0.15 + 0.56 * bridge) : 0;
+    // Sleek cohesive nylon belly when pressed & wet (~0.92 * hw so outer edge stays liquid-sharp, not cotton-fuzzy);
+    // breaks cleanly into individual parallel dry feibai filaments when fast/light/dry!
+    const bridge = smoothstep(dryThresh + 0.06, dryThresh + 0.32, wet);
+    coreHalfW[i] = bridge > 0.06 ? hw * (0.24 + 0.68 * bridge) : 0;
 
     // Dry splayed hairs still sweep a recognizable tuft footprint instead of collapsing to 1 dot
     const drySplayFloor = (1 - wet) * Math.min(0.65, params.baseWidthMm * 0.28) * (1 - smoothstep(0.86, 1.0, k.u));
@@ -302,7 +302,7 @@ export function generatePentelHyperrealStrategy(
 
     const lagRatio = clamp(Math.abs(smoothLag) / Math.max(0.25, bristleLagMm), 0, 1.7);
     const fanReach =
-      effectiveHw * (1.32 + spreadFactor * 0.58 + lagRatio * (0.48 + 0.38 * spreadFactor));
+      effectiveHw * (1.16 + spreadFactor * 0.42 + lagRatio * (0.36 + 0.32 * spreadFactor));
     let lEnv = Math.max(0.02, effectiveHw + shift + (smoothLag > 0 ? fanReach - effectiveHw : 0));
     let rEnv = Math.max(0.02, effectiveHw - shift + (smoothLag < 0 ? fanReach - effectiveHw : 0));
 
@@ -330,7 +330,7 @@ export function generatePentelHyperrealStrategy(
     if (k.pos.y + boundR > maxY) maxY = k.pos.y + boundR;
   }
 
-  const padMm = Math.max(1.1, maxHalfW * 0.35 + 0.65);
+  const padMm = Math.min(26, Math.max(1.1, maxHalfW * 0.35 + 0.65));
   const rawMinX = minX - padMm;
   const rawMinY = minY - padMm;
   const rawWidth = Math.max(0.5, maxX + padMm - rawMinX);
@@ -362,23 +362,23 @@ export function generatePentelHyperrealStrategy(
   const hairPeak = new Float32Array(nPx);
   const wetnessBuf = new Float32Array(nPx);
 
-  // 2. Build 36 deterministic elastic nylon bristle particles
+  // 2. Build elastic nylon bristle particles
   const bristles: BristleParticle[] = new Array(bristleCount);
   for (let b = 0; b < bristleCount; b++) {
     const uSlot = (b + 0.18 + rng() * 0.64) / bristleCount;
     const centered = uSlot * 2 - 1;
-    const restLat = Math.sign(centered) * (0.76 * Math.abs(centered) + 0.24 * centered * centered);
+    const restLat = Math.sign(centered) * (0.78 * Math.abs(centered) + 0.22 * centered * centered);
     const absLat = Math.abs(restLat);
 
     // Wide staggered per-hair dry bias creates dozens of parallel continuous micro-hairs alongside dry white channels
-    const dryStagger = (rng() - 0.5) * 0.34 - absLat * 0.05;
+    const dryStagger = (rng() - 0.5) * 0.34 - absLat * 0.06;
     bristles[b] = {
       restLat,
-      stiffness: clamp(1.24 - 0.46 * absLat + (rng() - 0.5) * 0.24, 0.62, 1.38),
-      thicknessMm: clamp(0.052 + (1 - absLat * 0.5) * 0.062 + rng() * 0.042, 0.05, 0.16),
-      initialReservoir: clamp(1.18 - 0.3 * absLat + (rng() - 0.5) * 0.24, 0.72, 1.32),
-      lagFactor: 0.78 + 0.58 * absLat + rng() * 0.22,
-      toothSensitivity: 0.72 + rng() * 0.48,
+      stiffness: clamp(1.24 - 0.44 * absLat + (rng() - 0.5) * 0.22, 0.62, 1.38),
+      thicknessMm: clamp(0.052 + (1 - absLat * 0.48) * 0.058 + rng() * 0.036, 0.048, 0.145),
+      initialReservoir: clamp(1.2 - 0.28 * absLat + (rng() - 0.5) * 0.22, 0.72, 1.32),
+      lagFactor: 0.78 + 0.55 * absLat + rng() * 0.2,
+      toothSensitivity: 0.72 + rng() * 0.45,
       wanderSeed: (seedNum ^ Math.imul(b + 19, 0x85ebca6b)) | 0,
       dryBias: dryStagger,
     };
@@ -414,14 +414,14 @@ export function generatePentelHyperrealStrategy(
       c1.y,
       Math.max(0.02, r0),
       Math.max(0.02, r1),
-      clamp01(0.76 + 0.24 * w0),
-      clamp01(0.76 + 0.24 * w1),
+      clamp01(0.84 + 0.16 * w0),
+      clamp01(0.84 + 0.16 * w1),
       w0,
       w1,
     );
   }
 
-  // 4. Simulate & rasterize all 36 individual elastic bristles with paper interaction
+  // 4. Simulate & rasterize individual elastic bristles with sleek nylon cohesion when wet -> razor feibai when dry
   const totalLenMm = Math.max(1e-3, kinematics[n - 1].s);
 
   for (let b = 0; b < bristleCount; b++) {
@@ -455,26 +455,27 @@ export function generatePentelHyperrealStrategy(
 
       const springYield = 1 / br.stiffness;
       const outerFan = isOuterSide
-        ? lagNorm * (0.48 + 0.58 * spreadFactor) * (0.35 + absLat) * springYield
+        ? lagNorm * (0.28 + 0.42 * spreadFactor) * (0.35 + absLat) * springYield
         : 0;
-      const innerTuck = !isOuterSide && lagDir !== 0 ? 1 - 0.18 * Math.min(1, lagNorm) : 1;
-      const drySplay = spreadFactor * (1 - wet) * (0.85 + 0.52 * springYield);
+      const innerTuck = !isOuterSide && lagDir !== 0 ? 1 - 0.16 * Math.min(1, lagNorm) : 1;
+      const drySplay = spreadFactor * (1 - smoothstep(0.32, 0.72, wet)) * (0.75 + 0.45 * springYield);
       const speedFlare = isOuterSide
-        ? clamp(Math.abs(k.curvature) * k.speed * 0.5 * springYield, 0, 0.72)
+        ? clamp(Math.abs(k.curvature) * k.speed * 0.36 * springYield, 0, 0.65)
         : 0;
 
-      const capillaryCohesion = 1 - 0.14 * smoothstep(0.55, 0.92, wet);
+      // Liquid meniscus pulls wet outer nylon hairs inward cleanly so the wet belly never sprouts fuzzy fuzz!
+      const capillaryCohesion = lerp(1.0, 0.86, smoothstep(0.45, 0.85, wet));
       const spread = (innerTuck + drySplay + speedFlare + outerFan) * capillaryCohesion;
 
       const wander =
-        fbm1D(k.s * 0.34, br.wanderSeed, 2) *
-        Math.max(0.05, hw * 0.14) *
-        (1.25 - 0.65 * wet) *
+        fbm1D(k.s * 0.18, br.wanderSeed, 2) *
+        Math.max(0.035, hw * 0.08) *
+        (1.05 - 0.78 * wet) *
         springYield;
 
       const inertialOffset =
         coreLatShift[i] +
-        (isOuterSide ? lagVal * 0.34 * (0.35 + absLat) * springYield : 0);
+        (isOuterSide ? lagVal * 0.24 * (0.35 + absLat) * springYield : 0);
 
       let latDist = inertialOffset + br.restLat * hw * spread + wander;
 
@@ -488,9 +489,9 @@ export function generatePentelHyperrealStrategy(
       let wy = k.pos.y + k.normal.y * latDist;
 
       const h = samplePaperHeight(paper, wx, wy, tileScaleMm);
-      if (wet < 0.72) {
+      if (wet < 0.68) {
         const grad = samplePaperGradient(paper, wx, wy, tileScaleMm, 0.09);
-        const deflectAmt = (1 - wet) * 0.042 * springYield * grainAmp;
+        const deflectAmt = (1 - wet) * 0.028 * springYield * grainAmp;
         wx -= grad.gx * deflectAmt;
         wy -= grad.gy * deflectAmt;
       }
@@ -498,41 +499,42 @@ export function generatePentelHyperrealStrategy(
       const drain =
         depletion *
         (ds / Math.max(10, totalLenMm * 0.88)) *
-        (0.4 + absLat * 1.05) *
+        (0.42 + absLat * 1.05) *
         (0.65 + 0.4 * k.speed);
       const coreRefill =
-        wet > 0.65 && absLat < 0.45 ? 0.025 * (wet - 0.65) * (ds / 1.0) : 0;
-      reservoir = clamp(reservoir - drain + coreRefill, 0.14, 1.32);
+        wet > 0.62 && absLat < 0.45 ? 0.025 * (wet - 0.62) * (ds / 1.0) : 0;
+      reservoir = clamp(reservoir - drain + coreRefill, 0.12, 1.32);
 
-      // Dry-brush paper-crest gating: valleys leave crisp white micro-channels while staggered hairs streak across crests
-      const crestSignal = (h - 0.4) * (0.44 + 0.46 * grainAmp) * br.toothSensitivity;
+      // Dry-brush paper-crest gating: wet hairs stay sleek & continuous; dry/fast hairs catch paper crests cleanly
+      const crestSignal = (h - 0.42) * (0.42 + 0.44 * grainAmp) * br.toothSensitivity;
       const dryGate =
-        dryThresh * (0.34 + absLat * 0.82) + depletion * Math.pow(k.u, 1.1) * 0.16;
+        dryThresh * (0.34 + absLat * 0.84) + depletion * Math.pow(k.u, 1.1) * 0.16;
       const flickThread =
         isCenterPoint && params.capStyle === 'taper-flick'
-          ? 0.2 * smoothstep(0.62, 0.94, k.u) * (1 - smoothstep(0.96, 1.0, k.u))
+          ? 0.22 * smoothstep(0.62, 0.94, k.u) * (1 - smoothstep(0.96, 1.0, k.u))
           : 0;
 
+      const wetCohesive = smoothstep(0.54, 0.84, wet) * 0.42;
       const inkAvail =
-        wet * reservoir + crestSignal * (1.2 - 0.62 * wet) + br.dryBias + flickThread - dryGate;
-      const hairIntensity = clamp01(smoothstep(-0.06, 0.3, inkAvail));
+        wet * reservoir + wetCohesive + crestSignal * (1.0 - 0.72 * wet) + br.dryBias + flickThread - dryGate;
+      const hairIntensity = clamp01(smoothstep(-0.04, 0.28, inkAvail));
 
       const baseHairRad = br.thicknessMm * 0.5;
-      const wetMeniscusMul = lerp(0.84, 1.58, smoothstep(0.38, 0.88, wet) * (1 - absLat * 0.38));
+      const wetMeniscusMul = lerp(0.84, 1.54, smoothstep(0.38, 0.88, wet) * (1 - absLat * 0.36));
       const flickTaper =
         params.capStyle === 'taper-flick'
           ? lerp(1.0, 0.45, smoothstep(0.76, 1.0, k.u))
           : 1.0;
       const currRad = Math.max(
-        0.025,
-        baseHairRad * wetMeniscusMul * flickTaper * (0.58 + 0.58 * hairIntensity),
+        0.024,
+        baseHairRad * wetMeniscusMul * flickTaper * (0.58 + 0.56 * hairIntensity),
       );
       const currPos = { x: wx, y: wy };
 
       if (prevPos !== null && (prevInk > 0.02 || hairIntensity > 0.02)) {
         const segLen = Math.hypot(currPos.x - prevPos.x, currPos.y - prevPos.y);
-        // Sub-step long stretches so paper-tooth skips stay finely resolved along each hair
-        const subSteps = Math.max(1, Math.min(6, Math.ceil(segLen / 0.22)));
+        // Sub-step long stretches smoothly; only apply paper-tooth skips on genuinely dry bristles (`sw1 < dryThresh + 0.14`)
+        const subSteps = Math.max(1, Math.min(6, Math.ceil(segLen / 0.24)));
         let sx0 = prevPos.x;
         let sy0 = prevPos.y;
         let sr0 = prevRad;
@@ -546,10 +548,11 @@ export function generatePentelHyperrealStrategy(
           const sr1 = lerp(prevRad, currRad, frac);
           const sw1 = lerp(prevWet, wet, frac);
           let si1 = lerp(prevInk, hairIntensity, frac);
-          if (subSteps > 1 && sw1 < 0.65) {
+          if (subSteps > 1 && sw1 < dryThresh + 0.14) {
             const subH = samplePaperHeight(paper, sx1, sy1, tileScaleMm);
-            const subSkip = smoothstep(0.22, 0.68, subH + (sw1 - 0.35) * 0.9);
-            si1 *= lerp(1.0, subSkip, (1 - sw1) * 0.85);
+            const dryRatio = clamp01((dryThresh + 0.14 - sw1) / 0.28);
+            const subSkip = smoothstep(0.24, 0.66, subH + (sw1 - 0.36) * 0.8);
+            si1 *= lerp(1.0, subSkip, dryRatio * 0.72);
           }
           if (si0 > 0.015 || si1 > 0.015) {
             stampBristleSegment(
@@ -589,7 +592,7 @@ export function generatePentelHyperrealStrategy(
     }
   }
 
-  // 5. Final optical shading: juicy wet pooled glossy ink core + crisp fibrous dry micro-hairs
+  // 5. Final optical shading: sleek liquid glossy ink belly + crisp continuous longitudinal feibai dry hairs
   const rgba = new Uint8ClampedArray(nPx * 4);
   const [baseR, baseG, baseB] = baseRgb;
 
@@ -606,22 +609,22 @@ export function generatePentelHyperrealStrategy(
       const wet = wetnessBuf[idx];
       const peak = hairPeak[idx];
 
-      // Subtle paper-tooth modulation on semi-dry hairs while wet liquid pools stay solid & crisp
-      const dryGrainMod = lerp(0.76 + 0.36 * h, 1.0, smoothstep(0.45, 0.82, wet));
-      const alpha = clamp01(Math.max(accum, peak * 0.95) * dryGrainMod);
+      // Keep wet nylon ink cohesive & crisp; apply subtle dry-tooth texture only in genuinely dry regions
+      const dryGrainMod = lerp(0.82 + 0.26 * h, 1.0, smoothstep(0.32, 0.62, wet));
+      const alpha = clamp01(Math.max(accum, peak * 0.96) * dryGrainMod);
       if (alpha <= 0.005) continue;
 
       // Pooled wet ink deepens via Kubelka-Munk optical density + subtle glossy liquid ink sheen
-      const poolDepth = clamp01(wet * smoothstep(0.65, 0.98, accum));
+      const poolDepth = clamp01(wet * smoothstep(0.62, 0.98, accum));
       let r = lerp(baseR, deepRgb[0], poolDepth * 0.78);
       let g = lerp(baseG, deepRgb[1], poolDepth * 0.78);
       let b = lerp(baseB, deepRgb[2], poolDepth * 0.78);
 
-      // Dry micro-hair slight fibrous lift so hairline streaks show tactile sheen over tooth
-      const dryFibLift = (1 - poolDepth) * 0.14 * (0.4 + 0.6 * h);
-      r += (72 - r) * dryFibLift * (baseR < 60 ? 0.5 : 0.15);
-      g += (76 - g) * dryFibLift * (baseG < 60 ? 0.5 : 0.15);
-      b += (86 - b) * dryFibLift * (baseB < 60 ? 0.5 : 0.15);
+      // Dry micro-hair subtle sheen without salt-and-pepper dot noise
+      const dryFibLift = (1 - poolDepth) * 0.1 * (0.5 + 0.5 * h);
+      r += (72 - r) * dryFibLift * (baseR < 60 ? 0.45 : 0.15);
+      g += (76 - g) * dryFibLift * (baseG < 60 ? 0.45 : 0.15);
+      b += (86 - b) * dryFibLift * (baseB < 60 ? 0.45 : 0.15);
 
       const outIdx = idx * 4;
       rgba[outIdx] = clamp(Math.round(r), 0, 255);
@@ -640,7 +643,7 @@ export function generatePentelHyperrealStrategy(
         pxPerMm: effPxPerMm,
         rgba,
         kind: 'pentel-hyperreal',
-        blendMode: 'multiply',
+        blendMode: params.blendMode ?? 'multiply',
       },
     ],
     contours: [],

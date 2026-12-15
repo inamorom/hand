@@ -62,9 +62,33 @@ export function generateKakimoriBrassStrategy(
 
   const seedNum = hashSeed(seed);
   const baseRgb = parseInkColorRgb(inkColor || params.defaultInkColor);
-  const minW = Math.max(0.18, params.minWidthMm || 0.4);
-  const maxW = Math.max(minW * 2.5, params.maxWidthMm || 2.8);
-  const inkReservoirMm = Math.max(8, params.inkReservoirMm ?? 52);
+  const minW = clamp(
+    Number.isFinite(params.minWidthMm) && params.minWidthMm > 0 ? params.minWidthMm : 0.4,
+    0.08,
+    24
+  );
+  const maxW = clamp(
+    Math.max(minW * 1.4, Number.isFinite(params.maxWidthMm) && params.maxWidthMm > 0 ? params.maxWidthMm : 2.8),
+    minW * 1.4,
+    48
+  );
+  const inkReservoirMm = clamp(
+    Number.isFinite(params.inkReservoirMm) ? params.inkReservoirMm! : 145,
+    4,
+    800
+  );
+  const edgeRoughMm = clamp(
+    Number.isFinite(params.edgeRoughnessMm) ? params.edgeRoughnessMm : 0.03,
+    0,
+    4.0
+  );
+  const corrMm = clamp(
+    Number.isFinite(params.roughnessCorrMm) && params.roughnessCorrMm > 0
+      ? params.roughnessCorrMm
+      : 0.6,
+    0.1,
+    20
+  );
 
   // Precompute conical roll width and reservoir state per sample
   const rawRoll = new Float64Array(n);
@@ -119,8 +143,16 @@ export function generateKakimoriBrassStrategy(
 
     // Slight capillary swell at wet start, slight narrowing as brass dries
     const wetSwell = 1 + 0.14 * smoothstep(0.6, 1.0, res) * (0.5 + 0.5 * k.dwellStart);
-    const w = lerp(minW, maxW, Math.pow(roll, 1.15)) * wetSwell;
-    const hw = Math.max(0.14, w * 0.5);
+    const wScale =
+      k.widthScale !== undefined && Number.isFinite(k.widthScale)
+        ? clamp(k.widthScale, 0.05, 8.0)
+        : 1;
+    const edgeJag =
+      edgeRoughMm > 0
+        ? fbm1D(k.s / corrMm, seedNum ^ 0x517cc1b7, 2) * edgeRoughMm * 0.6
+        : 0;
+    const w = clamp(lerp(minW, maxW, Math.pow(roll, 1.15)) * wetSwell * wScale + edgeJag, 0.12, 52);
+    const hw = Math.max(0.08, w * 0.5);
     halfWidths[i] = hw;
     if (hw > maxHalfW) maxHalfW = hw;
 
@@ -133,24 +165,31 @@ export function generateKakimoriBrassStrategy(
     if (k.pos.y + hw > maxY) maxY = k.pos.y + hw;
   }
 
-  const padMm = Math.max(0.9, maxHalfW * 0.35 + 0.5);
+  const padMm = clamp(Math.max(0.9, maxHalfW * 0.35 + 0.5 + edgeRoughMm * 0.4), 0.6, 26);
   const rawMinX = minX - padMm;
   const rawMinY = minY - padMm;
   const rawWidth = Math.max(0.5, maxX + padMm - rawMinX);
   const rawHeight = Math.max(0.5, maxY + padMm - rawMinY);
 
-  let effPxPerMm = clamp(pxPerMm, 4, 32);
+  let effPxPerMm = clamp(Number.isFinite(pxPerMm) ? pxPerMm : 14, 4, 32);
   const maxDimPx = 2200;
   if (rawWidth * effPxPerMm > maxDimPx || rawHeight * effPxPerMm > maxDimPx) {
     const scaleDown = Math.min(
       maxDimPx / (rawWidth * effPxPerMm),
       maxDimPx / (rawHeight * effPxPerMm)
     );
-    effPxPerMm = Math.max(2, effPxPerMm * scaleDown);
+    effPxPerMm = Math.max(1.5, effPxPerMm * scaleDown);
+  }
+  const maxTotalPx = 1_100_000;
+  if (rawWidth * rawHeight * effPxPerMm * effPxPerMm > maxTotalPx) {
+    effPxPerMm = Math.max(
+      1.5,
+      Math.sqrt(maxTotalPx / Math.max(0.25, rawWidth * rawHeight))
+    );
   }
 
-  const widthPx = Math.max(1, Math.ceil(rawWidth * effPxPerMm));
-  const heightPx = Math.max(1, Math.ceil(rawHeight * effPxPerMm));
+  const widthPx = clamp(Math.ceil(rawWidth * effPxPerMm), 1, maxDimPx);
+  const heightPx = clamp(Math.ceil(rawHeight * effPxPerMm), 1, maxDimPx);
   const invPxPerMm = 1 / effPxPerMm;
 
   const boundsMm = {
@@ -171,15 +210,18 @@ export function generateKakimoriBrassStrategy(
   const bestPressure = new Float32Array(nPx);
 
   const segCount = Math.max(1, n - 1);
-  const outerReach = 1.08;
+  const outerReach = 1.08 + Math.min(0.45, edgeRoughMm * 0.14);
+  const segStride =
+    maxHalfW > 4.5 ? clamp(Math.floor(maxHalfW * 0.45), 1, 8) : 1;
 
-  for (let i = 0; i < segCount; i++) {
+  for (let i = 0; i < segCount; i += segStride) {
     const k0 = kinematics[i];
-    const k1 = kinematics[Math.min(i + 1, n - 1)];
+    const i1 = Math.min(i + segStride, n - 1);
+    const k1 = kinematics[i1];
     const r0 = halfWidths[i];
-    const r1 = halfWidths[Math.min(i + 1, n - 1)];
+    const r1 = halfWidths[i1];
     const res0 = reservoirs[i];
-    const res1 = reservoirs[Math.min(i + 1, n - 1)];
+    const res1 = reservoirs[i1];
     const segMaxR = Math.max(r0, r1) * outerReach + 0.16;
 
     const px0 = clamp(
@@ -279,7 +321,11 @@ export function generateKakimoriBrassStrategy(
 
   const paper = getPaperField(params.paperKind);
   const tileScaleMm = resolvePaperTileScaleMm(params.paperScaleMm);
-  const grainContrast = clamp(params.grainContrast ?? 0.72, 0.2, 1.2);
+  const grainContrast = clamp(
+    Number.isFinite(params.grainContrast) ? params.grainContrast : 0.72,
+    0,
+    3.5
+  );
   const rgba = new Uint8ClampedArray(nPx * 4);
 
   for (let py = 0; py < heightPx; py++) {
@@ -370,7 +416,7 @@ export function generateKakimoriBrassStrategy(
         pxPerMm: effPxPerMm,
         rgba,
         kind: 'kakimori-brass',
-        blendMode: 'multiply',
+        blendMode: params.blendMode ?? 'multiply',
       },
     ],
     contours: [],

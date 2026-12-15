@@ -61,7 +61,23 @@ export function generateEngravingBurinStrategy(
   }
 
   const baseSeed = hashSeed(seed);
-  const lineCount = clamp(Math.round(params.burinLineCount ?? 5), 2, 11);
+  const lineCount = clamp(
+    Math.round(Number.isFinite(params.burinLineCount) ? params.burinLineCount! : 5),
+    1,
+    24
+  );
+  const edgeRoughMm = clamp(
+    Number.isFinite(params.edgeRoughnessMm) ? params.edgeRoughnessMm : 0.01,
+    0,
+    4.0
+  );
+  const corrMm = clamp(
+    Number.isFinite(params.roughnessCorrMm) && params.roughnessCorrMm > 0
+      ? params.roughnessCorrMm
+      : 0.5,
+    0.08,
+    20
+  );
   const blendMode = params.blendMode ?? 'normal';
   const lightDir = normVec({ x: -0.65, y: 0.76 });
 
@@ -72,7 +88,7 @@ export function generateEngravingBurinStrategy(
 
   for (let i = 0; i < n; i++) {
     const k = kinematics[i];
-    const bw = Math.max(0.55, computeStrokeWidthMm(k, params));
+    const bw = clamp(computeStrokeWidthMm(k, params), 0.35, 54);
     bandWidths[i] = bw;
     leftEdge[i] = addVec(k.pos, scaleVec(k.normal, bw * 0.5));
     rightEdge[i] = subVec(k.pos, scaleVec(k.normal, bw * 0.5));
@@ -80,7 +96,7 @@ export function generateEngravingBurinStrategy(
 
   if (n === 1) {
     const k0 = kinematics[0];
-    const r = Math.max(0.04, bandWidths[0] / (lineCount * 3));
+    const r = Math.max(0.035, bandWidths[0] / (lineCount * 3));
     return {
       contours: [
         {
@@ -102,7 +118,7 @@ export function generateEngravingBurinStrategy(
   for (let g = 0; g < lineCount; g++) {
     // Distributed evenly across [-0.5, 0.5]
     const laneNorm = lineCount === 1 ? 0 : -0.5 + g / (lineCount - 1);
-    // Subtle feathered start/end stagger so outer engraving lines taper cleanly like hand-cut burin passes
+    // Crisp feathered start/end stagger so outer burin cuts taper like hand-engraved copperplate
     const distFromCenter = Math.abs(laneNorm) * 2; // [0 center .. 1 outer]
     const uStart = 0.015 + distFromCenter * 0.045;
     const uEnd = 0.985 - distFromCenter * 0.045;
@@ -142,8 +158,8 @@ export function generateEngravingBurinStrategy(
 
       const pos = addVec(k.pos, scaleVec(k.normal, offset));
 
-      // Tonal swell for copperplate engraving:
-      // Swells heavily on downstrokes, slow turns, high pressure, and shadow-side lanes
+      // Crisp copperplate lozenge swell: bold dark valleys on downstrokes & shadow lanes,
+      // fine silver hairlines on highlights & tight diamond terminals
       const downTone = clamp(-k.tangent.y * 0.72 + 0.28, 0, 1);
       const slowTone = smoothstep(1.35, 0.35, k.speed);
       const leftLight = dotVec(k.normal, lightDir);
@@ -151,14 +167,14 @@ export function generateEngravingBurinStrategy(
       // +1 on bottom-right shadow lane, 0 on highlight lane
       const laneShadow = clamp(0.5 + laneNorm * shadowSign, 0, 1);
       const handMicro =
-        0.08 * fbm1D(k.s * 0.28 + g * 3.7, baseSeed ^ (0x31415926 + g * 97), 2);
+        0.06 * fbm1D(k.s * 0.28 + g * 3.7, baseSeed ^ (0x31415926 + g * 97), 2);
 
       const tone = clamp(
-        (0.28 + 0.42 * downTone + 0.32 * slowTone) *
-          (0.42 + 0.75 * k.pressure) *
-          (0.58 + 0.64 * laneShadow) +
+        (0.24 + 0.44 * downTone + 0.34 * slowTone) *
+          (0.4 + 0.78 * k.pressure) *
+          (0.52 + 0.72 * laneShadow) +
           handMicro,
-        0.08,
+        0.06,
         1.0
       );
 
@@ -169,17 +185,33 @@ export function generateEngravingBurinStrategy(
         1
       );
       const diamondTaper =
-        smoothstep(0, 0.16, localU) * smoothstep(1, 0.82, localU);
+        smoothstep(0, 0.17, localU) * smoothstep(1, 0.83, localU);
 
-      const lanePitch = bw / Math.max(1, lineCount - 1);
-      const minGrooveW = 0.042;
-      const maxGrooveW = Math.min(lanePitch * 0.64, Math.max(0.16, bw * 0.165));
-      const grooveW = lerp(
+      const lanePitch = lineCount === 1 ? bw : bw / Math.max(1, lineCount - 1);
+      const minGrooveW = Math.max(0.024, Math.min(0.036, lanePitch * 0.22));
+      const maxGrooveW =
+        lineCount === 1
+          ? Math.max(minGrooveW * 2, bw * 0.42)
+          : Math.max(
+              minGrooveW * 1.6,
+              Math.min(lanePitch * 0.68, Math.max(0.07, bw * 0.175))
+            );
+      let grooveW = lerp(
         minGrooveW,
         maxGrooveW,
-        Math.pow(tone, 1.1) * (0.18 + 0.82 * diamondTaper)
+        Math.pow(tone, 1.2) * (0.14 + 0.86 * diamondTaper)
       );
-      const halfGW = Math.max(0.02, grooveW * 0.5);
+
+      // Preserve surgical copperplate crispness at default edgeRoughnessMm (0.01),
+      // while allowing expressive woodcut chatter if cranked up in Break mode
+      if (edgeRoughMm > 0.018) {
+        const roughMod =
+          fbm1D(k.s / corrMm + g * 1.9, baseSeed ^ (0x5a17 + g * 131), 2) *
+          Math.min(edgeRoughMm * 0.45, lanePitch * 0.65);
+        grooveW = Math.max(minGrooveW * 0.75, grooveW + roughMod);
+      }
+
+      const halfGW = Math.max(0.015, grooveW * 0.5);
 
       grooveCenters.push(pos);
       grooveTangents.push(k.tangent);
@@ -227,14 +259,14 @@ export function generateEngravingBurinStrategy(
     // Sharp diamond burin entry & exit tips
     const startTip = subVec(
       grooveCenters[0],
-      scaleVec(grooveTangents[0], clamp(gLW[0] * 3.8, 0.12, 0.55))
+      scaleVec(grooveTangents[0], clamp(gLW[0] * 4.0, 0.12, 0.6))
     );
     chunks.push(ensureWinding([gLeft[0], gRight[0], startTip], true));
 
     const last = m - 1;
     const endTip = addVec(
       grooveCenters[last],
-      scaleVec(grooveTangents[last], clamp(gLW[last] * 4.2, 0.14, 0.65))
+      scaleVec(grooveTangents[last], clamp(gLW[last] * 4.4, 0.14, 0.7))
     );
     chunks.push(ensureWinding([gRight[last], gLeft[last], endTip], true));
 

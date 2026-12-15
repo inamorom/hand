@@ -7,7 +7,7 @@ import type {
 } from '../../core/types';
 import { addVec, scaleVec } from '../../core/geometry';
 import { fbm1D, fbm2D, hashSeed, mulberry32 } from '../../core/prng';
-import { computeStrokeWidthMm } from '../dynamics';
+import { computeStrokeWidthMm, getEnvelopeTiltScale } from '../dynamics';
 import { getPaperField, samplePaperHeight } from '../paper';
 import { parseInkColorRgb, resolvePaperTileScaleMm } from './woodyWax';
 
@@ -49,11 +49,17 @@ export interface QuiltPatchPlan {
 
 let CACHED_EXEMPLAR: QuiltedExemplarBank | null = null;
 
+function finiteOr(v: number | undefined, fallback: number): number {
+  return v !== undefined && Number.isFinite(v) ? v : fallback;
+}
+
 function clamp(v: number, lo: number, hi: number): number {
+  if (!Number.isFinite(v)) return lo;
   return v < lo ? lo : v > hi ? hi : v;
 }
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return 0;
   return v <= 0 ? 0 : v >= 1 ? 1 : v;
 }
 
@@ -299,12 +305,17 @@ export function buildQuiltedPatchPlan(
   seedNum: number,
 ): QuiltPatchPlan {
   const bank = getQuiltedExemplarBank();
-  const patchMm = clamp(Number.isFinite(quiltPatchMm) && quiltPatchMm > 0 ? quiltPatchMm : 9.5, 2.5, 32);
+  const safeLen = Number.isFinite(totalLengthMm) && totalLengthMm > 0 ? totalLengthMm : 0.01;
+  const patchMm = clamp(Number.isFinite(quiltPatchMm) && quiltPatchMm > 0 ? quiltPatchMm : 9.5, 1.5, 40.0);
   const overlapMm = patchMm * OVERLAP_FRAC;
   const strideMm = Math.max(0.5, patchMm - overlapMm);
   const maxWinStart = Math.max(0, bank.width - PATCH_COLS);
 
-  const patchCount = Math.max(1, Math.ceil(Math.max(0.01, totalLengthMm - overlapMm) / strideMm) + 1);
+  const patchCount = clamp(
+    Math.ceil(Math.max(0.01, safeLen - overlapMm) / strideMm) + 1,
+    1,
+    2000,
+  );
   const rng = mulberry32(seedNum ^ 0x4b1d9c3);
   const patches: QuiltPatchEntry[] = [];
 
@@ -532,7 +543,12 @@ export function generateQuiltedExemplarStrategy(
     }
     kappaEff[i] = kVal;
 
-    const hw = Math.max(0.18, 0.5 * computeStrokeWidthMm(kinematics[i], params));
+    const tiltScale = getEnvelopeTiltScale(kinematics[i], 1.1, 1.25);
+    const hw = clamp(
+      Math.max(0.18, 0.5 * finiteOr(computeStrokeWidthMm(kinematics[i], params), 3.4) * tiltScale),
+      0.18,
+      30,
+    );
     if (hw > maxHalfW) maxHalfW = hw;
 
     // Strict inner curvature fold-clamping: w_eff <= 0.82 / max(|kappa|, 1e-4)
@@ -579,24 +595,24 @@ export function generateQuiltedExemplarStrategy(
     if (k.pos.y + reach > maxY) maxY = k.pos.y + reach;
   }
 
-  const padMm = Math.max(1.2, maxHalfW * 0.35 + 0.8);
+  const padMm = clamp(Math.max(1.2, maxHalfW * 0.35 + 0.8), 1.2, 26);
   const rawMinX = minX - padMm;
   const rawMinY = minY - padMm;
   const rawWidth = Math.max(0.5, maxX + padMm - rawMinX);
   const rawHeight = Math.max(0.5, maxY + padMm - rawMinY);
 
-  let effPxPerMm = clamp(pxPerMm, 4, 32);
+  let effPxPerMm = clamp(finiteOr(pxPerMm, 14), 4, 32);
   const maxDimPx = 2200;
   if (rawWidth * effPxPerMm > maxDimPx || rawHeight * effPxPerMm > maxDimPx) {
     const scaleDown = Math.min(
       maxDimPx / (rawWidth * effPxPerMm),
       maxDimPx / (rawHeight * effPxPerMm),
     );
-    effPxPerMm = Math.max(2, effPxPerMm * scaleDown);
+    effPxPerMm = Math.max(0.5, effPxPerMm * scaleDown);
   }
 
-  const widthPx = Math.max(1, Math.ceil(rawWidth * effPxPerMm));
-  const heightPx = Math.max(1, Math.ceil(rawHeight * effPxPerMm));
+  const widthPx = Math.max(1, Math.min(maxDimPx, Math.ceil(rawWidth * effPxPerMm)));
+  const heightPx = Math.max(1, Math.min(maxDimPx, Math.ceil(rawHeight * effPxPerMm)));
   const invPxPerMm = 1 / effPxPerMm;
 
   const boundsMm = {
@@ -746,8 +762,12 @@ export function generateQuiltedExemplarStrategy(
 
   const paper = getPaperField(params.paperKind);
   const tileScaleMm = resolvePaperTileScaleMm(params.paperScaleMm);
+  const rawGrainContrast = clamp(finiteOr(params.grainContrast, 0.72), 0, 3.5);
   const effectiveContrast =
-    params.paperKind === 'smooth' ? params.grainContrast * 0.42 : params.grainContrast;
+    params.paperKind === 'smooth' ? rawGrainContrast * 0.42 : rawGrainContrast;
+  const pressureFill = clamp(finiteOr(params.pressureFill, 0.72), 0, 2.5);
+  const toothFillMod = Math.max(0.02, 1.12 - 0.52 * Math.min(pressureFill, 2.0));
+  const fillDriveBoost = 1 + Math.max(0, pressureFill - 1.0) * 0.42;
   const isFlick = params.capStyle === 'taper-flick';
 
   const rgba = new Uint8ClampedArray(nPx * 4);
@@ -775,11 +795,11 @@ export function generateQuiltedExemplarStrategy(
 
     // Modulate exemplar density by pressure, speed, and fixed world paper tooth height
     const speedDry = clamp(1.08 - 0.14 * speed, 0.74, 1.18);
-    const drive = q.density * (0.58 + 0.62 * pressure) * speedDry * endMask;
+    const drive = q.density * (0.58 + 0.62 * pressure) * speedDry * endMask * fillDriveBoost;
     const toothCut =
-      Math.pow(1 - hVal, 1.1) *
+      Math.pow(Math.max(0, 1 - hVal), 1.1) *
       (0.14 + 0.4 * effectiveContrast) *
-      (1.12 - 0.52 * params.pressureFill);
+      toothFillMod;
     const alpha = clamp01(smoothstep(-0.02, 0.56, drive - toothCut) * capFade * 0.97);
     return { alpha, clump: q.clump };
   };
@@ -830,15 +850,15 @@ export function generateQuiltedExemplarStrategy(
       const deepen = clamp01(clumpVal * 0.75 + Math.max(0, alpha - 0.6) * 0.6);
       const lift = clamp01((1 - alpha) * 0.55 + Math.max(0, h - 0.6) * 0.3);
 
-      let r = baseR * (1 - 0.24 * deepen) + (232 - baseR) * 0.14 * lift;
-      let g = baseG * (1 - 0.22 * deepen) + (234 - baseG) * 0.14 * lift;
-      let b = baseB * (1 - 0.16 * deepen) + (242 - baseB) * 0.12 * lift;
+      const r = baseR * (1 - 0.24 * deepen) + (232 - baseR) * 0.14 * lift;
+      const g = baseG * (1 - 0.22 * deepen) + (234 - baseG) * 0.14 * lift;
+      const b = baseB * (1 - 0.16 * deepen) + (242 - baseB) * 0.12 * lift;
 
       const outIdx = idx * 4;
       rgba[outIdx] = clamp(Math.round(r), 0, 255);
       rgba[outIdx + 1] = clamp(Math.round(g), 0, 255);
       rgba[outIdx + 2] = clamp(Math.round(b), 0, 255);
-      rgba[outIdx + 3] = clamp(Math.round(alpha * 255), 0, 255);
+      rgba[outIdx + 3] = clamp(Math.round(clamp01(alpha) * 255), 0, 255);
     }
   }
 

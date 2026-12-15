@@ -16,11 +16,17 @@ import { getPaperField, getPaperPhysicalProps, samplePaperHeight } from '../pape
 import { parseInkColorRgb } from '../pigment';
 import { resolvePaperTileScaleMm } from './woodyWax';
 
+function finiteOr(v: number | undefined, fallback: number): number {
+  return v !== undefined && Number.isFinite(v) ? v : fallback;
+}
+
 function clamp(v: number, lo: number, hi: number): number {
+  if (!Number.isFinite(v)) return lo;
   return v < lo ? lo : v > hi ? hi : v;
 }
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return 0;
   return v <= 0 ? 0 : v >= 1 ? 1 : v;
 }
 
@@ -97,9 +103,9 @@ function minSweptBoxNorm(
  * Gio's Beloved *Gessi*! (`s-gesso-pastel` Soft Chalk Pastel & `s-gesso-conte` Rectangular Conté Gessetto):
  * - Emits `blendMode: 'normal'` so opaque powdery matte chalks (ivory, ultramarine, sanguine,
  *   ochre) sit physically ON TOP of dark Slate, Warm Kraft, or Cotton grounds without multiplying away!
- * - `s-gesso-pastel`: Broad velvety stick (~6.5 mm) catching paper tooth crests strongly with
- *   opaque matte pigment, crisp uninked valleys on light/medium pressure, directional smudge/stump
- *   blending smear (`smudgeAmount`), and loose stochastic chalk dust micro-crumbs (`dustScatterMm`).
+ * - `s-gesso-pastel`: Broad velvety stick (~6.5 mm) catching Pastelmat/Ingres/Cold-Press tooth crests
+ *   with crisp opaque matte pigment, uninked valleys on light/medium pressure, directional smudge/stump
+ *   blending smear (`smudgeAmount`), and subtle particulate loose chalk dust (`dustScatterMm`).
  * - `s-gesso-conte`: Oriented rectangular Conté carré tilted at `nibAngleDeg`, smoothly flipping
  *   between crisp ~1.1 mm architectural facet lines and ~8.2 mm sweeping sculptural chalk planes
  *   depending on stroke direction, with firm crumbly Conté bite and fine architectural dust halo.
@@ -127,49 +133,39 @@ export function generateGessoPastelStrategy(
   const [baseR, baseG, baseB] = parseInkColorRgb(inkColor || params.defaultInkColor);
 
   const chalkOpacity = clamp(
-    params.chalkOpacity !== undefined && Number.isFinite(params.chalkOpacity)
-      ? params.chalkOpacity
-      : isConte
-        ? 0.95
-        : 0.92,
-    0.15,
-    1.0,
+    finiteOr(params.chalkOpacity, isConte ? 0.95 : 0.92),
+    0.05,
+    2.0,
   );
   const dustScatterMm = clamp(
-    params.dustScatterMm !== undefined && Number.isFinite(params.dustScatterMm)
-      ? params.dustScatterMm
-      : isConte
-        ? 1.55
-        : 2.4,
+    finiteOr(params.dustScatterMm, isConte ? 1.55 : 2.4),
     0,
-    7.0,
+    10.0,
   );
-  const smudgeAmount = clamp01(
-    params.smudgeAmount !== undefined && Number.isFinite(params.smudgeAmount)
-      ? params.smudgeAmount
-      : isConte
-        ? 0.24
-        : 0.42,
+  const smudgeAmount = clamp(
+    finiteOr(params.smudgeAmount, isConte ? 0.24 : 0.42),
+    0,
+    4.0,
   );
   const hasSampleWetness = kinematics.some((k) => k.wetness !== undefined);
 
   // Oriented stick basis for Rectangular Conté Gessetto (preserve explicit 0 deg!)
-  const angleDeg =
-    params.nibAngleDeg !== undefined && Number.isFinite(params.nibAngleDeg)
-      ? params.nibAngleDeg
-      : 32;
+  const angleDeg = finiteOr(params.nibAngleDeg, 32);
   const baseStickAngleRad = (angleDeg * Math.PI) / 180;
 
+  const safeBaseW = clamp(finiteOr(params.baseWidthMm, isConte ? 5.4 : 6.5), 0.4, 48);
+  const safeMaxW = clamp(finiteOr(params.maxWidthMm, isConte ? 8.2 : 8.6), safeBaseW, 48);
+  const safeMinW = clamp(finiteOr(params.minWidthMm, isConte ? 1.1 : 4.2), 0.2, safeMaxW);
   const conteLengthBaseMm = Math.max(
     4.0,
-    params.maxWidthMm >= 5.5 ? params.maxWidthMm : Math.max(8.2, params.baseWidthMm * 1.45),
+    safeMaxW >= 5.5 ? safeMaxW : Math.max(8.2, safeBaseW * 1.45),
   );
   const conteThickBaseMm = clamp(
-    params.minWidthMm > 0.3 && params.minWidthMm < 2.2
-      ? params.minWidthMm
-      : conteLengthBaseMm * clamp(params.nibThicknessRatio || 0.14, 0.09, 0.24),
-    0.8,
-    1.9,
+    safeMinW > 0.3 && safeMinW < 2.2
+      ? safeMinW
+      : conteLengthBaseMm * clamp(finiteOr(params.nibThicknessRatio, 0.14), 0.06, 0.4),
+    0.45,
+    Math.max(1.9, safeMinW),
   );
 
   const halfWidths = new Float64Array(n);
@@ -199,8 +195,8 @@ export function generateGessoPastelStrategy(
           ? clamp(k.widthScale, 0.2, 2.6)
           : 1;
       const pMod = 0.82 + 0.26 * k.pressure;
-      const hl = conteLengthBaseMm * 0.5 * pMod * wScale * tiltScale;
-      const ht = conteThickBaseMm * 0.5 * (0.88 + 0.22 * k.pressure) * wScale;
+      const hl = clamp(conteLengthBaseMm * 0.5 * pMod * wScale * tiltScale, 0.5, 30);
+      const ht = clamp(conteThickBaseMm * 0.5 * (0.88 + 0.22 * k.pressure) * wScale, 0.2, 18);
       conteHalfL[i] = hl;
       conteHalfT[i] = ht;
       // Projected cross-stroke half-width of the oriented rectangular stick
@@ -218,8 +214,8 @@ export function generateGessoPastelStrategy(
       if (k.pos.x + boxRad > maxX) maxX = k.pos.x + boxRad;
       if (k.pos.y + boxRad > maxY) maxY = k.pos.y + boxRad;
     } else {
-      const rawW = computeStrokeWidthMm(k, params) * tiltScale;
-      const hw = Math.max(0.35, rawW * 0.5);
+      const rawW = finiteOr(computeStrokeWidthMm(k, params), safeBaseW) * tiltScale;
+      const hw = clamp(Math.max(0.35, rawW * 0.5), 0.35, 30);
       halfWidths[i] = hw;
       leftEdge[i] = addVec(k.pos, scaleVec(k.normal, hw));
       rightEdge[i] = addVec(k.pos, scaleVec(k.normal, -hw));
@@ -233,26 +229,30 @@ export function generateGessoPastelStrategy(
     }
   }
 
-  // Generous bounds padding so loose chalk dust halo & smudge tails never clip
+  // Generous bounds padding so loose chalk dust halo & smudge tails never clip (strictly <= 26 mm)
   const maxSmudgePad = hasSampleWetness ? Math.max(smudgeAmount, 0.92) : smudgeAmount;
-  const padMm = Math.max(1.4, dustScatterMm * 1.38 + maxSmudgePad * 0.9 + 0.85);
+  const padMm = clamp(
+    Math.max(1.4, dustScatterMm * 1.38 + Math.min(maxSmudgePad, 4.0) * 0.9 + 0.85),
+    1.4,
+    26,
+  );
   const rawMinX = minX - padMm;
   const rawMinY = minY - padMm;
   const rawWidth = Math.max(0.5, maxX + padMm - rawMinX);
   const rawHeight = Math.max(0.5, maxY + padMm - rawMinY);
 
-  let effPxPerMm = clamp(pxPerMm, 4, 32);
+  let effPxPerMm = clamp(finiteOr(pxPerMm, 14), 4, 32);
   const maxDimPx = 2200;
   if (rawWidth * effPxPerMm > maxDimPx || rawHeight * effPxPerMm > maxDimPx) {
     const scaleDown = Math.min(
       maxDimPx / (rawWidth * effPxPerMm),
       maxDimPx / (rawHeight * effPxPerMm),
     );
-    effPxPerMm = Math.max(2, effPxPerMm * scaleDown);
+    effPxPerMm = Math.max(0.5, effPxPerMm * scaleDown);
   }
 
-  const widthPx = Math.max(1, Math.ceil(rawWidth * effPxPerMm));
-  const heightPx = Math.max(1, Math.ceil(rawHeight * effPxPerMm));
+  const widthPx = Math.max(1, Math.min(maxDimPx, Math.ceil(rawWidth * effPxPerMm)));
+  const heightPx = Math.max(1, Math.min(maxDimPx, Math.ceil(rawHeight * effPxPerMm)));
   const invPxPerMm = 1 / effPxPerMm;
   const boundsMm = {
     x: rawMinX,
@@ -282,7 +282,7 @@ export function generateGessoPastelStrategy(
   haloDistMm.fill(1e6);
 
   const segCount = Math.max(1, n - 1);
-  const haloReachMm = dustScatterMm * 1.25;
+  const haloReachMm = Math.min(padMm - 0.15, dustScatterMm * 1.25);
 
   for (let i = 0; i < segCount; i++) {
     const k0 = kinematics[i];
@@ -474,15 +474,17 @@ export function generateGessoPastelStrategy(
   const paper = getPaperField(params.paperKind);
   const paperProps = getPaperPhysicalProps(params.paperKind);
   const tileScaleMm = resolvePaperTileScaleMm(params.paperScaleMm);
+  const rawGrainContrast = finiteOr(params.grainContrast, isConte ? 0.84 : 0.78);
+  const clampedGrain = clamp(rawGrainContrast > 0 ? rawGrainContrast : isConte ? 0.84 : 0.78, 0.05, 3.5);
   const effectiveContrast = clamp(
-    (params.grainContrast > 0 ? params.grainContrast : isConte ? 0.84 : 0.78) *
-      (0.5 + 0.65 * paperProps.roughness),
-    0.26,
-    1.15,
+    clampedGrain * (0.5 + 0.65 * paperProps.roughness),
+    0.1,
+    3.8,
   );
-  const effPressureFill = clamp01(params.pressureFill > 0 ? params.pressureFill : isConte ? 0.66 : 0.62);
+  const rawFill = finiteOr(params.pressureFill, isConte ? 0.66 : 0.62);
+  const effPressureFill = clamp(rawFill > 0 ? rawFill : isConte ? 0.66 : 0.62, 0, 2.5);
 
-  // --- Pass 1: Powdery opaque chalk crest deposition ---
+  // --- Pass 1: Powdery opaque chalk crest deposition (Pastelmat / Ingres / Cold-Press tooth) ---
   const paperH = new Float32Array(nPx);
   const rawChalk = new Float32Array(nPx);
   const powderSparkle = new Float32Array(nPx);
@@ -502,7 +504,7 @@ export function generateGessoPastelStrategy(
       const revisit = Math.max(0, priorPassesExposure[idx] + curPassMax[idx] - baseExp);
       const revisitBoost = Math.min(0.48, revisit * 0.52);
 
-      // Dry powdery chalk micro-striations & crumbly stick tooth
+      // Dry powdery chalk micro-striations, fine Pastelmat mineral grit & crumbly stick tooth
       const stickGrain = fbm2D(
         bestLatNorm[idx] * (isConte ? 6.8 : 4.4),
         bestArc[idx] * 0.24,
@@ -511,23 +513,25 @@ export function generateGessoPastelStrategy(
       );
       const fineCrumb = fbm2D(xMm * 4.6, yMm * 4.6, seedNum + 641, 2);
       const microDust = fbm2D(xMm * 9.5, yMm * 9.5, seedNum + 1231, 2);
+      const pastelTooth = 0.5 + 0.5 * fbm2D(xMm * 12.2, yMm * 12.2, seedNum + 1871, 2);
       powderSparkle[idx] = 0.5 + 0.5 * microDust;
 
       const grainMul = (isConte ? 0.8 : 0.76) + (isConte ? 0.36 : 0.42) * (0.5 + 0.5 * stickGrain);
       const effExp = clamp01((baseExp + revisitBoost) * grainMul);
 
-      // Strong crest bite leaving textured paper valleys exposed at light/medium pressure
+      // Crisp crest bite leaving textured Pastelmat/Ingres/Cold-Press valleys exposed at light/medium pressure
+      const toothH = clamp01(h * 0.86 + pastelTooth * 0.14);
       const valleyResistance =
-        Math.pow(1 - h, isConte ? 1.02 : 1.1) * (0.46 + 0.76 * effectiveContrast);
+        Math.pow(Math.max(0, 1 - toothH), isConte ? 1.02 : 1.1) * (0.46 + 0.76 * effectiveContrast);
       const localWetBoost = bestWetness ? (bestWetness[idx] - 0.4) * 0.22 : 0;
       const chalkDrive =
-        effExp * (0.54 + 0.94 * clamp01(effPressureFill + localWetBoost)) + revisitBoost * 0.3;
+        effExp * (0.54 + 0.94 * clamp(effPressureFill + localWetBoost, 0, 2.5)) + revisitBoost * 0.3;
       const contact = chalkDrive - valleyResistance + fineCrumb * (isConte ? 0.095 : 0.075);
 
       const edgeEnv = smoothstep(0.015, isConte ? 0.1 : 0.16, baseExp);
-      const rawA = smoothstep(-0.04, isConte ? 0.18 : 0.22, contact) * edgeEnv;
+      const rawA = smoothstep(-0.035, isConte ? 0.17 : 0.2, contact) * edgeEnv;
       const localOpacity = bestWetness
-        ? clamp(chalkOpacity * (0.78 + 0.28 * bestWetness[idx]), 0.15, 1.0)
+        ? clamp(chalkOpacity * (0.78 + 0.28 * bestWetness[idx]), 0.05, 2.0)
         : chalkOpacity;
       rawChalk[idx] = clamp01(rawA * localOpacity);
     }
@@ -540,6 +544,7 @@ export function generateGessoPastelStrategy(
   if (smudgeAmount > 0.004 || hasSampleWetness) {
     const tapDists = [0.1, 0.24, 0.42, 0.64, 0.88];
     const tapW = [0.34, 0.27, 0.19, 0.12, 0.08];
+    const smudgeMaxDist = Math.min(6.0, 1.2 + Math.max(0, maxSmudgePad - 1) * 1.2);
 
     for (let py = 0; py < heightPx; py++) {
       const rowOff = py * widthPx;
@@ -547,16 +552,16 @@ export function generateGessoPastelStrategy(
         const idx = rowOff + px;
         const hDist = haloDistMm[idx];
         const rawA = rawChalk[idx];
-        if (hDist > 1.2 && rawA <= 0.002) continue;
+        if (hDist > smudgeMaxDist && rawA <= 0.002) continue;
 
         const localSmudge = bestWetness
-          ? clamp01(0.04 + 0.94 * bestWetness[idx])
+          ? clamp(0.04 + 0.94 * bestWetness[idx], 0, 4.0)
           : smudgeAmount;
         if (localSmudge <= 0.004) {
           finalChalk[idx] = rawA;
           continue;
         }
-        const reachScale = 0.55 + 0.95 * localSmudge;
+        const reachScale = clamp(0.55 + 0.95 * localSmudge, 0.55, 4.35);
 
         const tx = bestTanX[idx];
         const ty = bestTanY[idx];
@@ -592,13 +597,14 @@ export function generateGessoPastelStrategy(
         }
 
         // Soft velvety stump side-bloom into immediate edge valleys
-        const sideStep = (0.14 + 0.22 * localSmudge) * effPxPerMm;
+        const sideStep = Math.min(1.6, 0.14 + 0.22 * localSmudge) * effPxPerMm;
         const sideA = sampleBufBilinear(rawChalk, widthPx, heightPx, px + latPxX * sideStep, py + latPxY * sideStep);
         const sideB = sampleBufBilinear(rawChalk, widthPx, heightPx, px - latPxX * sideStep, py - latPxY * sideStep);
-        const sideSoft = 0.5 * (sideA + sideB) * localSmudge * 0.28 * (0.45 + 0.55 * hHere);
+        const sideSoft =
+          0.5 * (sideA + sideB) * Math.min(localSmudge, 2.4) * 0.28 * (0.45 + 0.55 * hHere);
 
         const smudgeFalloff = 1 - smoothstep(0.0, 0.72 * reachScale, hDist);
-        const powderAdd = (carry * localSmudge * 0.78 + sideSoft) * smudgeFalloff;
+        const powderAdd = (carry * Math.min(localSmudge, 3.5) * 0.78 + sideSoft) * smudgeFalloff;
         finalChalk[idx] = clamp01(rawA + powderAdd * (1 - rawA * 0.55));
       }
     }
@@ -606,9 +612,10 @@ export function generateGessoPastelStrategy(
     finalChalk.set(rawChalk);
   }
 
-  // --- Pass 3: Stochastic loose chalk dust halo & fallen powdery micro-crumbs ---
+  // --- Pass 3: Subtle particulate loose chalk dust halo & fallen powdery micro-crumbs ---
   if (dustScatterMm > 0.02) {
-    // 3a. Airy powdery chalk dust halo clinging to neighboring crests around perimeter
+    const dustOpacity = Math.min(chalkOpacity, 1.6);
+    // 3a. Delicate particulate chalk dust catching neighboring paper crests around perimeter
     for (let py = 0; py < heightPx; py++) {
       const yMm = topMm - (py + 0.5) * invPxPerMm;
       const rowOff = py * widthPx;
@@ -619,17 +626,19 @@ export function generateGessoPastelStrategy(
 
         const xMm = boundsMm.x + (px + 0.5) * invPxPerMm;
         const h = paperH[idx];
-        const radialDecay = Math.exp(-Math.pow(hDist / Math.max(0.25, dustScatterMm * 0.52), 1.35));
-        const dustCloud = 0.5 + 0.5 * fbm2D(xMm * 1.9, yMm * 1.9, seedNum + 1543, 2);
-        const speckNoise = 0.5 + 0.5 * fbm2D(xMm * 8.2, yMm * 8.2, seedNum + 2089, 2);
+        const radialDecay = Math.exp(-Math.pow(hDist / Math.max(0.25, dustScatterMm * 0.48), 1.38));
+        const dustCloud = 0.5 + 0.5 * fbm2D(xMm * 2.0, yMm * 2.0, seedNum + 1543, 2);
+        const speckRaw = 0.5 + 0.5 * fbm2D(xMm * 9.0, yMm * 9.0, seedNum + 2089, 2);
+        const speckNoise = Math.pow(speckRaw, 1.25);
 
-        // Loose chalk dust settles in fine powdery halos preferentially catching tooth crests
-        const dustSig = radialDecay * dustCloud * speckNoise * (0.35 + 0.85 * h);
-        const dustA =
-          smoothstep(isConte ? 0.16 : 0.12, 0.52, dustSig) *
-          chalkOpacity *
-          (isConte ? 0.34 : 0.44) *
-          (0.55 + 0.45 * bestPressure[idx]);
+        // Loose chalk dust settles in fine particulate whispers preferentially catching tooth crests
+        const dustSig = radialDecay * dustCloud * speckNoise * (0.34 + 0.88 * h);
+        const dustA = clamp01(
+          smoothstep(isConte ? 0.14 : 0.1, 0.48, dustSig) *
+            dustOpacity *
+            (isConte ? 0.3 : 0.38) *
+            (0.55 + 0.45 * bestPressure[idx]),
+        );
         if (dustA > 0.008) {
           dustOverlay[idx] = Math.max(dustOverlay[idx], dustA);
         }
@@ -639,8 +648,8 @@ export function generateGessoPastelStrategy(
     // 3b. Discrete fallen powdery micro-crumbs scattered stochastically outside stroke edges
     const rng = mulberry32(seedNum ^ 0x6c8e9cf5);
     const totalLen = Math.max(0.5, kinematics[n - 1].s);
-    const crumbsPerMm = (isConte ? 2.4 : 4.2) * clamp(dustScatterMm / 2.2, 0.4, 2.0);
-    const crumbCount = clamp(Math.round(totalLen * crumbsPerMm), 16, 420);
+    const crumbsPerMm = (isConte ? 2.4 : 4.2) * clamp(dustScatterMm / 2.2, 0.4, 3.2);
+    const crumbCount = clamp(Math.round(totalLen * crumbsPerMm), 16, 720);
 
     for (let c = 0; c < crumbCount; c++) {
       const sampleIdx = Math.min(n - 1, Math.floor(rng() * n));
@@ -648,11 +657,11 @@ export function generateGessoPastelStrategy(
       const hw = halfWidths[sampleIdx];
       const side = rng() < 0.5 ? 1 : -1;
       // Exponential radial distribution: dense crisp dust near edge, rare stray flecks further out
-      const radialEx = -Math.log(Math.max(0.04, rng())) * dustScatterMm * 0.36;
-      const clampedEx = Math.min(dustScatterMm * 1.2, radialEx);
+      const radialEx = -Math.log(Math.max(0.04, rng())) * dustScatterMm * 0.35;
+      const clampedEx = Math.min(haloReachMm, radialEx);
       const alongJitter = (rng() - 0.5) * 0.9;
       // Slight subtle gravity bias (-y) on loose chalk crumbs
-      const gravDrop = -rng() * dustScatterMm * 0.18;
+      const gravDrop = -rng() * dustScatterMm * 0.16;
 
       const cx =
         k.pos.x + k.normal.x * side * (hw * 0.86 + clampedEx) + k.tangent.x * alongJitter;
@@ -662,10 +671,12 @@ export function generateGessoPastelStrategy(
         k.tangent.y * alongJitter +
         gravDrop;
 
-      const crumbRad = (isConte ? 0.055 : 0.065) + Math.pow(rng(), 2.2) * (isConte ? 0.15 : 0.22);
+      const crumbRad = (isConte ? 0.05 : 0.06) + Math.pow(rng(), 2.3) * (isConte ? 0.14 : 0.2);
       const crumbStrength =
-        chalkOpacity * (0.28 + 0.62 * rng()) * (0.55 + 0.45 * k.pressure) *
-        Math.exp(-clampedEx / Math.max(0.4, dustScatterMm * 0.88));
+        dustOpacity *
+        (0.28 + 0.62 * rng()) *
+        (0.55 + 0.45 * k.pressure) *
+        Math.exp(-clampedEx / Math.max(0.4, dustScatterMm * 0.86));
       const aa = 0.8 * invPxPerMm;
       const reach = crumbRad + aa;
 
@@ -714,23 +725,23 @@ export function generateGessoPastelStrategy(
       const crushRich = smoothstep(0.68, 0.96, mainA) * (0.5 + 0.5 * bestPressure[idx]);
       const darkChalkScale = lum < 0.14 ? 0.28 : 1.0;
       const powderyLift =
-        (isDustDominated ? 0.14 : 0.085) *
+        (isDustDominated ? 0.14 : 0.09) *
         (0.45 + 0.55 * h) *
         (0.6 + 0.4 * sparkle) *
-        (1 - 0.5 * crushRich) *
+        (1 - 0.48 * crushRich) *
         darkChalkScale;
 
-      // Preserve luminous pale chalks (e.g. ivory #F4F0E6) without dulling, while adding velvety pigment depth to midtones
-      const depthFactor = lum > 0.8 ? 0.04 : 0.13;
-      let r = baseR * (1 - depthFactor * crushRich) + (252 - baseR) * powderyLift;
-      let g = baseG * (1 - depthFactor * crushRich) + (250 - baseG) * powderyLift;
-      let b = baseB * (1 - depthFactor * crushRich) + (246 - baseB) * powderyLift;
+      // Preserve luminous pale chalks (e.g. ivory #F4F0E6) on dark slate without dulling, while adding velvety pigment depth to midtones
+      const depthFactor = lum > 0.8 ? 0.035 : 0.13;
+      const r = baseR * (1 - depthFactor * crushRich) + (252 - baseR) * powderyLift;
+      const g = baseG * (1 - depthFactor * crushRich) + (250 - baseG) * powderyLift;
+      const b = baseB * (1 - depthFactor * crushRich) + (246 - baseB) * powderyLift;
 
       const outIdx = idx * 4;
       rgba[outIdx] = clamp(Math.round(r), 0, 255);
       rgba[outIdx + 1] = clamp(Math.round(g), 0, 255);
       rgba[outIdx + 2] = clamp(Math.round(b), 0, 255);
-      rgba[outIdx + 3] = clamp(Math.round(alpha * 255), 0, 255);
+      rgba[outIdx + 3] = clamp(Math.round(clamp01(alpha) * 255), 0, 255);
     }
   }
 

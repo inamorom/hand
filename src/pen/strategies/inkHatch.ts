@@ -65,23 +65,37 @@ export function generateInkHatchStrategy(
   }
 
   const rng = mulberry32(baseSeed ^ 0x6c8e9cf5);
-  const spacing = Math.max(0.35, params.hatchSpacingMm || 1.15);
-  const maxLen = Math.max(0.5, params.hatchLengthMm || 2.4);
+  const spacing = clamp(
+    Number.isFinite(params.hatchSpacingMm) && params.hatchSpacingMm > 0
+      ? params.hatchSpacingMm
+      : 1.15,
+    0.15,
+    12.0
+  );
+  const maxLen = clamp(
+    Number.isFinite(params.hatchLengthMm) && params.hatchLengthMm > 0
+      ? params.hatchLengthMm
+      : 2.4,
+    0.2,
+    24.0
+  );
   const lightDir = normVec({ x: -0.65, y: 0.76 }); // Top-left botanical studio lighting
   const totalLen = kinematics[kinematics.length - 1].s;
 
   const hatchRings: Vec2[][] = [];
-  let nextHatchS = Math.min(totalLen * 0.12, spacing * 1.1);
+  const MAX_HATCH_TICKS = 900;
+  let nextHatchS = Math.min(totalLen * 0.1, spacing * 0.9);
+  let tickIndex = 0;
 
-  for (let i = 1; i < kinematics.length - 1; i++) {
+  for (let i = 1; i < kinematics.length - 1 && hatchRings.length < MAX_HATCH_TICKS; i++) {
     const k = kinematics[i];
-    if (k.u < 0.05 || k.u > 0.94) continue;
+    if (k.u < 0.04 || k.u > 0.95) continue;
     if (k.s < nextHatchS) continue;
 
-    // Advance next station with slight organic rhythm variation
+    // Advance next station with rhythmic botanical spacing tightening into concave curves
     const localCurv = Math.abs(k.curvature);
-    const densityBoost = 1 / (1 + Math.min(1.2, localCurv * 0.45));
-    nextHatchS = k.s + spacing * densityBoost * (0.82 + rng() * 0.36);
+    const densityBoost = 1 / (1 + Math.min(1.25, localCurv * 0.45));
+    nextHatchS = k.s + spacing * densityBoost * (0.86 + rng() * 0.28);
 
     // Pick shadow side: away from top-left light, or concave inside curve
     const leftLight = dotVec(k.normal, lightDir);
@@ -90,53 +104,61 @@ export function generateInkHatchStrategy(
     const shadeNormal = scaleVec(k.normal, shadowSign);
 
     const shadeStrength = clamp(
-      0.38 +
-        Math.max(0, -leftLight * shadowSign) * 0.48 +
-        Math.min(0.35, localCurv * 0.22),
-      0.25,
+      0.4 +
+        Math.max(0, -leftLight * shadowSign) * 0.46 +
+        Math.min(0.32, localCurv * 0.22),
+      0.26,
       1.0
     );
 
     const strokeW = computeStrokeWidthMm(k, params);
-    const startOffset = strokeW * 0.42;
-    const tickLen = maxLen * (0.38 + 0.62 * shadeStrength) * (0.72 + rng() * 0.48);
+    const startOffset = strokeW * 0.38;
+    // Rhythmic alternating primary + shorter intercalated secondary botanical shading ticks
+    const isPrimary = tickIndex % 2 === 0;
+    tickIndex++;
+    const rhythmMul = isPrimary ? 0.88 + rng() * 0.24 : 0.54 + rng() * 0.22;
+    const tickLen = maxLen * (0.42 + 0.58 * shadeStrength) * rhythmMul;
 
-    // Cross-contour tick leaves at ~62 deg relative to forward tangent
-    const sweepSign = rng() > 0.15 ? 1 : -1;
-    const tangentLean = 0.36 + (rng() - 0.5) * 0.18;
+    // Coherent form-hugging cross-contour orientation: sweeps gracefully in stroke flow
+    // and arches around the cylindrical cross-section instead of randomly flipping direction.
+    const tangentLean = 0.42 + (rng() - 0.5) * 0.1;
     const baseDir = normVec(
-      addVec(
-        scaleVec(shadeNormal, 0.9),
-        scaleVec(k.tangent, sweepSign * tangentLean)
-      )
+      addVec(scaleVec(shadeNormal, 0.88), scaleVec(k.tangent, tangentLean))
     );
-    const bendDir = perpLeft(baseDir);
-    const curveBend = (rng() > 0.5 ? 1 : -1) * tickLen * 0.12;
+    // Arch bends coherently back along the tubular form (-k.tangent / wrapping toward shadow)
+    const perp = perpLeft(baseDir);
+    const wrapSign = dotVec(perp, k.tangent) <= 0 ? 1 : -1;
+    const curvArchBoost = 1 + clamp(localCurv * 0.35, 0, 0.45);
+    const curveBend =
+      wrapSign * tickLen * (0.24 + rng() * 0.08) * curvArchBoost;
 
-    const tickBaseW = clamp(strokeW * 0.34, 0.045, 0.11);
+    const tickBaseW = clamp(strokeW * (isPrimary ? 0.36 : 0.28), 0.042, 0.14);
     const tickOrigin = addVec(k.pos, scaleVec(shadeNormal, startOffset));
 
-    // 4-step gently curved tapered hatch quill
-    const steps = 4;
+    // 6-step smoothly curved form-hugging tapered botanical quill
+    const steps = 6;
     const leftPts: Vec2[] = [];
     const rightPts: Vec2[] = [];
     for (let st = 0; st <= steps; st++) {
       const t = st / steps;
+      // Smooth cylindrical arch: rises quickly off contour then hugs form smoothly to fine tip
+      const arch = t * t * (1.2 - 0.2 * t);
+      const dArch = t * (2.4 - 0.6 * t);
       const spinePt = addVec(
         tickOrigin,
         addVec(
           scaleVec(baseDir, tickLen * t),
-          scaleVec(bendDir, curveBend * t * t)
+          scaleVec(perp, curveBend * arch)
         )
       );
       const localTangent = normVec(
         addVec(
           scaleVec(baseDir, tickLen),
-          scaleVec(bendDir, 2 * curveBend * t)
+          scaleVec(perp, curveBend * dArch)
         )
       );
       const localNormal = perpLeft(localTangent);
-      const halfThick = tickBaseW * (1 - 0.88 * Math.pow(t, 0.85));
+      const halfThick = tickBaseW * (1 - 0.91 * Math.pow(t, 0.82));
       leftPts.push(addVec(spinePt, scaleVec(localNormal, halfThick)));
       rightPts.push(subVec(spinePt, scaleVec(localNormal, halfThick)));
     }
@@ -144,8 +166,8 @@ export function generateInkHatchStrategy(
     const tipPt = addVec(
       tickOrigin,
       addVec(
-        scaleVec(baseDir, tickLen * 1.06),
-        scaleVec(bendDir, curveBend * 1.1)
+        scaleVec(baseDir, tickLen * 1.05),
+        scaleVec(perp, curveBend * 1.08)
       )
     );
     const tickRing = ensureWinding(
@@ -161,7 +183,7 @@ export function generateInkHatchStrategy(
     contours.push({
       rings: hatchRings,
       fill: inkColor,
-      opacity: 0.78,
+      opacity: 0.82,
       blendMode: params.blendMode,
       role: 'hatch',
     });

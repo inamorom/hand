@@ -323,18 +323,41 @@ export function generateHybridGrainStrategy(
     return { contours: [], leftEdge: [], rightEdge: [], foldClamps: [] };
   }
 
-  // Give the base ribbon livelier paper-tooth margin irregularity so edges feel dry & broken
+  const safeEdgeRough = clamp(
+    Number.isFinite(params.edgeRoughnessMm) ? params.edgeRoughnessMm : 0.14,
+    0,
+    4.0
+  );
+  const safeBaseW = clamp(
+    Number.isFinite(params.baseWidthMm) && params.baseWidthMm > 0 ? params.baseWidthMm : 3.2,
+    0.2,
+    48
+  );
+
+  // Give the base ribbon crisp paper-tooth margin irregularity so edges feel dry & tactile
   const grainRibbonParams: PenParams = {
     ...params,
-    edgeRoughnessMm: Math.max(params.edgeRoughnessMm * 1.55, params.baseWidthMm * 0.062),
-    roughnessCorrMm: clamp(params.roughnessCorrMm * 0.62, 0.22, 0.44),
+    edgeRoughnessMm: clamp(
+      Math.max(safeEdgeRough * 1.55, Math.min(safeBaseW, 12) * 0.062),
+      0,
+      4.0
+    ),
+    roughnessCorrMm: clamp(
+      (Number.isFinite(params.roughnessCorrMm) ? params.roughnessCorrMm : 0.65) * 0.6,
+      0.18,
+      0.44
+    ),
   };
   const ribbon = generateRibbonStrategy(kinematics, grainRibbonParams, inkColor, seed);
   if (ribbon.contours.length === 0) {
     return ribbon;
   }
 
-  const budget = Math.max(120, Math.round(params.nodeBudget || 1200));
+  const budget = clamp(
+    Math.round(Number.isFinite(params.nodeBudget) ? params.nodeBudget : 1200),
+    60,
+    8000
+  );
   const seedNum = hashSeed(seed);
   const fill = inkColor || params.defaultInkColor;
 
@@ -366,9 +389,10 @@ export function generateHybridGrainStrategy(
   const spanY = Math.max(0.5, maxY + padMm - originY);
 
   // Finer Marching-Squares grid captures crisp, delicate dry-media grain pores instead of giant blobs
-  const targetCellMm = clamp(params.baseWidthMm / 13.5, 0.14, 0.28);
-  const nx = clamp(Math.ceil(spanX / targetCellMm) + 2, 14, 210);
-  const ny = clamp(Math.ceil(spanY / targetCellMm) + 2, 14, 210);
+  const targetCellMm = clamp(safeBaseW / 14.0, 0.13, 0.34);
+  const maxGridSide = budget > 2400 ? 236 : 210;
+  const nx = clamp(Math.ceil(spanX / targetCellMm) + 2, 14, maxGridSide);
+  const ny = clamp(Math.ceil(spanY / targetCellMm) + 2, 14, maxGridSide);
   const dx = spanX / (nx - 1);
   const dy = spanY / (ny - 1);
   const cellSizeMm = Math.max(dx, dy);
@@ -429,8 +453,18 @@ export function generateHybridGrainStrategy(
 
   const paper = getPaperField(params.paperKind);
   const tileScaleMm = resolvePaperTileScaleMm(params.paperScaleMm);
+  const safeGrainContrast = clamp(
+    Number.isFinite(params.grainContrast) ? params.grainContrast : 0.74,
+    0,
+    3.5
+  );
+  const safePressureFill = clamp(
+    Number.isFinite(params.pressureFill) ? params.pressureFill : 0.62,
+    0.05,
+    2.5
+  );
   const effectiveContrast =
-    params.paperKind === 'smooth' ? params.grainContrast * 0.48 : params.grainContrast;
+    params.paperKind === 'smooth' ? safeGrainContrast * 0.48 : safeGrainContrast;
 
   const voidField = new Float32Array(gridCount);
   voidField.fill(-1);
@@ -447,24 +481,24 @@ export function generateHybridGrainStrategy(
       }
 
       const xMm = originX + gx * dx;
-      // Multi-scale higher-frequency paper tooth sampling breaks coarse blobs into fine dry-grain pores
-      const hFine = samplePaperHeight(paper, xMm, yMm, tileScaleMm * 0.46);
-      const hMed = samplePaperHeight(paper, xMm, yMm, tileScaleMm * 0.84);
-      const h = 0.68 * hFine + 0.32 * hMed;
-      const microGrit = fbm2D(xMm * 4.8, yMm * 4.8, seedNum + 419, 2);
-      const fineBreak = fbm2D(xMm * 2.6, yMm * 2.6, seedNum + 631, 2);
+      // Multi-scale higher-frequency paper tooth sampling yields crisp fine dry-grain pores
+      const hFine = samplePaperHeight(paper, xMm, yMm, tileScaleMm * 0.44);
+      const hMed = samplePaperHeight(paper, xMm, yMm, tileScaleMm * 0.82);
+      const h = 0.7 * hFine + 0.3 * hMed;
+      const microGrit = fbm2D(xMm * 5.2, yMm * 5.2, seedNum + 419, 2);
+      const fineBreak = fbm2D(xMm * 2.8, yMm * 2.8, seedNum + 631, 2);
 
       // Dry-media transfer: center carries richer pigment speckled with compact grain pores,
-      // while outer margins break open organically into ragged tooth bites (no thick continuous border!)
+      // while outer margins break open organically into ragged tooth bites
       const pressure = bestPressure[idx];
       const marginDryBias = Math.max(0, rNorm - 0.5) * 0.62;
       const inkCover =
         (0.3 + 0.44 * pressure) *
-        (0.48 + 0.52 * params.pressureFill) *
+        (0.48 + 0.52 * safePressureFill) *
         (1 - 0.38 * rNorm * rNorm);
       const valleySignal =
         (1 - h) * (0.47 + 0.7 * effectiveContrast) +
-        microGrit * 0.15 +
+        microGrit * 0.16 +
         fineBreak * 0.08 +
         marginDryBias;
       let score = valleySignal - inkCover;
@@ -488,10 +522,11 @@ export function generateHybridGrainStrategy(
     dy,
   );
 
-  const simplifyEps = clamp(cellSizeMm * 0.32, 0.05, 0.14);
-  const minAreaMm2 = cellSizeMm * cellSizeMm * 0.45;
-  const maxInteriorAreaMm2 = Math.max(0.28, params.baseWidthMm * params.baseWidthMm * 0.055);
-  const maxEdgeAreaMm2 = Math.max(0.48, params.baseWidthMm * params.baseWidthMm * 0.095);
+  const simplifyEps = clamp(cellSizeMm * 0.3, 0.045, 0.14);
+  const minAreaMm2 = cellSizeMm * cellSizeMm * 0.42;
+  const cappedWForArea = Math.min(safeBaseW, 8.0);
+  const maxInteriorAreaMm2 = Math.max(0.28, cappedWForArea * cappedWForArea * 0.055);
+  const maxEdgeAreaMm2 = Math.max(0.48, cappedWForArea * cappedWForArea * 0.095);
 
   interface GrainVoidCandidate {
     ring: Vec2[];
@@ -550,7 +585,6 @@ export function generateHybridGrainStrategy(
   }
 
   // Spatially distribute fine grain holes & ragged margin bites evenly along the stroke
-  // (preferring crisp delicate grain rather than exhausting budget on giant holes)
   const totalLen = Math.max(1, kinematics[kinematics.length - 1].s);
   const bucketCount = clamp(Math.round(totalLen / 3.2), 6, 36);
   const distributeByArc = (list: GrainVoidCandidate[], idealArea: number): GrainVoidCandidate[] => {
@@ -581,8 +615,8 @@ export function generateHybridGrainStrategy(
     return ordered;
   };
 
-  const orderedInterior = distributeByArc(interiorCandidates, minAreaMm2 * 3.8);
-  const orderedEdge = distributeByArc(edgeCandidates, minAreaMm2 * 5.2);
+  const orderedInterior = distributeByArc(interiorCandidates, minAreaMm2 * 3.6);
+  const orderedEdge = distributeByArc(edgeCandidates, minAreaMm2 * 5.0);
 
   // Interleave ~50% delicate interior grain pores with ~50% ragged margin bites
   const candidateHoles: GrainVoidCandidate[] = [];
@@ -598,18 +632,37 @@ export function generateHybridGrainStrategy(
   const simplifiedBaseContours: VectorContour[] = [];
   let outerNodes = 0;
   const maxOuterPerContour = Math.max(
-    24,
+    14,
     Math.floor((budget * 0.42) / Math.max(1, ribbon.contours.length)),
   );
 
+  const forceFitRingToMaxNodes = (ring: Vec2[], maxNodes: number, startEps: number): Vec2[] => {
+    let cur = ring;
+    let eps = Math.max(0.02, startEps);
+    for (let step = 0; step < 16 && cur.length > maxNodes; step++) {
+      cur = simplifyClosedRing(cur, eps);
+      eps *= 1.65;
+    }
+    if (cur.length > maxNodes && maxNodes >= 3) {
+      const stride = cur.length / maxNodes;
+      const sub: Vec2[] = [];
+      for (let i = 0; i < maxNodes; i++) {
+        sub.push(cur[Math.min(cur.length - 1, Math.floor(i * stride))]);
+      }
+      cur = sub;
+    }
+    return cur;
+  };
+
   for (const contour of ribbon.contours) {
     if (contour.rings.length === 0) continue;
-    let outerSimp = ensureWinding(contour.rings[0], true);
-    let eps = simplifyEps * 0.55;
-    for (let attempt = 0; attempt < 7 && outerSimp.length > maxOuterPerContour; attempt++) {
-      outerSimp = ensureWinding(simplifyClosedRing(outerSimp, eps), true);
-      eps *= 1.45;
-    }
+    const remBudget = Math.max(3, budget - outerNodes);
+    if (subjectMultiPoly.length > 0 && remBudget < 6) break;
+    const targetOuter = Math.min(maxOuterPerContour, remBudget);
+    const outerSimp = ensureWinding(
+      forceFitRingToMaxNodes(contour.rings[0], Math.max(3, targetOuter), simplifyEps * 0.55),
+      true,
+    );
 
     const poly: Polygon = [];
     const baseRings: Vec2[][] = [];
@@ -653,12 +706,14 @@ export function generateHybridGrainStrategy(
     };
   }
 
-  // Reserve node budget for boolean difference intersection overhead (edge bites add extra split nodes)
+  // Reserve node budget for boolean difference intersection overhead (cap max clip count for OOM/speed safety)
   const holeBudget = Math.max(0, Math.floor((budget - outerNodes) * 0.76));
+  const MAX_ACCEPTED_HOLES = 320;
   const acceptedHoles: Polygon[] = [];
   let usedHoleNodes = 0;
 
   for (const cand of candidateHoles) {
+    if (acceptedHoles.length >= MAX_ACCEPTED_HOLES) break;
     const estCost = cand.isEdge ? cand.ring.length + 3 : cand.ring.length;
     if (usedHoleNodes + estCost > holeBudget) continue;
     const clipRing = toPcRing(ensureWinding(cand.ring, true));
@@ -722,40 +777,46 @@ export function generateHybridGrainStrategy(
         if (trimmedCount === 1) break;
         trimmedCount = Math.max(1, Math.floor(trimmedCount * 0.65));
       }
+    }
 
-      // Final simplification / priority cull pass strictly guaranteeing totalNodes <= budget
-      if (built.totalNodes > budget) {
-        // Keep largest pigment bodies first so tiny splinter specks don't exhaust node budget
-        const ranked = [...built.contours].sort(
-          (a, b) =>
-            Math.abs(polygonSignedArea(b.rings[0])) - Math.abs(polygonSignedArea(a.rings[0])),
+    // Final simplification / priority cull pass strictly guaranteeing totalNodes <= budget
+    if (built.totalNodes > budget) {
+      // Keep largest pigment bodies first so tiny splinter specks don't exhaust node budget
+      const ranked = [...built.contours].sort(
+        (a, b) =>
+          Math.abs(polygonSignedArea(b.rings[0])) - Math.abs(polygonSignedArea(a.rings[0])),
+      );
+      const tightened: VectorContour[] = [];
+      let runningNodes = 0;
+      for (const c of ranked) {
+        let outerSimp = ensureWinding(
+          simplifyClosedRing(c.rings[0], simplifyEps * 1.25),
+          true,
         );
-        const tightened: VectorContour[] = [];
-        let runningNodes = 0;
-        for (const c of ranked) {
-          const outerSimp = ensureWinding(
-            simplifyClosedRing(c.rings[0], simplifyEps * 1.25),
-            true,
-          );
-          if (tightened.length > 0 && runningNodes + outerSimp.length > budget) {
-            continue;
-          }
-          const newRings: Vec2[][] = [outerSimp];
-          runningNodes += outerSimp.length;
-          for (let rIdx = 1; rIdx < c.rings.length; rIdx++) {
-            const simp = ensureWinding(
-              simplifyClosedRing(c.rings[rIdx], simplifyEps * 1.25),
-              false,
-            );
-            if (runningNodes + simp.length <= budget) {
-              newRings.push(simp);
-              runningNodes += simp.length;
-            }
-          }
-          tightened.push({ ...c, rings: newRings });
+        // On ultra-tight Break budgets (e.g. 60 nodes), simplify outer ring aggressively to stay <= budget
+        let extraEps = simplifyEps * 2.0;
+        for (let step = 0; step < 8 && tightened.length === 0 && outerSimp.length > budget; step++) {
+          outerSimp = ensureWinding(simplifyClosedRing(outerSimp, extraEps), true);
+          extraEps *= 1.6;
         }
-        built = { contours: tightened, totalNodes: runningNodes, holeCount: 0 };
+        if (tightened.length > 0 && runningNodes + outerSimp.length > budget) {
+          continue;
+        }
+        const newRings: Vec2[][] = [outerSimp];
+        runningNodes += outerSimp.length;
+        for (let rIdx = 1; rIdx < c.rings.length; rIdx++) {
+          const simp = ensureWinding(
+            simplifyClosedRing(c.rings[rIdx], simplifyEps * 1.25),
+            false,
+          );
+          if (runningNodes + simp.length <= budget) {
+            newRings.push(simp);
+            runningNodes += simp.length;
+          }
+        }
+        tightened.push({ ...c, rings: newRings });
       }
+      built = { contours: tightened, totalNodes: runningNodes, holeCount: 0 };
     }
 
     if (built.contours.length === 0) {

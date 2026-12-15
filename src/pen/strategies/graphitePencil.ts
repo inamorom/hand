@@ -12,11 +12,17 @@ import { getPaperField, getPaperPhysicalProps, samplePaperHeight } from '../pape
 import { parseInkColorRgb } from '../pigment';
 import { resolvePaperTileScaleMm } from './woodyWax';
 
+function finiteOr(v: number | undefined, fallback: number): number {
+  return v !== undefined && Number.isFinite(v) ? v : fallback;
+}
+
 function clamp(v: number, lo: number, hi: number): number {
+  if (!Number.isFinite(v)) return lo;
   return v < lo ? lo : v > hi ? hi : v;
 }
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return 0;
   return v <= 0 ? 0 : v >= 1 ? 1 : v;
 }
 
@@ -54,8 +60,8 @@ function sampleBufBilinear(
 
 /**
  * `s-graphite-pencil` — Soft 4B/6B Graphite Pencil on Laid / Cartridge Sketch Paper:
- * - Asymmetric conical graphite tip: firm crisp dark core edge on one side (`latNorm ~ -0.42`)
- *   tapering smoothly into a soft powdery tilted side bevel catching laid wire ridges & sketch tooth.
+ * - Asymmetric conical graphite tip: firm crisp dark core edge on one side (`latNorm ~ -0.44`)
+ *   tapering smoothly into a crisp powdery tilted side bevel catching laid wire ridges & sketch tooth.
  * - Arc-length separated multi-pass graphite buildup (cross-hatching darkens smoothly with zero
  *   false curve blobs) + directional crystalline graphite flake drag.
  * - Subtle cool silvery metallic graphite luster on burnished high-pressure peaks (`blendMode: 'multiply'`).
@@ -80,6 +86,7 @@ export function generateGraphitePencilStrategy(
 
   const seedNum = hashSeed(seed);
   const [baseR, baseG, baseB] = parseInkColorRgb(inkColor || params.defaultInkColor);
+  const dragAmount = clamp(finiteOr(params.smudgeAmount, 0.24), 0, 4.0);
 
   const leftEdge: Vec2[] = new Array(n);
   const rightEdge: Vec2[] = new Array(n);
@@ -93,10 +100,10 @@ export function generateGraphitePencilStrategy(
 
   for (let i = 0; i < n; i++) {
     const k = kinematics[i];
-    const rawW = computeStrokeWidthMm(k, params);
+    const rawW = finiteOr(computeStrokeWidthMm(k, params), 1.15);
     // Low pen elevation widens the tilted conical graphite bevel naturally
-    const bevelTiltGain = 1 + 0.42 * clamp01(1.15 - k.tilt);
-    const hw = Math.max(0.16, 0.5 * rawW * bevelTiltGain);
+    const bevelTiltGain = 1 + 0.42 * clamp01(1.15 - finiteOr(k.tilt, 1.0));
+    const hw = clamp(Math.max(0.16, 0.5 * rawW * bevelTiltGain), 0.16, 30);
     halfWidths[i] = hw;
     if (hw > maxHalfW) maxHalfW = hw;
 
@@ -110,24 +117,28 @@ export function generateGraphitePencilStrategy(
     if (k.pos.y + reach > maxY) maxY = k.pos.y + reach;
   }
 
-  const padMm = Math.max(0.95, maxHalfW * 0.45 + 0.65);
+  const padMm = clamp(
+    Math.max(0.95, maxHalfW * 0.45 + 0.65 + Math.min(dragAmount, 4.0) * 0.65),
+    0.95,
+    26,
+  );
   const rawMinX = minX - padMm;
   const rawMinY = minY - padMm;
   const rawWidth = Math.max(0.5, maxX + padMm - rawMinX);
   const rawHeight = Math.max(0.5, maxY + padMm - rawMinY);
 
-  let effPxPerMm = clamp(pxPerMm, 4, 32);
+  let effPxPerMm = clamp(finiteOr(pxPerMm, 14), 4, 32);
   const maxDimPx = 2200;
   if (rawWidth * effPxPerMm > maxDimPx || rawHeight * effPxPerMm > maxDimPx) {
     const scaleDown = Math.min(
       maxDimPx / (rawWidth * effPxPerMm),
       maxDimPx / (rawHeight * effPxPerMm),
     );
-    effPxPerMm = Math.max(2, effPxPerMm * scaleDown);
+    effPxPerMm = Math.max(0.5, effPxPerMm * scaleDown);
   }
 
-  const widthPx = Math.max(1, Math.ceil(rawWidth * effPxPerMm));
-  const heightPx = Math.max(1, Math.ceil(rawHeight * effPxPerMm));
+  const widthPx = Math.max(1, Math.min(maxDimPx, Math.ceil(rawWidth * effPxPerMm)));
+  const heightPx = Math.max(1, Math.min(maxDimPx, Math.ceil(rawHeight * effPxPerMm)));
   const invPxPerMm = 1 / effPxPerMm;
   const boundsMm = {
     x: rawMinX,
@@ -278,14 +289,15 @@ export function generateGraphitePencilStrategy(
   const paper = getPaperField(params.paperKind);
   const paperProps = getPaperPhysicalProps(params.paperKind);
   const tileScaleMm = resolvePaperTileScaleMm(params.paperScaleMm);
+  const rawGrain = finiteOr(params.grainContrast, 0.76);
+  const clampedGrain = clamp(rawGrain > 0 ? rawGrain : 0.76, 0.05, 3.5);
   const effectiveContrast = clamp(
-    (params.grainContrast > 0 ? params.grainContrast : 0.76) *
-      (0.5 + 0.65 * paperProps.roughness),
-    0.22,
-    1.15,
+    clampedGrain * (0.5 + 0.65 * paperProps.roughness),
+    0.1,
+    3.8,
   );
-  const pressureFill = clamp01(params.pressureFill > 0 ? params.pressureFill : 0.58);
-  const dragAmount = clamp01(params.smudgeAmount ?? 0.24);
+  const rawFill = finiteOr(params.pressureFill, 0.58);
+  const pressureFill = clamp(rawFill > 0 ? rawFill : 0.58, 0, 2.5);
 
   const paperH = new Float32Array(nPx);
   const rawGraphite = new Float32Array(nPx);
@@ -307,45 +319,49 @@ export function generateGraphitePencilStrategy(
       const revisitBoost = Math.min(0.5, revisit * 0.55);
       const tipCore = coreFocusBuf[idx];
 
-      // Fine crystalline graphite tip striations along stroke direction
-      const streak = fbm2D(bestLatMm[idx] * 9.2, bestArc[idx] * 0.35, seedNum + 313, 3);
-      const microFlake = fbm2D(xMm * 6.4, yMm * 6.4, seedNum + 787, 2);
+      // Crisp crystalline graphite tip striations & fine Ingres/sketch micro-tooth pits
+      const streak = fbm2D(bestLatMm[idx] * 9.6, bestArc[idx] * 0.36, seedNum + 313, 3);
+      const microFlake = fbm2D(xMm * 6.8, yMm * 6.8, seedNum + 787, 2);
+      const fineGrit = 0.5 + 0.5 * fbm2D(xMm * 13.5, yMm * 13.5, seedNum + 1423, 2);
       streakBuf[idx] = streak;
 
       const effExp = clamp01((baseExp + revisitBoost) * (0.82 + 0.34 * (0.5 + 0.5 * streak)));
-      // Core edge cuts firmer into tooth while powdery side bevel skims only upper laid/sketch ridges
+      // Core edge cuts firmer into tooth while powdery side bevel skims crisp laid/sketch ridges
+      const toothH = clamp01(h * 0.88 + fineGrit * 0.12);
       const toothRes =
-        Math.pow(1 - h, 1.04) *
+        Math.pow(Math.max(0, 1 - toothH), 1.04) *
         (0.42 + 0.74 * effectiveContrast) *
         (1.08 - 0.34 * tipCore);
       const drive =
         effExp * (0.48 + 0.82 * pressureFill + 0.24 * tipCore) + revisitBoost * 0.32;
-      const contact = drive - toothRes + microFlake * 0.055;
+      const contact = drive - toothRes + microFlake * 0.058;
 
       const edgeEnv = smoothstep(0.015, 0.14, baseExp);
-      rawGraphite[idx] = clamp01(smoothstep(-0.05, 0.24, contact) * edgeEnv * 0.94);
+      rawGraphite[idx] = clamp01(smoothstep(-0.04, 0.2, contact) * edgeEnv * 0.94);
     }
   }
 
-  // Subtle directional graphite flake drag into leeward tooth shoulders
+  // Directional crystalline graphite flake drag / blending stump smear
   const finalGraphite = new Float32Array(nPx);
   if (dragAmount > 0.01) {
     const tapDists = [0.08, 0.19, 0.34];
     const tapW = [0.5, 0.32, 0.18];
+    const reachScale = clamp(0.65 + 0.75 * dragAmount, 0.65, 3.65);
+    const extraBreakSmear = clamp01((dragAmount - 1) * 0.28);
     for (let py = 0; py < heightPx; py++) {
       const rowOff = py * widthPx;
       for (let px = 0; px < widthPx; px++) {
         const idx = rowOff + px;
         const rawG = rawGraphite[idx];
         const baseExp = maxExposure[idx];
-        if (baseExp <= 0.004 && rawG <= 0.002) continue;
+        if (baseExp <= 0.004 && rawG <= 0.002 && extraBreakSmear <= 0) continue;
 
         const upX = -bestTanX[idx] * effPxPerMm;
         const upY = bestTanY[idx] * effPxPerMm;
         const hHere = paperH[idx];
         let carry = 0;
         for (let k = 0; k < tapDists.length; k++) {
-          const dMm = tapDists[k] * (0.65 + 0.75 * dragAmount);
+          const dMm = tapDists[k] * reachScale;
           const upG = sampleBufBilinear(
             rawGraphite,
             widthPx,
@@ -363,8 +379,10 @@ export function generateGraphitePencilStrategy(
           );
           carry += upG * tapW[k] * clamp01((upH - hHere) * 2.1 + 0.2);
         }
-        const gate = smoothstep(0.02, 0.18, baseExp);
-        finalGraphite[idx] = clamp01(rawG + carry * dragAmount * 0.62 * gate * (1 - rawG * 0.55));
+        const gate = Math.max(smoothstep(0.02, 0.18, baseExp), extraBreakSmear);
+        finalGraphite[idx] = clamp01(
+          rawG + carry * Math.min(dragAmount, 3.4) * 0.62 * gate * (1 - rawG * 0.55),
+        );
       }
     }
   } else {
@@ -404,7 +422,7 @@ export function generateGraphitePencilStrategy(
       rgba[outIdx] = clamp(Math.round(r), 0, 255);
       rgba[outIdx + 1] = clamp(Math.round(g), 0, 255);
       rgba[outIdx + 2] = clamp(Math.round(b), 0, 255);
-      rgba[outIdx + 3] = clamp(Math.round(alpha * 255), 0, 255);
+      rgba[outIdx + 3] = clamp(Math.round(clamp01(alpha) * 255), 0, 255);
     }
   }
 

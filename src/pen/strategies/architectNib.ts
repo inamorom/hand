@@ -74,14 +74,45 @@ export function generateArchitectNibStrategy(
   }
 
   const baseSeed = hashSeed(seed);
-  const minW = Math.max(0.06, params.minWidthMm || 0.26);
-  const maxW = Math.max(minW * 1.8, params.maxWidthMm || 2.25);
-  const cantRad = ((params.nibAngleDeg ?? 18) * Math.PI) / 180;
+  const minW = clamp(
+    Number.isFinite(params.minWidthMm) && params.minWidthMm > 0 ? params.minWidthMm : 0.26,
+    0.04,
+    24
+  );
+  const maxW = clamp(
+    Math.max(minW * 1.5, Number.isFinite(params.maxWidthMm) && params.maxWidthMm > 0 ? params.maxWidthMm : 2.25),
+    minW * 1.5,
+    48
+  );
+  const cantRad =
+    ((Number.isFinite(params.nibAngleDeg) ? params.nibAngleDeg : 18) * Math.PI) / 180;
   // Architect grind: long flat foot aligned near vertical (90 deg - nibAngleDeg)
-  // so horizontal sweeps draw full broad blade while steep downstrokes slice razor-thin!
+  // so horizontal sweeps draw broad strokes while vertical downstrokes slice ~3.5x thinner!
   const baseBladeAngleRad = Math.PI * 0.5 - cantRad;
-  const thicknessRatio = clamp(params.nibThicknessRatio || 0.13, 0.05, 0.45);
-  const shadingIntensity = clamp(params.shadingIntensity ?? 0.85, 0, 1.5);
+  const thicknessRatio = clamp(
+    Number.isFinite(params.nibThicknessRatio) && params.nibThicknessRatio > 0
+      ? params.nibThicknessRatio
+      : 0.13,
+    0.04,
+    1.5
+  );
+  const shadingIntensity = clamp(
+    Number.isFinite(params.shadingIntensity) ? params.shadingIntensity! : 0.85,
+    0,
+    3.0
+  );
+  const edgeRoughMm = clamp(
+    Number.isFinite(params.edgeRoughnessMm) ? params.edgeRoughnessMm : 0.014,
+    0,
+    4.0
+  );
+  const corrMm = clamp(
+    Number.isFinite(params.roughnessCorrMm) && params.roughnessCorrMm > 0
+      ? params.roughnessCorrMm
+      : 0.55,
+    0.08,
+    20
+  );
   const blendMode = params.blendMode ?? 'multiply';
 
   const stamps: Vec2[][] = new Array(n);
@@ -109,30 +140,30 @@ export function generateArchitectNibStrategy(
     const hasWidthEnv = k.widthScale !== undefined && Number.isFinite(k.widthScale);
     const dynScale = clamp(
       dynW / Math.max(0.2, params.baseWidthMm || 1.65),
-      hasWidthEnv ? 0.22 : 0.72,
-      hasWidthEnv ? 2.6 : 1.24
+      hasWidthEnv ? 0.08 : 0.72,
+      hasWidthEnv ? 8.0 : 1.24
     );
 
-    // Curved-keel architect tipping contact: narrow keel when gliding near vertical/blade axis,
-    // full broad flat foot when sweeping horizontally/diagonally across the blade.
+    // Calibrated Architect keel tipping contact: achieves ~3.5:1 inverse horizontal-to-vertical
+    // ratio on real 18-deg architectural nibs while keeping crisp chiseled verticals.
     const crossAlign = Math.abs(crossVec(bladeDir, k.tangent));
-    const contactEngage = smoothstep(0.06, 0.86, crossAlign);
+    const contactEngage = smoothstep(0.08, 0.86, crossAlign);
     const ler =
-      params.edgeRoughnessMm > 0
-        ? fbm1D(
-            k.s / Math.max(0.2, params.roughnessCorrMm),
-            baseSeed ^ 0x7711aa33,
-            2
-          ) * params.edgeRoughnessMm
+      edgeRoughMm > 0
+        ? fbm1D(k.s / corrMm, baseSeed ^ 0x7711aa33, 2) * edgeRoughMm
         : 0;
 
-    const bladeLen = Math.max(
-      minW * (hasWidthEnv ? 0.35 : 1),
-      lerp(minW * 1.15, maxW, contactEngage) * dynScale + ler
+    const bladeLen = clamp(
+      lerp(minW * 1.38, maxW * 1.04, contactEngage) * dynScale + ler,
+      Math.max(0.06, minW * (hasWidthEnv ? 0.3 : 1)),
+      54
     );
-    const thickness = Math.max(
+    const thickness = clamp(
+      thicknessRatio <= 0.35
+        ? Math.min(minW * 1.24, Math.max(minW * 1.04, maxW * thicknessRatio))
+        : maxW * thicknessRatio,
       0.05,
-      Math.min(minW * 0.96, Math.max(minW * 0.72, maxW * thicknessRatio))
+      24
     );
 
     bladeLens[i] = bladeLen;
@@ -174,24 +205,24 @@ export function generateArchitectNibStrategy(
       }
     }
 
-    // Capillary fountain-pen ink pooling score:
-    // 1. Terminal lift/deceleration meniscus at end of stroke
+    // Subtle fountain-pen capillary terminal pooling score:
+    // 1. Crisp terminal lift-off meniscus concentrated near stroke end
     const endMeniscus =
-      smoothstep(0.68, 0.97, k.u) *
-      (0.58 + 0.42 * clamp(1 - k.speed * 0.5 + k.dwellEnd * 0.55, 0, 1));
+      smoothstep(0.73, 0.98, k.u) *
+      (0.54 + 0.46 * clamp(1 - k.speed * 0.48 + k.dwellEnd * 0.55, 0, 1));
     // 2. Tight bend / slow corner pause pooling
     const bendPause =
-      smoothstep(0.84, 0.36, k.speed) *
-      (0.42 + 0.58 * smoothstep(0.16, 0.78, Math.abs(k.curvature)));
-    // 3. Pronounced touchdown dwell bead
+      smoothstep(0.8, 0.34, k.speed) *
+      (0.36 + 0.54 * smoothstep(0.2, 0.8, Math.abs(k.curvature)));
+    // 3. Subtle touchdown dwell meniscus
     const startBead =
-      smoothstep(0.11, 0.0, k.u) * smoothstep(0.32, 0.8, k.dwellStart) * 0.72;
+      smoothstep(0.09, 0.0, k.u) * smoothstep(0.36, 0.82, k.dwellStart) * 0.64;
 
     const meniscusNoise =
-      0.08 * fbm1D(k.s * 0.45, baseSeed ^ 0x2a4c6e81, 2);
+      0.06 * fbm1D(k.s * 0.45, baseSeed ^ 0x2a4c6e81, 2);
     poolScores[i] = clamp(
       (Math.max(endMeniscus, bendPause, startBead) + meniscusNoise) *
-        shadingIntensity,
+        Math.min(1.5, shadingIntensity),
       0,
       1
     );
@@ -209,11 +240,11 @@ export function generateArchitectNibStrategy(
   }
   const bodyRings = cleanUnionPolygons(bodyHulls);
 
-  // Build capillary ink shading pools strictly nested inside the nib footprint
+  // Build subtle capillary ink terminal pooling nested cleanly inside the nib footprint
   const shadingHulls: Vec2[][] = [];
   if (shadingIntensity > 0.05) {
     let runStart = -1;
-    const poolThresh = 0.28;
+    const poolThresh = 0.3;
 
     const flushPoolRun = (a: number, b: number) => {
       const len = b - a + 1;
@@ -225,7 +256,7 @@ export function generateArchitectNibStrategy(
         const rampIn = idx === a ? 0.62 : 1;
         const rampOut = idx === b && b < n - 1 ? 0.68 : 1;
         const insetScale =
-          lerp(0.64, 0.92, clamp((score - poolThresh) / (1 - poolThresh), 0, 1)) *
+          lerp(0.66, 0.92, clamp((score - poolThresh) / (1 - poolThresh), 0, 1)) *
           Math.min(rampIn, rampOut);
         runStamps.push(
           buildChiselCorners(
@@ -272,10 +303,14 @@ export function generateArchitectNibStrategy(
   }
 
   if (shadingRings.length > 0) {
+    const shadeOpacity =
+      shadingIntensity <= 1.3
+        ? clamp(0.32 * clamp(shadingIntensity, 0.45, 1.3), 0.16, 0.48)
+        : clamp(0.48 + (shadingIntensity - 1.3) * 0.2, 0.48, 0.82);
     contours.push({
       rings: shadingRings,
       fill: inkColor,
-      opacity: clamp(0.34 * clamp(shadingIntensity, 0.45, 1.3), 0.16, 0.5),
+      opacity: shadeOpacity,
       blendMode: 'multiply',
       role: 'shading',
     });

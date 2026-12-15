@@ -118,16 +118,16 @@ function applyPaperConfigOverride(
     Number.isFinite(paperConfig.roughness)
   ) {
     const r = Math.max(0, paperConfig.roughness);
-    next.grainContrast = clamp(next.grainContrast * r, 0, 1.5);
+    next.grainContrast = clamp(next.grainContrast * r, 0, 3.5);
   }
   if (
     paperConfig.absorbency !== undefined &&
     Number.isFinite(paperConfig.absorbency)
   ) {
-    const absNorm = clamp(paperConfig.absorbency, 0.05, 1.6);
+    const absNorm = clamp(paperConfig.absorbency, 0.02, 3.0);
     const absFactor = absNorm / 0.68;
     if (next.wickDistanceMm !== undefined && next.wickDistanceMm > 0) {
-      next.wickDistanceMm = clamp(next.wickDistanceMm * absFactor, 0.3, 6.5);
+      next.wickDistanceMm = clamp(next.wickDistanceMm * absFactor, 0.1, 18.0);
     }
   }
   return next;

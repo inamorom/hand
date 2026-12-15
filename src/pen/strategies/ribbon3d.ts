@@ -7,7 +7,7 @@ import {
   scaleVec,
   subVec,
 } from '../../core/geometry';
-import { hashSeed } from '../../core/prng';
+import { fbm1D, hashSeed } from '../../core/prng';
 import type {
   KinematicsSample,
   PenParams,
@@ -185,7 +185,23 @@ export function generateRibbon3dStrategy(
   // Deterministic subtle starting twist phase derived from seed
   const baseSeed = hashSeed(seed);
   const phaseOffset = 0.22 + ((baseSeed & 0xff) / 255) * 0.16;
-  const twistRate = clamp(params.twistRate ?? 2.5, 0.5, 8.0);
+  const twistRate = clamp(
+    Number.isFinite(params.twistRate) ? params.twistRate! : 2.5,
+    0,
+    12
+  );
+  const edgeRoughMm = clamp(
+    Number.isFinite(params.edgeRoughnessMm) ? params.edgeRoughnessMm : 0.01,
+    0,
+    4.0
+  );
+  const corrMm = clamp(
+    Number.isFinite(params.roughnessCorrMm) && params.roughnessCorrMm > 0
+      ? params.roughnessCorrMm
+      : 0.6,
+    0.08,
+    20
+  );
   const edgeThicknessHalfMm = 0.048;
 
   // Compute 3D pitch angle alpha(s) = u * twistRate * PI + bendCoupling
@@ -207,12 +223,16 @@ export function generateRibbon3dStrategy(
     alpha[i] = k.u * twistRate * Math.PI + bendCoupling + phaseOffset;
     cosAlpha[i] = Math.cos(alpha[i]);
 
-    const baseHalf = Math.max(0.24, computeStrokeWidthMm(k, params) * 0.5);
+    const baseHalf = clamp(computeStrokeWidthMm(k, params) * 0.5, 0.12, 26);
     // Gentle calligraphic ribbon taper at stroke entry and exit
     const endTaper =
       (k.u < 0.06 ? lerp(0.55, 1.0, k.u / 0.06) : 1) *
       (k.u > 0.92 ? lerp(1.0, 0.45, (k.u - 0.92) / 0.08) : 1);
-    physHalfW[i] = baseHalf * endTaper;
+    const roughJag =
+      edgeRoughMm > 0.02
+        ? fbm1D(k.s / corrMm, baseSeed ^ 0x62a9d311, 2) * (edgeRoughMm - 0.01) * 0.65
+        : 0;
+    physHalfW[i] = clamp(baseHalf * endTaper + roughJag, 0.08, 30);
 
     const visHalf = Math.max(
       edgeThicknessHalfMm,

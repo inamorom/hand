@@ -92,34 +92,44 @@ function buildContinuousShadingRibbonPolys(
 }
 
 /**
- * Builds a smooth semi-elliptical bent-pad entry cap connecting `leftPt` and `rightPt`
- * around `center` along `-tangent` without stamping a harsh circular disc.
+ * Builds a crisp chiseled bent-plate cap connecting `leftPt` and `rightPt`
+ * aligned with the Sailor Fude flat metal blade (`nibAxis`) instead of a round disc.
  */
-function buildSmoothEntryPadCap(
+function buildChiseledPlateCap(
   center: Vec2,
   leftPt: Vec2,
   rightPt: Vec2,
   tangent: Vec2,
   normal: Vec2,
+  nibAxis: Vec2,
   leftW: number,
   rightW: number,
-  steps = 8
+  outwardSign: 1 | -1
 ): Vec2[] {
-  const backReach = clamp(0.5 * (leftW + rightW) * 0.72, 0.06, 1.35);
-  const pts: Vec2[] = [leftPt];
-  for (let s = 1; s < steps; s++) {
-    const t = s / steps; // 0 = leftEdge, 1 = rightEdge
-    const theta = t * Math.PI;
-    const latFrac = Math.cos(theta); // +1 -> -1
-    const backFrac = Math.sin(theta); // 0 -> 1 -> 0
-    const latOffset = latFrac >= 0 ? latFrac * leftW : latFrac * rightW;
-    const p = addVec(
-      subVec(center, scaleVec(tangent, backReach * backFrac)),
-      scaleVec(normal, latOffset)
-    );
-    pts.push(p);
-  }
-  pts.push(rightPt);
+  const avgW = 0.5 * (leftW + rightW);
+  const reach = clamp(avgW * 0.44, 0.05, 1.8);
+  // Crisp angled chisel slant along the bent metal blade edge
+  const slantSign = dotVec(nibAxis, tangent) * dotVec(nibAxis, normal);
+  const slant = clamp(slantSign * 0.55, -0.42, 0.42);
+  const outDir = scaleVec(tangent, outwardSign);
+
+  const cornerL = addVec(
+    leftPt,
+    scaleVec(outDir, reach * (0.72 + slant))
+  );
+  const cornerR = addVec(
+    rightPt,
+    scaleVec(outDir, reach * (0.72 - slant))
+  );
+  // Subtle micro-bevel apex along the chiseled steel lip so corners stay sharp yet clean
+  const midLip = addVec(
+    addVec(center, scaleVec(outDir, reach * 0.86)),
+    scaleVec(normal, (leftW - rightW) * 0.35)
+  );
+  const pts =
+    outwardSign < 0
+      ? [leftPt, cornerL, midLip, cornerR, rightPt]
+      : [rightPt, cornerR, midLip, cornerL, leftPt];
   return ensureWinding(pts, true);
 }
 
@@ -131,7 +141,8 @@ function buildSmoothEntryPadCap(
  * - Upright touch (steep elevation on light turns, rising crests, fast flicks) contacts
  *   only the pinpoint tip -> crisp hairline (`minWidthMm ~0.26 mm`).
  * - Lower elevation (approaching `90° - fudeBendDeg` on sweeping downstrokes & bellies)
- *   lays the full bent underside pad flat on paper -> broad calligraphic swath (`maxWidthMm ~4.2 mm`).
+ *   snaps through a two-stage stepped knee onto the full bent underside plate -> broad
+ *   chiseled calligraphic swath (`maxWidthMm ~4.2 mm`) with crisp angled corners.
  * - Includes smooth continuous longitudinal fountain-pen capillary pooling ribbons (`blendMode: 'multiply'`).
  */
 export function generateSailorFudeStrategy(
@@ -150,8 +161,16 @@ export function generateSailorFudeStrategy(
     return { contours: [], leftEdge: [], rightEdge: [], foldClamps: [] };
   }
 
-  const minW = Math.max(0.08, params.minWidthMm || 0.26);
-  const maxW = Math.max(minW * 4, params.maxWidthMm || 4.2);
+  const minW = clamp(
+    Number.isFinite(params.minWidthMm) && params.minWidthMm > 0 ? params.minWidthMm : 0.26,
+    0.04,
+    24
+  );
+  const maxW = clamp(
+    Math.max(minW * 1.5, Number.isFinite(params.maxWidthMm) && params.maxWidthMm > 0 ? params.maxWidthMm : 4.2),
+    minW * 1.5,
+    48
+  );
   const blendMode = params.blendMode ?? 'multiply';
 
   if (n === 1) {
@@ -173,13 +192,39 @@ export function generateSailorFudeStrategy(
   }
 
   const baseSeed = hashSeed(seed);
-  const fudeBendDeg = clamp(params.fudeBendDeg ?? 55, 20, 75);
-  // Optimal flat-belly elevation is roughly (90° - bendAngle); upright pinpoint is ~40° steeper
-  const flatElevDeg = clamp(90 - fudeBendDeg, 15, 65);
-  const uprightElevDeg = Math.min(86, flatElevDeg + 40);
-  const baseNibAngleRad = ((params.nibAngleDeg ?? 35) * Math.PI) / 180;
-  const shadingIntensity = clamp(params.shadingIntensity ?? 0.82, 0, 1.5);
-  const corrMm = Math.max(0.18, params.roughnessCorrMm || 0.55);
+  const fudeBendDeg = clamp(
+    Number.isFinite(params.fudeBendDeg) ? params.fudeBendDeg! : 55,
+    5,
+    89
+  );
+  // Optimal flat-belly elevation is roughly (90° - bendAngle); upright pinpoint sits above the bend knee
+  const flatElevDeg = clamp(90 - fudeBendDeg, 1, 84);
+  const kneeSpan = clamp(Math.min(40, 88.5 - flatElevDeg), 4, 40);
+  const uprightElevDeg = Math.min(89.5, flatElevDeg + kneeSpan);
+  const baseNibAngleRad =
+    ((Number.isFinite(params.nibAngleDeg) ? params.nibAngleDeg : 35) * Math.PI) / 180;
+  const shadingIntensity = clamp(
+    Number.isFinite(params.shadingIntensity) ? params.shadingIntensity! : 0.82,
+    0,
+    3.0
+  );
+  const edgeRoughMm = clamp(
+    Number.isFinite(params.edgeRoughnessMm) ? params.edgeRoughnessMm : 0.015,
+    0,
+    4.0
+  );
+  const corrMm = clamp(
+    Number.isFinite(params.roughnessCorrMm) && params.roughnessCorrMm > 0
+      ? params.roughnessCorrMm
+      : 0.55,
+    0.08,
+    20
+  );
+  const dwellPoolFactor = clamp(
+    Number.isFinite(params.dwellPoolFactor) ? params.dwellPoolFactor : 0.28,
+    0,
+    4.0
+  );
 
   // Detect whether caller supplied an explicit wide elevation/tilt sweep (> 18 deg span) or tilt envelope
   let minTilt = Infinity;
@@ -193,7 +238,7 @@ export function generateSailorFudeStrategy(
   }
   const hasExplicitTiltSweep = explicitTiltEnv || maxTilt - minTilt > 0.32;
 
-  // Compute raw elevation angle & bent-belly engagement along the stroke
+  // Compute raw elevation angle & stepped bent-belly engagement along the stroke
   const rawBelly = new Float64Array(n);
   const rawPoolScores = new Float64Array(n);
 
@@ -208,8 +253,8 @@ export function generateSailorFudeStrategy(
     let effectiveElevDeg: number;
     if (hasExplicitTiltSweep) {
       // Honor explicit stylus/envelope/test elevation directly with mild organic gesture coupling
-      const microWrist = 1.8 * fbm1D(k.s * 0.14, baseSeed ^ 0x51a7c311, 2);
-      effectiveElevDeg = clamp(tiltDeg + microWrist, 12, 88);
+      const microWrist = 1.6 * fbm1D(k.s * 0.14, baseSeed ^ 0x51a7c311, 2);
+      effectiveElevDeg = clamp(tiltDeg + microWrist, 1, 89.5);
     } else {
       // Synthesize authentic Fude wrist pitch from gesture:
       // - Sweeping downstrokes & expressive pressure bellies drop onto the bent flat pad
@@ -223,11 +268,11 @@ export function generateSailorFudeStrategy(
       const pressDrop = clamp((k.pressure - 0.45) * 1.45, -0.6, 0.75);
       const curvLift = smoothstep(0.12, 0.62, Math.abs(k.curvature));
       const speedLift = smoothstep(0.95, 1.55, k.speed);
-      const entryLift = smoothstep(0.09, 0.0, k.u);
-      const exitLift = smoothstep(0.82, 1.0, k.u);
-      const endLift = Math.max(entryLift * 0.92, exitLift);
+      const entryLift = smoothstep(0.08, 0.0, k.u);
+      const exitLift = smoothstep(0.84, 1.0, k.u);
+      const endLift = Math.max(entryLift * 0.9, exitLift);
       const wristNoise =
-        0.09 * fbm1D(k.s * 0.11, baseSeed ^ 0x4b1d9e37, 2);
+        0.08 * fbm1D(k.s * 0.11, baseSeed ^ 0x4b1d9e37, 2);
 
       // Combine into [0 = flat bent belly, 1 = steep upright pinpoint]
       const liftScore = clamp(
@@ -245,15 +290,20 @@ export function generateSailorFudeStrategy(
       effectiveElevDeg = lerp(flatElevDeg, uprightElevDeg, liftScore);
     }
 
-    // Nonlinear Fude contact snap: as elevation drops past the bend knee, the flat pad engages rapidly
-    const flatEngage =
-      1 - smoothstep(flatElevDeg + 3, uprightElevDeg - 4, effectiveElevDeg);
-    const snappedBelly =
-      0.35 * flatEngage + 0.65 * Math.pow(flatEngage, 1.45);
+    // Two-stage stepped metal-bend engagement:
+    // 1. Upright nose holds crisp hairline plateau until elevation drops into the bend shoulder.
+    // 2. Partial elbow shoulder engages (~22% width step), followed by crisp full-plate slap-down
+    //    onto the broad flat bent pad (~78% remaining step).
+    const elevLo = flatElevDeg + Math.min(2.5, kneeSpan * 0.08);
+    const elevHi = Math.max(elevLo + 2.5, uprightElevDeg - Math.min(3.5, kneeSpan * 0.12));
+    const normDrop = 1 - clamp((effectiveElevDeg - elevLo) / (elevHi - elevLo), 0, 1);
+    const elbowShoulder = 0.22 * smoothstep(0.09, 0.36, normDrop);
+    const flatPlateSnap = 0.78 * smoothstep(0.38, 0.70, normDrop);
+    const snappedBelly = elbowShoulder + flatPlateSnap;
 
-    // Mild chisel orientation modulation when bent belly is flat (round when upright pinpoint)
+    // Crisp chisel plate orientation modulation when bent belly is flat (round when upright pinpoint)
     const crossBlade = Math.abs(crossVec(nibAxis, k.tangent));
-    const padDirectionality = lerp(1.0, 0.72 + 0.36 * crossBlade, snappedBelly);
+    const padDirectionality = lerp(1.0, 0.70 + 0.38 * crossBlade, snappedBelly);
     rawBelly[i] = clamp(snappedBelly * padDirectionality, 0, 1.08);
 
     // Fountain-pen ink pooling score along broad deceleration swaths & trailing meniscus
@@ -265,29 +315,25 @@ export function generateSailorFudeStrategy(
       smoothstep(1.12, 0.36, k.speed) *
       (0.56 + 0.44 * clamp(k.pressure, 0, 1));
     const poolNoise = 0.06 * fbm1D(k.s * 0.25, baseSeed ^ 0x91e10da5, 2);
-    const wetScale = k.wetness !== undefined ? 0.55 + 0.9 * k.wetness : 1.0;
+    const wetScale = k.wetness !== undefined ? 0.55 + 0.9 * clamp(k.wetness, 0, 3) : 1.0;
     rawPoolScores[i] = clamp(
       (Math.max(endMeniscus, slowBellyPool) + poolNoise) *
-        shadingIntensity *
+        Math.min(1.5, shadingIntensity) *
         wetScale,
       0,
       1
     );
   }
 
-  // 5-tap binomial smooth on belly width + 9-tap smooth on pooling flow so shading ribbons stay sleek & continuous
+  // Crisp 3-tap binomial smooth on belly width preserves stepped Fude knee while eliminating kinks;
+  // 9-tap smooth on pooling flow keeps shading ribbons sleek & continuous
   const smoothBelly = new Float64Array(n);
   const poolScores = new Float64Array(n);
   for (let i = 0; i < n; i++) {
-    let sum = 0;
-    let wSum = 0;
-    for (let d = -2; d <= 2; d++) {
-      const idx = clamp(i + d, 0, n - 1);
-      const wt = d === 0 ? 4 : Math.abs(d) === 1 ? 2 : 1;
-      sum += rawBelly[idx] * wt;
-      wSum += wt;
-    }
-    smoothBelly[i] = sum / wSum;
+    const prevB = rawBelly[Math.max(0, i - 1)];
+    const currB = rawBelly[i];
+    const nextB = rawBelly[Math.min(n - 1, i + 1)];
+    smoothBelly[i] = (prevB + 4 * currB + nextB) / 6;
 
     let pSum = 0;
     let pWSum = 0;
@@ -318,35 +364,38 @@ export function generateSailorFudeStrategy(
     const belly = clamp(smoothBelly[i], 0, 1);
     const wScale =
       k.widthScale !== undefined && Number.isFinite(k.widthScale)
-        ? clamp(k.widthScale, 0.2, 2.6)
+        ? clamp(k.widthScale, 0.05, 8.0)
         : 1;
-    let w = lerp(minW, maxW, belly) * wScale;
+    let w = clamp(lerp(minW, maxW, belly) * wScale, 0.04, 56);
 
     // Subtle fountain-pen ink flow swell on start dwell
-    if (k.dwellStart > 0.25 && params.dwellPoolFactor > 0) {
-      w *= 1 + 0.14 * k.dwellStart * params.dwellPoolFactor;
+    if (k.dwellStart > 0.25 && dwellPoolFactor > 0) {
+      w = Math.min(58, w * (1 + 0.14 * k.dwellStart * Math.min(dwellPoolFactor, 2.5)));
     }
 
-    const roughScale = Math.min(1, w / Math.max(0.25, minW * 2));
+    const roughScale =
+      edgeRoughMm <= 0.4
+        ? Math.min(1, w / Math.max(0.25, minW * 2))
+        : clamp(w / Math.max(0.25, minW * 1.4), 0.35, 1.35);
     const lerL =
-      params.edgeRoughnessMm > 0
+      edgeRoughMm > 0
         ? fbm1D(k.s / corrMm, baseSeed ^ 0x13572468, 2) *
-          params.edgeRoughnessMm *
+          edgeRoughMm *
           roughScale
         : 0;
     const lerR =
-      params.edgeRoughnessMm > 0
+      edgeRoughMm > 0
         ? fbm1D(k.s / corrMm, baseSeed ^ 0x86427531, 2) *
-          params.edgeRoughnessMm *
+          edgeRoughMm *
           roughScale
         : 0;
 
-    // Bent-pad slight asymmetry (nib belly leans slightly toward outer writing edge when flat)
+    // Bent-pad chisel corner asymmetry (bent plate leans crisply toward outer writing facet when flat)
     const nibAxis = rotVec(
       { x: 1, y: 0 },
       baseNibAngleRad + getEnvelopeAzimuthDeltaRad(k)
     );
-    const asym = 0.08 * belly * dotVec(nibAxis, k.normal);
+    const asym = 0.11 * belly * dotVec(nibAxis, k.normal);
     let leftW = Math.max(0.03, w * (0.5 + asym) + lerL);
     let rightW = Math.max(0.03, w * (0.5 - asym) + lerR);
 
@@ -381,40 +430,59 @@ export function generateSailorFudeStrategy(
     rightWidths
   );
 
-  // Expressive bent-nib entry pad & crisp tapered exit tip (zero circular disc stamps)
+  // Crisp chiseled bent-plate corners when flat belly is engaged; razor pinpoint when upright
   const k0 = kinematics[0];
   const kEnd = kinematics[n - 1];
   const r0 = 0.5 * (leftWidths[0] + rightWidths[0]);
   const rEnd = 0.5 * (leftWidths[n - 1] + rightWidths[n - 1]);
+  const startNibAxis = rotVec({ x: 1, y: 0 }, baseNibAngleRad + getEnvelopeAzimuthDeltaRad(k0));
+  const endNibAxis = rotVec({ x: 1, y: 0 }, baseNibAngleRad + getEnvelopeAzimuthDeltaRad(kEnd));
 
-  if (r0 > minW * 1.4) {
+  if (smoothBelly[0] > 0.3 || r0 > minW * 1.45) {
     bodyChunks.push(
-      buildSmoothEntryPadCap(
+      buildChiseledPlateCap(
         k0.pos,
         leftEdge[0],
         rightEdge[0],
         k0.tangent,
         k0.normal,
+        startNibAxis,
         leftWidths[0],
         rightWidths[0],
-        8
+        -1
       )
     );
   } else {
     const startTip = subVec(
       k0.pos,
-      scaleVec(k0.tangent, clamp(r0 * 1.4, 0.06, 0.45))
+      scaleVec(k0.tangent, clamp(r0 * 1.35, 0.06, 0.45))
     );
     bodyChunks.push(ensureWinding([leftEdge[0], rightEdge[0], startTip], true));
   }
 
-  const endTip = addVec(
-    kEnd.pos,
-    scaleVec(kEnd.tangent, clamp(rEnd * 2.2, 0.12, 0.95))
-  );
-  bodyChunks.push(
-    ensureWinding([rightEdge[n - 1], leftEdge[n - 1], endTip], true)
-  );
+  if (smoothBelly[n - 1] > 0.34 && params.capStyle !== 'taper-flick') {
+    bodyChunks.push(
+      buildChiseledPlateCap(
+        kEnd.pos,
+        leftEdge[n - 1],
+        rightEdge[n - 1],
+        kEnd.tangent,
+        kEnd.normal,
+        endNibAxis,
+        leftWidths[n - 1],
+        rightWidths[n - 1],
+        1
+      )
+    );
+  } else {
+    const endTip = addVec(
+      kEnd.pos,
+      scaleVec(kEnd.tangent, clamp(rEnd * 2.1, 0.12, 0.95))
+    );
+    bodyChunks.push(
+      ensureWinding([rightEdge[n - 1], leftEdge[n - 1], endTip], true)
+    );
+  }
 
   const bodyRings = cleanUnionPolygons(bodyChunks);
 
@@ -511,10 +579,14 @@ export function generateSailorFudeStrategy(
   }
 
   if (shadingRings.length > 0) {
+    const shadeOpacity =
+      shadingIntensity <= 1.3
+        ? clamp(0.22 * clamp(shadingIntensity, 0.45, 1.3), 0.13, 0.3)
+        : clamp(0.3 + (shadingIntensity - 1.3) * 0.24, 0.3, 0.72);
     contours.push({
       rings: shadingRings,
       fill: inkColor,
-      opacity: clamp(0.22 * clamp(shadingIntensity, 0.45, 1.3), 0.13, 0.3),
+      opacity: shadeOpacity,
       blendMode: 'multiply',
       role: 'shading',
     });

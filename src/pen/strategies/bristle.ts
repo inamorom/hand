@@ -193,12 +193,12 @@ export function generateBristleStrategy(
   }
 
   const baseSeed = hashSeed(seed);
-  const dryThresh = clamp(params.dryBrushThreshold || 0.42, 0.05, 0.92);
-  const depletion = clamp(params.inkDepletion ?? 0.55, 0, 1);
-  const spreadFactor = clamp(params.bristleSpreadFactor ?? 0.38, 0, 1.5);
-  const bristleCount = clamp(Math.round(params.bristleCount || 14), 3, 28);
-  const bristleLagMm = Math.max(0, params.bristleLagMm ?? 0.9);
-  const paperScaleMm = Math.max(0.35, params.paperScaleMm || 1.35);
+  const dryThresh = clamp(params.dryBrushThreshold ?? 0.42, 0, 2.2);
+  const depletion = clamp(params.inkDepletion ?? 0.55, 0, 3.0);
+  const spreadFactor = clamp(params.bristleSpreadFactor ?? 0.38, 0, 5.0);
+  const bristleCount = clamp(Math.round(params.bristleCount || 14), 2, 64);
+  const bristleLagMm = clamp(Math.max(0, params.bristleLagMm ?? 0.9), 0, 12.0);
+  const paperScaleMm = Math.max(0.25, params.paperScaleMm || 1.35);
   const paperFreq = 1.15 / paperScaleMm;
   // Deterministic world-space paper seed (coherent across overlapping strokes when paperKind matches)
   const paperSeed = hashSeed(`paper-tooth-${params.paperKind || 'cold-press'}`);
@@ -238,13 +238,17 @@ export function generateBristleStrategy(
     }
     coreLatShift[i] = shift;
 
-    const reservoir = clamp(1 - depletion * Math.pow(k.u, 1.15), 0.14, 1.0);
+    const reservoir = clamp(1 - depletion * Math.pow(k.u, 1.15), 0.08, 1.0);
     const speedFactor = 1 - clamp((k.speed - 0.5) / 1.4, 0, 1);
-    const wet = clamp(
+    const baseWet = clamp(
       k.pressure * 0.62 + speedFactor * 0.24 + reservoir * 0.22 + 0.04,
       0,
       1
     );
+    const wet =
+      k.wetness !== undefined && Number.isFinite(k.wetness)
+        ? clamp(k.wetness, 0, 1)
+        : baseWet;
     wetness[i] = wet;
 
     const bridge = smoothstep(dryThresh * 0.95, dryThresh + 0.36, wet);

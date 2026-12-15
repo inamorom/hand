@@ -185,15 +185,19 @@ export function generateBicBallpointStrategy(
   const deepRgb = deepenPigmentKM(baseRgb, 0.85);
   const globDeepRgb = deepenPigmentKM(baseRgb, 1.35);
 
-  const globIntensity = clamp01(
+  const globIntensity = clamp(
     params.globIntensity !== undefined && Number.isFinite(params.globIntensity)
       ? params.globIntensity
-      : 0.58,
+      : 0.7,
+    0,
+    5.0,
   );
-  const skipProbability = clamp01(
+  const skipProbability = clamp(
     params.skipProbability !== undefined && Number.isFinite(params.skipProbability)
       ? params.skipProbability
       : 0.24,
+    0,
+    0.98,
   );
 
   const globs = detectBallpointTurnGlobs(kinematics, globIntensity, seedNum);
@@ -209,9 +213,9 @@ export function generateBicBallpointStrategy(
 
   for (let i = 0; i < n; i++) {
     const k = kinematics[i];
-    // Bic Cristal stays tightly clustered around ~0.34–0.44 mm with slight heavy-pressure indentation
+    // Respect calibrated preset (0.32-0.46 mm) while honoring Break-the-Pen width overrides up to 24 mm half-width
     const rawW = computeStrokeWidthMm(k, params);
-    const hw = clamp(rawW * 0.5, 0.11, 0.34);
+    const hw = clamp(rawW * 0.5, 0.03, 24.0);
     halfWidths[i] = hw;
 
     leftEdge[i] = addVec(k.pos, scaleVec(k.normal, hw));
@@ -452,12 +456,12 @@ export function generateBicBallpointStrategy(
         const ty = bestTanY[idx];
         const p = clamp01(pressure);
 
-        // 1. Pressure-sensitive oily paste translucency:
-        // Feather-light touch (p ~ 0.18) lays a delicate silky veil (~0.26..0.34);
+        // 1. Pressure-sensitive oily paste translucency (per jeyram.org value scales):
+        // Feather-light touch (p ~ 0.14) lays a whisper-thin pale silky veil (~0.17..0.28);
         // normal sweeps (p ~ 0.50..0.68) carry rich authoritative Bic paste (~0.74..0.88);
-        // heavy downstrokes press deep glossy saturated oil ink (~0.94..0.99).
-        const transfer = smoothstep(0.08, 0.72, p) * 0.72 + Math.pow(p, 0.62) * 0.28;
-        const baseTranslucency = lerp(0.24, 0.985, clamp01(transfer));
+        // heavy downstrokes press deep glossy saturated oil ink (~0.95..0.99).
+        const transfer = smoothstep(0.06, 0.72, p) * 0.74 + Math.pow(p, 0.66) * 0.26;
+        const baseTranslucency = lerp(0.16, 0.985, clamp01(transfer));
 
         // 2. Tungsten-carbide ball socket groove + directional rotation streak:
         // Light/fast grazing shows delicate double-rail skim; normal/firm bearing presses
@@ -569,7 +573,7 @@ export function generateBicBallpointStrategy(
         pxPerMm: effPxPerMm,
         rgba,
         kind: 'bic-ballpoint',
-        blendMode: 'multiply',
+        blendMode: params.blendMode ?? 'multiply',
       },
     ],
     contours: [],

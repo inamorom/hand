@@ -348,7 +348,7 @@ export const PEN_PRESETS: Record<PenStrategyId, PenParams> = {
     grainContrast: 0.58,
     pressureFill: 0.72,
     wetWaterAmount: 0.72,
-    edgeDarkening: 0.65,
+    edgeDarkening: 0.22,
     waxSmearAmount: 0.32,
     provenance: {
       defaultInkColor: 'manufacturer',
@@ -597,7 +597,7 @@ export const PEN_PRESETS: Record<PenStrategyId, PenParams> = {
     capStyle: 'round',
     dwellPoolFactor: 0.34,
     blendMode: 'multiply',
-    inkReservoirMm: 52,
+    inkReservoirMm: 145,
     paperKind: 'cold-press',
     paperScaleMm: 1.3,
     grainContrast: 0.72,

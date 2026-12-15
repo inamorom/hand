@@ -43,9 +43,15 @@ function normalizeSignedAngle(rad: number): number {
   return a;
 }
 
+function sawtoothWave(phase: number): number {
+  const f = phase - Math.floor(phase); // [0, 1)
+  // Asymmetric sawtooth: steady climb then sharp brass-scrape drop-off
+  return (f < 0.76 ? f / 0.76 : (1 - f) / 0.24) * 2 - 1;
+}
+
 /**
- * Builds an elongated teardrop/elliptical ink splash bead aligned along `throwDir`,
- * starting from `buildDiscPolygon` and warping into a ballistic droplet silhouette.
+ * Builds an elongated teardrop/elliptical ink splash droplet aligned along `throwDir`,
+ * starting from `buildDiscPolygon` and warping into a crisp ballistic droplet silhouette.
  */
 function buildSpatterTeardrop(
   center: Vec2,
@@ -63,10 +69,44 @@ function buildSpatterTeardrop(
   for (let i = 0; i < unitDisc.length; i++) {
     const ux = unitDisc[i].x;
     const uy = unitDisc[i].y;
-    // Slight ballistic teardrop: fuller leading nose (+dir), tapered trailing tail (-dir)
+    // Ballistic teardrop: fuller leading nose (+dir), tapered trailing tail (-dir)
     const along = ux >= 0 ? ux * rx * 1.08 : ux * rx * 0.94;
-    const widthScale = 1 + 0.22 * ux;
-    const across = uy * ry * clamp(widthScale, 0.55, 1.28);
+    const widthScale = 1 + 0.26 * ux;
+    const across = uy * ry * clamp(widthScale, 0.5, 1.32);
+    pts[i] = {
+      x: center.x + dir.x * along + perp.x * across,
+      y: center.y + dir.y * along + perp.y * across,
+    };
+  }
+  return ensureWinding(pts, true);
+}
+
+/**
+ * Builds a near-stroke organic pooled splash blob (Regime A) detached off the
+ * folded brass belly during a flick or tight snap turn.
+ */
+function buildPooledSplashBlob(
+  center: Vec2,
+  throwDir: Vec2,
+  radiusMm: number,
+  elongation: number,
+  phaseA: number,
+  phaseB: number
+): Vec2[] {
+  const segments = 12;
+  const dir = normVec(throwDir);
+  const perp = perpLeft(dir);
+  const rx = Math.max(0.06, radiusMm * elongation);
+  const ry = Math.max(0.055, radiusMm);
+  const pts: Vec2[] = new Array(segments);
+  for (let i = 0; i < segments; i++) {
+    const theta = (i / segments) * Math.PI * 2;
+    const lobe =
+      1 +
+      0.14 * Math.cos(3 * theta + phaseA) +
+      0.08 * Math.sin(4 * theta + phaseB);
+    const along = Math.cos(theta) * rx * lobe;
+    const across = Math.sin(theta) * ry * lobe;
     pts[i] = {
       x: center.x + dir.x * along + perp.x * across,
       y: center.y + dir.y * along + perp.y * across,
@@ -79,9 +119,10 @@ function buildSpatterTeardrop(
  * S-Ruling Pen (Folded-Brass Ruling / Kola Pen) Strategy:
  * - Dramatic cutting-edge (~minWidthMm) to broad-belly (~maxWidthMm) blade flips
  *   driven by stroke orientation, local curvature rock, and velocity shifts.
- * - Textured dry serrated edge chatter along brass scrape margins.
- * - Deterministic tangential velocity ink spatter (teardrop splash beads flung
- *   outside high-curvature flicks when `speed * |curvature| > spatterThreshold`).
+ * - Sharp asymmetric sawtooth dry chatter along brass scrape margins.
+ * - Two deterministic tangential splatter regimes on curved flicks:
+ *   (A) organic near-stroke pooled impact blobs, and
+ *   (B) far-thrown pinpoint & elongated directional ballistic droplets.
  */
 export function generateRulingPenStrategy(
   kinematics: KinematicsSample[],
@@ -99,8 +140,16 @@ export function generateRulingPenStrategy(
     return { contours: [], leftEdge: [], rightEdge: [], foldClamps: [] };
   }
 
-  const minW = Math.max(0.06, params.minWidthMm || 0.18);
-  const maxW = Math.max(minW * 2.2, params.maxWidthMm || 4.5);
+  const minW = clamp(
+    Number.isFinite(params.minWidthMm) && params.minWidthMm > 0 ? params.minWidthMm : 0.18,
+    0.04,
+    24
+  );
+  const maxW = clamp(
+    Math.max(minW * 1.5, Number.isFinite(params.maxWidthMm) && params.maxWidthMm > 0 ? params.maxWidthMm : 4.5),
+    minW * 1.5,
+    48
+  );
 
   if (n === 1) {
     const disc = buildDiscPolygon(kinematics[0].pos, Math.max(0.04, minW * 0.6));
@@ -125,11 +174,33 @@ export function generateRulingPenStrategy(
   }
 
   const baseSeed = hashSeed(seed);
-  const bladeAngleRad = ((params.nibAngleDeg ?? 28) * Math.PI) / 180;
-  const corrMm = Math.max(0.14, params.roughnessCorrMm || 0.42);
-  const roughAmp = Math.max(0.02, params.edgeRoughnessMm || 0.085);
-  const spatterThreshold = Math.max(0.05, params.spatterThreshold ?? 0.22);
-  const spatterDensity = clamp(params.spatterDensity ?? 0.78, 0, 2.5);
+  const bladeAngleRad =
+    ((Number.isFinite(params.nibAngleDeg) ? params.nibAngleDeg : 28) * Math.PI) / 180;
+  const corrMm = clamp(
+    Number.isFinite(params.roughnessCorrMm) && params.roughnessCorrMm > 0
+      ? params.roughnessCorrMm
+      : 0.42,
+    0.08,
+    20
+  );
+  const roughAmp = clamp(
+    Number.isFinite(params.edgeRoughnessMm) ? params.edgeRoughnessMm : 0.085,
+    0,
+    4.0
+  );
+  const spatterThreshold = clamp(
+    Number.isFinite(params.spatterThreshold) ? params.spatterThreshold! : 0.22,
+    0.01,
+    4.0
+  );
+  const spatterDensity = clamp(
+    Number.isFinite(params.spatterDensity) ? params.spatterDensity! : 0.78,
+    0,
+    5.0
+  );
+  const rawPressSens = Number.isFinite(params.pressureSensitivity)
+    ? clamp(params.pressureSensitivity, 0, 4.0)
+    : 0.68;
 
   // Precompute smoothed blade-flip drive along the stroke so flips snap dramatically yet cleanly
   const rawFlip = new Float64Array(n);
@@ -164,7 +235,7 @@ export function generateRulingPenStrategy(
     const bladeRollNoise =
       0.16 * fbm1D(k.s * 0.14, baseSeed ^ 0x44556677, 2) * (0.65 + 0.35 * k.speed);
     const pressContrib =
-      (k.pressure - 0.46) * 0.48 * clamp(params.pressureSensitivity, 0, 1);
+      (k.pressure - 0.46) * 0.48 * Math.min(rawPressSens, 2.2);
 
     rawFlip[i] = clamp(
       edgeCross * 0.68 + curvRock * 0.46 + pressContrib + bladeRollNoise,
@@ -173,7 +244,6 @@ export function generateRulingPenStrategy(
     );
   }
 
-  // Light 3-tap smoothing on flip factor to avoid 1-sample kinks while keeping dramatic snap
   const centers: Vec2[] = new Array(n);
   const tangents: Vec2[] = new Array(n);
   const normals: Vec2[] = new Array(n);
@@ -212,25 +282,35 @@ export function generateRulingPenStrategy(
     }
 
     if (k.widthScale !== undefined && Number.isFinite(k.widthScale)) {
-      w *= clamp(k.widthScale, 0.2, 2.6);
+      w *= clamp(k.widthScale, 0.05, 8.0);
     }
+    w = clamp(w, 0.04, 56);
 
     const halfW = Math.max(0.03, w * 0.5);
-    const widthRoughScale = clamp(w / 1.25, 0.16, 2.35);
+    const widthRoughScale =
+      roughAmp <= 0.45
+        ? clamp(w / 1.25, 0.14, 2.35)
+        : clamp(w / 1.1, 0.35, 2.6);
 
-    // Textured dry serrated edge chatter (asymmetric: outer scraping jaw chatters harder)
+    // Asymmetric serrated sawtooth chatter: folded brass jaw skips sharply across paper tooth
+    // when sweeping broadly or briskly, while slow razor cuts stay crisp.
     const baseNoiseL = fbm1D(k.s / corrMm, baseSeed ^ 0x13572468, 3);
     const baseNoiseR = fbm1D(k.s / corrMm, baseSeed ^ 0x86427531, 3);
-    const serrFreq = 2.8 + 0.8 * clamp(k.speed, 0.3, 1.8);
-    const chatterL =
-      fbm1D(k.s * serrFreq, baseSeed ^ 0x31415926, 2) * 0.65 +
-      0.35 * Math.sin(k.s * 9.2 + baseNoiseL * 3.1);
-    const chatterR =
-      fbm1D(k.s * serrFreq, baseSeed ^ 0x27182818, 2) * 0.65 +
-      0.35 * Math.cos(k.s * 8.7 + baseNoiseR * 2.9);
+    const speedFactor = 0.55 + 0.55 * clamp(k.speed, 0.25, 2.2);
+    const chatterEngage = 0.25 + 0.75 * snap;
+    const sawFreqL = 1.65 + 0.55 * clamp(k.speed, 0.3, 1.8);
+    const sawFreqR = 1.92 + 0.62 * clamp(k.speed, 0.3, 1.8);
+    const sawL = sawtoothWave(k.s * sawFreqL + baseNoiseL * 0.52);
+    const sawR = sawtoothWave(k.s * sawFreqR + baseNoiseR * 0.58 + 0.37);
+    const microL = fbm1D(k.s * (sawFreqL * 1.9), baseSeed ^ 0x31415926, 2);
+    const microR = fbm1D(k.s * (sawFreqR * 1.9), baseSeed ^ 0x27182818, 2);
 
-    const jagL = (baseNoiseL * 0.55 + chatterL * 0.75) * roughAmp * widthRoughScale;
-    const jagR = (baseNoiseR * 0.55 + chatterR * 0.95) * roughAmp * widthRoughScale;
+    // Trailing scraping edge (R) bites harder with crisp sawtooth notches
+    const chatterL = (sawL * 0.58 + microL * 0.42) * chatterEngage * speedFactor;
+    const chatterR = (sawR * 0.68 + microR * 0.32) * chatterEngage * speedFactor;
+
+    const jagL = (baseNoiseL * 0.45 + chatterL * 0.85) * roughAmp * widthRoughScale;
+    const jagR = (baseNoiseR * 0.45 + chatterR * 1.1) * roughAmp * widthRoughScale;
 
     let leftW = Math.max(0.025, halfW + jagL);
     let rightW = Math.max(0.025, halfW + jagR);
@@ -289,13 +369,16 @@ export function generateRulingPenStrategy(
 
   const bodyRings = cleanUnionPolygons(bodyChunks);
 
-  // Deterministic tangential velocity ink spatter flung outside high-curvature flicks
+  // Deterministic two-regime tangential velocity splatter flung outside high-curvature flicks:
+  // Regime A: organic near-stroke pooled impact blobs
+  // Regime B: far-thrown pinpoint micro-dots + elongated directional ballistic streaks
   const spatterRings: Vec2[][] = [];
+  const MAX_SPATTER_RINGS = 160;
   if (spatterDensity > 0.02) {
-    const minSpacingMm = Math.max(1.1, 2.2 / Math.max(0.4, spatterDensity));
+    const minSpacingMm = clamp(2.15 / Math.max(0.4, spatterDensity), 0.55, 4.5);
     let lastSpatterS = -999;
 
-    for (let i = 1; i < n; i++) {
+    for (let i = 1; i < n && spatterRings.length < MAX_SPATTER_RINGS; i++) {
       const k = kinematics[i];
       if (k.s - lastSpatterS < minSpacingMm) continue;
 
@@ -309,14 +392,15 @@ export function generateRulingPenStrategy(
       lastSpatterS = k.s;
       const rng = mulberry32(baseSeed ^ ((i + 1) * 0x9e3779b1));
       const excess = Math.max(0.08, centrifugal - spatterThreshold);
+      const maxBurst = spatterDensity <= 1.8 ? 5 : 10;
       const count = clamp(
         Math.round(
-          (1.25 + Math.min(2.4, excess * 3.8)) *
+          (1.4 + Math.min(2.6, excess * 3.8)) *
             spatterDensity *
             (0.7 + rng() * 0.6)
         ),
         1,
-        4
+        maxBurst
       );
 
       // Centrifugal outward normal: turning left (kappa > 0) flings to the right (-normal)
@@ -329,33 +413,62 @@ export function generateRulingPenStrategy(
       const outNormal = scaleVec(k.normal, -curvSign);
       const outerHalfW = curvSign > 0 ? rightWidths[i] : leftWidths[i];
 
-      for (let d = 0; d < count; d++) {
-        // Throw mostly along forward velocity tangent with outward centrifugal spray
-        const tangWeight = 0.72 + rng() * 0.42;
-        const outWeight = 0.28 + d * 0.22 + rng() * 0.34;
-        const throwDir = normVec(
-          addVec(scaleVec(k.tangent, tangWeight), scaleVec(outNormal, outWeight))
-        );
+      for (let d = 0; d < count && spatterRings.length < MAX_SPATTER_RINGS; d++) {
+        const isPooledBlob = d === 0 && rng() < 0.68;
 
-        // Smaller micro-droplets carry farther along distinct ballistic trajectories
-        const sizeRoll = clamp((d + rng()) / Math.max(1, count), 0, 1);
-        const radiusMm = lerp(0.09, 0.28, 1 - sizeRoll * 0.68);
-        const flightDist =
-          outerHalfW +
-          0.52 +
-          d * 0.72 +
-          sizeRoll * (1.35 + Math.min(3.2, centrifugal * 1.4));
-        const dropCenter = addVec(k.pos, scaleVec(throwDir, flightDist));
-        const elongation = 1.4 + rng() * 0.95;
+        if (isPooledBlob) {
+          // Regime A: organic pooled impact blob landing close to the brass release edge
+          const tangW = 0.58 + rng() * 0.36;
+          const outW = 0.42 + rng() * 0.44;
+          const throwDir = normVec(
+            addVec(scaleVec(k.tangent, tangW), scaleVec(outNormal, outW))
+          );
+          const blobRadius = lerp(0.16, 0.34, rng()) * clamp(0.85 + 0.14 * Math.min(spatterDensity, 3), 0.8, 1.35);
+          const blobDist = outerHalfW + 0.28 + rng() * 0.92;
+          const blobCenter = addVec(k.pos, scaleVec(throwDir, blobDist));
+          const blob = buildPooledSplashBlob(
+            blobCenter,
+            throwDir,
+            blobRadius,
+            1.08 + rng() * 0.3,
+            rng() * Math.PI * 2,
+            rng() * Math.PI * 2
+          );
+          if (blob.length >= 3) {
+            spatterRings.push(blob);
+          }
+        } else {
+          // Regime B: pinpoint micro-dots & elongated directional ballistic droplets
+          const tangWeight = 0.78 + rng() * 0.46;
+          const outWeight = 0.24 + d * 0.18 + rng() * 0.36;
+          const throwDir = normVec(
+            addVec(scaleVec(k.tangent, tangWeight), scaleVec(outNormal, outWeight))
+          );
 
-        const bead = buildSpatterTeardrop(
-          dropCenter,
-          throwDir,
-          radiusMm,
-          elongation
-        );
-        if (bead.length >= 3) {
-          spatterRings.push(bead);
+          const isElongatedStreak = rng() < 0.56;
+          const sizeRoll = clamp((d + rng()) / Math.max(1, count), 0, 1);
+          const radiusMm = isElongatedStreak
+            ? lerp(0.055, 0.125, 1 - sizeRoll * 0.65)
+            : lerp(0.045, 0.098, 1 - sizeRoll * 0.55);
+          const elongation = isElongatedStreak
+            ? 2.0 + rng() * 1.65
+            : 1.05 + rng() * 0.4;
+          const flightDist =
+            outerHalfW +
+            0.72 +
+            d * 0.66 +
+            sizeRoll * (1.6 + Math.min(4.2, centrifugal * 1.55));
+          const dropCenter = addVec(k.pos, scaleVec(throwDir, flightDist));
+
+          const bead = buildSpatterTeardrop(
+            dropCenter,
+            throwDir,
+            radiusMm,
+            elongation
+          );
+          if (bead.length >= 3) {
+            spatterRings.push(bead);
+          }
         }
       }
     }

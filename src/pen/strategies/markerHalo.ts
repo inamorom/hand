@@ -195,15 +195,22 @@ export function generateMarkerHaloStrategy(
 
   const baseSeed = hashSeed(seed);
   const blendMode = params.blendMode ?? 'multiply';
-  const rawHaloMul = Math.max(1.05, params.haloWidthMul || 1.75);
-  // Map preset haloWidthMul (~1.75) into authentic tight alcohol felt-tip capillary bleed (~1.045x inner, ~1.105x outer)
-  const extraBleedFrac = clamp((rawHaloMul - 1) * 0.145, 0.04, 0.125);
-  const innerAlpha = clamp(params.haloAlpha || 0.24, 0.08, 0.52);
-  const outerAlpha = clamp(innerAlpha * 0.44, 0.095, 0.15);
+  const rawHaloMul = Math.max(1.01, params.haloWidthMul || 1.7);
+  // Keep tight alcohol felt-tip bleed at calibrated default (~1.04x-1.12x), while expanding dramatically in Break mode (> 2.0)
+  const extraBleedFrac =
+    rawHaloMul <= 2.0
+      ? clamp((rawHaloMul - 1) * 0.145, 0.005, 0.16)
+      : clamp(0.145 + (rawHaloMul - 2.0) * 0.45, 0.145, 3.2);
+  const rawHaloAlpha =
+    params.haloAlpha !== undefined && Number.isFinite(params.haloAlpha)
+      ? params.haloAlpha
+      : 0.22;
+  const innerAlpha = clamp(rawHaloAlpha, 0.01, 1.0);
+  const outerAlpha = clamp(innerAlpha * 0.44, 0.01, 0.95);
 
   if (n === 1) {
     const k0 = kinematics[0];
-    const rCore = Math.max(0.025, computeStrokeWidthMm(k0, params) * 0.5);
+    const rCore = Math.max(0.02, computeStrokeWidthMm(k0, params) * 0.5);
     const rInner = rCore * (1 + extraBleedFrac * 0.48);
     const rOuter = rCore * (1 + extraBleedFrac);
     return {
@@ -236,13 +243,13 @@ export function generateMarkerHaloStrategy(
     };
   }
 
-  const corrMm = Math.max(0.18, params.roughnessCorrMm || 0.55);
-  const dwellAmt = clamp(params.dwellPoolFactor || 0.32, 0, 0.9);
-  // Restrained width params (prevent excessive endpoint bloating while retaining tactile tip dwell)
+  const corrMm = Math.max(0.05, params.roughnessCorrMm || 0.55);
+  const dwellAmt = clamp(params.dwellPoolFactor ?? 0.32, 0, 4.0);
+  // Restrained width params at default (prevent excessive endpoint bloating while amplifying when dwellAmt > 1)
   const coreWidthParams: PenParams = {
     ...params,
     dwellPoolFactor: dwellAmt * 0.26,
-    capStyle: 'round',
+    capStyle: params.capStyle === 'flat' || params.capStyle === 'taper-flick' ? params.capStyle : 'round',
     blendMode,
   };
 

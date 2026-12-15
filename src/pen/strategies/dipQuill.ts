@@ -65,11 +65,47 @@ export function generateDipQuillStrategy(
     return { contours: [], leftEdge: [], rightEdge: [], foldClamps: [] };
   }
 
-  const minW = clamp(params.minWidthMm || 0.09, 0.055, 0.25);
-  const maxW = Math.max(minW * 5, params.maxWidthMm || 1.35);
-  const flexSpread = clamp(params.flexSpread ?? 1.05, 0.2, 1.6);
-  const rrThresh = params.railroadThreshold > 0 ? params.railroadThreshold : 1.42;
-  const skipProb = clamp(params.skipProbability ?? 0.12, 0, 0.45);
+  const minW = clamp(
+    Number.isFinite(params.minWidthMm) && params.minWidthMm > 0 ? params.minWidthMm : 0.09,
+    0.04,
+    12.0
+  );
+  const maxW = clamp(
+    Math.max(minW * 1.4, Number.isFinite(params.maxWidthMm) && params.maxWidthMm > 0 ? params.maxWidthMm : 1.35),
+    minW * 1.4,
+    48.0
+  );
+  const flexSpread = clamp(
+    Number.isFinite(params.flexSpread) ? params.flexSpread : 1.05,
+    0,
+    6.0
+  );
+  const rrThresh =
+    Number.isFinite(params.railroadThreshold) && params.railroadThreshold > 0
+      ? params.railroadThreshold
+      : 1.42;
+  const skipProb = clamp(
+    Number.isFinite(params.skipProbability) ? params.skipProbability! : 0.12,
+    0,
+    0.95
+  );
+  const edgeRoughMm = clamp(
+    Number.isFinite(params.edgeRoughnessMm) ? params.edgeRoughnessMm : 0.012,
+    0,
+    4.0
+  );
+  const corrMm = clamp(
+    Number.isFinite(params.roughnessCorrMm) && params.roughnessCorrMm > 0
+      ? params.roughnessCorrMm
+      : 0.45,
+    0.08,
+    20
+  );
+  const dwellPoolFactor = clamp(
+    Number.isFinite(params.dwellPoolFactor) ? params.dwellPoolFactor : 0.16,
+    0,
+    4.0
+  );
   const blendMode = params.blendMode ?? 'normal';
 
   if (n === 1) {
@@ -118,11 +154,8 @@ export function generateDipQuillStrategy(
       (0.32 + 0.68 * clamp(downness + 0.25, 0, 1)) *
       0.55;
     const pressTerm = clamp(0.24 + 0.86 * k.pressure, 0.18, 1.12);
-    rawFlex[i] = clamp(
-      Math.max(downBurst, turnKick) * flexSpread * pressTerm,
-      0,
-      1.15
-    );
+    const flexDrive = Math.max(downBurst, turnKick) * flexSpread * pressTerm;
+    rawFlex[i] = flexSpread <= 1.6 ? clamp(flexDrive, 0, 1.15) : clamp(flexDrive, 0, 5.5);
   }
 
   // Tight 3-tap smooth (sharper & springier than soft copperplate)
@@ -151,8 +184,11 @@ export function generateDipQuillStrategy(
     tangents[i] = k.tangent;
     normals[i] = k.normal;
 
-    const flex = clamp(smoothFlex[i], 0, 1);
+    const flex = Math.min(1, Math.max(0, smoothFlex[i]));
     let w = lerp(minW, maxW, Math.pow(flex, 1.25));
+    if (smoothFlex[i] > 1) {
+      w *= 1 + (smoothFlex[i] - 1) * (flexSpread <= 1.6 ? 0.18 : 0.42);
+    }
 
     // Whisper-fine entry & exit needle taper
     if (k.u < 0.05) {
@@ -161,16 +197,18 @@ export function generateDipQuillStrategy(
     if (params.capStyle === 'taper-flick' && k.u > 0.86) {
       w = lerp(w, minW * 0.85, smoothstep(0.86, 1.0, k.u));
     }
+    if (k.widthScale !== undefined && Number.isFinite(k.widthScale)) {
+      w *= clamp(k.widthScale, 0.05, 8.0);
+    }
+    w = clamp(w, 0.04, 52);
 
+    const roughScale =
+      edgeRoughMm <= 0.4 ? Math.min(1, w / 0.35) : clamp(w / 0.3, 0.35, 1.4);
     const ler =
-      params.edgeRoughnessMm > 0
-        ? fbm1D(
-            k.s / Math.max(0.18, params.roughnessCorrMm),
-            baseSeed ^ 0x41a3c9e5,
-            2
-          ) *
-          params.edgeRoughnessMm *
-          Math.min(1, w / 0.35)
+      edgeRoughMm > 0
+        ? fbm1D(k.s / corrMm, baseSeed ^ 0x41a3c9e5, 2) *
+          edgeRoughMm *
+          roughScale
         : 0;
 
     let leftW = Math.max(0.032, w * 0.5 + ler * 0.5);
@@ -327,8 +365,9 @@ export function generateDipQuillStrategy(
 
   // Micro ink-catch beads at sharp direction reversals / fiber snags (step-size independent)
   const beadRings: Vec2[][] = [];
+  const MAX_BEAD_RINGS = 120;
   let lastBeadS = -10;
-  for (let i = 2; i < n - 2; i++) {
+  for (let i = 2; i < n - 2 && beadRings.length < MAX_BEAD_RINGS; i++) {
     const k = kinematics[i];
     if (k.s - lastBeadS < 4.2) continue;
 
@@ -365,7 +404,7 @@ export function generateDipQuillStrategy(
       beadRings.push(buildDiscPolygon(beadCenter, beadR, 10));
 
       // Occasional companion micro satellite speck flung 0.2..0.55 mm off the snag
-      if (rng() < 0.45) {
+      if (rng() < 0.45 && beadRings.length < MAX_BEAD_RINGS) {
         const satDist = beadR + 0.18 + rng() * 0.38;
         const satAngle =
           Math.atan2(k.tangent.y, k.tangent.x) + (rng() - 0.5) * 1.1;
@@ -384,11 +423,51 @@ export function generateDipQuillStrategy(
     contours.push({
       rings: bodyRings,
       fill: inkColor,
-      opacity: 1,
+      opacity: 0.94,
       blendMode,
       role: 'dip-quill',
     });
   }
+
+  // Subtle dip-nib terminal capillary ink meniscus at stroke lift-off
+  if (n >= 5 && dwellPoolFactor > 0.03) {
+    const endStart = Math.max(1, Math.floor((n - 1) * 0.82));
+    const subLen = n - endStart;
+    if (subLen >= 3) {
+      const pC: Vec2[] = new Array(subLen);
+      const pT: Vec2[] = new Array(subLen);
+      const pN: Vec2[] = new Array(subLen);
+      const pL: Vec2[] = new Array(subLen);
+      const pR: Vec2[] = new Array(subLen);
+      const pLW = new Float64Array(subLen);
+      const pRW = new Float64Array(subLen);
+      for (let j = 0; j < subLen; j++) {
+        const idx = endStart + j;
+        const ramp = smoothstep(0, Math.max(1, subLen * 0.5), j);
+        const lw = Math.max(0.018, leftWidths[idx] * 0.74 * ramp);
+        const rw = Math.max(0.018, rightWidths[idx] * 0.74 * ramp);
+        pC[j] = centers[idx];
+        pT[j] = tangents[idx];
+        pN[j] = normals[idx];
+        pLW[j] = lw;
+        pRW[j] = rw;
+        pL[j] = addVec(centers[idx], scaleVec(normals[idx], lw));
+        pR[j] = subVec(centers[idx], scaleVec(normals[idx], rw));
+      }
+      const poolChunks = buildRibbonPolygonsFromEdges(pC, pT, pN, pL, pR, pLW, pRW);
+      const poolRings = cleanUnionPolygons(poolChunks);
+      if (poolRings.length > 0) {
+        contours.push({
+          rings: poolRings,
+          fill: inkColor,
+          opacity: clamp(0.16 + dwellPoolFactor * 0.2, 0.12, 0.32),
+          blendMode: 'multiply',
+          role: 'terminal-pool',
+        });
+      }
+    }
+  }
+
   if (beadRings.length > 0) {
     contours.push({
       rings: beadRings,

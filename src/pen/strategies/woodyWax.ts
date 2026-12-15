@@ -13,11 +13,17 @@ import { deepenPigmentKM, parseInkColorRgb } from '../pigment';
 
 export { parseInkColorRgb };
 
+function finiteOr(v: number | undefined, fallback: number): number {
+  return v !== undefined && Number.isFinite(v) ? v : fallback;
+}
+
 function clamp(v: number, lo: number, hi: number): number {
+  if (!Number.isFinite(v)) return lo;
   return v < lo ? lo : v > hi ? hi : v;
 }
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return 0;
   return v <= 0 ? 0 : v >= 1 ? 1 : v;
 }
 
@@ -63,7 +69,8 @@ function sampleBufBilinear(
  * Simulates dry STABILO woody 880/405 wax crayon on a fixed world-space paper height-field:
  * - Continuous `waxTiltRatio` (0.0 pointed ~3.4 mm <-> 1.0 flat beveled side ~9.6 mm)
  * - Arc-length separated multi-pass tracking (zero false blobs on curved/dense spines)
- * - Rudolf, Mould & Neufeld directional wax smearing along local stroke tangent into leeward valleys
+ * - Tactile windward paper-crest wax scraping + Rudolf, Mould & Neufeld directional wax smearing
+ *   along local stroke tangent into leeward valleys
  * - Kubelka-Munk optical compression deepening + subtle waxy burnished crest sheen
  */
 export function generateWoodyWaxStrategy(
@@ -86,23 +93,20 @@ export function generateWoodyWaxStrategy(
   const seedNum = hashSeed(seed);
   const isSidePreset = params.strategy === 's3-woody-dry-side';
   const baseElevation = isSidePreset ? 0.36 : 1.12;
-  const tiltRatio = clamp01(
-    params.waxTiltRatio !== undefined && Number.isFinite(params.waxTiltRatio)
-      ? params.waxTiltRatio
-      : isSidePreset
-        ? 1.0
-        : 0.0,
+  const tiltRatio = clamp(
+    finiteOr(params.waxTiltRatio, isSidePreset ? 1.0 : 0.0),
+    0,
+    2.0,
   );
-  const smearAmount = clamp01(
-    params.waxSmearAmount !== undefined && Number.isFinite(params.waxSmearAmount)
-      ? params.waxSmearAmount
-      : 0.48,
-  );
+  const tilt01 = clamp01(tiltRatio);
+  const smearAmount = clamp(finiteOr(params.waxSmearAmount, 0.48), 0, 4.0);
+  const rawGrainContrast = clamp(finiteOr(params.grainContrast, 0.78), 0, 3.5);
+  const rawPressureFill = clamp(finiteOr(params.pressureFill, 0.64), 0, 2.5);
 
   // Smooth continuous width scaling across waxTiltRatio 0.0 (~3.4 mm) <-> 1.0 (~9.6 mm)
   // while remaining proportional if caller overrides baseWidthMm directly.
   const presetNominalBase = isSidePreset ? 8.8 : 3.6;
-  const targetTiltBase = lerp(3.4, 9.6, tiltRatio);
+  const targetTiltBase = 3.4 + (9.6 - 3.4) * tiltRatio;
   const tiltWidthScale =
     params.waxTiltRatio !== undefined && Number.isFinite(params.waxTiltRatio)
       ? targetTiltBase / presetNominalBase
@@ -126,9 +130,12 @@ export function generateWoodyWaxStrategy(
   for (let i = 0; i < kinematics.length; i++) {
     const k = kinematics[i];
     const sampleTiltScale = getEnvelopeTiltScale(k, baseElevation, 1.35);
-    const rawW = computeStrokeWidthMm(k, params) * tiltWidthScale * sampleTiltScale;
-    const tiltBoost = 1 + 0.16 * tiltRatio * Math.cos(k.tilt);
-    const hw = Math.max(0.12, 0.5 * rawW * tiltBoost);
+    const rawW =
+      finiteOr(computeStrokeWidthMm(k, params), presetNominalBase) *
+      tiltWidthScale *
+      sampleTiltScale;
+    const tiltBoost = 1 + 0.16 * tilt01 * Math.cos(finiteOr(k.tilt, baseElevation));
+    const hw = clamp(Math.max(0.12, 0.5 * rawW * tiltBoost), 0.12, 30);
     halfWidths[i] = hw;
     if (hw > maxHalfW) maxHalfW = hw;
 
@@ -143,25 +150,25 @@ export function generateWoodyWaxStrategy(
     if (k.pos.y + hw > maxY) maxY = k.pos.y + hw;
   }
 
-  const smearPadMm = smearAmount > 0 ? 0.55 + 0.85 * smearAmount : 0;
-  const padMm = Math.max(1.2, maxHalfW * 0.3 + 0.8 + smearPadMm);
+  const smearPadMm = smearAmount > 0 ? Math.min(8.5, 0.55 + 0.85 * smearAmount) : 0;
+  const padMm = clamp(Math.max(1.2, maxHalfW * 0.3 + 0.8 + smearPadMm), 1.2, 26);
   const rawMinX = minX - padMm;
   const rawMinY = minY - padMm;
   const rawWidth = Math.max(0.5, maxX + padMm - rawMinX);
   const rawHeight = Math.max(0.5, maxY + padMm - rawMinY);
 
-  let effPxPerMm = clamp(pxPerMm, 4, 32);
+  let effPxPerMm = clamp(finiteOr(pxPerMm, 14), 4, 32);
   const maxDimPx = 2200;
   if (rawWidth * effPxPerMm > maxDimPx || rawHeight * effPxPerMm > maxDimPx) {
     const scaleDown = Math.min(
       maxDimPx / (rawWidth * effPxPerMm),
       maxDimPx / (rawHeight * effPxPerMm),
     );
-    effPxPerMm = Math.max(2, effPxPerMm * scaleDown);
+    effPxPerMm = Math.max(0.5, effPxPerMm * scaleDown);
   }
 
-  const widthPx = Math.max(1, Math.ceil(rawWidth * effPxPerMm));
-  const heightPx = Math.max(1, Math.ceil(rawHeight * effPxPerMm));
+  const widthPx = Math.max(1, Math.min(maxDimPx, Math.ceil(rawWidth * effPxPerMm)));
+  const heightPx = Math.max(1, Math.min(maxDimPx, Math.ceil(rawHeight * effPxPerMm)));
   const invPxPerMm = 1 / effPxPerMm;
 
   // Snap bounds width/height exactly to integer pixel grid so drawImage has zero subpixel stretch
@@ -194,7 +201,7 @@ export function generateWoodyWaxStrategy(
   const bestTanY = new Float32Array(nPx);
 
   const segCount = Math.max(1, kinematics.length - 1);
-  const outerReach = lerp(1.04, 1.09, tiltRatio);
+  const outerReach = lerp(1.04, 1.09, tilt01);
   const topMm = boundsMm.y + boundsMm.height;
 
   for (let i = 0; i < segCount; i++) {
@@ -267,7 +274,7 @@ export function generateWoodyWaxStrategy(
         if (latNorm < -0.55) {
           sideCrown *= 1 - 0.42 * smoothstep(-0.55, -1.04, latNorm);
         }
-        const crown = lerp(pointCrown, sideCrown, tiltRatio);
+        const crown = lerp(pointCrown, sideCrown, tilt01);
         if (crown <= 0.002) continue;
 
         const pressure = k0.pressure + (k1.pressure - k0.pressure) * t;
@@ -328,9 +335,9 @@ export function generateWoodyWaxStrategy(
   const paperProps = getPaperPhysicalProps(params.paperKind);
   const tileScaleMm = resolvePaperTileScaleMm(params.paperScaleMm);
   const roughnessScale = clamp(0.45 + 0.65 * paperProps.roughness, 0.42, 1.15);
-  const effectiveContrast = params.grainContrast * roughnessScale;
+  const effectiveContrast = rawGrainContrast * roughnessScale;
 
-  // --- Pass 1: Compute primary Sousa-Buchanan / Rudolf crest wax deposition field ---
+  // --- Pass 1: Compute primary Sousa-Buchanan / Rudolf windward crest wax deposition field ---
   const paperH = new Float32Array(nPx);
   const rawWaxAlpha = new Float32Array(nPx);
   const striationBuf = new Float32Array(nPx);
@@ -339,9 +346,9 @@ export function generateWoodyWaxStrategy(
   // Subtle tilt-dependent pressure fill softening on broad beveled side rubs
   const tiltFillMod =
     params.waxTiltRatio !== undefined && !isSidePreset
-      ? lerp(1.0, 0.78, tiltRatio)
+      ? lerp(1.0, 0.78, tilt01)
       : 1.0;
-  const effPressureFill = clamp01(params.pressureFill * tiltFillMod);
+  const effPressureFill = clamp(rawPressureFill * tiltFillMod, 0, 2.5);
 
   for (let py = 0; py < heightPx; py++) {
     const yMm = topMm - (py + 0.5) * invPxPerMm;
@@ -369,7 +376,15 @@ export function generateWoodyWaxStrategy(
       const alongWorld = xMm * tx + yMm * ty;
       const acrossWorld = -xMm * ty + yMm * tx;
 
-      const groovePitch = lerp(4.2, 3.1, tiltRatio);
+      // Tactile Rudolf windward slope catch: paper faces rising into the oncoming wax stick
+      // scrape extra chunky pigment off the crayon, while sheltered leeward faces wait for smear carry
+      const hBehind = samplePaperHeight(paper, xMm - tx * 0.16, yMm - ty * 0.16, tileScaleMm);
+      const windwardSlope = clamp(h - hBehind, -0.35, 0.35);
+      const windwardCatch =
+        Math.max(0, windwardSlope) * (0.34 + 0.16 * Math.min(effectiveContrast, 2.2)) -
+        Math.max(0, -windwardSlope) * 0.12;
+
+      const groovePitch = lerp(4.2, 3.1, tilt01);
       const tipGrooves = fbm2D(
         bestLatMm[idx] * groovePitch + bestLatNorm[idx] * 1.4,
         bestArcMm[idx] * 0.22,
@@ -377,7 +392,7 @@ export function generateWoodyWaxStrategy(
         3,
       );
       const sheenStreaks = fbm2D(
-        acrossWorld * lerp(4.6, 3.3, tiltRatio),
+        acrossWorld * lerp(4.6, 3.3, tilt01),
         alongWorld * 0.28,
         seedNum + 353,
         2,
@@ -385,21 +400,24 @@ export function generateWoodyWaxStrategy(
       const striationSignal = 0.65 * tipGrooves + 0.35 * sheenStreaks;
       striationBuf[idx] = striationSignal;
 
-      const striationAmp = lerp(0.3, 0.48, tiltRatio);
-      const striationBase = lerp(0.84, 0.72, tiltRatio);
+      const striationAmp = lerp(0.3, 0.48, tilt01);
+      const striationBase = lerp(0.84, 0.72, tilt01);
       const striationMul = striationBase + striationAmp * (0.5 + 0.5 * striationSignal);
 
       const effExp = clamp01((baseExp + revisitBoost) * striationMul);
 
-      // Crest thresholding: paper valleys resist wax on dry touch, crests scrape wax off stick
-      const toothResistance = Math.pow(1 - h, 1.08) * (0.44 + 0.74 * effectiveContrast);
+      // Crest thresholding: paper valleys resist wax on dry touch, windward crests scrape wax off stick
+      const toothResistance =
+        Math.pow(Math.max(0, 1 - h), 1.08) * (0.44 + 0.74 * effectiveContrast);
       const waxDrive = effExp * (0.48 + 0.92 * effPressureFill) + revisitBoost * 0.28;
-      const crumb = fbm2D(xMm * 3.8, yMm * 3.8, seedNum + 977, 2) * 0.062;
-      const contact = waxDrive - toothResistance + crumb;
+      const crumb =
+        fbm2D(xMm * 3.8, yMm * 3.8, seedNum + 977, 2) * 0.054 +
+        fbm2D(xMm * 9.6, yMm * 9.6, seedNum + 1481, 2) * 0.026 * h;
+      const contact = waxDrive - toothResistance + windwardCatch + crumb;
 
       const edgeEnvelope = smoothstep(0.015, 0.14, baseExp);
-      const deposit = smoothstep(-0.04, 0.22, contact) * edgeEnvelope;
-      rawWaxAlpha[idx] = clamp01(deposit * lerp(0.97, 0.93, tiltRatio));
+      const deposit = smoothstep(-0.035, 0.2, contact) * edgeEnvelope;
+      rawWaxAlpha[idx] = clamp01(deposit * lerp(0.97, 0.93, tilt01));
     }
   }
 
@@ -411,7 +429,7 @@ export function generateWoodyWaxStrategy(
     // 5 directional upstream advection taps along -tangent (leeward valley wax shear)
     const tapDistsMm = [0.11, 0.26, 0.46, 0.72, 1.02];
     const tapWeights = [0.32, 0.27, 0.2, 0.13, 0.08];
-    const reachScale = 0.58 + 1.05 * smearAmount;
+    const reachScale = clamp(0.58 + 1.05 * smearAmount, 0.58, 4.6);
 
     for (let py = 0; py < heightPx; py++) {
       const rowOffset = py * widthPx;
@@ -442,8 +460,8 @@ export function generateWoodyWaxStrategy(
 
           const upH = sampleBufBilinear(paperH, widthPx, heightPx, sx, sy);
           // Leeward shear is strongest when upstream is a high tooth crest dropping into a valley
-          const crestDrop = clamp01((upH - hHere) * 2.55 + 0.18);
-          const valleyPocket = 0.36 + 0.9 * (1 - hHere);
+          const crestDrop = clamp01((upH - hHere) * 2.75 + 0.16);
+          const valleyPocket = 0.36 + 0.92 * (1 - hHere);
           const contrib = upWax * tapWeights[k] * crestDrop * valleyPocket;
           smearedCarry += contrib;
           crestDropSum += upWax * tapWeights[k] * Math.max(0, upH - hHere);
@@ -451,13 +469,22 @@ export function generateWoodyWaxStrategy(
 
         // Conserve wax feel: slight windward crest shaving + unmistakable directional leeward comet tail
         const windwardShave =
-          rawA * smearAmount * 0.085 * smoothstep(0.55, 0.92, hHere) * (1 - 0.5 * pressureHere);
+          rawA *
+          Math.min(smearAmount, 1.5) *
+          0.085 *
+          smoothstep(0.55, 0.92, hHere) *
+          (1 - 0.5 * pressureHere);
         const leewardAdd =
-          smearedCarry * smearAmount * (0.95 + 0.42 * pressureHere) * strokeEdgeGate;
+          smearedCarry *
+          Math.min(smearAmount, 3.6) *
+          (0.98 + 0.42 * pressureHere) *
+          strokeEdgeGate;
 
         const combined = clamp01(rawA - windwardShave + leewardAdd * (1 - rawA * 0.46));
         finalWaxAlpha[idx] = combined;
-        smearShear[idx] = clamp01(leewardAdd * 1.55 + crestDropSum * smearAmount * 1.35);
+        smearShear[idx] = clamp01(
+          leewardAdd * 1.55 + crestDropSum * Math.min(smearAmount, 3.0) * 1.35,
+        );
       }
     }
   } else {
@@ -513,11 +540,12 @@ export function generateWoodyWaxStrategy(
       b += (255 - b) * 0.2 * grazeAmt;
 
       // Burnished waxy specular sheen ridge along tangent striations + smeared crest shoulders
-      const burnishRidge =
+      const burnishRidge = clamp01(
         smoothstep(0.18, 0.72, striationSignal) *
-        smoothstep(0.42, 0.86, h) *
-        smoothstep(0.35, 0.85, alpha) *
-        (0.16 + 0.28 * smearAmount + 0.22 * smearShear[idx]);
+          smoothstep(0.42, 0.86, h) *
+          smoothstep(0.35, 0.85, alpha) *
+          (0.16 + 0.28 * Math.min(smearAmount, 2.5) + 0.22 * smearShear[idx]),
+      );
       r += (242 - r) * burnishRidge * 0.28;
       g += (246 - g) * burnishRidge * 0.28;
       b += (255 - b) * burnishRidge * 0.32;

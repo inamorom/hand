@@ -17,11 +17,17 @@ import {
 } from '../pigment';
 import { resolvePaperTileScaleMm } from './woodyWax';
 
+function finiteOr(v: number | undefined, fallback: number): number {
+  return v !== undefined && Number.isFinite(v) ? v : fallback;
+}
+
 function clamp(v: number, lo: number, hi: number): number {
+  if (!Number.isFinite(v)) return lo;
   return v < lo ? lo : v > hi ? hi : v;
 }
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return 0;
   return v <= 0 ? 0 : v >= 1 ? 1 : v;
 }
 
@@ -59,10 +65,11 @@ function sampleBufBilinear(
 
 /**
  * Simulates water-activated STABILO woody 880/405 strokes with continuous
- * water activation (`wetWaterAmount: 0..1` and optional per-sample `sample.wetness`):
+ * water activation (`wetWaterAmount: 0..3` and optional per-sample `sample.wetness`):
  * - `0.0`: pure dry Rudolf smeared wax crayon catching paper crests
- * - `0.3..0.7`: transitional damp wax resist + emerging wet granulation wash
- * - `1.0`: Curtis-inspired watercolor wash + gritty crest wax resist +
+ * - `0.3..0.7` with low `edgeDarkening` (~0.22): authentic STABILO Woody 3-in-1 wash —
+ *   visible dry wax crayon ghost underneath soft feathered watercolor washes (zero dark outline)
+ * - high `edgeDarkening` (~0.78+): Curtis-inspired watercolor wash + gritty crest wax resist +
  *   subpixel 2-pass Chamfer EDT Kubelka-Munk coffee-ring perimeter backrun +
  *   flocculated valley pigment settling (`1 - h`)
  */
@@ -86,22 +93,27 @@ export function generateWoodyWetStrategy(
   const seedNum = hashSeed(seed);
   const baseRgb = parseInkColorRgb(inkColor || params.defaultInkColor);
   const [baseR, baseG, baseB] = baseRgb;
-  const baseWaterAmt = clamp01(params.wetWaterAmount);
+  const baseWaterAmt = clamp(finiteOr(params.wetWaterAmount, 0.72), 0, 3.0);
   const hasSampleWetness = kinematics.some((k) => k.wetness !== undefined);
   let maxWaterAmt = baseWaterAmt;
   if (hasSampleWetness) {
     maxWaterAmt = 0;
     for (let i = 0; i < kinematics.length; i++) {
-      const w = clamp01(kinematics[i].wetness ?? baseWaterAmt);
+      const w = clamp(finiteOr(kinematics[i].wetness, baseWaterAmt), 0, 3.0);
       if (w > maxWaterAmt) maxWaterAmt = w;
     }
   }
-  const edgeDark = clamp01(params.edgeDarkening);
-  const smearAmount = clamp01(
-    params.waxSmearAmount !== undefined && Number.isFinite(params.waxSmearAmount)
-      ? params.waxSmearAmount
-      : 0.44,
-  );
+  const edgeDark = clamp(finiteOr(params.edgeDarkening, 0.22), 0, 3.0);
+  const smearAmount = clamp(finiteOr(params.waxSmearAmount, 0.44), 0, 4.0);
+  const rawGrainContrast = clamp(finiteOr(params.grainContrast, 0.58), 0, 3.5);
+  const pressureFill = clamp(finiteOr(params.pressureFill, 0.72), 0, 2.5);
+
+  // Calibrated real-photo Woody wash regime when edgeDarkening is low (~0.22):
+  // keeps visible dry wax crayon ghost underneath softly feathered wash with zero artificial dark ring,
+  // while preserving full asymmetric K-M backrun metrics at higher edgeDarkening (>= 0.72).
+  const lowEdgeWash = 1 - smoothstep(0.26, 0.62, edgeDark);
+  const rimStrength =
+    edgeDark < 0.72 ? Math.pow(edgeDark / 0.72, 1.75) * 0.72 : edgeDark;
 
   // Precompute Kubelka-Munk optical wash palette (rich luminous interior -> saturated masstone -> deep backrun)
   const isNeutralInk =
@@ -118,7 +130,10 @@ export function generateWoodyWetStrategy(
   const deepBackrunRgb = deepenPigmentKM(baseRgb, isNeutralInk ? 0.55 : 1.15);
   const dryDeepRgb = deepenPigmentKM(baseRgb, 0.65);
 
-  const maxBloomExtra = 1 + 0.3 * maxWaterAmt + 0.06;
+  const maxBloomExtra = Math.min(
+    2.15,
+    1 + 0.3 * Math.min(maxWaterAmt, 2.2) + 0.06 + 0.08 * lowEdgeWash * clamp01(maxWaterAmt),
+  );
 
   const leftEdge: Vec2[] = [];
   const rightEdge: Vec2[] = [];
@@ -134,15 +149,19 @@ export function generateWoodyWetStrategy(
   for (let i = 0; i < kinematics.length; i++) {
     const k = kinematics[i];
     const localWater = hasSampleWetness
-      ? clamp01(k.wetness ?? baseWaterAmt)
+      ? clamp(finiteOr(k.wetness, baseWaterAmt), 0, 3.0)
       : baseWaterAmt;
     sampleWater[i] = localWater;
     const tiltScale = getEnvelopeTiltScale(k, 1.12, 1.35);
-    const hw = Math.max(0.14, 0.5 * computeStrokeWidthMm(k, params) * tiltScale);
+    const hw = clamp(
+      Math.max(0.14, 0.5 * finiteOr(computeStrokeWidthMm(k, params), 4.6) * tiltScale),
+      0.14,
+      30,
+    );
     halfWidths[i] = hw;
     if (hw > maxHalfW) maxHalfW = hw;
 
-    const localSpread = 1 + 0.2 * localWater;
+    const localSpread = 1 + 0.2 * Math.min(localWater, 2.6);
     const wetHw = hw * localSpread;
     leftEdge.push(addVec(k.pos, scaleVec(k.normal, wetHw)));
     rightEdge.push(addVec(k.pos, scaleVec(k.normal, -wetHw)));
@@ -154,24 +173,34 @@ export function generateWoodyWetStrategy(
     if (k.pos.y + reach > maxY) maxY = k.pos.y + reach;
   }
 
-  const padMm = Math.max(1.4, maxHalfW * 0.38 + 1.0);
+  const padMm = clamp(
+    Math.max(
+      1.4,
+      maxHalfW * 0.38 +
+        1.0 +
+        Math.max(0, maxWaterAmt - 1) * 2.2 +
+        Math.min(smearAmount, 4.0) * 0.4,
+    ),
+    1.4,
+    26,
+  );
   const rawMinX = minX - padMm;
   const rawMinY = minY - padMm;
   const rawWidth = Math.max(0.5, maxX + padMm - rawMinX);
   const rawHeight = Math.max(0.5, maxY + padMm - rawMinY);
 
-  let effPxPerMm = clamp(pxPerMm, 4, 32);
+  let effPxPerMm = clamp(finiteOr(pxPerMm, 14), 4, 32);
   const maxDimPx = 2200;
   if (rawWidth * effPxPerMm > maxDimPx || rawHeight * effPxPerMm > maxDimPx) {
     const scaleDown = Math.min(
       maxDimPx / (rawWidth * effPxPerMm),
       maxDimPx / (rawHeight * effPxPerMm),
     );
-    effPxPerMm = Math.max(2, effPxPerMm * scaleDown);
+    effPxPerMm = Math.max(0.5, effPxPerMm * scaleDown);
   }
 
-  const widthPx = Math.max(1, Math.ceil(rawWidth * effPxPerMm));
-  const heightPx = Math.max(1, Math.ceil(rawHeight * effPxPerMm));
+  const widthPx = Math.max(1, Math.min(maxDimPx, Math.ceil(rawWidth * effPxPerMm)));
+  const heightPx = Math.max(1, Math.min(maxDimPx, Math.ceil(rawHeight * effPxPerMm)));
   const invPxPerMm = 1 / effPxPerMm;
 
   const boundsMm = {
@@ -199,7 +228,7 @@ export function generateWoodyWetStrategy(
 
   const segCount = Math.max(1, kinematics.length - 1);
   const topMm = boundsMm.y + boundsMm.height;
-  const maxWetSpread = 1 + 0.2 * maxWaterAmt;
+  const maxWetSpread = 1 + 0.2 * Math.min(maxWaterAmt, 2.6);
   const outerBoundScale = maxWetSpread * maxBloomExtra;
 
   for (let i = 0; i < segCount; i++) {
@@ -243,7 +272,7 @@ export function generateWoodyWetStrategy(
         const oy = yMm - cy;
         const r = Math.max(0.05, r0 + (r1 - r0) * t);
         const localW = w0 + (w1 - w0) * t;
-        const wetR = r * (1 + 0.2 * localW);
+        const wetR = r * (1 + 0.2 * Math.min(localW, 2.6));
         const maxReach = wetR * maxBloomExtra;
         const distSq = ox * ox + oy * oy;
         if (distSq > maxReach * maxReach) continue;
@@ -286,7 +315,7 @@ export function generateWoodyWetStrategy(
   const paperProps = getPaperPhysicalProps(params.paperKind);
   const tileScaleMm = resolvePaperTileScaleMm(params.paperScaleMm);
   const effectiveContrast =
-    params.grainContrast * clamp(0.45 + 0.65 * paperProps.roughness, 0.4, 1.15);
+    rawGrainContrast * clamp(0.45 + 0.65 * paperProps.roughness, 0.4, 1.15);
 
   // Pass 1: Build organically ruffled wet meniscus & raw dry wax crest layer
   const paperH = new Float32Array(nPx);
@@ -310,6 +339,7 @@ export function generateWoodyWetStrategy(
       if (baseWetNorm > maxBloomExtra) continue;
 
       const localWaterAmt = bestWater[idx];
+      const clampedWaterEdge = Math.min(localWaterAmt, 2.4);
       // World-space capillary puddle perturbation + slight valley preference
       const capFlow = fbm2D(xMm * 0.58, yMm * 0.58, seedNum + 311, 3);
       capFlowBuf[idx] = capFlow;
@@ -317,9 +347,9 @@ export function generateWoodyWetStrategy(
       const valleyPull = (0.5 - h) * 0.085;
       const edgeScale =
         1 +
-        localWaterAmt *
+        clampedWaterEdge *
           (0.15 * capFlow + 0.048 * microBloom + valleyPull * paperProps.absorbency);
-      const rEdge = baseWetNorm / Math.max(0.68, edgeScale);
+      const rEdge = baseWetNorm / Math.max(0.58, edgeScale);
       const signedMm = (1.0 - rEdge) * bestWetR[idx];
       wetSignedMm[idx] = signedMm;
 
@@ -327,7 +357,7 @@ export function generateWoodyWetStrategy(
         distInPx[idx] = 1e6;
       }
 
-      // Underlying dry wax crest deposition (dissolves smoothly as waterAmt rises 0 -> 1)
+      // Underlying dry wax crest deposition (preserves visible STABILO Woody crayon ghost under low-edge wash)
       const dryNorm = bestDryNorm[idx];
       if (dryNorm < 1.03) {
         const crown = 1 - smoothstep(0.36, 1.01, dryNorm);
@@ -341,8 +371,8 @@ export function generateWoodyWetStrategy(
           (0.16 + 0.88 * bestPressure[idx]) *
           speedMod *
           striation *
-          (0.46 + 0.88 * params.pressureFill);
-        const toothRes = Math.pow(1 - h, 1.08) * (0.44 + 0.74 * effectiveContrast);
+          (0.46 + 0.88 * pressureFill);
+        const toothRes = Math.pow(Math.max(0, 1 - h), 1.08) * (0.44 + 0.74 * effectiveContrast);
         const crumb = fbm2D(xMm * 3.8, yMm * 3.8, seedNum + 977, 2) * 0.055;
         rawWaxBuf[idx] = smoothstep(-0.04, 0.22, waxDrive - toothRes + crumb);
       }
@@ -351,7 +381,10 @@ export function generateWoodyWetStrategy(
 
   // Pass 1b: Rudolf directional wax smearing on the dry wax layer (fades cleanly as water dissolves wax)
   const drySmearedWax = new Float32Array(nPx);
-  const maxDrySmear = smearAmount * (hasSampleWetness ? 1 : 1 - 0.58 * baseWaterAmt);
+  const waterDissolveRate = 0.58 - 0.16 * lowEdgeWash;
+  const maxDrySmear =
+    smearAmount *
+    (hasSampleWetness ? 1 : Math.max(0, 1 - waterDissolveRate * Math.min(baseWaterAmt, 1.7)));
   if (maxDrySmear > 0.01) {
     const tapDistsMm = [0.1, 0.24, 0.42, 0.62];
     const tapWeights = [0.38, 0.29, 0.2, 0.13];
@@ -363,7 +396,8 @@ export function generateWoodyWetStrategy(
         const rawW = rawWaxBuf[idx];
         if (dryNorm > 1.04 && rawW <= 0.002) continue;
 
-        const drySmearStrength = smearAmount * (1 - 0.58 * bestWater[idx]);
+        const drySmearStrength =
+          smearAmount * Math.max(0, 1 - waterDissolveRate * Math.min(bestWater[idx], 1.7));
         if (drySmearStrength <= 0.01) {
           drySmearedWax[idx] = rawW;
           continue;
@@ -374,9 +408,10 @@ export function generateWoodyWetStrategy(
         const hHere = paperH[idx];
         const upPxX = -tx * effPxPerMm;
         const upPxY = ty * effPxPerMm;
+        const smearReach = clamp(0.58 + 0.75 * drySmearStrength, 0.58, 3.2);
         let carry = 0;
         for (let k = 0; k < tapDistsMm.length; k++) {
-          const distMm = tapDistsMm[k] * (0.58 + 0.75 * drySmearStrength);
+          const distMm = tapDistsMm[k] * smearReach;
           const upW = sampleBufBilinear(
             rawWaxBuf,
             widthPx,
@@ -397,7 +432,7 @@ export function generateWoodyWetStrategy(
         }
         const edgeGate = 1 - smoothstep(0.84, 1.04, dryNorm);
         drySmearedWax[idx] = clamp01(
-          rawW + carry * drySmearStrength * 0.82 * edgeGate * (1 - rawW * 0.5),
+          rawW + carry * Math.min(drySmearStrength, 3.2) * 0.82 * edgeGate * (1 - rawW * 0.5),
         );
       }
     }
@@ -488,7 +523,7 @@ export function generateWoodyWetStrategy(
     }
   }
 
-  // Pass 3: Composite continuous dry-wax <-> rich undulating watercolor wash + broken asymmetric K-M backrun
+  // Pass 3: Composite continuous dry-wax ghost <-> soft feathered watercolor wash + asymmetric K-M backrun
   const rgba = new Uint8ClampedArray(nPx * 4);
 
   for (let py = 0; py < heightPx; py++) {
@@ -500,20 +535,31 @@ export function generateWoodyWetStrategy(
       const signedMm = wetSignedMm[idx];
       const smearedWax = drySmearedWax[idx];
       const wetR = Math.max(0.25, bestWetR[idx]);
-      const featherReachMm = wetR * 0.22;
+      const localWaterAmt = bestWater[idx];
+      const water01 = clamp01(localWaterAmt);
+      const waterExtra = Math.max(0, localWaterAmt - 1);
+      const featherReachMm = wetR * (0.22 + 0.12 * lowEdgeWash * water01);
       if (signedMm <= -featherReachMm && smearedWax <= 0.004) continue;
 
-      const localWaterAmt = bestWater[idx];
       const washPresence = smoothstep(0.01, 0.18, localWaterAmt);
-      const resistRemain = clamp(1 - 0.86 * Math.pow(localWaterAmt, 0.78), 0.12, 1.0);
+      // Real STABILO Woody wash keeps a visible dry wax crayon ghost underneath when edgeDarkening is low (~0.22)
+      const ghostRetain = lowEdgeWash * 0.26 * water01 * (1 - 0.55 * clamp01(waterExtra));
+      const resistRemain = clamp(
+        1 - 0.86 * Math.pow(Math.min(localWaterAmt, 1.45), 0.78) + ghostRetain,
+        0.06,
+        1.0,
+      );
 
       const xMm = boundsMm.x + (px + 0.5) * invPxPerMm;
       const h = paperH[idx];
       const capFlow = capFlowBuf[idx];
 
-      // --- Layer 1: Dry Rudolf smeared wax -> dissolving gritty wax resist ---
-      // At high waterAmt, wax resists selectively on highest paper peaks (`h > 0.58`)
-      const crestSelect = lerp(1.0, smoothstep(0.38, 0.82, h), localWaterAmt * 0.8);
+      // --- Layer 1: Dry Rudolf smeared wax -> visible crayon ghost / gritty wax resist ---
+      const crestSelect = lerp(
+        1.0,
+        smoothstep(0.38 - 0.14 * lowEdgeWash, 0.82 - 0.1 * lowEdgeWash, h),
+        water01 * (0.8 - 0.26 * lowEdgeWash),
+      );
       const alphaWax = clamp01(smearedWax * resistRemain * crestSelect * 0.97);
 
       // --- Layer 2: Rich undulating watercolor wash + valley granulation + broken asymmetric backrun ---
@@ -549,9 +595,12 @@ export function generateWoodyWetStrategy(
 
         const granulation = 0.5 + 0.5 * fbm2D(xMm * 3.2, yMm * 3.2, seedNum + 503, 2);
         const edgeToothNibble = (0.5 - h) * 0.044 + (granulation - 0.5) * 0.032;
-        // Softly feathered liquid edge (wider gentle bleed where edgeGate is low, crisp-organic meniscus where high)
-        const featherLo = lerp(-0.145, -0.062, edgeGate);
-        const featherHi = lerp(0.088, 0.036, edgeGate);
+        // Softly feathered liquid edge (broad watercolour feather when edgeDark is low ~0.22,
+        // crisp-organic meniscus when high)
+        const featherLo =
+          lerp(-0.145, -0.062, edgeGate) * (1 + 0.72 * lowEdgeWash * water01);
+        const featherHi =
+          lerp(0.088, 0.036, edgeGate) * (1 + 0.45 * lowEdgeWash * water01);
         const outerFade = smoothstep(
           featherLo,
           featherHi,
@@ -576,10 +625,12 @@ export function generateWoodyWetStrategy(
           fluidBloom = smoothstep(0.16, 0.86, rawBloom);
 
           // Paper-valley pigment granulation & flocculation
+          const invH = Math.max(0, 1 - h);
+          const washWater = Math.min(localWaterAmt, 2.4);
           valleyPool =
-            Math.pow(1 - h, 1.32) * (0.34 + 0.5 * effectiveContrast) * localWaterAmt;
+            Math.pow(invH, 1.32) * (0.34 + 0.5 * effectiveContrast) * washWater;
           const flocculate =
-            Math.pow(granulation, 1.18) * Math.pow(1 - h, 1.38) * localWaterAmt;
+            Math.pow(granulation, 1.18) * Math.pow(invH, 1.38) * washWater;
           const speedDilute = clamp(1.06 - 0.09 * bestSpeed[idx], 0.8, 1.14);
 
           // Lush, non-hollow undulating interior wash (rich blooms ~0.62 next to luminous troughs ~0.28)
@@ -590,7 +641,7 @@ export function generateWoodyWetStrategy(
               0.26 * valleyPool +
               0.15 * flocculate) *
             speedDilute *
-            (0.52 + 0.44 * localWaterAmt);
+            (0.52 + 0.44 * washWater);
 
           // Broken, irregular capillary drying backrun concentrated asymmetrically in wet pockets
           tideVar = 0.5 + 0.5 * capFlow;
@@ -601,16 +652,20 @@ export function generateWoodyWetStrategy(
               ? lerp(0.095, 0.056, edgeGate)
               : lerp(0.21, 0.135, edgeGate) + 0.045 * tideVar;
           rimBell = Math.exp(-(deltaDepth * deltaDepth) / (sigma * sigma));
-          const rimTooth = 0.54 + 0.68 * (1 - h) + 0.28 * granulation;
+          const rimTooth = 0.54 + 0.68 * invH + 0.28 * granulation;
           const rimConcentration =
-            edgeDark *
+            rimStrength *
             rimBell *
             edgeGate *
             rimTooth *
-            (0.46 + 0.62 * localWaterAmt);
+            (0.46 + 0.62 * washWater);
 
           // Gentle capillary evacuation strictly behind active drying backrun pockets
-          const rimEvac = 1 - 0.14 * rimBell * edgeGate * edgeDark * localWaterAmt;
+          const rimEvac = clamp(
+            1 - 0.14 * rimBell * edgeGate * Math.min(rimStrength, 2.5) * Math.min(localWaterAmt, 2.0),
+            0.15,
+            1.0,
+          );
           alphaWash = clamp01(
             (interiorWash * rimEvac + rimConcentration) * outerFade * washPresence,
           );
@@ -625,13 +680,13 @@ export function generateWoodyWetStrategy(
       // - Granulated rich K-M midtone settling in paper valleys & fluid blooms
       // - Asymmetric deep K-M backrun darkening strictly in active drying pockets
       const edgeDeepen = clamp01(
-        rimBell * edgeGate * edgeDark * (0.72 + 0.32 * tideVar) * washPresence +
+        rimBell * edgeGate * rimStrength * (0.72 + 0.32 * tideVar) * washPresence +
           valleyPool * 0.44 +
           Math.max(0, fluidBloom - 0.52) * 0.32,
       );
       const centerLift = clamp01(
         (1 - rimBell * edgeGate) *
-          localWaterAmt *
+          water01 *
           (0.28 + 0.34 * (1 - fluidBloom)) *
           (1 - alphaWax * 0.85),
       );
