@@ -174,9 +174,11 @@ python3 tools/capture/generate_handwriting_pdfs.py \
   - Vector → Raster Pipeline Explorer (`Stage 0..8` & Proposals `A–E`): <https://inamorom.github.io/hand/pipeline.html>
 - **Gio's 4 Hand-Drawn Reference Photos (`15-12-26 alle 23.14–23.15`):**
   - Kept off GitHub (no binary rule); detailed structural transcriptions live in [`docs/collab/HANDOFF_TOTALE_PER_CLAUDE.md`](docs/collab/HANDOFF_TOTALE_PER_CLAUDE.md) Section 3.
-- **Google Drive Folders (attached in Gio's Drive, keep read-only):**
-  - `1RF - 2611 - segno` — Segno docs (`00 - mappa del percorso`, `00 - condivisi/decisioni.md`, A1 pen specs, A2 Rhino/Grasshopper notes, B1 typography rules & UPM 1000 metrics, B2 `fase-0/genera_fase0.py` & `layout_fase0.json`, B3 `combinazioni_proposte.csv`). *(Key CSV is already mirrored locally at `tools/capture/data/combinazioni_proposte.csv`.)*
-  - `1AA - vegetali` & `Fiori e visione animale` — Early botanical & growth-grammar references for Part 3.
+- **Google Drive Folders (`Computer -> Il mio laptop / Desktop`, NOT root of `Il mio Drive`, keep read-only):**
+  - `Il mio laptop / Desktop / 1RF - 2611 - segno` — ID `16CtBV_2wsVjBZQjdHu83bYTLDZ_1Qttt` — <https://drive.google.com/drive/folders/16CtBV_2wsVjBZQjdHu83bYTLDZ_1Qttt> (`00 - mappa.md`, `00 - condivisi/`, `00 - libri/`, `A1`, `A2`, `B1`, `B2`, `B3`; key CSV mirrored locally at `tools/capture/data/combinazioni_proposte.csv`).
+  - `Il mio laptop / Desktop / 1AA - vegetali` — ID `1gDGtRl-BeBxOtCPbSPTAxF_YCZewC1BW` — <https://drive.google.com/drive/folders/1gDGtRl-BeBxOtCPbSPTAxF_YCZewC1BW> (`1_ricerca/`, `2_fonti/`, `3_grasshopper/`, `riepilogo_20-11.png`).
+  - `Il mio laptop / Desktop / 1 / Fiori e visione animale` — ID `1acE5uichkmCBD08q5XVf-jQwSWShnj3L` — <https://drive.google.com/drive/folders/1acE5uichkmCBD08q5XVf-jQwSWShnj3L> (`Indice.html`, `01`–`04`).
+  - `Il mio laptop / Desktop / 1 / tralicci alta tensione` *(workflow / parametric joints reference)* — ID `1Q8IlGClZiQ2NhL6KlDHUcgqOXqPqSZ8Y` — <https://drive.google.com/drive/folders/1Q8IlGClZiQ2NhL6KlDHUcgqOXqPqSZ8Y> (`CLAUDE.md`, `README.md`, `decisioni.md`, `sessioni.md`, `specifiche parametrizzazione.md`, `A`–`D`).
 - **Gio's Windows PC Local Archive (outside git):**
   - `C:\Users\giova\raccolta progetti personali` (`A - alberi e vegetali`, `B - tralicci alta tensione`, `C - segno penne e font`).
 

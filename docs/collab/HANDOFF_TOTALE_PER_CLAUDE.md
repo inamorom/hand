@@ -145,7 +145,19 @@ Tutti i numeri che seguono sono stati misurati direttamente sul repository dopo 
    - `B - tralicci alta tensione` (ex `Desktop\1\tralicci alta tensione`, 14 chat, giunti parametrici e regole di posa sul terreno)
    - `C - segno penne e font` (ex `Desktop\1RF - 2611 - segno`, 6 chat, decisioni B1/B2/B3 e kit A4)
    - Inoltre citato nei riassunti: `Desktop\1\Fiori e visione animale` e i documenti online *Atlante della crescita*, *Fonti dei tralicci AT*, *Tralicci AT: istruzioni*.
-2. **Google Drive collegato a Gio:** cartelle `1RF - 2611 - segno`, `1AA - vegetali`, `Fiori e visione animale` (`combinazioni_proposte.csv` da Drive B3 è già specchiata in [`tools/capture/data/combinazioni_proposte.csv`](../../tools/capture/data/combinazioni_proposte.csv)).
+2. **Google Drive collegato a Gio (`Computer → Il mio laptop / Desktop` — NON nella root di `Il mio Drive`):**
+   - **Segno (penne e font):** `Il mio laptop / Desktop / 1RF - 2611 - segno`
+     - **ID:** `16CtBV_2wsVjBZQjdHu83bYTLDZ_1Qttt` · **URL:** <https://drive.google.com/drive/folders/16CtBV_2wsVjBZQjdHu83bYTLDZ_1Qttt>
+     - **Contenuto principale:** `00 - mappa.md`, `00 - condivisi/`, `00 - libri/`, `A1 - penne da tracciato/`, `A2 - penne in Rhino e Grasshopper/`, `B1 - teoria del font/`, `B2 - foglio A4 e scansione/`, `B3 - varianti e combinazioni/` *(il CSV B3 è già specchiato localmente in [`tools/capture/data/combinazioni_proposte.csv`](../../tools/capture/data/combinazioni_proposte.csv))*.
+   - **Alberi e vegetali:** `Il mio laptop / Desktop / 1AA - vegetali`
+     - **ID:** `1gDGtRl-BeBxOtCPbSPTAxF_YCZewC1BW` · **URL:** <https://drive.google.com/drive/folders/1gDGtRl-BeBxOtCPbSPTAxF_YCZewC1BW>
+     - **Contenuto principale:** `1_ricerca/`, `2_fonti/`, `3_grasshopper/`, `riepilogo_20-11.png`.
+   - **Fiori e visione animale:** `Il mio laptop / Desktop / 1 / Fiori e visione animale`
+     - **ID:** `1acE5uichkmCBD08q5XVf-jQwSWShnj3L` · **URL:** <https://drive.google.com/drive/folders/1acE5uichkmCBD08q5XVf-jQwSWShnj3L>
+     - **Contenuto principale:** `Indice.html`, `01 - Insetti a bassa quota/`, `02 - Angolo, luce e ottica dei petali/`, `03 - Visione animale e misure/`, `04 - Evoluzione e interazioni/`.
+   - **Tralicci alta tensione *(riferimento metodo & giunti parametrici)*:** `Il mio laptop / Desktop / 1 / tralicci alta tensione`
+     - **ID:** `1Q8IlGClZiQ2NhL6KlDHUcgqOXqPqSZ8Y` · **URL:** <https://drive.google.com/drive/folders/1Q8IlGClZiQ2NhL6KlDHUcgqOXqPqSZ8Y>
+     - **Contenuto principale:** `CLAUDE.md`, `README.md`, `decisioni.md`, `sessioni.md`, `specifiche parametrizzazione.md`, `A - traliccio/`, `B - cavi/`, `C - normativa e linea/`, `D - prove di modellazione/`.
 
 ---
 
