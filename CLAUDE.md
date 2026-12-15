@@ -1,12 +1,16 @@
 # CLAUDE.md — Project Guide & Permanent Working Contract (`inamorom/hand`)
 
-Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric drawing, pen-physics (*tratto*), connected-flow composition, and handwriting-to-font workbench. Every domain — **Part 1 (Tratto / Pen Engine)**, **Part 2 (Connected Lines & Junctions)**, **Part 3 (Scene Compositor)**, and **Part 4 (Handwriting & OpenType Font)** — shares one mathematical **Spine (`CubicBezier[]`) + Continuity + Socket + 1D Parameter Envelope** grammar.
+> [!IMPORTANT]
+> **CURRENT MODE — ROUND 1 CRITICAL AUDIT & WORK ORGANIZATION ONLY (NO `src/` OR `tests/` EDITS YET):**
+> Before touching code, read [`docs/collab/HANDOFF_TOTALE_PER_CLAUDE.md`](docs/collab/HANDOFF_TOTALE_PER_CLAUDE.md) for the complete project snapshot, honest self-critique, Gio's 4 real drawing photos, and 8 review questions. Wave 2 (`gioMotifs.ts`, `objectsView.ts`, post-calibration Playwright audit) is **paused** awaiting Claude's full opinion and collaboration proposal (ideally saved in [`docs/collab/01_CLAUDE_REVIEW.md`](docs/collab/01_CLAUDE_REVIEW.md)).
+
+Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric drawing, pen-physics (*tratto*), connected-flow composition, and handwriting-to-font workbench. Every domain — **Part 1 (Tratto / Pen Engine)**, **Part 2 (Objects, Openings & Parametric Curves)**, **Part 3 (Scene Compositor)**, and **Part 4 (Handwriting & OpenType Font)** — shares one mathematical **Spine (`CubicBezier[]`) + Continuity + Socket + 1D Parameter Envelope** grammar.
 
 > **Important collaboration stance:** Gio is a visual artist/designer, **not** a software developer. Treat Gio's technical phrasing as design intent and proposals: explain trade-offs in clear plain language (Italian or English), propose better architectures when appropriate, and avoid assuming prior software-engineering familiarity.
 
 ---
 
-## 1. Gio's Six Permanent Non-Negotiable Rules
+## 1. Gio's Eight Permanent Non-Negotiable Rules
 
 1. **Always Parameterize Material & Aesthetic Decisions:**
    Never hardcode a single "best" look. Expose paper grain (`cold-press`, `laid`, `sketch`, `smooth`, `raw-rice`), sheet tones (`white`, `cotton`, `bristol`, `kraft`, `slate`), chalk character (**Dry/Powdery ↔ Creamy/Smudged**), color vs monochrome, tilt, smear, water wash, and geometry tolerances as parametric controls.
@@ -37,6 +41,14 @@ Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric 
    - Software targets **desktop/laptop first** (browser / local Vite dev / desktop offline HTML, zero iPad app installs). Preserve passive `PointerEvent` capture (`touch-action: none`, `pressure`, `tiltX`, `tiltY` on iPad Air + magnetic Apple Pencil 2nd Gen or USB-C fallback to Plamondon).
    - **NEVER commit** binaries (`*.png`, `*.otf`, `*.ttf`, `*.pdf`, `node_modules/`, `dist/`, `dist-single/`, `.venv/`) to GitHub. Keep `.gitignore` strict.
 
+7. **1:1 Default Scale + Parametric/Random Object Choice at Connections:**
+   - Repeated or nested objects (`A -> A -> A`) MUST default to exact `1:1` scale (`scale = 1.0`, `mode: 'fixed'`, zero automatic shrinking). Only scale when explicitly configured.
+   - Declarative opening selectors (`even`/`odd`/tags/role/`entry|exit`) must support parametric/random object choice per connection (`ConnectionObjectChoice`: `single | weighted-random | cycle | by-progress`, including `null` skip).
+
+8. **"Break the Pen" Unnatural Range + Extensible Curve & Behavior Registries:**
+   - Expose 100% of `PenParams` and `WobbleConfig` fields in `trattoLab.ts`, including an explicit `"Break the Pen (Unnatural)"` mode that unlocks physical upper bounds so Gio can intentionally break pens.
+   - Keep curve families (`CurveGeneratorRegistry`, 8 families) and composable node behaviors (`NodeBehaviorRegistry`) as open extensible registries.
+
 ---
 
 ## 2. Repository Map
@@ -44,14 +56,19 @@ Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric 
 ```text
 inamorom/hand/
 ├── CLAUDE.md                                # Auto-loaded project contract for Claude Code
-├── CLAUDE_HANDOFF.md                        # Transition summary & setup guide
+├── CLAUDE_HANDOFF.md                        # Latest transition summary & links
 ├── README.md                                # Quickstart, scripts, and system overview
 ├── index.html                               # Vite SPA shell (100% offline, 0 external CDNs)
 ├── package.json                             # Vite + Vitest + TypeScript + polygon-clipping
 ├── docs/
+│   ├── collab/
+│   │   ├── README.md                        # Antigravity <-> Claude collaboration board convention
+│   │   ├── HANDOFF_TOTALE_PER_CLAUDE.md     # Complete Round-1 critical review & work-org handoff
+│   │   └── 01_CLAUDE_REVIEW.md              # (Target file for Claude's Round-1 review)
 │   ├── handoff/                             # Reserved slot if Gio adds extra local excerpts
 │   └── references/
 │       ├── curve-theory.md                  # Freya Holmér splines, G/C continuity, Hobby, wobble
+│       ├── curve-generation-research.md     # 8-family mathematical & generative curve research (Italian)
 │       └── tratto-experiments.md            # 30 engines, 5 papers, Proposals A–E, Phase 0 guide
 ├── src/
 │   ├── core/
@@ -62,19 +79,22 @@ inamorom/hand/
 │   │   ├── wobble.ts                        # Endpoint-pinned curvature-space wobble
 │   │   ├── envelopes.ts                     # 1D Parameter Envelopes (step/C0/C1/C2 + s-chain solver)
 │   │   ├── graph.ts                         # Connected stroke graph & nested module chains
+│   │   ├── objects.ts                       # [Wave 1] Arbitrary nesting, openings, selectors, choice
+│   │   ├── curveGenerators.ts               # [Wave 1] Extensible 8-family registry + compileMathExpr
+│   │   ├── nodeBehaviors.ts                 # [Wave 1] Extensible 8-behavior node plugin registry
 │   │   ├── prng.ts                          # Deterministic seeded PRNG + 1D/2D fBm
 │   │   ├── stroke.ts                        # PEN_ID_REGISTRY & Segno JSON serialization
-│   │   └── index.ts
+│   │   └── index.ts                         # (Wave 2 PAUSED: objects/curveGenerators/nodeBehaviors not re-exported yet)
 │   ├── pen/
 │   │   ├── presets.ts                       # All 30 parametric instrument presets
-│   │   ├── dynamics.ts                      # Landmark-anchored Plamondon Sigma-Lognormal + envelopes
+│   │   ├── dynamics.ts                      # Landmark-anchored Plamondon Sigma-Lognormal + envelopes + Break bounds
 │   │   ├── paper.ts                         # 5 seamless 512x512 paper height-fields
 │   │   ├── pigment.ts                       # Kubelka-Munk K/S optical mixing & 5 PAPER_SHEET_TONES
 │   │   ├── engineProposals.ts               # 5 SOTA Engine Architecture Proposals (A–E)
 │   │   ├── metrology.ts                     # Width stats, LER RMS, coverage %, nodes, computeMs
 │   │   ├── exportSvg.ts                     # Clean vector SVG + Segno/Font glyph JSON export
 │   │   ├── renderer.ts                      # 30-engine dispatch, camera/zoom projection, overlays
-│   │   └── strategies/                      # 27 strategy modules implementing all 30 engines
+│   │   └── strategies/                      # 27 strategy modules implementing all 30 engines (Wave 1 calibrated)
 │   ├── calligraphy/                         # Segno B1 metrics (UPM 1000, x=400, low=100, high=400),
 │   │                                        # .alta joins after b/o/v/w/r, 4-slot calt rotation
 │   ├── composition/                         # Botanical Gambo_S, Fiore, Strict Non-Overlapping Meadow
@@ -84,10 +104,12 @@ inamorom/hand/
 │       ├── camera.ts                        # Macro Microscope Zoom (0.75x–12x), Pan, 48px/mm re-eval
 │       ├── provenance.ts                    # 7-Color Provenance X-Ray spectrum & rationale lookups
 │       ├── styles.css                       # Light Parchment & Dark Chrome tokens (0 external URLs)
-│       └── views/                           # trattoLab, envelopeEditor, experimentMatrix,
-│                                            # proposalsView, calligraphyView, compositionView, notesView
-├── tests/                                   # 7 Vitest suites (core, envelopes, vector, texture,
-│                                            # hyperreal, explorations, calligraphy-composition)
+│       └── views/                           # trattoLab (with 100% params + Break Mode), envelopeEditor,
+│                                            # experimentMatrix, proposalsView, calligraphyView, compositionView, notesView
+│                                            # (Wave 2 PAUSED: objectsView.ts not created yet)
+├── tests/                                   # 9 Vitest suites / 164 tests (core, envelopes, object-nesting,
+│                                            # curve-generators, pen-vector, pen-texture, pen-hyperreal,
+│                                            # pen-explorations, calligraphy-composition)
 └── tools/
     ├── font/build_test_font.py              # B1 §5 8-glyph .otf CFF + GSUB calt compiler (ufoLib2/ufo2ft)
     └── capture/
@@ -129,7 +151,7 @@ npm run dev                  # Live Vite dev server (opens Studio in browser)
 
 # 2. Verify TypeScript, unit tests, and production bundles
 npm run typecheck            # tsc --noEmit
-npm test                     # Vitest (7 suites)
+npm test                     # Vitest (9 suites, 164 tests)
 npm run build                # Multi-file production build -> dist/
 npm run build:single         # Self-contained offline single HTML -> dist-single/index.html
 
@@ -144,8 +166,14 @@ python3 tools/capture/generate_handwriting_pdfs.py \
 
 ---
 
-## 5. External Archives & Where Prior Research Lives (Read-Only!)
+## 5. External Archives, Live Previews & Reference Sources (Read-Only!)
 
+- **Live Public Web Previews (`gh-pages` orphan branch — currently pre-Wave 1, verified `HTTP 200`):**
+  - Hub: <https://inamorom.github.io/hand/>
+  - Studio Interactive (`trattoLab` 6 tab): <https://inamorom.github.io/hand/tratto_lab.html>
+  - Vector → Raster Pipeline Explorer (`Stage 0..8` & Proposals `A–E`): <https://inamorom.github.io/hand/pipeline.html>
+- **Gio's 4 Hand-Drawn Reference Photos (`15-12-26 alle 23.14–23.15`):**
+  - Kept off GitHub (no binary rule); detailed structural transcriptions live in [`docs/collab/HANDOFF_TOTALE_PER_CLAUDE.md`](docs/collab/HANDOFF_TOTALE_PER_CLAUDE.md) Section 3.
 - **Google Drive Folders (attached in Gio's Drive, keep read-only):**
   - `1RF - 2611 - segno` — Segno docs (`00 - mappa del percorso`, `00 - condivisi/decisioni.md`, A1 pen specs, A2 Rhino/Grasshopper notes, B1 typography rules & UPM 1000 metrics, B2 `fase-0/genera_fase0.py` & `layout_fase0.json`, B3 `combinazioni_proposte.csv`). *(Key CSV is already mirrored locally at `tools/capture/data/combinazioni_proposte.csv`.)*
   - `1AA - vegetali` & `Fiori e visione animale` — Early botanical & growth-grammar references for Part 3.
@@ -156,9 +184,12 @@ python3 tools/capture/generate_handwriting_pdfs.py \
 
 ## 6. Next Priorities & Open Architectural Decisions (`[D1]` for Gio)
 
+0. **Round-1 Claude Architecture Audit & Work Organization (`docs/collab/01_CLAUDE_REVIEW.md` — ACTIVE NOW):**
+   Claude reviews the entire repository + local/Drive history, answers the 8 structural/UX/realism questions in [`docs/collab/HANDOFF_TOTALE_PER_CLAUDE.md`](docs/collab/HANDOFF_TOTALE_PER_CLAUDE.md), and helps Gio & Antigravity lock the next execution roadmap. **Wave 2 (`src/core/gioMotifs.ts`, `src/studio/views/objectsView.ts`, post-calibration Playwright PNG audit, and `gh-pages` update) is intentionally PAUSED until this review concludes.**
 1. **Phase 0 Scan Ingestion & Calibration Pipeline (High Priority when Gio scans A4 sheets):**
    Write a Python OpenCV calibration script (`tools/capture/`) reading Gio's 600 DPI RGB scans + `/tmp/handwriting_capture_layout.json` (`656` boxes, 4 corner fiducials, magenta `#E0569C` channel drop-out) to deskew, extract real letter skeletons/widths/pressure profiles, and calibrate `PEN_PRESETS` (`[H1]` parametric estimates -> `[U1]` measured values).
-2. **Visual Node / Grasshopper-Style Compositor for Abstract Connected Flow (`[D1]`):**
-   Design the visual rule-chaining / branching graph editor for abstract stroke sequences (`Line -> Junction -> Nested Sub-Chain`) before locking complex botanical planting rules.
-3. **Architecture Choice (`[D1]`):**
-   Keep **Proposal D + Proposal B** CPU pipeline for offline portability vs adding a **Proposal E** WebGPU shader tier / Rhino 9 Python bridge once live stroke counts reach thousands.
+2. **Visual Node / Direct-Canvas Builder for Objects, Openings & Curves (`[D1]`):**
+   Finalize UX discipline and refactor priorities before building `objectsView.ts` so non-developer artists steer geometry, randomness, and continuity visually without boilerplate overload.
+3. **Architecture & Scale Choice (`[D1]`):**
+   Keep **Proposal D + Proposal B** CPU pipeline for offline portability vs refactoring monolithic files or adding a **Proposal E** WebGPU/Worker tier once scenes scale to hundreds of strokes.
+
