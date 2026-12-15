@@ -1,0 +1,872 @@
+id,fase,foglio,stringa,bersaglio,indice_bersaglio,sinistra,destra,posizione,classe_sinistra,classe_destra,parola_portatrice,rip_minimo,rip_consigliato,rip_esteso,frequenza_pct,rango,motivo
+0-pangramma1,0,0-testo,Quel fez sghembo copre davanti,,,,,testo,,,,2,2,3,,,pangramma
+0-pangramma2,0,0-testo,Pranzo d'acqua fa volti sghembi,,,,,testo,,,,2,2,3,,,pangramma
+0-pangramma3,0,0-testo,Ma che bel gufo spenzola da quei travi,,,,,testo,,,,2,2,3,,,pangramma
+0-pangramma4,0,0-testo,Quel vituperabile xenofobo zelante assaggia il whisky ed esclama: alleluja!,,,,,testo,,,,2,2,3,,,pangramma
+0-pangramma5,0,0-testo,Fabrizio ha visto Max acquistandogli juta per New York,,,,,testo,,,,2,2,3,,,pangramma
+0-libero,0,0-testo,,,,,,testo_libero,,,,1,1,2,,,"testo libero (5-8 righe, come scrive di solito): scoperta allografi e legati"
+1-a,1,1-singole,a,a,0,,,isolata,,,,5,10,15,11.071,,variabilita fuzzy (ripetizioni)
+1-b,1,1-singole,b,b,0,,,isolata,,,,3,5,8,0.928,,variabilita fuzzy (ripetizioni)
+1-c,1,1-singole,c,c,0,,,isolata,,,,4,7,10,4.28,,variabilita fuzzy (ripetizioni)
+1-d,1,1-singole,d,d,0,,,isolata,,,,4,7,10,3.801,,variabilita fuzzy (ripetizioni)
+1-e,1,1-singole,e,e,0,,,isolata,,,,5,10,15,11.22,,variabilita fuzzy (ripetizioni)
+1-f,1,1-singole,f,f,0,,,isolata,,,,4,7,10,1.1,,variabilita fuzzy (ripetizioni)
+1-g,1,1-singole,g,g,0,,,isolata,,,,4,7,10,1.752,,variabilita fuzzy (ripetizioni)
+1-h,1,1-singole,h,h,0,,,isolata,,,,4,7,10,1.013,,variabilita fuzzy (ripetizioni)
+1-i,1,1-singole,i,i,0,,,isolata,,,,5,10,15,11.098,,variabilita fuzzy (ripetizioni)
+1-l,1,1-singole,l,l,0,,,isolata,,,,5,10,15,6.45,,variabilita fuzzy (ripetizioni)
+1-m,1,1-singole,m,m,0,,,isolata,,,,4,7,10,2.614,,variabilita fuzzy (ripetizioni)
+1-n,1,1-singole,n,n,0,,,isolata,,,,5,10,15,7.319,,variabilita fuzzy (ripetizioni)
+1-o,1,1-singole,o,o,0,,,isolata,,,,5,10,15,8.973,,variabilita fuzzy (ripetizioni)
+1-p,1,1-singole,p,p,0,,,isolata,,,,4,7,10,2.878,,variabilita fuzzy (ripetizioni)
+1-q,1,1-singole,q,q,0,,,isolata,,,,3,5,8,0.388,,variabilita fuzzy (ripetizioni)
+1-r,1,1-singole,r,r,0,,,isolata,,,,5,10,15,6.538,,variabilita fuzzy (ripetizioni)
+1-s,1,1-singole,s,s,0,,,isolata,,,,5,10,15,5.092,,variabilita fuzzy (ripetizioni)
+1-t,1,1-singole,t,t,0,,,isolata,,,,5,10,15,6.764,,variabilita fuzzy (ripetizioni)
+1-u,1,1-singole,u,u,0,,,isolata,,,,4,7,10,3.055,,variabilita fuzzy (ripetizioni)
+1-v,1,1-singole,v,v,0,,,isolata,,,,4,7,10,1.566,,variabilita fuzzy (ripetizioni)
+1-z,1,1-singole,z,z,0,,,isolata,,,,3,5,8,0.971,,variabilita fuzzy (ripetizioni)
+1-j,1,1-singole,j,j,0,,,isolata,,,,3,5,8,0.043,,variabilita fuzzy (ripetizioni)
+1-k,1,1-singole,k,k,0,,,isolata,,,,3,5,8,0.115,,variabilita fuzzy (ripetizioni)
+1-w,1,1-singole,w,w,0,,,isolata,,,,3,5,8,0.067,,variabilita fuzzy (ripetizioni)
+1-x,1,1-singole,x,x,0,,,isolata,,,,3,5,8,0.039,,variabilita fuzzy (ripetizioni)
+1-y,1,1-singole,y,y,0,,,isolata,,,,3,5,8,0.096,,variabilita fuzzy (ripetizioni)
+1-à,1,1-singole,à,à,0,,,isolata,,,,3,5,8,0.229,,variabilita fuzzy (ripetizioni)
+1-è,1,1-singole,è,è,0,,,isolata,,,,3,5,8,0.275,,variabilita fuzzy (ripetizioni)
+1-é,1,1-singole,é,é,0,,,isolata,,,,3,5,8,0.041,,variabilita fuzzy (ripetizioni)
+1-ì,1,1-singole,ì,ì,0,,,isolata,,,,3,5,8,0.046,,variabilita fuzzy (ripetizioni)
+1-ò,1,1-singole,ò,ò,0,,,isolata,,,,3,5,8,0.091,,variabilita fuzzy (ripetizioni)
+1-ù,1,1-singole,ù,ù,0,,,isolata,,,,3,5,8,0.087,,variabilita fuzzy (ripetizioni)
+1-maiuscola-A,1,1-singole,A,A,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-B,1,1-singole,B,B,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-C,1,1-singole,C,C,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-D,1,1-singole,D,D,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-E,1,1-singole,E,E,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-F,1,1-singole,F,F,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-G,1,1-singole,G,G,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-H,1,1-singole,H,H,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-I,1,1-singole,I,I,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-J,1,1-singole,J,J,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-K,1,1-singole,K,K,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-L,1,1-singole,L,L,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-M,1,1-singole,M,M,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-N,1,1-singole,N,N,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-O,1,1-singole,O,O,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-P,1,1-singole,P,P,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-Q,1,1-singole,Q,Q,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-R,1,1-singole,R,R,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-S,1,1-singole,S,S,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-T,1,1-singole,T,T,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-U,1,1-singole,U,U,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-V,1,1-singole,V,V,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-W,1,1-singole,W,W,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-X,1,1-singole,X,X,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-Y,1,1-singole,Y,Y,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-Z,1,1-singole,Z,Z,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-maiuscola-È,1,1-singole,È,È,0,,,isolata,,,,3,5,8,,,maiuscole (anche come allografo della minuscola)
+1-0,1,1-singole,0,0,0,,,isolata,,,,2,4,6,,,cifre
+1-1,1,1-singole,1,1,0,,,isolata,,,,2,4,6,,,cifre
+1-2,1,1-singole,2,2,0,,,isolata,,,,2,4,6,,,cifre
+1-3,1,1-singole,3,3,0,,,isolata,,,,2,4,6,,,cifre
+1-4,1,1-singole,4,4,0,,,isolata,,,,2,4,6,,,cifre
+1-5,1,1-singole,5,5,0,,,isolata,,,,2,4,6,,,cifre
+1-6,1,1-singole,6,6,0,,,isolata,,,,2,4,6,,,cifre
+1-7,1,1-singole,7,7,0,,,isolata,,,,2,4,6,,,cifre
+1-8,1,1-singole,8,8,0,,,isolata,,,,2,4,6,,,cifre
+1-9,1,1-singole,9,9,0,,,isolata,,,,2,4,6,,,cifre
+1-U002E,1,1-singole,.,.,0,,,isolata,,,,2,3,5,,,punteggiatura
+1-U002C,1,1-singole,",",",",0,,,isolata,,,,2,3,5,,,punteggiatura
+1-U003B,1,1-singole,;,;,0,,,isolata,,,,2,3,5,,,punteggiatura
+1-U003A,1,1-singole,:,:,0,,,isolata,,,,2,3,5,,,punteggiatura
+1-_,1,1-singole,',',0,,,isolata,,,,2,3,5,,,punteggiatura
+1-U0021,1,1-singole,!,!,0,,,isolata,,,,2,3,5,,,punteggiatura
+1-U003F,1,1-singole,?,?,0,,,isolata,,,,2,3,5,,,punteggiatura
+1-U00AB,1,1-singole,«,«,0,,,isolata,,,,2,3,5,,,punteggiatura
+1-U00BB,1,1-singole,»,»,0,,,isolata,,,,2,3,5,,,punteggiatura
+1-U0022,1,1-singole,"""","""",0,,,isolata,,,,2,3,5,,,punteggiatura
+1-U0028,1,1-singole,(,(,0,,,isolata,,,,2,3,5,,,punteggiatura
+1-U0029,1,1-singole,),),0,,,isolata,,,,2,3,5,,,punteggiatura
+1-U002D,1,1-singole,-,-,0,,,isolata,,,,2,3,5,,,punteggiatura
+1-U002F,1,1-singole,/,/,0,,,isolata,,,,2,3,5,,,punteggiatura
+1-U0026,1,1-singole,&,&,0,,,isolata,,,,2,3,5,,,punteggiatura
+1-U0040,1,1-singole,@,@,0,,,isolata,,,,2,3,5,,,punteggiatura
+2-on,1,2-coppie,on,on,0-1,o,n,giunzione,esce_alta,entra_bassa,con,2,2,4,2.0845,1,frequenza
+2-er,1,2-coppie,er,er,0-1,e,r,giunzione,esce_bassa,entra_bassa,per,2,2,4,1.9675,2,frequenza
+2-re,1,2-coppie,re,re,0-1,r,e,giunzione,esce_alta,entra_bassa,essere,2,2,4,1.8213,3,frequenza
+2-di,1,2-coppie,di,di,0-1,d,i,giunzione,esce_bassa,entra_bassa,quindi,2,2,4,1.643,4,frequenza
+2-to,1,2-coppie,to,to,0-1,t,o,giunzione,esce_bassa,entra_tonda,questo,2,2,4,1.6416,5,frequenza
+2-co,1,2-coppie,co,co,0-1,c,o,giunzione,esce_bassa,entra_tonda,con,2,2,4,1.6002,6,frequenza
+2-in,1,2-coppie,in,in,0-1,i,n,giunzione,esce_bassa,entra_bassa,fino,2,2,4,1.5787,7,frequenza
+2-ta,1,2-coppie,ta,ta,0-1,t,a,giunzione,esce_bassa,entra_tonda,stato,2,2,4,1.5405,8,frequenza
+2-en,1,2-coppie,en,en,0-1,e,n,giunzione,esce_bassa,entra_bassa,viene,2,2,4,1.5226,9,frequenza
+2-an,1,2-coppie,an,an,0-1,a,n,giunzione,esce_bassa,entra_bassa,anche,2,2,4,1.5062,10,frequenza
+2-ri,1,2-coppie,ri,ri,0-1,r,i,giunzione,esce_alta,entra_bassa,prima,2,2,4,1.4658,11,frequenza
+2-la,1,2-coppie,la,la,0-1,l,a,giunzione,esce_bassa,entra_tonda,della,2,2,4,1.4637,12,frequenza
+2-al,1,2-coppie,al,al,0-1,a,l,giunzione,esce_bassa,entra_bassa,alla,2,2,4,1.4585,13,frequenza
+2-te,1,2-coppie,te,te,0-1,t,e,giunzione,esce_bassa,entra_bassa,parte,2,2,4,1.4378,14,frequenza
+2-at,1,2-coppie,at,at,0-1,a,t,giunzione,esce_bassa,entra_bassa,stato,2,2,4,1.4137,15,frequenza
+2-nt,1,2-coppie,nt,nt,0-1,n,t,giunzione,esce_bassa,entra_bassa,mentre,2,2,4,1.4116,16,frequenza
+2-ra,1,2-coppie,ra,ra,0-1,r,a,giunzione,esce_alta,entra_tonda,era,2,2,4,1.3885,17,frequenza
+2-de,1,2-coppie,de,de,0-1,d,e,giunzione,esce_bassa,entra_bassa,del,2,2,4,1.3631,18,frequenza
+2-ti,1,2-coppie,ti,ti,0-1,t,i,giunzione,esce_bassa,entra_bassa,tutti,2,2,4,1.3137,19,frequenza
+2-el,1,2-coppie,el,el,0-1,e,l,giunzione,esce_bassa,entra_bassa,del,2,2,4,1.3133,20,frequenza
+2-ne,1,2-coppie,ne,ne,0-1,n,e,giunzione,esce_bassa,entra_bassa,nel,2,2,4,1.2517,21,frequenza
+2-ar,1,2-coppie,ar,ar,0-1,a,r,giunzione,esce_bassa,entra_bassa,parte,2,2,4,1.2326,22,frequenza
+2-ll,1,2-coppie,ll,ll,0-1,l,l,giunzione,esce_bassa,entra_bassa,della,2,2,4,1.2262,23,frequenza
+2-no,1,2-coppie,no,no,0-1,n,o,giunzione,esce_bassa,entra_tonda,non,2,2,4,1.2173,24,frequenza
+2-io,1,2-coppie,io,io,0-1,i,o,giunzione,esce_bassa,entra_tonda,proprio,2,2,4,1.2017,25,frequenza
+2-st,1,2-coppie,st,st,0-1,s,t,giunzione,esce_bassa,entra_bassa,questo,2,2,4,1.1901,26,frequenza
+2-or,1,2-coppie,or,or,0-1,o,r,giunzione,esce_alta,entra_bassa,loro,2,2,4,1.1516,27,frequenza
+2-le,1,2-coppie,le,le,0-1,l,e,giunzione,esce_bassa,entra_bassa,delle,2,2,4,1.1057,28,frequenza
+2-li,1,2-coppie,li,li,0-1,l,i,giunzione,esce_bassa,entra_bassa,gli,2,2,4,1.0645,29,frequenza
+2-es,1,2-coppie,es,es,0-1,e,s,giunzione,esce_bassa,entra_bassa,questo,2,2,4,1.0404,30,frequenza
+2-si,1,2-coppie,si,si,0-1,s,i,giunzione,esce_bassa,entra_bassa,sia,2,2,4,0.9901,31,frequenza
+2-ia,1,2-coppie,ia,ia,0-1,i,a,giunzione,esce_bassa,entra_tonda,sia,2,2,4,0.9518,32,frequenza
+2-il,1,2-coppie,il,il,0-1,i,l,giunzione,esce_bassa,entra_bassa,film,2,2,4,0.914,33,frequenza
+2-tt,1,2-coppie,tt,tt,0-1,t,t,giunzione,esce_bassa,entra_bassa,tutti,2,2,4,0.9138,34,frequenza
+2-ro,1,2-coppie,ro,ro,0-1,r,o,giunzione,esce_alta,entra_tonda,loro,2,2,4,0.9128,35,frequenza
+2-un,1,2-coppie,un,un,0-1,u,n,giunzione,esce_bassa,entra_bassa,una,2,2,4,0.8857,36,frequenza
+2-na,1,2-coppie,na,na,0-1,n,a,giunzione,esce_bassa,entra_tonda,una,2,2,4,0.8771,37,frequenza
+2-ch,1,2-coppie,ch,ch,0-1,c,h,giunzione,esce_bassa,entra_bassa,che,2,2,4,0.8712,38,frequenza
+2-me,1,2-coppie,me,me,0-1,m,e,giunzione,esce_bassa,entra_bassa,come,2,2,4,0.8405,39,frequenza
+2-pe,1,2-coppie,pe,pe,0-1,p,e,giunzione,esce_bassa,entra_bassa,per,2,2,4,0.8255,40,frequenza
+2-tr,1,2-coppie,tr,tr,0-1,t,r,giunzione,esce_bassa,entra_bassa,tra,2,2,4,0.8233,41,frequenza
+2-ca,1,2-coppie,ca,ca,0-1,c,a,giunzione,esce_bassa,entra_tonda,casa,2,2,4,0.822,42,frequenza
+2-se,1,2-coppie,se,se,0-1,s,e,giunzione,esce_bassa,entra_bassa,essere,2,2,4,0.7948,43,frequenza
+2-ic,1,2-coppie,ic,ic,0-1,i,c,giunzione,esce_bassa,entra_tonda,particolare,2,2,4,0.7926,44,frequenza
+2-it,1,2-coppie,it,it,0-1,i,t,giunzione,esce_bassa,entra_bassa,vita,2,2,4,0.7875,45,frequenza
+2-ni,1,2-coppie,ni,ni,0-1,n,i,giunzione,esce_bassa,entra_bassa,anni,2,2,4,0.7828,46,frequenza
+2-ma,1,2-coppie,ma,ma,0-1,m,a,giunzione,esce_bassa,entra_tonda,prima,2,2,4,0.7531,47,frequenza
+2-pr,1,2-coppie,pr,pr,0-1,p,r,giunzione,esce_bassa,entra_bassa,prima,2,2,4,0.7365,48,frequenza
+2-ol,1,2-coppie,ol,ol,0-1,o,l,giunzione,esce_alta,entra_bassa,solo,2,2,4,0.7296,49,frequenza
+2-so,1,2-coppie,so,so,0-1,s,o,giunzione,esce_bassa,entra_tonda,sono,2,2,4,0.7259,50,frequenza
+2-ci,1,2-coppie,ci,ci,0-1,c,i,giunzione,esce_bassa,entra_bassa,città,2,2,4,0.6938,51,frequenza
+2-po,1,2-coppie,po,po,0-1,p,o,giunzione,esce_bassa,entra_tonda,dopo,2,2,4,0.6701,52,frequenza
+2-da,1,2-coppie,da,da,0-1,d,a,giunzione,esce_bassa,entra_tonda,dal,2,2,4,0.6351,53,frequenza
+2-he,1,2-coppie,he,he,0-1,h,e,giunzione,esce_bassa,entra_bassa,che,2,2,4,0.6316,54,frequenza
+2-is,1,2-coppie,is,is,0-1,i,s,giunzione,esce_bassa,entra_bassa,rispetto,2,2,4,0.6262,55,frequenza
+2-ss,1,2-coppie,ss,ss,0-1,s,s,giunzione,esce_bassa,entra_bassa,essere,2,2,4,0.6182,56,frequenza
+2-ve,1,2-coppie,ve,ve,0-1,v,e,giunzione,esce_alta,entra_bassa,dove,2,2,4,0.6044,57,frequenza
+2-nd,1,2-coppie,nd,nd,0-1,n,d,giunzione,esce_bassa,entra_tonda,quando,2,2,4,0.6011,58,frequenza
+2-zi,1,2-coppie,zi,zi,0-1,z,i,giunzione,esce_bassa,entra_bassa,grazie,2,2,4,0.5948,59,frequenza
+2-do,1,2-coppie,do,do,0-1,d,o,giunzione,esce_bassa,entra_tonda,dopo,2,2,4,0.5506,60,frequenza
+2-os,1,2-coppie,os,os,0-1,o,s,giunzione,esce_alta,entra_bassa,così,2,2,4,0.5411,61,frequenza
+2-lo,1,2-coppie,lo,lo,0-1,l,o,giunzione,esce_bassa,entra_tonda,loro,2,2,4,0.5401,62,frequenza
+2-gi,1,2-coppie,gi,gi,0-1,g,i,giunzione,esce_discendente,entra_bassa,già,2,2,4,0.521,63,frequenza
+2-am,1,2-coppie,am,am,0-1,a,m,giunzione,esce_bassa,entra_bassa,famiglia,2,2,4,0.5043,64,frequenza
+2-et,1,2-coppie,et,et,0-1,e,t,giunzione,esce_bassa,entra_bassa,rispetto,2,2,4,0.5016,65,frequenza
+2-pa,1,2-coppie,pa,pa,0-1,p,a,giunzione,esce_bassa,entra_tonda,parte,2,2,4,0.4902,66,frequenza
+2-sa,1,2-coppie,sa,sa,0-1,s,a,giunzione,esce_bassa,entra_tonda,casa,2,2,4,0.4893,67,frequenza
+2-ce,1,2-coppie,ce,ce,0-1,c,e,giunzione,esce_bassa,entra_bassa,invece,2,2,4,0.4884,68,frequenza
+2-mo,1,2-coppie,mo,mo,0-1,m,o,giunzione,esce_bassa,entra_tonda,molto,2,2,4,0.4872,69,frequenza
+2-vi,1,2-coppie,vi,vi,0-1,v,i,giunzione,esce_alta,entra_bassa,viene,2,2,4,0.4805,70,frequenza
+2-qu,1,2-coppie,qu,qu,0-1,q,u,giunzione,esce_discendente,entra_bassa,questo,2,2,4,0.4787,71,frequenza
+2-om,1,2-coppie,om,om,0-1,o,m,giunzione,esce_alta,entra_bassa,come,2,2,4,0.4707,72,frequenza
+2-im,1,2-coppie,im,im,0-1,i,m,giunzione,esce_bassa,entra_bassa,prima,2,2,4,0.467,73,frequenza
+2-ie,1,2-coppie,ie,ie,0-1,i,e,giunzione,esce_bassa,entra_bassa,viene,2,2,4,0.4588,74,frequenza
+2-su,1,2-coppie,su,su,0-1,s,u,giunzione,esce_bassa,entra_bassa,sua,2,2,4,0.4521,75,frequenza
+2-as,1,2-coppie,as,as,0-1,a,s,giunzione,esce_bassa,entra_bassa,casa,2,2,4,0.4433,76,frequenza
+2-va,1,2-coppie,va,va,0-1,v,a,giunzione,esce_alta,entra_tonda,aveva,2,2,4,0.443,77,frequenza
+2-mi,1,2-coppie,mi,mi,0-1,m,i,giunzione,esce_bassa,entra_bassa,famiglia,2,2,4,0.4392,78,frequenza
+2-sc,1,2-coppie,sc,sc,0-1,s,c,giunzione,esce_bassa,entra_tonda,scuola,2,2,4,0.421,79,frequenza
+2-rt,1,2-coppie,rt,rt,0-1,r,t,giunzione,esce_alta,entra_bassa,parte,2,2,4,0.4074,80,frequenza
+2-pi,1,2-coppie,pi,pi,0-1,p,i,giunzione,esce_bassa,entra_bassa,più,2,2,4,0.3935,81,frequenza
+2-ut,1,2-coppie,ut,ut,0-1,u,t,giunzione,esce_bassa,entra_bassa,tutti,2,2,4,0.3674,82,frequenza
+2-nc,1,2-coppie,nc,nc,0-1,n,c,giunzione,esce_bassa,entra_tonda,anche,2,2,4,0.3644,83,frequenza
+2-iv,1,2-coppie,iv,iv,0-1,i,v,giunzione,esce_bassa,entra_bassa,attività,2,2,4,0.3628,84,frequenza
+2-ue,1,2-coppie,ue,ue,0-1,u,e,giunzione,esce_bassa,entra_bassa,questo,2,2,4,0.3563,85,frequenza
+2-fi,1,2-coppie,fi,fi,0-1,f,i,giunzione,esce_bassa,entra_bassa,fino,2,2,4,0.3549,86,frequenza
+2-ag,1,2-coppie,ag,ag,0-1,a,g,giunzione,esce_bassa,entra_tonda,stagione,2,2,4,0.3393,87,frequenza
+2-lt,1,2-coppie,lt,lt,0-1,l,t,giunzione,esce_bassa,entra_bassa,molto,2,2,4,0.3366,88,frequenza
+2-ua,1,2-coppie,ua,ua,0-1,u,a,giunzione,esce_bassa,entra_tonda,sua,2,2,4,0.3363,89,frequenza
+2-eg,1,2-coppie,eg,eg,0-1,e,g,giunzione,esce_bassa,entra_tonda,degli,2,2,4,0.3362,90,frequenza
+2-tu,1,2-coppie,tu,tu,0-1,t,u,giunzione,esce_bassa,entra_bassa,tutti,2,2,4,0.3324,91,frequenza
+2-az,1,2-coppie,az,az,0-1,a,z,giunzione,esce_bassa,entra_bassa,grazie,2,2,4,0.3319,92,frequenza
+2-gl,1,2-coppie,gl,gl,0-1,g,l,giunzione,esce_discendente,entra_bassa,gli,2,2,4,0.3269,93,frequenza
+2-mp,1,2-coppie,mp,mp,0-1,m,p,giunzione,esce_bassa,entra_bassa,sempre,2,2,4,0.316,94,frequenza
+2-ur,1,2-coppie,ur,ur,0-1,u,r,giunzione,esce_bassa,entra_bassa,durante,2,2,4,0.3105,95,frequenza
+2-em,1,2-coppie,em,em,0-1,e,m,giunzione,esce_bassa,entra_bassa,sempre,0,1,3,0.3094,96,frequenza
+2-av,1,2-coppie,av,av,0-1,a,v,giunzione,esce_bassa,entra_bassa,aveva,0,1,3,0.3092,97,frequenza
+2-cc,1,2-coppie,cc,cc,0-1,c,c,giunzione,esce_bassa,entra_tonda,successo,0,1,3,0.3041,98,frequenza
+2-ot,1,2-coppie,ot,ot,0-1,o,t,giunzione,esce_alta,entra_bassa,sotto,0,1,3,0.2999,99,frequenza
+2-nn,1,2-coppie,nn,nn,0-1,n,n,giunzione,esce_bassa,entra_bassa,anni,0,1,3,0.2971,100,frequenza
+2-vo,1,2-coppie,vo,vo,0-1,v,o,giunzione,esce_alta,entra_tonda,volta,0,1,3,0.2832,101,frequenza
+2-bi,1,2-coppie,bi,bi,0-1,b,i,giunzione,esce_alta,entra_bassa,abbiamo,0,1,3,0.2797,102,frequenza
+2-ed,1,2-coppie,ed,ed,0-1,e,d,giunzione,esce_bassa,entra_tonda,edizione,0,1,3,0.2781,103,frequenza
+2-ov,1,2-coppie,ov,ov,0-1,o,v,giunzione,esce_alta,entra_bassa,dove,0,1,3,0.2779,104,frequenza
+2-sp,1,2-coppie,sp,sp,0-1,s,p,giunzione,esce_bassa,entra_bassa,rispetto,0,1,3,0.2769,105,frequenza
+2-za,1,2-coppie,za,za,0-1,z,a,giunzione,esce_bassa,entra_tonda,senza,0,1,3,0.2769,106,frequenza
+2-op,1,2-coppie,op,op,0-1,o,p,giunzione,esce_alta,entra_bassa,dopo,0,1,3,0.2754,107,frequenza
+2-ec,1,2-coppie,ec,ec,0-1,e,c,giunzione,esce_bassa,entra_tonda,secondo,0,1,3,0.2716,108,frequenza
+2-ac,1,2-coppie,ac,ac,0-1,a,c,giunzione,esce_bassa,entra_tonda,acqua,0,1,3,0.2712,109,frequenza
+2-oc,1,2-coppie,oc,oc,0-1,o,c,giunzione,esce_alta,entra_tonda,poco,0,1,3,0.2492,110,frequenza
+2-ad,1,2-coppie,ad,ad,0-1,a,d,giunzione,esce_bassa,entra_tonda,squadra,0,1,3,0.249,111,frequenza
+2-hi,1,2-coppie,hi,hi,0-1,h,i,giunzione,esce_bassa,entra_bassa,chi,0,1,3,0.2419,112,frequenza
+2-rs,1,2-coppie,rs,rs,0-1,r,s,giunzione,esce_alta,entra_bassa,persone,0,1,3,0.2418,113,frequenza
+2-nz,1,2-coppie,nz,nz,0-1,n,z,giunzione,esce_bassa,entra_bassa,senza,0,1,3,0.2392,114,frequenza
+2-uo,1,2-coppie,uo,uo,0-1,u,o,giunzione,esce_bassa,entra_tonda,suo,0,1,3,0.2372,115,frequenza
+2-ir,1,2-coppie,ir,ir,0-1,i,r,giunzione,esce_bassa,entra_bassa,circa,0,1,3,0.236,116,frequenza
+2-ha,1,2-coppie,ha,ha,0-1,h,a,giunzione,esce_bassa,entra_tonda,hanno,0,1,3,0.2335,117,frequenza
+2-fa,1,2-coppie,fa,fa,0-1,f,a,giunzione,esce_bassa,entra_tonda,fatto,0,1,3,0.2318,118,frequenza
+2-ge,1,2-coppie,ge,ge,0-1,g,e,giunzione,esce_discendente,entra_bassa,progetto,0,1,3,0.2213,119,frequenza
+2-iz,1,2-coppie,iz,iz,0-1,i,z,giunzione,esce_bassa,entra_bassa,inizio,0,1,3,0.2166,120,frequenza
+2-ui,1,2-coppie,ui,ui,0-1,u,i,giunzione,esce_bassa,entra_bassa,cui,0,1,3,0.216,121,frequenza
+2-ig,1,2-coppie,ig,ig,0-1,i,g,giunzione,esce_bassa,entra_tonda,famiglia,0,1,3,0.2089,122,frequenza
+2-ul,1,2-coppie,ul,ul,0-1,u,l,giunzione,esce_bassa,entra_bassa,sul,0,1,3,0.2062,123,frequenza
+2-ap,1,2-coppie,ap,ap,0-1,a,p,giunzione,esce_bassa,entra_bassa,aprile,0,1,3,0.2049,124,frequenza
+2-cu,1,2-coppie,cu,cu,0-1,c,u,giunzione,esce_bassa,entra_bassa,cui,0,1,3,0.2045,125,frequenza
+2-og,1,2-coppie,og,og,0-1,o,g,giunzione,esce_alta,entra_tonda,ogni,0,1,3,0.2036,126,frequenza
+2-id,1,2-coppie,id,id,0-1,i,d,giunzione,esce_bassa,entra_tonda,presidente,0,1,3,0.2021,127,frequenza
+2-gg,1,2-coppie,gg,gg,0-1,g,g,giunzione,esce_discendente,entra_tonda,oggi,0,1,3,0.2018,128,frequenza
+2-us,1,2-coppie,us,us,0-1,u,s,giunzione,esce_bassa,entra_bassa,causa,0,1,3,0.2002,129,frequenza
+2-ga,1,2-coppie,ga,ga,0-1,g,a,giunzione,esce_discendente,entra_tonda,ragazza,0,1,3,0.1926,130,frequenza
+2-ns,1,2-coppie,ns,ns,0-1,n,s,giunzione,esce_bassa,entra_bassa,insieme,0,1,3,0.1923,131,frequenza
+2-fo,1,2-coppie,fo,fo,0-1,f,o,giunzione,esce_bassa,entra_tonda,forma,0,1,3,0.1895,132,frequenza
+2-ev,1,2-coppie,ev,ev,0-1,e,v,giunzione,esce_bassa,entra_bassa,aveva,0,1,3,0.1888,133,frequenza
+2-rr,1,2-coppie,rr,rr,0-1,r,r,giunzione,esce_alta,entra_bassa,guerra,0,1,3,0.1887,134,frequenza
+2-ei,1,2-coppie,ei,ei,0-1,e,i,giunzione,esce_bassa,entra_bassa,dei,0,1,3,0.1864,135,frequenza
+2-fe,1,2-coppie,fe,fe,0-1,f,e,giunzione,esce_bassa,entra_bassa,febbraio,0,1,3,0.1846,136,frequenza
+2-zz,1,2-coppie,zz,zz,0-1,z,z,giunzione,esce_bassa,entra_bassa,sicurezza,0,1,3,0.1836,137,frequenza
+2-ba,1,2-coppie,ba,ba,0-1,b,a,giunzione,esce_alta,entra_tonda,base,0,1,3,0.1832,138,frequenza
+2-lu,1,2-coppie,lu,lu,0-1,l,u,giunzione,esce_bassa,entra_bassa,lui,0,1,3,0.1822,139,frequenza
+2-pp,1,2-coppie,pp,pp,0-1,p,p,giunzione,esce_bassa,entra_bassa,gruppo,0,1,3,0.1808,140,frequenza
+2-gr,1,2-coppie,gr,gr,0-1,g,r,giunzione,esce_discendente,entra_bassa,grande,0,1,3,0.1777,141,frequenza
+2-rm,1,2-coppie,rm,rm,0-1,r,m,giunzione,esce_alta,entra_bassa,forma,0,1,3,0.1753,142,frequenza
+2-du,1,2-coppie,du,du,0-1,d,u,giunzione,esce_bassa,entra_bassa,due,0,1,3,0.1698,143,frequenza
+2-rc,1,2-coppie,rc,rc,0-1,r,c,giunzione,esce_alta,entra_tonda,perché,0,1,3,0.1688,144,frequenza
+2-be,1,2-coppie,be,be,0-1,b,e,giunzione,esce_alta,entra_bassa,sarebbe,0,1,3,0.168,145,frequenza
+2-rn,1,2-coppie,rn,rn,0-1,r,n,giunzione,esce_alta,entra_bassa,giorni,0,1,3,0.1646,146,frequenza
+2-nu,1,2-coppie,nu,nu,0-1,n,u,giunzione,esce_bassa,entra_bassa,nuovo,0,1,3,0.1624,147,frequenza
+2-ng,1,2-coppie,ng,ng,0-1,n,g,giunzione,esce_bassa,entra_tonda,lungo,0,1,3,0.1604,148,frequenza
+2-gn,1,2-coppie,gn,gn,0-1,g,n,giunzione,esce_discendente,entra_bassa,ogni,0,1,3,0.1589,149,frequenza
+2-ai,1,2-coppie,ai,ai,0-1,a,i,giunzione,esce_bassa,entra_bassa,dai,0,1,3,0.1589,150,frequenza
+2-go,1,2-coppie,go,go,0-1,g,o,giunzione,esce_discendente,entra_tonda,lungo,0,1,3,0.1514,151,frequenza
+2-bb,1,2-coppie,bb,bb,0-1,b,b,giunzione,esce_alta,entra_bassa,abbiamo,0,1,3,0.1426,152,frequenza
+2-ab,1,2-coppie,ab,ab,0-1,a,b,giunzione,esce_bassa,entra_bassa,abbiamo,0,1,3,0.1409,153,frequenza
+2-if,1,2-coppie,if,if,0-1,i,f,giunzione,esce_bassa,entra_bassa,difficile,0,1,3,0.1387,154,frequenza
+2-rd,1,2-coppie,rd,rd,0-1,r,d,giunzione,esce_alta,entra_tonda,ordine,0,1,3,0.1371,155,frequenza
+2-ea,1,2-coppie,ea,ea,0-1,e,a,giunzione,esce_bassa,entra_tonda,realtà,0,1,3,0.1358,156,frequenza
+2-pu,1,2-coppie,pu,pu,0-1,p,u,giunzione,esce_bassa,entra_bassa,può,0,1,3,0.1347,157,frequenza
+2-od,1,2-coppie,od,od,0-1,o,d,giunzione,esce_alta,entra_tonda,modo,0,1,3,0.1336,158,frequenza
+2-cr,1,2-coppie,cr,cr,0-1,c,r,giunzione,esce_bassa,entra_bassa,scritto,0,1,3,0.1329,159,frequenza
+2-gu,1,2-coppie,gu,gu,0-1,g,u,giunzione,esce_discendente,entra_bassa,seguito,0,1,3,0.1322,160,frequenza
+2-br,1,2-coppie,br,br,0-1,b,r,giunzione,esce_alta,entra_bassa,settembre,0,1,3,0.1317,161,frequenza
+2-iu,1,2-coppie,iu,iu,0-1,i,u,giunzione,esce_bassa,entra_bassa,giugno,0,1,3,0.1307,162,frequenza
+2-ff,1,2-coppie,ff,ff,0-1,f,f,giunzione,esce_bassa,entra_bassa,difficile,0,1,3,0.1297,163,frequenza
+2-mb,1,2-coppie,mb,mb,0-1,m,b,giunzione,esce_bassa,entra_bassa,settembre,0,1,3,0.1292,164,frequenza
+2-ru,1,2-coppie,ru,ru,0-1,r,u,giunzione,esce_alta,entra_bassa,gruppo,0,1,3,0.1229,165,frequenza
+2-ip,1,2-coppie,ip,ip,0-1,i,p,giunzione,esce_bassa,entra_bassa,tipo,0,1,3,0.1201,166,frequenza
+2-ib,1,2-coppie,ib,ib,0-1,i,b,giunzione,esce_bassa,entra_bassa,possibile,0,1,3,0.1119,167,frequenza
+2-fr,1,2-coppie,fr,fr,0-1,f,r,giunzione,esce_bassa,entra_bassa,fra,0,1,3,0.1118,168,frequenza
+2-fu,1,2-coppie,fu,fu,0-1,f,u,giunzione,esce_bassa,entra_bassa,furono,0,1,3,0.1099,169,frequenza
+2-au,1,2-coppie,au,au,0-1,a,u,giunzione,esce_bassa,entra_bassa,causa,0,1,3,0.1066,170,frequenza
+2-mm,1,2-coppie,mm,mm,0-1,m,m,giunzione,esce_bassa,entra_bassa,programma,0,1,3,0.1048,171,frequenza
+2-um,1,2-coppie,um,um,0-1,u,m,giunzione,esce_bassa,entra_bassa,numero,0,0,1,0.0999,172,copertura matrice
+2-nf,1,2-coppie,nf,nf,0-1,n,f,giunzione,esce_bassa,entra_bassa,infatti,0,0,1,0.0966,173,copertura matrice
+2-uc,1,2-coppie,uc,uc,0-1,u,c,giunzione,esce_bassa,entra_tonda,successo,0,0,1,0.0917,174,copertura matrice
+2-oi,1,2-coppie,oi,oi,0-1,o,i,giunzione,esce_alta,entra_bassa,poi,0,0,1,0.0914,175,copertura matrice
+2-mu,1,2-coppie,mu,mu,0-1,m,u,giunzione,esce_bassa,entra_bassa,comune,0,0,1,0.0912,176,copertura matrice
+2-ez,1,2-coppie,ez,ez,0-1,e,z,giunzione,esce_bassa,entra_bassa,sicurezza,0,0,1,0.0889,177,copertura matrice
+2-eb,1,2-coppie,eb,eb,0-1,e,b,giunzione,esce_bassa,entra_bassa,sarebbe,0,0,1,0.0858,178,copertura matrice
+2-bo,1,2-coppie,bo,bo,0-1,b,o,giunzione,esce_alta,entra_tonda,collaborazione,0,0,1,0.0848,179,copertura matrice
+2-up,1,2-coppie,up,up,0-1,u,p,giunzione,esce_bassa,entra_bassa,gruppo,0,0,1,0.0836,180,copertura matrice
+2-dr,1,2-coppie,dr,dr,0-1,d,r,giunzione,esce_bassa,entra_bassa,squadra,0,0,1,0.0804,181,copertura matrice
+2-rg,1,2-coppie,rg,rg,0-1,r,g,giunzione,esce_alta,entra_tonda,energia,0,0,1,0.0779,182,copertura matrice
+2-rl,1,2-coppie,rl,rl,0-1,r,l,giunzione,esce_alta,entra_bassa,parla,0,0,1,0.0748,183,copertura matrice
+2-cl,1,2-coppie,cl,cl,0-1,c,l,giunzione,esce_bassa,entra_bassa,club,0,0,1,0.0747,184,copertura matrice
+2-af,1,2-coppie,af,af,0-1,a,f,giunzione,esce_bassa,entra_bassa,affrontare,0,0,1,0.0734,185,copertura matrice
+2-pl,1,2-coppie,pl,pl,0-1,p,l,giunzione,esce_bassa,entra_bassa,completamente,0,0,1,0.0729,186,copertura matrice
+2-lm,1,2-coppie,lm,lm,0-1,l,m,giunzione,esce_bassa,entra_bassa,film,0,0,1,0.0729,187,copertura matrice
+2-zo,1,2-coppie,zo,zo,0-1,z,o,giunzione,esce_bassa,entra_tonda,zona,0,0,1,0.0727,188,copertura matrice
+2-ud,1,2-coppie,ud,ud,0-1,u,d,giunzione,esce_bassa,entra_tonda,studio,0,0,1,0.0712,189,copertura matrice
+2-lc,1,2-coppie,lc,lc,0-1,l,c,giunzione,esce_bassa,entra_tonda,alcuni,0,0,1,0.0703,190,copertura matrice
+2-bl,1,2-coppie,bl,bl,0-1,b,l,giunzione,esce_alta,entra_bassa,pubblico,0,0,1,0.0683,191,copertura matrice
+2-ob,1,2-coppie,ob,ob,0-1,o,b,giunzione,esce_alta,entra_bassa,ottobre,0,0,1,0.0674,192,copertura matrice
+2-ub,1,2-coppie,ub,ub,0-1,u,b,giunzione,esce_bassa,entra_bassa,subito,0,0,1,0.067,193,copertura matrice
+2-nv,1,2-coppie,nv,nv,0-1,n,v,giunzione,esce_bassa,entra_bassa,invece,0,0,1,0.0645,194,copertura matrice
+2-of,1,2-coppie,of,of,0-1,o,f,giunzione,esce_alta,entra_bassa,offre,0,0,1,0.0618,195,copertura matrice
+2-bu,1,2-coppie,bu,bu,0-1,b,u,giunzione,esce_alta,entra_bassa,album,0,0,1,0.0612,196,copertura matrice
+2-rv,1,2-coppie,rv,rv,0-1,r,v,giunzione,esce_alta,entra_bassa,servizio,0,0,1,0.0604,197,copertura matrice
+2-ep,1,2-coppie,ep,ep,0-1,e,p,giunzione,esce_bassa,entra_bassa,epoca,0,0,1,0.058,198,copertura matrice
+2-eo,1,2-coppie,eo,eo,0-1,e,o,giunzione,esce_bassa,entra_tonda,video,0,0,1,0.0577,199,copertura matrice
+2-ze,1,2-coppie,ze,ze,0-1,z,e,giunzione,esce_bassa,entra_bassa,forze,0,0,1,0.0527,200,copertura matrice
+2-ef,1,2-coppie,ef,ef,0-1,e,f,giunzione,esce_bassa,entra_bassa,effetti,0,0,1,0.0521,201,copertura matrice
+2-ug,1,2-coppie,ug,ug,0-1,u,g,giunzione,esce_bassa,entra_tonda,giugno,0,0,1,0.052,202,copertura matrice
+2-vv,1,2-coppie,vv,vv,0-1,v,v,giunzione,esce_alta,entra_bassa,davvero,0,0,1,0.0506,203,copertura matrice
+2-uz,1,2-coppie,uz,uz,0-1,u,z,giunzione,esce_bassa,entra_bassa,produzione,0,0,1,0.0457,204,copertura matrice
+2-ho,1,2-coppie,ho,ho,0-1,h,o,giunzione,esce_bassa,entra_tonda,show,0,0,1,0.0426,205,copertura matrice
+2-rz,1,2-coppie,rz,rz,0-1,r,z,giunzione,esce_alta,entra_bassa,marzo,0,0,1,0.0396,206,copertura matrice
+2-ae,1,2-coppie,ae,ae,0-1,a,e,giunzione,esce_bassa,entra_bassa,paese,0,0,1,0.0395,207,copertura matrice
+2-gh,1,2-coppie,gh,gh,0-1,g,h,giunzione,esce_discendente,entra_bassa,luoghi,0,0,1,0.0377,208,copertura matrice
+2-eu,1,2-coppie,eu,eu,0-1,e,u,giunzione,esce_bassa,entra_bassa,euro,0,0,1,0.0373,209,copertura matrice
+2-sf,1,2-coppie,sf,sf,0-1,s,f,giunzione,esce_bassa,entra_bassa,sfida,0,0,1,0.0371,210,copertura matrice
+2-nq,1,2-coppie,nq,nq,0-1,n,q,giunzione,esce_bassa,entra_tonda,comunque,0,0,1,0.033,211,copertura matrice
+2-sm,1,2-coppie,sm,sm,0-1,s,m,giunzione,esce_bassa,entra_bassa,smartphone,0,0,1,0.0325,212,copertura matrice
+2-vr,1,2-coppie,vr,vr,0-1,v,r,giunzione,esce_alta,entra_bassa,avrebbe,0,0,1,0.0316,213,copertura matrice
+2-sv,1,2-coppie,sv,sv,0-1,s,v,giunzione,esce_bassa,entra_bassa,sviluppo,0,0,1,0.0309,214,copertura matrice
+2-th,1,2-coppie,th,th,0-1,t,h,giunzione,esce_bassa,entra_bassa,the,0,0,1,0.0301,215,copertura matrice
+2-vu,1,2-coppie,vu,vu,0-1,v,u,giunzione,esce_alta,entra_bassa,avuto,0,0,1,0.0285,216,copertura matrice
+2-ou,1,2-coppie,ou,ou,0-1,o,u,giunzione,esce_alta,entra_bassa,tour,0,0,1,0.0279,217,copertura matrice
+2-sh,1,2-coppie,sh,sh,0-1,s,h,giunzione,esce_bassa,entra_bassa,show,0,0,1,0.0277,218,copertura matrice
+2-rp,1,2-coppie,rp,rp,0-1,r,p,giunzione,esce_alta,entra_bassa,corpo,0,0,1,0.0273,219,copertura matrice
+2-ld,1,2-coppie,ld,ld,0-1,l,d,giunzione,esce_bassa,entra_tonda,soldi,0,0,1,0.0268,220,copertura matrice
+2-dd,1,2-coppie,dd,dd,0-1,d,d,giunzione,esce_bassa,entra_tonda,addirittura,0,0,1,0.0268,221,copertura matrice
+2-rb,1,2-coppie,rb,rb,0-1,r,b,giunzione,esce_alta,entra_bassa,barbara,0,0,1,0.0265,222,copertura matrice
+2-ee,1,2-coppie,ee,ee,0-1,e,e,giunzione,esce_bassa,entra_bassa,aree,0,0,1,0.0259,223,copertura matrice
+2-fl,1,2-coppie,fl,fl,0-1,f,l,giunzione,esce_bassa,entra_bassa,conflitto,0,0,1,0.0258,224,copertura matrice
+2-uf,1,2-coppie,uf,uf,0-1,u,f,giunzione,esce_bassa,entra_bassa,ufficiale,0,0,1,0.0241,225,copertura matrice
+2-lv,1,2-coppie,lv,lv,0-1,l,v,giunzione,esce_bassa,entra_bassa,salvare,0,0,1,0.0238,226,copertura matrice
+2-oo,1,2-coppie,oo,oo,0-1,o,o,giunzione,esce_alta,entra_tonda,google,0,0,1,0.0225,227,copertura matrice
+2-lp,1,2-coppie,lp,lp,0-1,l,p,giunzione,esce_bassa,entra_bassa,colpo,0,0,1,0.021,228,copertura matrice
+2-cq,1,2-coppie,cq,cq,0-1,c,q,giunzione,esce_bassa,entra_tonda,acqua,0,0,1,0.0205,229,copertura matrice
+2-lg,1,2-coppie,lg,lg,0-1,l,g,giunzione,esce_bassa,entra_tonda,svolge,0,0,1,0.0188,230,copertura matrice
+2-sq,1,2-coppie,sq,sq,0-1,s,q,giunzione,esce_bassa,entra_tonda,squadra,0,0,1,0.0186,231,copertura matrice
+2-oz,1,2-coppie,oz,oz,0-1,o,z,giunzione,esce_alta,entra_bassa,promozione,0,0,1,0.0182,232,copertura matrice
+2-ls,1,2-coppie,ls,ls,0-1,l,s,giunzione,esce_bassa,entra_bassa,qualsiasi,0,0,1,0.0175,233,copertura matrice
+2-lb,1,2-coppie,lb,lb,0-1,l,b,giunzione,esce_bassa,entra_bassa,album,0,0,1,0.0164,234,copertura matrice
+2-eq,1,2-coppie,eq,eq,0-1,e,q,giunzione,esce_bassa,entra_tonda,equilibrio,0,0,1,0.016,235,copertura matrice
+2-rf,1,2-coppie,rf,rf,0-1,r,f,giunzione,esce_alta,entra_bassa,superficie,0,0,1,0.0149,236,copertura matrice
+2-cn,1,2-coppie,cn,cn,0-1,c,n,giunzione,esce_bassa,entra_bassa,tecnico,0,0,1,0.0146,237,copertura matrice
+2-oe,1,2-coppie,oe,oe,0-1,o,e,giunzione,esce_alta,entra_bassa,poesia,0,0,1,0.0119,238,copertura matrice
+2-ii,1,2-coppie,ii,ii,0-1,i,i,giunzione,esce_bassa,entra_bassa,iii,0,0,1,0.0119,239,copertura matrice
+2-sl,1,2-coppie,sl,sl,0-1,s,l,giunzione,esce_bassa,entra_bassa,island,0,0,1,0.0117,240,copertura matrice
+2-ao,1,2-coppie,ao,ao,0-1,a,o,giunzione,esce_bassa,entra_tonda,paolo,0,0,1,0.0116,241,copertura matrice
+2-oa,1,2-coppie,oa,oa,0-1,o,a,giunzione,esce_alta,entra_tonda,genoa,0,0,1,0.0107,242,copertura matrice
+2-ps,1,2-coppie,ps,ps,0-1,p,s,giunzione,esce_bassa,entra_bassa,https,0,0,1,0.0105,243,copertura matrice
+2-ph,1,2-coppie,ph,ph,0-1,p,h,giunzione,esce_bassa,entra_bassa,smartphone,0,0,1,0.0105,244,copertura matrice
+2-sb,1,2-coppie,sb,sb,0-1,s,b,giunzione,esce_bassa,entra_bassa,sbagliato,0,0,1,0.0098,245,copertura matrice
+2-ct,1,2-coppie,ct,ct,0-1,c,t,giunzione,esce_bassa,entra_bassa,action,0,0,1,0.009,246,copertura matrice
+2-hu,1,2-coppie,hu,hu,0-1,h,u,giunzione,esce_bassa,entra_bassa,arthur,0,0,1,0.009,247,copertura matrice
+2-ts,1,2-coppie,ts,ts,0-1,t,s,giunzione,esce_bassa,entra_bassa,whatsapp,0,0,1,0.0088,248,copertura matrice
+2-ah,1,2-coppie,ah,ah,0-1,a,h,giunzione,esce_bassa,entra_bassa,sarah,0,0,1,0.0082,249,copertura matrice
+2-lf,1,2-coppie,lf,lf,0-1,l,f,giunzione,esce_bassa,entra_bassa,alfonso,0,0,1,0.0078,250,copertura matrice
+2-tl,1,2-coppie,tl,tl,0-1,t,l,giunzione,esce_bassa,entra_bassa,atleti,0,0,1,0.0075,251,copertura matrice
+2-uv,1,2-coppie,uv,uv,0-1,u,v,giunzione,esce_bassa,entra_bassa,juventus,0,0,1,0.0073,252,copertura matrice
+2-tc,1,2-coppie,tc,tc,0-1,t,c,giunzione,esce_bassa,entra_tonda,match,0,0,1,0.0067,253,copertura matrice
+2-zu,1,2-coppie,zu,zu,0-1,z,u,giunzione,esce_bassa,entra_bassa,azzurro,0,0,1,0.0067,254,copertura matrice
+2-oh,1,2-coppie,oh,oh,0-1,o,h,giunzione,esce_alta,entra_bassa,john,0,0,1,0.0061,255,copertura matrice
+2-lz,1,2-coppie,lz,lz,0-1,l,z,giunzione,esce_bassa,entra_bassa,alza,0,0,1,0.0061,256,copertura matrice
+2-ht,1,2-coppie,ht,ht,0-1,h,t,giunzione,esce_bassa,entra_bassa,https,0,0,1,0.0058,257,copertura matrice
+2-tm,1,2-coppie,tm,tm,0-1,t,m,giunzione,esce_bassa,entra_bassa,atmosfera,0,0,1,0.0058,258,copertura matrice
+2-nr,1,2-coppie,nr,nr,0-1,n,r,giunzione,esce_bassa,entra_bassa,sanremo,0,0,1,0.0058,259,copertura matrice
+2-pt,1,2-coppie,pt,pt,0-1,p,t,giunzione,esce_bassa,entra_bassa,chatgpt,0,0,1,0.0052,260,copertura matrice
+2-sg,1,2-coppie,sg,sg,0-1,s,g,giunzione,esce_bassa,entra_tonda,sguardo,0,0,1,0.0051,261,copertura matrice
+2-hr,1,2-coppie,hr,hr,0-1,h,r,giunzione,esce_bassa,entra_bassa,chris,0,0,1,0.005,262,copertura matrice
+2-sr,1,2-coppie,sr,sr,0-1,s,r,giunzione,esce_bassa,entra_bassa,israele,0,0,1,0.0049,263,copertura matrice
+2-ms,1,2-coppie,ms,ms,0-1,m,s,giunzione,esce_bassa,entra_bassa,samsung,0,0,1,0.0049,264,copertura matrice
+2-hn,1,2-coppie,hn,hn,0-1,h,n,giunzione,esce_bassa,entra_bassa,john,0,0,1,0.0048,265,copertura matrice
+2-nl,1,2-coppie,nl,nl,0-1,n,l,giunzione,esce_bassa,entra_bassa,online,0,0,1,0.0048,266,copertura matrice
+2-ds,1,2-coppie,ds,ds,0-1,d,s,giunzione,esce_bassa,entra_bassa,records,0,0,1,0.0047,267,copertura matrice
+2-iq,1,2-coppie,iq,iq,0-1,i,q,giunzione,esce_bassa,entra_tonda,riqualificazione,0,0,1,0.0044,268,copertura matrice
+2-ft,1,2-coppie,ft,ft,0-1,f,t,giunzione,esce_bassa,entra_bassa,software,0,0,1,0.0044,269,copertura matrice
+2-tv,1,2-coppie,tv,tv,0-1,t,v,giunzione,esce_bassa,entra_bassa,mtv,0,0,1,0.0043,270,copertura matrice
+2-tn,1,2-coppie,tn,tn,0-1,t,n,giunzione,esce_bassa,entra_bassa,partner,0,0,1,0.0042,271,copertura matrice
+2-sn,1,2-coppie,sn,sn,0-1,s,n,giunzione,esce_bassa,entra_bassa,disney,0,0,1,0.0036,272,copertura matrice
+2-tp,1,2-coppie,tp,tp,0-1,t,p,giunzione,esce_bassa,entra_bassa,smartphone,0,0,1,0.0036,273,copertura matrice
+2-aa,1,2-coppie,aa,aa,0-1,a,a,giunzione,esce_bassa,entra_tonda,aaron,0,0,1,0.0031,274,copertura matrice
+2-hl,1,2-coppie,hl,hl,0-1,h,l,giunzione,esce_bassa,entra_bassa,schlein,0,0,1,0.003,275,copertura matrice
+2-dg,1,2-coppie,dg,dg,0-1,d,g,giunzione,esce_bassa,entra_tonda,budget,0,0,1,0.0029,276,copertura matrice
+2-pd,1,2-coppie,pd,pd,0-1,p,d,giunzione,esce_bassa,entra_tonda,sampdoria,0,0,1,0.0029,277,copertura matrice
+2-tz,1,2-coppie,tz,tz,0-1,t,z,giunzione,esce_bassa,entra_bassa,blitz,0,0,1,0.0028,278,copertura matrice
+2-sd,1,2-coppie,sd,sd,0-1,s,d,giunzione,esce_bassa,entra_tonda,ssd,0,0,1,0.0028,279,copertura matrice
+2-gm,1,2-coppie,gm,gm,0-1,g,m,giunzione,esce_discendente,entra_bassa,segmento,0,0,1,0.0027,280,copertura matrice
+2-nb,1,2-coppie,nb,nb,0-1,n,b,giunzione,esce_bassa,entra_bassa,istanbul,0,0,1,0.0026,281,copertura matrice
+2-aq,1,2-coppie,aq,aq,0-1,a,q,giunzione,esce_bassa,entra_tonda,aquila,0,0,1,0.0026,282,copertura matrice
+2-dl,1,2-coppie,dl,dl,0-1,d,l,giunzione,esce_bassa,entra_bassa,bradley,0,0,1,0.0026,283,copertura matrice
+2-eh,1,2-coppie,eh,eh,0-1,e,h,giunzione,esce_bassa,entra_bassa,beh,0,0,1,0.0026,284,copertura matrice
+2-mc,1,2-coppie,mc,mc,0-1,m,c,giunzione,esce_bassa,entra_tonda,mclaren,0,0,1,0.0026,285,copertura matrice
+2-nh,1,2-coppie,nh,nh,0-1,n,h,giunzione,esce_bassa,entra_bassa,mourinho,0,0,1,0.0026,286,copertura matrice
+2-ln,1,2-coppie,ln,ln,0-1,l,n,giunzione,esce_bassa,entra_bassa,lincoln,0,0,1,0.0025,287,copertura matrice
+2-gs,1,2-coppie,gs,gs,0-1,g,s,giunzione,esce_discendente,entra_bassa,gangster,0,0,1,0.0024,288,copertura matrice
+2-bs,1,2-coppie,bs,bs,0-1,b,s,giunzione,esce_alta,entra_bassa,abside,0,0,1,0.0024,289,copertura matrice
+2-cs,1,2-coppie,cs,cs,0-1,c,s,giunzione,esce_bassa,entra_bassa,comics,0,0,1,0.0023,290,copertura matrice
+2-pc,1,2-coppie,pc,pc,0-1,p,c,giunzione,esce_bassa,entra_tonda,pci,0,0,1,0.0021,291,copertura matrice
+2-hm,1,2-coppie,hm,hm,0-1,h,m,giunzione,esce_bassa,entra_bassa,bakhmut,0,0,1,0.0021,292,copertura matrice
+2-gb,1,2-coppie,gb,gb,0-1,g,b,giunzione,esce_discendente,entra_bassa,rugby,0,0,1,0.002,293,copertura matrice
+2-np,1,2-coppie,np,np,0-1,n,p,giunzione,esce_bassa,entra_bassa,inps,0,0,1,0.002,294,copertura matrice
+2-dn,1,2-coppie,dn,dn,0-1,d,n,giunzione,esce_bassa,entra_bassa,dna,0,0,1,0.002,295,copertura matrice
+2-gt,1,2-coppie,gt,gt,0-1,g,t,giunzione,esce_discendente,entra_bassa,washington,0,0,1,0.002,296,copertura matrice
+2-cm,1,2-coppie,cm,cm,0-1,c,m,giunzione,esce_bassa,entra_bassa,acme,0,0,1,0.002,297,copertura matrice
+2-pn,1,2-coppie,pn,pn,0-1,p,n,giunzione,esce_bassa,entra_bassa,pnrr,0,0,1,0.0019,298,copertura matrice
+2-cd,1,2-coppie,cd,cd,0-1,c,d,giunzione,esce_bassa,entra_tonda,cda,0,0,1,0.0019,299,copertura matrice
+2-dc,1,2-coppie,dc,dc,0-1,d,c,giunzione,esce_bassa,entra_tonda,podcast,0,0,1,0.0018,300,copertura matrice
+2-tf,1,2-coppie,tf,tf,0-1,t,f,giunzione,esce_bassa,entra_bassa,netflix,0,0,1,0.0018,301,copertura matrice
+2-pz,1,2-coppie,pz,pz,0-1,p,z,giunzione,esce_bassa,entra_bassa,opzione,0,0,1,0.0017,302,copertura matrice
+2-dm,1,2-coppie,dm,dm,0-1,d,m,giunzione,esce_bassa,entra_bassa,edmund,0,0,1,0.0016,303,copertura matrice
+2-dv,1,2-coppie,dv,dv,0-1,d,v,giunzione,esce_bassa,entra_bassa,dvd,0,0,1,0.0016,304,copertura matrice
+2-gp,1,2-coppie,gp,gp,0-1,g,p,giunzione,esce_discendente,entra_bassa,chatgpt,0,0,1,0.0016,305,copertura matrice
+2-tb,1,2-coppie,tb,tb,0-1,t,b,giunzione,esce_bassa,entra_bassa,football,0,0,1,0.0016,306,copertura matrice
+2-rh,1,2-coppie,rh,rh,0-1,r,h,giunzione,esce_alta,entra_bassa,rhodes,0,0,1,0.0015,307,copertura matrice
+2-dh,1,2-coppie,dh,dh,0-1,d,h,giunzione,esce_bassa,entra_bassa,buddha,0,0,1,0.0015,308,copertura matrice
+2-zh,1,2-coppie,zh,zh,0-1,z,h,giunzione,esce_bassa,entra_bassa,prigozhin,0,0,1,0.0015,309,copertura matrice
+2-pm,1,2-coppie,pm,pm,0-1,p,m,giunzione,esce_bassa,entra_bassa,pmi,0,0,1,0.0014,310,copertura matrice
+2-nm,1,2-coppie,nm,nm,0-1,n,m,giunzione,esce_bassa,entra_bassa,entertainment,0,0,1,0.0014,311,copertura matrice
+2-ml,1,2-coppie,ml,ml,0-1,m,l,giunzione,esce_bassa,entra_bassa,cremlino,0,0,1,0.0013,312,copertura matrice
+2-mr,1,2-coppie,mr,mr,0-1,m,r,giunzione,esce_bassa,entra_bassa,amrabat,0,0,1,0.0013,313,copertura matrice
+2-tg,1,2-coppie,tg,tg,0-1,t,g,giunzione,esce_bassa,entra_tonda,chatgpt,0,0,1,0.0013,314,copertura matrice
+2-ih,1,2-coppie,ih,ih,0-1,i,h,giunzione,esce_bassa,entra_bassa,jihad,0,0,1,0.0013,315,copertura matrice
+2-hd,1,2-coppie,hd,hd,0-1,h,d,giunzione,esce_bassa,entra_tonda,touchdown,0,0,1,0.0012,316,copertura matrice
+2-mn,1,2-coppie,mn,mn,0-1,m,n,giunzione,esce_bassa,entra_bassa,amnistia,0,0,1,0.0012,317,copertura matrice
+2-bc,1,2-coppie,bc,bc,0-1,b,c,giunzione,esce_alta,entra_tonda,bce,0,0,1,0.0012,318,copertura matrice
+2-rq,1,2-coppie,rq,rq,0-1,r,q,giunzione,esce_alta,entra_tonda,perquisizione,0,0,1,0.0011,319,copertura matrice
+2-dt,1,2-coppie,dt,dt,0-1,d,t,giunzione,esce_bassa,entra_bassa,schmidt,0,0,1,0.0011,320,copertura matrice
+2-oq,1,2-coppie,oq,oq,0-1,o,q,giunzione,esce_alta,entra_tonda,colloquio,0,0,1,0.0011,321,copertura matrice
+2-vl,1,2-coppie,vl,vl,0-1,v,l,giunzione,esce_alta,entra_bassa,vladimir,0,0,1,0.0011,322,copertura matrice
+2-vs,1,2-coppie,vs,vs,0-1,v,s,giunzione,esce_alta,entra_bassa,evskij,0,0,1,0.001,323,copertura matrice
+2-cg,1,2-coppie,cg,cg,0-1,c,g,giunzione,esce_bassa,entra_tonda,cgil,0,0,1,0.001,324,copertura matrice
+2-lh,1,2-coppie,lh,lh,0-1,l,h,giunzione,esce_bassa,entra_bassa,silhouette,0,0,1,0.001,325,copertura matrice
+2-cv,1,2-coppie,cv,cv,0-1,c,v,giunzione,esce_bassa,entra_bassa,hcv,0,0,1,0.001,326,copertura matrice
+2-hs,1,2-coppie,hs,hs,0-1,h,s,giunzione,esce_bassa,entra_bassa,touchscreen,0,0,1,0.001,327,copertura matrice
+2-vd,1,2-coppie,vd,vd,0-1,v,d,giunzione,esce_alta,entra_tonda,dvd,0,0,1,0.001,328,copertura matrice
+2-fs,1,2-coppie,fs,fs,0-1,f,s,giunzione,esce_bassa,entra_bassa,offshore,0,0,1,0.001,329,copertura matrice
+2-db,1,2-coppie,db,db,0-1,d,b,giunzione,esce_bassa,entra_bassa,feedback,0,0,1,0.0009,330,copertura matrice
+2-uh,1,2-coppie,uh,uh,0-1,u,h,giunzione,esce_bassa,entra_bassa,muhammad,0,0,1,0.0009,331,copertura matrice
+2-bd,1,2-coppie,bd,bd,0-1,b,d,giunzione,esce_alta,entra_tonda,abdul,0,0,1,0.0008,332,copertura matrice
+2-fc,1,2-coppie,fc,fc,0-1,f,c,giunzione,esce_bassa,entra_tonda,confcommercio,0,0,1,0.0008,333,copertura matrice
+2-df,1,2-coppie,df,df,0-1,d,f,giunzione,esce_bassa,entra_bassa,pdf,0,0,1,0.0008,334,copertura matrice
+2-bm,1,2-coppie,bm,bm,0-1,b,m,giunzione,esce_alta,entra_bassa,bmw,0,0,1,0.0007,335,copertura matrice
+2-mg,1,2-coppie,mg,mg,0-1,m,g,giunzione,esce_bassa,entra_tonda,amg,0,0,1,0.0007,336,copertura matrice
+2-cp,1,2-coppie,cp,cp,0-1,c,p,giunzione,esce_bassa,entra_bassa,cpu,0,0,1,0.0007,337,copertura matrice
+2-gd,1,2-coppie,gd,gd,0-1,g,d,giunzione,esce_discendente,entra_tonda,kingdom,0,0,1,0.0007,338,copertura matrice
+2-hb,1,2-coppie,hb,hb,0-1,h,b,giunzione,esce_bassa,entra_bassa,flashback,0,0,1,0.0007,339,copertura matrice
+2-bn,1,2-coppie,bn,bn,0-1,b,n,giunzione,esce_alta,entra_bassa,isbn,0,0,1,0.0007,340,copertura matrice
+2-cf,1,2-coppie,cf,cf,0-1,c,f,giunzione,esce_bassa,entra_bassa,cfr,0,0,1,0.0007,341,copertura matrice
+2-md,1,2-coppie,md,md,0-1,m,d,giunzione,esce_bassa,entra_tonda,amd,0,0,1,0.0006,342,copertura matrice
+2-mt,1,2-coppie,mt,mt,0-1,m,t,giunzione,esce_bassa,entra_bassa,mtv,0,0,1,0.0006,343,copertura matrice
+2-qa,1,2-coppie,qa,qa,0-1,q,a,giunzione,esce_discendente,entra_tonda,qatar,0,0,1,0.0006,344,copertura matrice
+2-hz,1,2-coppie,hz,hz,0-1,h,z,giunzione,esce_bassa,entra_bassa,ghz,0,0,1,0.0006,345,copertura matrice
+2-td,1,2-coppie,td,td,0-1,t,d,giunzione,esce_bassa,entra_tonda,ltd,0,0,1,0.0006,346,copertura matrice
+2-cb,1,2-coppie,cb,cb,0-1,c,b,giunzione,esce_bassa,entra_bassa,macbook,0,0,1,0.0006,347,copertura matrice
+2-mh,1,2-coppie,mh,mh,0-1,m,h,giunzione,esce_bassa,entra_bassa,osimhen,0,0,1,0.0006,348,copertura matrice
+2-sz,1,2-coppie,sz,sz,0-1,s,z,giunzione,esce_bassa,entra_bassa,liszt,0,0,1,0.0006,349,copertura matrice
+2-bt,1,2-coppie,bt,bt,0-1,b,t,giunzione,esce_alta,entra_bassa,lgbt,0,0,1,0.0006,350,copertura matrice
+2-mf,1,2-coppie,mf,mf,0-1,m,f,giunzione,esce_bassa,entra_bassa,comfort,0,0,1,0.0006,351,copertura matrice
+2-fd,1,2-coppie,fd,fd,0-1,f,d,giunzione,esce_bassa,entra_tonda,fdi,0,0,1,0.0006,352,copertura matrice
+2-gf,1,2-coppie,gf,gf,0-1,g,f,giunzione,esce_discendente,entra_bassa,springfield,0,0,1,0.0006,353,copertura matrice
+2-zn,1,2-coppie,zn,zn,0-1,z,n,giunzione,esce_bassa,entra_bassa,dazn,0,0,1,0.0006,354,copertura matrice
+2-hp,1,2-coppie,hp,hp,0-1,h,p,giunzione,esce_bassa,entra_bassa,hpv,0,0,1,0.0005,355,copertura matrice
+2-gc,1,2-coppie,gc,gc,0-1,g,c,giunzione,esce_discendente,entra_tonda,figc,0,0,1,0.0005,356,copertura matrice
+2-lr,1,2-coppie,lr,lr,0-1,l,r,giunzione,esce_bassa,entra_bassa,ulrich,0,0,1,0.0005,357,copertura matrice
+2-dp,1,2-coppie,dp,dp,0-1,d,p,giunzione,esce_bassa,entra_bassa,deadpool,0,0,1,0.0005,358,copertura matrice
+2-hc,1,2-coppie,hc,hc,0-1,h,c,giunzione,esce_bassa,entra_tonda,hitchcock,0,0,1,0.0005,359,copertura matrice
+2-qi,1,2-coppie,qi,qi,0-1,q,i,giunzione,esce_discendente,entra_bassa,qin,0,0,1,0.0005,360,copertura matrice
+2-pg,1,2-coppie,pg,pg,0-1,p,g,giunzione,esce_bassa,entra_tonda,pgt,0,0,1,0.0005,361,copertura matrice
+2-zl,1,2-coppie,zl,zl,0-1,z,l,giunzione,esce_bassa,entra_bassa,puzzle,0,0,1,0.0005,362,copertura matrice
+2-cz,1,2-coppie,cz,cz,0-1,c,z,giunzione,esce_bassa,entra_bassa,szczesny,0,0,1,0.0005,363,copertura matrice
+2-bh,1,2-coppie,bh,bh,0-1,b,h,giunzione,esce_alta,entra_bassa,gmbh,0,0,1,0.0005,364,copertura matrice
+2-dz,1,2-coppie,dz,dz,0-1,d,z,giunzione,esce_bassa,entra_bassa,godzilla,0,0,1,0.0005,365,copertura matrice
+2-uu,1,2-coppie,uu,uu,0-1,u,u,giunzione,esce_bassa,entra_bassa,continuum,0,0,1,0.0005,366,copertura matrice
+2-fp,1,2-coppie,fp,fp,0-1,f,p,giunzione,esce_bassa,entra_bassa,fps,0,0,1,0.0004,367,copertura matrice
+2-zb,1,2-coppie,zb,zb,0-1,z,b,giunzione,esce_bassa,entra_bassa,hezbollah,0,0,1,0.0004,368,copertura matrice
+2-fb,1,2-coppie,fb,fb,0-1,f,b,giunzione,esce_bassa,entra_bassa,fbi,0,0,1,0.0004,369,copertura matrice
+2-pf,1,2-coppie,pf,pf,0-1,p,f,giunzione,esce_bassa,entra_bassa,pfizer,0,0,1,0.0004,370,copertura matrice
+2-fg,1,2-coppie,fg,fg,0-1,f,g,giunzione,esce_bassa,entra_tonda,afghanistan,0,0,1,0.0004,371,copertura matrice
+2-vp,1,2-coppie,vp,vp,0-1,v,p,giunzione,esce_alta,entra_bassa,vpn,0,0,1,0.0004,372,copertura matrice
+2-pb,1,2-coppie,pb,pb,0-1,p,b,giunzione,esce_bassa,entra_bassa,campbell,0,0,1,0.0004,373,copertura matrice
+2-zm,1,2-coppie,zm,zm,0-1,z,m,giunzione,esce_bassa,entra_bassa,guzm,0,0,1,0.0004,374,copertura matrice
+2-fm,1,2-coppie,fm,fm,0-1,f,m,giunzione,esce_bassa,entra_bassa,hoffman,0,0,1,0.0004,375,copertura matrice
+2-bp,1,2-coppie,bp,bp,0-1,b,p,giunzione,esce_alta,entra_bassa,bper,0,0,1,0.0003,376,copertura matrice
+2-lq,1,2-coppie,lq,lq,0-1,l,q,giunzione,esce_bassa,entra_tonda,alquanto,0,0,1,0.0003,377,copertura matrice
+2-fn,1,2-coppie,fn,fn,0-1,f,n,giunzione,esce_bassa,entra_bassa,fnsi,0,0,1,0.0003,378,copertura matrice
+2-mv,1,2-coppie,mv,mv,0-1,m,v,giunzione,esce_bassa,entra_bassa,mvp,0,0,1,0.0003,379,copertura matrice
+2-vn,1,2-coppie,vn,vn,0-1,v,n,giunzione,esce_alta,entra_bassa,mvno,0,0,1,0.0003,380,copertura matrice
+2-mq,1,2-coppie,mq,mq,0-1,m,q,giunzione,esce_bassa,entra_tonda,cmq,0,0,1,0.0003,381,copertura matrice
+2-zr,1,2-coppie,zr,zr,0-1,z,r,giunzione,esce_bassa,entra_bassa,ezra,0,0,1,0.0003,382,copertura matrice
+2-zt,1,2-coppie,zt,zt,0-1,z,t,giunzione,esce_bassa,entra_bassa,ztl,0,0,1,0.0003,383,copertura matrice
+2-vc,1,2-coppie,vc,vc,0-1,v,c,giunzione,esce_alta,entra_tonda,vco,0,0,1,0.0002,384,copertura matrice
+2-uq,1,2-coppie,uq,uq,0-1,u,q,giunzione,esce_bassa,entra_tonda,bouquet,0,0,1,0.0002,385,copertura matrice
+2-vg,1,2-coppie,vg,vg,0-1,v,g,giunzione,esce_alta,entra_tonda,yevgeny,0,0,1,0.0002,386,copertura matrice
+2-hv,1,2-coppie,hv,hv,0-1,h,v,giunzione,esce_bassa,entra_bassa,nashville,0,0,1,0.0002,387,copertura matrice
+2-zd,1,2-coppie,zd,zd,0-1,z,d,giunzione,esce_bassa,entra_tonda,zdemir,0,0,1,0.0002,388,copertura matrice
+2-zs,1,2-coppie,zs,zs,0-1,z,s,giunzione,esce_bassa,entra_bassa,nietzsche,0,0,1,0.0002,389,copertura matrice
+2-pv,1,2-coppie,pv,pv,0-1,p,v,giunzione,esce_bassa,entra_bassa,pvp,0,0,1,0.0002,390,copertura matrice
+2-bf,1,2-coppie,bf,bf,0-1,b,f,giunzione,esce_alta,entra_bassa,cbf,0,0,1,0.0002,391,copertura matrice
+2-hf,1,2-coppie,hf,hf,0-1,h,f,giunzione,esce_bassa,entra_bassa,rashford,0,0,1,0.0002,392,copertura matrice
+2-vb,1,2-coppie,vb,vb,0-1,v,b,giunzione,esce_alta,entra_bassa,tvblog,0,0,1,0.0002,393,copertura matrice
+2-hh,1,2-coppie,hh,hh,0-1,h,h,giunzione,esce_bassa,entra_bassa,ahh,0,0,1,0.0001,394,copertura matrice
+2-vt,1,2-coppie,vt,vt,0-1,v,t,giunzione,esce_alta,entra_bassa,svt,0,0,1,0.0001,395,copertura matrice
+2-zv,1,2-coppie,zv,zv,0-1,z,v,giunzione,esce_bassa,entra_bassa,zverev,0,0,1,0.0001,396,copertura matrice
+2-zc,1,2-coppie,zc,zc,0-1,z,c,giunzione,esce_bassa,entra_tonda,szczesny,0,0,1,0.0001,397,copertura matrice
+2-mz,1,2-coppie,mz,mz,0-1,m,z,giunzione,esce_bassa,entra_bassa,tmz,0,0,1,0.0001,398,copertura matrice
+2-zg,1,2-coppie,zg,zg,0-1,z,g,giunzione,esce_bassa,entra_tonda,fitzgerald,0,0,1,0.0001,399,copertura matrice
+2-bv,1,2-coppie,bv,bv,0-1,b,v,giunzione,esce_alta,entra_bassa,lefebvre,0,0,1,0.0001,400,copertura matrice
+2-fh,1,2-coppie,fh,fh,0-1,f,h,giunzione,esce_bassa,entra_bassa,fhd,0,0,1,0.0001,401,copertura matrice
+2-vm,1,2-coppie,vm,vm,0-1,v,m,giunzione,esce_alta,entra_bassa,lvmh,0,0,1,0.0001,402,copertura matrice
+2-bg,1,2-coppie,bg,bg,0-1,b,g,giunzione,esce_alta,entra_tonda,bgy,0,0,1,0.0001,403,copertura matrice
+2-qs,1,2-coppie,qs,qs,0-1,q,s,giunzione,esce_discendente,entra_bassa,aqsa,0,0,1,0.0001,404,copertura matrice
+2-gz,1,2-coppie,gz,gz,0-1,g,z,giunzione,esce_discendente,entra_bassa,zhengzhou,0,0,1,0.0001,405,copertura matrice
+2-qr,1,2-coppie,qr,qr,0-1,q,r,giunzione,esce_discendente,entra_bassa,maqr,0,0,1,0.0001,406,copertura matrice
+2-hg,1,2-coppie,hg,hg,0-1,h,g,giunzione,esce_bassa,entra_tonda,mmhg,0,0,1,0.0001,407,copertura matrice
+2-zp,1,2-coppie,zp,zp,0-1,z,p,giunzione,esce_bassa,entra_bassa,fitzpatrick,0,0,1,0.0001,408,copertura matrice
+2-fv,1,2-coppie,fv,fv,0-1,f,v,giunzione,esce_bassa,entra_bassa,fvg,0,0,1,0.0001,409,copertura matrice
+2-vh,1,2-coppie,vh,vh,0-1,v,h,giunzione,esce_alta,entra_bassa,vhs,0,0,1,0.0001,410,copertura matrice
+2-vf,1,2-coppie,vf,vf,0-1,v,f,giunzione,esce_alta,entra_bassa,vfr,0,0,1,0.0001,411,copertura matrice
+2-gv,1,2-coppie,gv,gv,0-1,g,v,giunzione,esce_discendente,entra_bassa,ingv,0,0,1,0.0001,412,copertura matrice
+2-qq,1,2-coppie,qq,qq,0-1,q,q,giunzione,esce_discendente,entra_tonda,soqquadro,0,0,1,0.0001,413,copertura matrice
+2-hq,1,2-coppie,hq,hq,0-1,h,q,giunzione,esce_bassa,entra_tonda,qashqai,0,0,1,0.0001,414,copertura matrice
+2-tq,1,2-coppie,tq,tq,0-1,t,q,giunzione,esce_bassa,entra_tonda,lgbtq,0,0,1,0.0001,415,copertura matrice
+2-qv,1,2-coppie,qv,qv,0-1,q,v,giunzione,esce_discendente,entra_bassa,husqvarna,0,0,1,0.0001,416,copertura matrice
+2-ql,1,2-coppie,ql,ql,0-1,q,l,giunzione,esce_discendente,entra_bassa,qlik,0,0,1,0.0001,417,copertura matrice
+2-qo,1,2-coppie,qo,qo,0-1,q,o,giunzione,esce_discendente,entra_tonda,qonto,0,0,1,0.0001,418,copertura matrice
+2-zf,1,2-coppie,zf,zf,0-1,z,f,giunzione,esce_bassa,entra_bassa,buzzfeed,0,0,1,0.0001,419,copertura matrice
+2-qn,1,2-coppie,qn,qn,0-1,q,n,giunzione,esce_discendente,entra_bassa,qnap,0,0,1,0.0001,420,copertura matrice
+2-qp,1,2-coppie,qp,qp,0-1,q,p,giunzione,esce_discendente,entra_bassa,qpr,0,0,1,0.0001,421,copertura matrice
+2-qe,1,2-coppie,qe,qe,0-1,q,e,giunzione,esce_discendente,entra_bassa,eqe,0,0,1,0.0,422,copertura matrice
+2-bz,1,2-coppie,bz,bz,0-1,b,z,giunzione,esce_alta,entra_bassa,bzang,0,0,1,0.0,423,copertura matrice
+2-qb,1,2-coppie,qb,qb,0-1,q,b,giunzione,esce_discendente,entra_bassa,iqbal,0,0,1,0.0,424,copertura matrice
+2-dq,1,2-coppie,dq,dq,0-1,d,q,giunzione,esce_bassa,entra_tonda,lundquist,0,0,1,0.0,425,copertura matrice
+2-gq,1,2-coppie,gq,gq,0-1,g,q,giunzione,esce_discendente,entra_tonda,shangqiu,0,0,1,0.0,426,copertura matrice
+2-qc,1,2-coppie,qc,qc,0-1,q,c,giunzione,esce_discendente,entra_tonda,qclub,0,0,1,0.0,427,copertura matrice
+2-qm,1,2-coppie,qm,qm,0-1,q,m,giunzione,esce_discendente,entra_bassa,fqmagazine,0,0,1,0.0,428,copertura matrice
+2-zq,1,2-coppie,zq,zq,0-1,z,q,giunzione,esce_bassa,entra_tonda,blazquez,0,0,1,0.0,429,copertura matrice
+2-qt,1,2-coppie,qt,qt,0-1,q,t,giunzione,esce_discendente,entra_bassa,mqtt,0,0,1,0.0,430,copertura matrice
+2-vz,1,2-coppie,vz,vz,0-1,v,z,giunzione,esce_alta,entra_bassa,serivzio,0,0,1,0.0,431,copertura matrice
+2-qf,1,2-coppie,qf,qf,0-1,q,f,giunzione,esce_discendente,entra_bassa,qfile,0,0,1,0.0,432,copertura matrice
+2-pq,1,2-coppie,pq,pq,0-1,p,q,giunzione,esce_bassa,entra_tonda,cpq,0,0,1,0.0,433,copertura matrice
+2-fq,1,2-coppie,fq,fq,0-1,f,q,giunzione,esce_bassa,entra_tonda,fqmagazine,0,0,1,0.0,434,copertura matrice
+2-qz,1,2-coppie,qz,qz,0-1,q,z,giunzione,esce_discendente,entra_bassa,qzss,0,0,1,0.0,435,copertura matrice
+2-qh,1,2-coppie,qh,qh,0-1,q,h,giunzione,esce_discendente,entra_bassa,qhd,0,0,1,0.0,436,copertura matrice
+2-fz,1,2-coppie,fz,fz,0-1,f,z,giunzione,esce_bassa,entra_bassa,lfz,0,0,1,0.0,437,copertura matrice
+2-vq,1,2-coppie,vq,vq,0-1,v,q,giunzione,esce_alta,entra_tonda,vqr,0,0,1,0.0,438,copertura matrice
+2-qd,1,2-coppie,qd,qd,0-1,q,d,giunzione,esce_discendente,entra_tonda,aqdm,0,0,1,0.0,439,copertura matrice
+M-La,1,2-maiuscola+minuscola,La,La,0-1,L,a,iniziale,,,,1,1,2,4.0323,1,attacco maiuscola-minuscola
+M-Il,1,2-maiuscola+minuscola,Il,Il,0-1,I,l,iniziale,,,,1,1,2,3.8206,2,attacco maiuscola-minuscola
+M-Co,1,2-maiuscola+minuscola,Co,Co,0-1,C,o,iniziale,,,,1,1,2,3.105,3,attacco maiuscola-minuscola
+M-Ma,1,2-maiuscola+minuscola,Ma,Ma,0-1,M,a,iniziale,,,,1,1,2,3.102,4,attacco maiuscola-minuscola
+M-In,1,2-maiuscola+minuscola,In,In,0-1,I,n,iniziale,,,,1,1,2,2.8085,5,attacco maiuscola-minuscola
+M-Ne,1,2-maiuscola+minuscola,Ne,Ne,0-1,N,e,iniziale,,,,1,1,2,2.354,6,attacco maiuscola-minuscola
+M-Ca,1,2-maiuscola+minuscola,Ca,Ca,0-1,C,a,iniziale,,,,1,1,2,2.0782,7,attacco maiuscola-minuscola
+M-Qu,1,2-maiuscola+minuscola,Qu,Qu,0-1,Q,u,iniziale,,,,1,1,2,1.8418,8,attacco maiuscola-minuscola
+M-Un,1,2-maiuscola+minuscola,Un,Un,0-1,U,n,iniziale,,,,1,1,2,1.8222,9,attacco maiuscola-minuscola
+M-Al,1,2-maiuscola+minuscola,Al,Al,0-1,A,l,iniziale,,,,1,1,2,1.8202,10,attacco maiuscola-minuscola
+M-Sa,1,2-maiuscola+minuscola,Sa,Sa,0-1,S,a,iniziale,,,,1,1,2,1.7955,11,attacco maiuscola-minuscola
+M-Pa,1,2-maiuscola+minuscola,Pa,Pa,0-1,P,a,iniziale,,,,1,1,2,1.7371,12,attacco maiuscola-minuscola
+M-Le,1,2-maiuscola+minuscola,Le,Le,0-1,L,e,iniziale,,,,1,1,2,1.6397,13,attacco maiuscola-minuscola
+M-Pe,1,2-maiuscola+minuscola,Pe,Pe,0-1,P,e,iniziale,,,,1,1,2,1.551,14,attacco maiuscola-minuscola
+M-Se,1,2-maiuscola+minuscola,Se,Se,0-1,S,e,iniziale,,,,1,1,2,1.5212,15,attacco maiuscola-minuscola
+M-Si,1,2-maiuscola+minuscola,Si,Si,0-1,S,i,iniziale,,,,0,1,2,1.4037,16,attacco maiuscola-minuscola
+M-No,1,2-maiuscola+minuscola,No,No,0-1,N,o,iniziale,,,,0,1,2,1.3127,17,attacco maiuscola-minuscola
+M-St,1,2-maiuscola+minuscola,St,St,0-1,S,t,iniziale,,,,0,1,2,1.2796,18,attacco maiuscola-minuscola
+M-An,1,2-maiuscola+minuscola,An,An,0-1,A,n,iniziale,,,,0,1,2,1.2634,19,attacco maiuscola-minuscola
+M-Pr,1,2-maiuscola+minuscola,Pr,Pr,0-1,P,r,iniziale,,,,0,1,2,1.1763,20,attacco maiuscola-minuscola
+M-Mi,1,2-maiuscola+minuscola,Mi,Mi,0-1,M,i,iniziale,,,,0,1,2,1.1686,21,attacco maiuscola-minuscola
+M-Da,1,2-maiuscola+minuscola,Da,Da,0-1,D,a,iniziale,,,,0,1,2,1.1613,22,attacco maiuscola-minuscola
+M-Mo,1,2-maiuscola+minuscola,Mo,Mo,0-1,M,o,iniziale,,,,0,1,2,1.1196,23,attacco maiuscola-minuscola
+M-Gi,1,2-maiuscola+minuscola,Gi,Gi,0-1,G,i,iniziale,,,,0,1,2,1.1138,24,attacco maiuscola-minuscola
+M-Do,1,2-maiuscola+minuscola,Do,Do,0-1,D,o,iniziale,,,,0,1,2,1.0835,25,attacco maiuscola-minuscola
+M-Ro,1,2-maiuscola+minuscola,Ro,Ro,0-1,R,o,iniziale,,,,0,1,2,1.058,26,attacco maiuscola-minuscola
+M-Re,1,2-maiuscola+minuscola,Re,Re,0-1,R,e,iniziale,,,,0,1,2,0.9972,27,attacco maiuscola-minuscola
+M-Di,1,2-maiuscola+minuscola,Di,Di,0-1,D,i,iniziale,,,,0,1,2,0.991,28,attacco maiuscola-minuscola
+M-So,1,2-maiuscola+minuscola,So,So,0-1,S,o,iniziale,,,,0,1,2,0.9761,29,attacco maiuscola-minuscola
+M-Ba,1,2-maiuscola+minuscola,Ba,Ba,0-1,B,a,iniziale,,,,0,1,2,0.955,30,attacco maiuscola-minuscola
+3-a-tat,1,3-terne,tat,a,1,t,t,mediale,esce_bassa,entra_bassa,stato,1,2,3,0.3317,35,contesto esce_bassa / entra_bassa
+3-a-par,1,3-terne,par,a,1,p,r,mediale,esce_bassa,entra_bassa,parte,0,0,2,0.2696,53,contesto esce_bassa / entra_bassa
+3-a-rat,1,3-terne,rat,a,1,r,t,mediale,esce_alta,entra_bassa,soprattutto,1,2,3,0.2648,55,contesto esce_alta / entra_bassa
+3-a-ran,1,3-terne,ran,a,1,r,n,mediale,esce_alta,entra_bassa,durante,0,0,2,0.2571,61,contesto esce_alta / entra_bassa
+3-a-rag,1,3-terne,rag,a,1,r,g,mediale,esce_alta,entra_tonda,ragazza,0,2,3,0.072,354,contesto esce_alta / entra_tonda
+3-a-rad,1,3-terne,rad,a,1,r,d,mediale,esce_alta,entra_tonda,strada,0,0,2,0.0645,415,contesto esce_alta / entra_tonda
+3-a-tag,1,3-terne,tag,a,1,t,g,mediale,esce_bassa,entra_tonda,stagione,0,2,3,0.065,410,contesto esce_bassa / entra_tonda
+3-a-mag,1,3-terne,mag,a,1,m,g,mediale,esce_bassa,entra_tonda,maggio,0,0,2,0.0639,421,contesto esce_bassa / entra_tonda
+3-a-gan,1,3-terne,gan,a,1,g,n,mediale,esce_discendente,entra_bassa,organizzazione,0,2,3,0.0395,671,contesto esce_discendente / entra_bassa
+3-a-gar,1,3-terne,gar,a,1,g,r,mediale,esce_discendente,entra_bassa,gara,0,0,2,0.0383,688,contesto esce_discendente / entra_bassa
+3-b-abi,1,3-terne,abi,b,1,a,i,mediale,esce_bassa,entra_bassa,probabilmente,1,2,3,0.0808,312,contesto esce_bassa / entra_bassa
+3-b-ebb,1,3-terne,ebb,b,1,e,b,mediale,esce_bassa,entra_bassa,sarebbe,0,0,2,0.079,319,contesto esce_bassa / entra_bassa
+3-b-bbe,1,3-terne,bbe,b,1,b,e,mediale,esce_alta,entra_bassa,sarebbe,1,2,3,0.0716,359,contesto esce_alta / entra_bassa
+3-b-bbl,1,3-terne,bbl,b,1,b,l,mediale,esce_alta,entra_bassa,pubblico,0,0,2,0.0428,622,contesto esce_alta / entra_bassa
+3-b-mba,1,3-terne,mba,b,1,m,a,mediale,esce_bassa,entra_tonda,combattere,0,2,3,0.0221,954,contesto esce_bassa / entra_tonda
+3-b-abo,1,3-terne,abo,b,1,a,o,mediale,esce_bassa,entra_tonda,collaborazione,0,0,2,0.0172,1086,contesto esce_bassa / entra_tonda
+3-b-bba,1,3-terne,bba,b,1,b,a,mediale,esce_alta,entra_tonda,abbastanza,0,2,3,0.0151,1144,contesto esce_alta / entra_tonda
+3-b-oba,1,3-terne,oba,b,1,o,a,mediale,esce_alta,entra_tonda,probabilmente,0,0,2,0.0141,1178,contesto esce_alta / entra_tonda
+3-c-ica,1,3-terne,ica,c,1,i,a,mediale,esce_bassa,entra_tonda,musica,1,2,3,0.308,38,contesto esce_bassa / entra_tonda
+3-c-ico,1,3-terne,ico,c,1,i,o,mediale,esce_bassa,entra_tonda,particolare,0,0,2,0.2291,76,contesto esce_bassa / entra_tonda
+3-c-ici,1,3-terne,ici,c,1,i,i,mediale,esce_bassa,entra_bassa,amici,1,2,3,0.1754,116,contesto esce_bassa / entra_bassa
+3-c-nch,1,3-terne,nch,c,1,n,h,mediale,esce_bassa,entra_bassa,anche,0,0,2,0.1545,136,contesto esce_bassa / entra_bassa
+3-c-occ,1,3-terne,occ,c,1,o,c,mediale,esce_alta,entra_tonda,occasione,0,2,3,0.0722,353,contesto esce_alta / entra_tonda
+3-c-oca,1,3-terne,oca,c,1,o,a,mediale,esce_alta,entra_tonda,locale,0,0,2,0.0658,404,contesto esce_alta / entra_tonda
+3-c-oce,1,3-terne,oce,c,1,o,e,mediale,esce_alta,entra_bassa,voce,0,2,3,0.0385,684,contesto esce_alta / entra_bassa
+3-c-rci,1,3-terne,rci,c,1,r,i,mediale,esce_alta,entra_bassa,esercito,0,0,2,0.0327,770,contesto esce_alta / entra_bassa
+3-d-ndo,1,3-terne,ndo,d,1,n,o,mediale,esce_bassa,entra_tonda,quando,1,2,3,0.3047,40,contesto esce_bassa / entra_tonda
+3-d-nda,1,3-terne,nda,d,1,n,a,mediale,esce_bassa,entra_tonda,seconda,0,0,2,0.1285,188,contesto esce_bassa / entra_tonda
+3-d-ndi,1,3-terne,ndi,d,1,n,i,mediale,esce_bassa,entra_bassa,quindi,1,2,3,0.1399,161,contesto esce_bassa / entra_bassa
+3-d-nde,1,3-terne,nde,d,1,n,e,mediale,esce_bassa,entra_bassa,grande,0,0,2,0.1342,172,contesto esce_bassa / entra_bassa
+3-d-rdi,1,3-terne,rdi,d,1,r,i,mediale,esce_alta,entra_bassa,ordine,0,2,3,0.0602,447,contesto esce_alta / entra_bassa
+3-d-odi,1,3-terne,odi,d,1,o,i,mediale,esce_alta,entra_bassa,episodio,0,0,2,0.0368,712,contesto esce_alta / entra_bassa
+3-d-odo,1,3-terne,odo,d,1,o,o,mediale,esce_alta,entra_tonda,modo,0,2,3,0.0586,462,contesto esce_alta / entra_tonda
+3-d-rda,1,3-terne,rda,d,1,r,a,mediale,esce_alta,entra_tonda,riguarda,0,0,2,0.0329,767,contesto esce_alta / entra_tonda
+3-e-del,1,3-terne,del,e,1,d,l,mediale,esce_bassa,entra_bassa,del,1,2,3,0.8843,3,contesto esce_bassa / entra_bassa
+3-e-per,1,3-terne,per,e,1,p,r,mediale,esce_bassa,entra_bassa,per,0,0,2,0.756,7,contesto esce_bassa / entra_bassa
+3-e-res,1,3-terne,res,e,1,r,s,mediale,esce_alta,entra_bassa,presidente,1,2,3,0.2814,48,contesto esce_alta / entra_bassa
+3-e-ver,1,3-terne,ver,e,1,v,r,mediale,esce_alta,entra_bassa,aver,0,0,2,0.2626,57,contesto esce_alta / entra_bassa
+3-e-gen,1,3-terne,gen,e,1,g,n,mediale,esce_discendente,entra_bassa,generale,0,2,3,0.1048,234,contesto esce_discendente / entra_bassa
+3-e-ger,1,3-terne,ger,e,1,g,r,mediale,esce_discendente,entra_bassa,raggiungere,0,0,2,0.0514,522,contesto esce_discendente / entra_bassa
+3-e-seg,1,3-terne,seg,e,1,s,g,mediale,esce_bassa,entra_tonda,seguito,0,2,3,0.1032,238,contesto esce_bassa / entra_tonda
+3-e-leg,1,3-terne,leg,e,1,l,g,mediale,esce_bassa,entra_tonda,legge,0,0,2,0.0674,391,contesto esce_bassa / entra_tonda
+3-e-reg,1,3-terne,reg,e,1,r,g,mediale,esce_alta,entra_tonda,regione,0,2,3,0.0763,331,contesto esce_alta / entra_tonda
+3-e-rec,1,3-terne,rec,e,1,r,c,mediale,esce_alta,entra_tonda,precedente,0,0,2,0.0624,432,contesto esce_alta / entra_tonda
+3-e-geo,1,3-terne,geo,e,1,g,o,mediale,esce_discendente,entra_tonda,george,0,2,3,0.0065,1528,contesto esce_discendente / entra_tonda
+3-f-ifi,1,3-terne,ifi,f,1,i,i,mediale,esce_bassa,entra_bassa,edificio,1,2,3,0.085,296,contesto esce_bassa / entra_bassa
+3-f-ffi,1,3-terne,ffi,f,1,f,i,mediale,esce_bassa,entra_bassa,difficile,0,0,2,0.0614,441,contesto esce_bassa / entra_bassa
+3-f-off,1,3-terne,off,f,1,o,f,mediale,esce_alta,entra_bassa,offre,1,2,3,0.0275,855,contesto esce_alta / entra_bassa
+3-f-ofe,1,3-terne,ofe,f,1,o,e,mediale,esce_alta,entra_bassa,professionale,0,0,2,0.0127,1227,contesto esce_alta / entra_bassa
+3-f-nfa,1,3-terne,nfa,f,1,n,a,mediale,esce_bassa,entra_tonda,infatti,0,2,3,0.024,915,contesto esce_bassa / entra_tonda
+3-f-nfo,1,3-terne,nfo,f,1,n,o,mediale,esce_bassa,entra_tonda,informazioni,0,0,2,0.0215,966,contesto esce_bassa / entra_tonda
+3-f-ofo,1,3-terne,ofo,f,1,o,o,mediale,esce_alta,entra_tonda,profondo,0,2,3,0.0133,1205,contesto esce_alta / entra_tonda
+3-g-ggi,1,3-terne,ggi,g,1,g,i,mediale,esce_discendente,entra_bassa,oggi,1,2,3,0.2012,90,contesto esce_discendente / entra_bassa
+3-g-gge,1,3-terne,gge,g,1,g,e,mediale,esce_discendente,entra_bassa,legge,0,0,2,0.0469,581,contesto esce_discendente / entra_bassa
+3-g-agg,1,3-terne,agg,g,1,a,g,mediale,esce_bassa,entra_tonda,maggio,1,2,3,0.1397,162,contesto esce_bassa / entra_tonda
+3-g-ega,1,3-terne,ega,g,1,e,a,mediale,esce_bassa,entra_tonda,spiega,0,0,2,0.0608,443,contesto esce_bassa / entra_tonda
+3-g-igl,1,3-terne,igl,g,1,i,l,mediale,esce_bassa,entra_bassa,famiglia,0,2,3,0.0948,263,contesto esce_bassa / entra_bassa
+3-g-egl,1,3-terne,egl,g,1,e,l,mediale,esce_bassa,entra_bassa,degli,0,0,2,0.085,295,contesto esce_bassa / entra_bassa
+3-g-ogn,1,3-terne,ogn,g,1,o,n,mediale,esce_alta,entra_bassa,ogni,0,2,3,0.0516,518,contesto esce_alta / entra_bassa
+3-g-ogl,1,3-terne,ogl,g,1,o,l,mediale,esce_alta,entra_bassa,moglie,0,0,2,0.0404,657,contesto esce_alta / entra_bassa
+3-g-ogg,1,3-terne,ogg,g,1,o,g,mediale,esce_alta,entra_tonda,oggi,0,2,3,0.0434,617,contesto esce_alta / entra_tonda
+3-g-rga,1,3-terne,rga,g,1,r,a,mediale,esce_alta,entra_tonda,organizzazione,0,0,2,0.0278,849,contesto esce_alta / entra_tonda
+3-h-che,1,3-terne,che,h,1,c,e,mediale,esce_bassa,entra_bassa,che,1,2,3,0.7626,6,contesto esce_bassa / entra_bassa
+3-h-chi,1,3-terne,chi,h,1,c,i,mediale,esce_bassa,entra_bassa,chi,0,0,2,0.2632,56,contesto esce_bassa / entra_bassa
+3-h-ghi,1,3-terne,ghi,h,1,g,i,mediale,esce_discendente,entra_bassa,luoghi,1,2,3,0.0228,941,contesto esce_discendente / entra_bassa
+3-h-ghe,1,3-terne,ghe,h,1,g,e,mediale,esce_discendente,entra_bassa,lunghezza,0,0,2,0.0167,1100,contesto esce_discendente / entra_bassa
+3-h-cha,1,3-terne,cha,h,1,c,a,mediale,esce_bassa,entra_tonda,michael,0,2,3,0.0168,1094,contesto esce_bassa / entra_tonda
+3-h-sha,1,3-terne,sha,h,1,s,a,mediale,esce_bassa,entra_tonda,share,0,0,2,0.007,1497,contesto esce_bassa / entra_tonda
+3-i-zio,1,3-terne,zio,i,1,z,o,mediale,esce_bassa,entra_tonda,nazionale,1,2,3,0.5661,12,contesto esce_bassa / entra_tonda
+3-i-cia,1,3-terne,cia,i,1,c,a,mediale,esce_bassa,entra_tonda,social,0,0,2,0.188,102,contesto esce_bassa / entra_tonda
+3-i-gio,1,3-terne,gio,i,1,g,o,mediale,esce_discendente,entra_tonda,stagione,1,2,3,0.2781,50,contesto esce_discendente / entra_tonda
+3-i-gia,1,3-terne,gia,i,1,g,a,mediale,esce_discendente,entra_tonda,energia,0,0,2,0.0845,299,contesto esce_discendente / entra_tonda
+3-i-ric,1,3-terne,ric,i,1,r,c,mediale,esce_alta,entra_tonda,ricerca,0,2,3,0.1933,97,contesto esce_alta / entra_tonda
+3-i-ria,1,3-terne,ria,i,1,r,a,mediale,esce_alta,entra_tonda,storia,0,0,2,0.1566,135,contesto esce_alta / entra_tonda
+3-i-rim,1,3-terne,rim,i,1,r,m,mediale,esce_alta,entra_bassa,prima,0,2,3,0.1761,115,contesto esce_alta / entra_bassa
+3-i-ris,1,3-terne,ris,i,1,r,s,mediale,esce_alta,entra_bassa,rispetto,0,0,2,0.1571,134,contesto esce_alta / entra_bassa
+3-i-min,1,3-terne,min,i,1,m,n,mediale,esce_bassa,entra_bassa,termine,0,2,3,0.1477,152,contesto esce_bassa / entra_bassa
+3-i-fin,1,3-terne,fin,i,1,f,n,mediale,esce_bassa,entra_bassa,fino,0,0,2,0.1306,183,contesto esce_bassa / entra_bassa
+3-i-giu,1,3-terne,giu,i,1,g,u,mediale,esce_discendente,entra_bassa,giugno,0,2,3,0.0787,321,contesto esce_discendente / entra_bassa
+3-i-gin,1,3-terne,gin,i,1,g,n,mediale,esce_discendente,entra_bassa,origine,0,0,2,0.0499,539,contesto esce_discendente / entra_bassa
+3-l-ell,1,3-terne,ell,l,1,e,l,mediale,esce_bassa,entra_bassa,della,1,2,3,0.9114,2,contesto esce_bassa / entra_bassa
+3-l-all,1,3-terne,all,l,1,a,l,mediale,esce_bassa,entra_bassa,alla,0,0,2,0.4713,16,contesto esce_bassa / entra_bassa
+3-l-lla,1,3-terne,lla,l,1,l,a,mediale,esce_bassa,entra_tonda,della,1,2,3,0.6788,8,contesto esce_bassa / entra_tonda
+3-l-llo,1,3-terne,llo,l,1,l,o,mediale,esce_bassa,entra_tonda,quello,0,0,2,0.1645,126,contesto esce_bassa / entra_tonda
+3-l-gli,1,3-terne,gli,l,1,g,i,mediale,esce_discendente,entra_bassa,gli,0,2,3,0.4014,19,contesto esce_discendente / entra_bassa
+3-l-gle,1,3-terne,gle,l,1,g,e,mediale,esce_discendente,entra_bassa,inglese,0,0,2,0.0094,1369,contesto esce_discendente / entra_bassa
+3-l-olo,1,3-terne,olo,l,1,o,o,mediale,esce_alta,entra_tonda,solo,0,2,3,0.2005,92,contesto esce_alta / entra_tonda
+3-l-ola,1,3-terne,ola,l,1,o,a,mediale,esce_alta,entra_tonda,particolare,0,0,2,0.1421,156,contesto esce_alta / entra_tonda
+3-l-olt,1,3-terne,olt,l,1,o,t,mediale,esce_alta,entra_bassa,molto,0,2,3,0.1927,98,contesto esce_alta / entra_bassa
+3-l-oli,1,3-terne,oli,l,1,o,i,mediale,esce_alta,entra_bassa,polizia,0,0,2,0.1275,189,contesto esce_alta / entra_bassa
+3-l-glo,1,3-terne,glo,l,1,g,o,mediale,esce_discendente,entra_tonda,globale,0,2,3,0.0055,1601,contesto esce_discendente / entra_tonda
+3-m-ame,1,3-terne,ame,m,1,a,e,mediale,esce_bassa,entra_bassa,successivamente,1,2,3,0.2318,74,contesto esce_bassa / entra_bassa
+3-m-emp,1,3-terne,emp,m,1,e,p,mediale,esce_bassa,entra_bassa,sempre,0,0,2,0.1196,201,contesto esce_bassa / entra_bassa
+3-m-ome,1,3-terne,ome,m,1,o,e,mediale,esce_alta,entra_bassa,come,1,2,3,0.1945,95,contesto esce_alta / entra_bassa
+3-m-omp,1,3-terne,omp,m,1,o,p,mediale,esce_alta,entra_bassa,completamente,0,0,2,0.1217,198,contesto esce_alta / entra_bassa
+3-m-ima,1,3-terne,ima,m,1,i,a,mediale,esce_bassa,entra_tonda,prima,0,2,3,0.1539,137,contesto esce_bassa / entra_tonda
+3-m-imo,1,3-terne,imo,m,1,i,o,mediale,esce_bassa,entra_tonda,primo,0,0,2,0.11,227,contesto esce_bassa / entra_tonda
+3-m-rma,1,3-terne,rma,m,1,r,a,mediale,esce_alta,entra_tonda,forma,0,2,3,0.1162,213,contesto esce_alta / entra_tonda
+3-m-oma,1,3-terne,oma,m,1,o,a,mediale,esce_alta,entra_tonda,roma,0,0,2,0.0585,464,contesto esce_alta / entra_tonda
+3-n-ent,1,3-terne,ent,n,1,e,t,mediale,esce_bassa,entra_bassa,mentre,1,2,3,0.9646,1,contesto esce_bassa / entra_bassa
+3-n-ant,1,3-terne,ant,n,1,a,t,mediale,esce_bassa,entra_bassa,durante,0,0,2,0.3417,33,contesto esce_bassa / entra_bassa
+3-n-one,1,3-terne,one,n,1,o,e,mediale,esce_alta,entra_bassa,persone,1,2,3,0.5832,11,contesto esce_alta / entra_bassa
+3-n-oni,1,3-terne,oni,n,1,o,i,mediale,esce_alta,entra_bassa,milioni,0,0,2,0.2746,51,contesto esce_alta / entra_bassa
+3-n-ono,1,3-terne,ono,n,1,o,o,mediale,esce_alta,entra_tonda,sono,0,2,3,0.3674,23,contesto esce_alta / entra_tonda
+3-n-ona,1,3-terne,ona,n,1,o,a,mediale,esce_alta,entra_tonda,nazionale,0,0,2,0.1801,111,contesto esce_alta / entra_tonda
+3-n-una,1,3-terne,una,n,1,u,a,mediale,esce_bassa,entra_tonda,una,0,2,3,0.3016,42,contesto esce_bassa / entra_tonda
+3-n-and,1,3-terne,and,n,1,a,d,mediale,esce_bassa,entra_tonda,quando,0,0,2,0.2869,47,contesto esce_bassa / entra_tonda
+3-n-gna,1,3-terne,gna,n,1,g,a,mediale,esce_discendente,entra_tonda,bisogna,0,2,3,0.0718,355,contesto esce_discendente / entra_tonda
+3-n-gno,1,3-terne,gno,n,1,g,o,mediale,esce_discendente,entra_tonda,giugno,0,0,2,0.0587,461,contesto esce_discendente / entra_tonda
+3-n-gni,1,3-terne,gni,n,1,g,i,mediale,esce_discendente,entra_bassa,ogni,0,2,3,0.0561,485,contesto esce_discendente / entra_bassa
+3-n-gne,1,3-terne,gne,n,1,g,e,mediale,esce_discendente,entra_bassa,montagne,0,0,2,0.0114,1274,contesto esce_discendente / entra_bassa
+3-o-con,1,3-terne,con,o,1,c,n,mediale,esce_bassa,entra_bassa,con,1,2,3,0.8022,4,contesto esce_bassa / entra_bassa
+3-o-ion,1,3-terne,ion,o,1,i,n,mediale,esce_bassa,entra_bassa,stagione,0,0,2,0.7827,5,contesto esce_bassa / entra_bassa
+3-o-vol,1,3-terne,vol,o,1,v,l,mediale,esce_alta,entra_bassa,volta,1,2,3,0.134,173,contesto esce_alta / entra_bassa
+3-o-ron,1,3-terne,ron,o,1,r,n,mediale,esce_alta,entra_bassa,furono,0,0,2,0.1205,199,contesto esce_alta / entra_bassa
+3-o-mod,1,3-terne,mod,o,1,m,d,mediale,esce_bassa,entra_tonda,modo,0,2,3,0.0578,469,contesto esce_bassa / entra_tonda
+3-o-log,1,3-terne,log,o,1,l,g,mediale,esce_bassa,entra_tonda,bologna,0,0,2,0.0457,593,contesto esce_bassa / entra_tonda
+3-o-roc,1,3-terne,roc,o,1,r,c,mediale,esce_alta,entra_tonda,processo,0,2,3,0.0463,586,contesto esce_alta / entra_tonda
+3-o-rog,1,3-terne,rog,o,1,r,g,mediale,esce_alta,entra_tonda,progetto,0,0,2,0.046,589,contesto esce_alta / entra_tonda
+3-o-gon,1,3-terne,gon,o,1,g,n,mediale,esce_discendente,entra_bassa,vengono,0,2,3,0.0436,613,contesto esce_discendente / entra_bassa
+3-o-gol,1,3-terne,gol,o,1,g,l,mediale,esce_discendente,entra_bassa,gol,0,0,2,0.0341,740,contesto esce_discendente / entra_bassa
+3-p-spe,1,3-terne,spe,p,1,s,e,mediale,esce_bassa,entra_bassa,rispetto,1,2,3,0.1432,154,contesto esce_bassa / entra_bassa
+3-p-app,1,3-terne,app,p,1,a,p,mediale,esce_bassa,entra_bassa,appena,0,0,2,0.1238,194,contesto esce_bassa / entra_bassa
+3-p-opo,1,3-terne,opo,p,1,o,o,mediale,esce_alta,entra_tonda,dopo,1,2,3,0.1168,212,contesto esce_alta / entra_tonda
+3-p-rpo,1,3-terne,rpo,p,1,r,o,mediale,esce_alta,entra_tonda,corpo,0,0,2,0.0125,1233,contesto esce_alta / entra_tonda
+3-p-mpo,1,3-terne,mpo,p,1,m,o,mediale,esce_bassa,entra_tonda,tempo,0,2,3,0.115,214,contesto esce_bassa / entra_tonda
+3-p-spo,1,3-terne,spo,p,1,s,o,mediale,esce_bassa,entra_tonda,sport,0,0,2,0.0888,286,contesto esce_bassa / entra_tonda
+3-p-opr,1,3-terne,opr,p,1,o,r,mediale,esce_alta,entra_bassa,proprio,0,2,3,0.0892,285,contesto esce_alta / entra_bassa
+3-p-ope,1,3-terne,ope,p,1,o,e,mediale,esce_alta,entra_bassa,opera,0,0,2,0.0642,418,contesto esce_alta / entra_bassa
+3-q-nqu,1,3-terne,nqu,q,1,n,u,mediale,esce_bassa,entra_bassa,comunque,1,2,3,0.0424,627,contesto esce_bassa / entra_bassa
+3-q-cqu,1,3-terne,cqu,q,1,c,u,mediale,esce_bassa,entra_bassa,acqua,0,0,2,0.0264,874,contesto esce_bassa / entra_bassa
+3-r-are,1,3-terne,are,r,1,a,e,mediale,esce_bassa,entra_bassa,fare,1,2,3,0.4878,15,contesto esce_bassa / entra_bassa
+3-r-ere,1,3-terne,ere,r,1,e,e,mediale,esce_bassa,entra_bassa,essere,0,0,2,0.3537,28,contesto esce_bassa / entra_bassa
+3-r-tra,1,3-terne,tra,r,1,t,a,mediale,esce_bassa,entra_tonda,tra,1,2,3,0.4126,18,contesto esce_bassa / entra_tonda
+3-r-pro,1,3-terne,pro,r,1,p,o,mediale,esce_bassa,entra_tonda,proprio,0,0,2,0.3334,34,contesto esce_bassa / entra_tonda
+3-r-ori,1,3-terne,ori,r,1,o,i,mediale,esce_alta,entra_bassa,storia,0,2,3,0.2587,59,contesto esce_alta / entra_bassa
+3-r-ore,1,3-terne,ore,r,1,o,e,mediale,esce_alta,entra_bassa,ore,0,0,2,0.2151,82,contesto esce_alta / entra_bassa
+3-r-ora,1,3-terne,ora,r,1,o,a,mediale,esce_alta,entra_tonda,ancora,0,2,3,0.1642,127,contesto esce_alta / entra_tonda
+3-r-oro,1,3-terne,oro,r,1,o,o,mediale,esce_alta,entra_tonda,loro,0,0,2,0.0955,260,contesto esce_alta / entra_tonda
+3-r-gra,1,3-terne,gra,r,1,g,a,mediale,esce_discendente,entra_tonda,grande,0,2,3,0.1485,148,contesto esce_discendente / entra_tonda
+3-r-gro,1,3-terne,gro,r,1,g,o,mediale,esce_discendente,entra_tonda,grosso,0,0,2,0.0096,1359,contesto esce_discendente / entra_tonda
+3-r-gre,1,3-terne,gre,r,1,g,e,mediale,esce_discendente,entra_bassa,ingresso,0,2,3,0.0339,746,contesto esce_discendente / entra_bassa
+3-r-gru,1,3-terne,gru,r,1,g,u,mediale,esce_discendente,entra_bassa,gruppo,0,0,2,0.0229,939,contesto esce_discendente / entra_bassa
+3-s-est,1,3-terne,est,s,1,e,t,mediale,esce_bassa,entra_bassa,questo,1,2,3,0.4127,17,contesto esce_bassa / entra_bassa
+3-s-ess,1,3-terne,ess,s,1,e,s,mediale,esce_bassa,entra_bassa,essere,0,0,2,0.3865,20,contesto esce_bassa / entra_bassa
+3-s-ost,1,3-terne,ost,s,1,o,t,mediale,esce_alta,entra_bassa,posto,1,2,3,0.2423,71,contesto esce_alta / entra_bassa
+3-s-oss,1,3-terne,oss,s,1,o,s,mediale,esce_alta,entra_bassa,possono,0,0,2,0.1304,184,contesto esce_alta / entra_bassa
+3-s-sso,1,3-terne,sso,s,1,s,o,mediale,esce_bassa,entra_tonda,stesso,0,2,3,0.1852,105,contesto esce_bassa / entra_tonda
+3-s-ssa,1,3-terne,ssa,s,1,s,a,mediale,esce_bassa,entra_tonda,stessa,0,0,2,0.1337,176,contesto esce_bassa / entra_tonda
+3-s-rso,1,3-terne,rso,s,1,r,o,mediale,esce_alta,entra_tonda,persone,0,2,3,0.1226,196,contesto esce_alta / entra_tonda
+3-s-osa,1,3-terne,osa,s,1,o,a,mediale,esce_alta,entra_tonda,cosa,0,0,2,0.052,515,contesto esce_alta / entra_tonda
+3-t-nte,1,3-terne,nte,t,1,n,e,mediale,esce_bassa,entra_bassa,durante,1,2,3,0.6465,9,contesto esce_bassa / entra_bassa
+3-t-ett,1,3-terne,ett,t,1,e,t,mediale,esce_bassa,entra_bassa,rispetto,0,0,2,0.3808,21,contesto esce_bassa / entra_bassa
+3-t-ato,1,3-terne,ato,t,1,a,o,mediale,esce_bassa,entra_tonda,stato,1,2,3,0.6153,10,contesto esce_bassa / entra_tonda
+3-t-sta,1,3-terne,sta,t,1,s,a,mediale,esce_bassa,entra_tonda,stato,0,0,2,0.5137,14,contesto esce_bassa / entra_tonda
+3-t-ott,1,3-terne,ott,t,1,o,t,mediale,esce_alta,entra_bassa,sotto,0,2,3,0.1527,143,contesto esce_alta / entra_bassa
+3-t-rti,1,3-terne,rti,t,1,r,i,mediale,esce_alta,entra_bassa,particolare,0,0,2,0.1374,165,contesto esce_alta / entra_bassa
+3-t-rta,1,3-terne,rta,t,1,r,a,mediale,esce_alta,entra_tonda,importante,0,2,3,0.1247,192,contesto esce_alta / entra_tonda
+3-t-rto,1,3-terne,rto,t,1,r,o,mediale,esce_alta,entra_tonda,certo,0,0,2,0.0671,395,contesto esce_alta / entra_tonda
+3-u-que,1,3-terne,que,u,1,q,e,mediale,esce_discendente,entra_bassa,questo,1,2,3,0.305,39,contesto esce_discendente / entra_bassa
+3-u-qui,1,3-terne,qui,u,1,q,i,mediale,esce_discendente,entra_bassa,quindi,0,0,2,0.0799,316,contesto esce_discendente / entra_bassa
+3-u-qua,1,3-terne,qua,u,1,q,a,mediale,esce_discendente,entra_tonda,quando,1,2,3,0.2229,80,contesto esce_discendente / entra_tonda
+3-u-gua,1,3-terne,gua,u,1,g,a,mediale,esce_discendente,entra_tonda,riguarda,0,0,2,0.0493,548,contesto esce_discendente / entra_tonda
+3-u-tut,1,3-terne,tut,u,1,t,t,mediale,esce_bassa,entra_bassa,tutti,0,2,3,0.1427,155,contesto esce_bassa / entra_bassa
+3-u-sul,1,3-terne,sul,u,1,s,l,mediale,esce_bassa,entra_bassa,sul,0,0,2,0.134,175,contesto esce_bassa / entra_bassa
+3-u-suo,1,3-terne,suo,u,1,s,o,mediale,esce_bassa,entra_tonda,suo,0,2,3,0.1033,237,contesto esce_bassa / entra_tonda
+3-u-sua,1,3-terne,sua,u,1,s,a,mediale,esce_bassa,entra_tonda,sua,0,0,2,0.0798,317,contesto esce_bassa / entra_tonda
+3-u-rut,1,3-terne,rut,u,1,r,t,mediale,esce_alta,entra_bassa,struttura,0,2,3,0.0298,817,contesto esce_alta / entra_bassa
+3-u-rup,1,3-terne,rup,u,1,r,p,mediale,esce_alta,entra_bassa,gruppo,0,0,2,0.026,882,contesto esce_alta / entra_bassa
+3-u-buo,1,3-terne,buo,u,1,b,o,mediale,esce_alta,entra_tonda,buona,0,2,3,0.0124,1235,contesto esce_alta / entra_tonda
+3-u-ruo,1,3-terne,ruo,u,1,r,o,mediale,esce_alta,entra_tonda,ruolo,0,0,2,0.012,1253,contesto esce_alta / entra_tonda
+3-v-ive,1,3-terne,ive,v,1,i,e,mediale,esce_bassa,entra_bassa,diversi,1,2,3,0.1505,146,contesto esce_bassa / entra_bassa
+3-v-ave,1,3-terne,ave,v,1,a,e,mediale,esce_bassa,entra_bassa,aveva,0,0,2,0.1174,208,contesto esce_bassa / entra_bassa
+3-v-iva,1,3-terne,iva,v,1,i,a,mediale,esce_bassa,entra_tonda,arriva,1,2,3,0.1307,182,contesto esce_bassa / entra_tonda
+3-v-eva,1,3-terne,eva,v,1,e,a,mediale,esce_bassa,entra_tonda,aveva,0,0,2,0.0971,255,contesto esce_bassa / entra_tonda
+3-v-ova,1,3-terne,ova,v,1,o,a,mediale,esce_alta,entra_tonda,nuova,0,2,3,0.1187,203,contesto esce_alta / entra_tonda
+3-v-ovo,1,3-terne,ovo,v,1,o,o,mediale,esce_alta,entra_tonda,nuovo,0,0,2,0.033,763,contesto esce_alta / entra_tonda
+3-v-ove,1,3-terne,ove,v,1,o,e,mediale,esce_alta,entra_bassa,dove,0,2,3,0.113,217,contesto esce_alta / entra_bassa
+3-v-ovi,1,3-terne,ovi,v,1,o,i,mediale,esce_alta,entra_bassa,nuovi,0,0,2,0.0457,592,contesto esce_alta / entra_bassa
+3-z-azi,1,3-terne,azi,z,1,a,i,mediale,esce_bassa,entra_bassa,grazie,1,2,3,0.357,27,contesto esce_bassa / entra_bassa
+3-z-izi,1,3-terne,izi,z,1,i,i,mediale,esce_bassa,entra_bassa,inizio,0,0,2,0.1735,117,contesto esce_bassa / entra_bassa
+3-z-nza,1,3-terne,nza,z,1,n,a,mediale,esce_bassa,entra_tonda,senza,1,2,3,0.1734,118,contesto esce_bassa / entra_tonda
+3-z-zza,1,3-terne,zza,z,1,z,a,mediale,esce_bassa,entra_tonda,sicurezza,0,0,2,0.1485,150,contesto esce_bassa / entra_tonda
+3-z-rzo,1,3-terne,rzo,z,1,r,o,mediale,esce_alta,entra_tonda,marzo,0,2,3,0.0165,1103,contesto esce_alta / entra_tonda
+3-z-rza,1,3-terne,rza,z,1,r,a,mediale,esce_alta,entra_tonda,forza,0,0,2,0.0162,1107,contesto esce_alta / entra_tonda
+3-z-ozi,1,3-terne,ozi,z,1,o,i,mediale,esce_alta,entra_bassa,promozione,0,2,3,0.0134,1200,contesto esce_alta / entra_bassa
+3-z-rzi,1,3-terne,rzi,z,1,r,i,mediale,esce_alta,entra_bassa,sforzi,0,0,2,0.0105,1313,contesto esce_alta / entra_bassa
+P-ini-a-anno,1,P-posizione,anno,a,0,,n,iniziale,,entra_bassa,anno,1,1,2,,,forma di inizio parola
+P-fin-a-senza,1,P-posizione,senza,a,4,z,,finale,esce_bassa,,senza,1,1,2,20.6658,,forma di fine parola
+P-ini-b-base,1,P-posizione,base,b,0,,a,iniziale,,entra_tonda,base,1,1,2,,,forma di inizio parola
+P-ini-c-città,1,P-posizione,città,c,0,,i,iniziale,,entra_bassa,città,1,1,2,,,forma di inizio parola
+P-ini-d-dove,1,P-posizione,dove,d,0,,o,iniziale,,entra_tonda,dove,1,1,2,,,forma di inizio parola
+P-fin-d-nord,1,P-posizione,nord,d,3,r,,finale,esce_alta,,nord,1,1,2,0.7413,,forma di fine parola
+P-ini-e-erano,1,P-posizione,erano,e,0,,r,iniziale,,entra_bassa,erano,1,1,2,,,forma di inizio parola
+P-fin-e-mentre,1,P-posizione,mentre,e,5,r,,finale,esce_alta,,mentre,1,1,2,22.8395,,forma di fine parola
+P-ini-f-fatto,1,P-posizione,fatto,f,0,,a,iniziale,,entra_tonda,fatto,1,1,2,,,forma di inizio parola
+P-ini-g-grande,1,P-posizione,grande,g,0,,r,iniziale,,entra_bassa,grande,1,1,2,,,forma di inizio parola
+P-ini-i-italia,1,P-posizione,italia,i,0,,t,iniziale,,entra_bassa,italia,1,1,2,,,forma di inizio parola
+P-fin-i-altri,1,P-posizione,altri,i,4,r,,finale,esce_alta,,altri,1,1,2,17.3069,,forma di fine parola
+P-ini-l-lavoro,1,P-posizione,lavoro,l,0,,a,iniziale,,entra_tonda,lavoro,1,1,2,,,forma di inizio parola
+P-fin-l-quel,1,P-posizione,quel,l,3,e,,finale,esce_bassa,,quel,1,1,2,5.5845,,forma di fine parola
+P-ini-m-mentre,1,P-posizione,mentre,m,0,,e,iniziale,,entra_bassa,mentre,1,1,2,,,forma di inizio parola
+P-ini-n-nuovo,1,P-posizione,nuovo,n,0,,u,iniziale,,entra_bassa,nuovo,1,1,2,,,forma di inizio parola
+P-fin-n-gran,1,P-posizione,gran,n,3,a,,finale,esce_bassa,,gran,1,1,2,5.3127,,forma di fine parola
+P-ini-o-ogni,1,P-posizione,ogni,o,0,,g,iniziale,,entra_tonda,ogni,1,1,2,,,forma di inizio parola
+P-fin-o-primo,1,P-posizione,primo,o,4,m,,finale,esce_bassa,,primo,1,1,2,18.4445,,forma di fine parola
+P-ini-p-primo,1,P-posizione,primo,p,0,,r,iniziale,,entra_bassa,primo,1,1,2,,,forma di inizio parola
+P-ini-q-quello,1,P-posizione,quello,q,0,,u,iniziale,,entra_bassa,quello,1,1,2,,,forma di inizio parola
+P-ini-r-rispetto,1,P-posizione,rispetto,r,0,,i,iniziale,,entra_bassa,rispetto,1,1,2,,,forma di inizio parola
+P-fin-r-aver,1,P-posizione,aver,r,3,e,,finale,esce_bassa,,aver,1,1,2,2.014,,forma di fine parola
+P-ini-s-secondo,1,P-posizione,secondo,s,0,,e,iniziale,,entra_bassa,secondo,1,1,2,,,forma di inizio parola
+P-ini-t-tutte,1,P-posizione,tutte,t,0,,u,iniziale,,entra_bassa,tutte,1,1,2,,,forma di inizio parola
+P-fin-t-sport,1,P-posizione,sport,t,4,r,,finale,esce_alta,,sport,1,1,2,0.3974,,forma di fine parola
+P-ini-u-uomo,1,P-posizione,uomo,u,0,,o,iniziale,,entra_tonda,uomo,1,1,2,,,forma di inizio parola
+P-fin-u-su,1,P-posizione,su,u,1,s,,finale,esce_bassa,,su,1,1,2,0.4294,,forma di fine parola
+P-ini-v-vita,1,P-posizione,vita,v,0,,i,iniziale,,entra_bassa,vita,1,1,2,,,forma di inizio parola
+P-ini-z-zona,1,P-posizione,zona,z,0,,o,iniziale,,entra_tonda,zona,1,1,2,,,forma di inizio parola
+P-fin-à-città,1,P-posizione,città,à,4,t,,finale,esce_bassa,,città,1,1,2,1.1968,,forma di fine parola
+P-fin-è-cioè,1,P-posizione,cioè,è,3,o,,finale,esce_alta,,cioè,1,1,2,1.4285,,forma di fine parola
+P-fin-ò-però,1,P-posizione,però,ò,3,r,,finale,esce_alta,,però,1,1,2,0.4736,,forma di fine parola
+P-fin-ù-più,1,P-posizione,più,ù,2,i,,finale,esce_bassa,,più,1,1,2,0.4533,,forma di fine parola
+W-di,0,W-parole,di,,,,,parola,,,,1,1,2,,1,parola frequente (foglio di scoperta)
+W-e,0,W-parole,e,,,,,parola,,,,1,1,2,,2,parola frequente (foglio di scoperta)
+W-il,0,W-parole,il,,,,,parola,,,,1,1,2,,3,parola frequente (foglio di scoperta)
+W-la,0,W-parole,la,,,,,parola,,,,1,1,2,,4,parola frequente (foglio di scoperta)
+W-in,0,W-parole,in,,,,,parola,,,,1,1,2,,5,parola frequente (foglio di scoperta)
+W-che,0,W-parole,che,,,,,parola,,,,1,1,2,,6,parola frequente (foglio di scoperta)
+W-a,0,W-parole,a,,,,,parola,,,,1,1,2,,7,parola frequente (foglio di scoperta)
+W-è,0,W-parole,è,,,,,parola,,,,1,1,2,,8,parola frequente (foglio di scoperta)
+W-per,0,W-parole,per,,,,,parola,,,,1,1,2,,9,parola frequente (foglio di scoperta)
+W-un,0,W-parole,un,,,,,parola,,,,1,1,2,,10,parola frequente (foglio di scoperta)
+W-del,0,W-parole,del,,,,,parola,,,,1,1,2,,11,parola frequente (foglio di scoperta)
+W-una,0,W-parole,una,,,,,parola,,,,1,1,2,,12,parola frequente (foglio di scoperta)
+W-con,0,W-parole,con,,,,,parola,,,,1,1,2,,13,parola frequente (foglio di scoperta)
+W-i,0,W-parole,i,,,,,parola,,,,1,1,2,,14,parola frequente (foglio di scoperta)
+W-della,0,W-parole,della,,,,,parola,,,,1,1,2,,15,parola frequente (foglio di scoperta)
+W-si,0,W-parole,si,,,,,parola,,,,1,1,2,,16,parola frequente (foglio di scoperta)
+W-le,0,W-parole,le,,,,,parola,,,,1,1,2,,17,parola frequente (foglio di scoperta)
+W-non,0,W-parole,non,,,,,parola,,,,1,1,2,,18,parola frequente (foglio di scoperta)
+W-da,0,W-parole,da,,,,,parola,,,,1,1,2,,19,parola frequente (foglio di scoperta)
+W-ha,0,W-parole,ha,,,,,parola,,,,1,1,2,,20,parola frequente (foglio di scoperta)
+W-al,0,W-parole,al,,,,,parola,,,,1,1,2,,21,parola frequente (foglio di scoperta)
+W-nel,0,W-parole,nel,,,,,parola,,,,1,1,2,,22,parola frequente (foglio di scoperta)
+W-sono,0,W-parole,sono,,,,,parola,,,,1,1,2,,23,parola frequente (foglio di scoperta)
+W-dei,0,W-parole,dei,,,,,parola,,,,1,1,2,,24,parola frequente (foglio di scoperta)
+W-più,0,W-parole,più,,,,,parola,,,,1,1,2,,25,parola frequente (foglio di scoperta)
+W-anche,0,W-parole,anche,,,,,parola,,,,1,1,2,,26,parola frequente (foglio di scoperta)
+W-alla,0,W-parole,alla,,,,,parola,,,,1,1,2,,27,parola frequente (foglio di scoperta)
+W-come,0,W-parole,come,,,,,parola,,,,1,1,2,,28,parola frequente (foglio di scoperta)
+W-ma,0,W-parole,ma,,,,,parola,,,,1,1,2,,29,parola frequente (foglio di scoperta)
+W-gli,0,W-parole,gli,,,,,parola,,,,1,1,2,,30,parola frequente (foglio di scoperta)
+W-delle,0,W-parole,delle,,,,,parola,,,,1,1,2,,31,parola frequente (foglio di scoperta)
+W-nella,0,W-parole,nella,,,,,parola,,,,1,1,2,,32,parola frequente (foglio di scoperta)
+W-lo,0,W-parole,lo,,,,,parola,,,,1,1,2,,33,parola frequente (foglio di scoperta)
+W-dal,0,W-parole,dal,,,,,parola,,,,1,1,2,,34,parola frequente (foglio di scoperta)
+W-sua,0,W-parole,sua,,,,,parola,,,,1,1,2,,35,parola frequente (foglio di scoperta)
+W-ad,0,W-parole,ad,,,,,parola,,,,1,1,2,,36,parola frequente (foglio di scoperta)
+W-suo,0,W-parole,suo,,,,,parola,,,,1,1,2,,37,parola frequente (foglio di scoperta)
+W-questo,0,W-parole,questo,,,,,parola,,,,1,1,2,,38,parola frequente (foglio di scoperta)
+W-due,0,W-parole,due,,,,,parola,,,,1,1,2,,39,parola frequente (foglio di scoperta)
+W-dopo,0,W-parole,dopo,,,,,parola,,,,1,1,2,,40,parola frequente (foglio di scoperta)
+W-era,1,W-parole,era,,,,,parola,,,,0,1,2,,41,parola frequente
+W-tra,1,W-parole,tra,,,,,parola,,,,0,1,2,,42,parola frequente
+W-stato,1,W-parole,stato,,,,,parola,,,,0,1,2,,43,parola frequente
+W-anni,1,W-parole,anni,,,,,parola,,,,0,1,2,,44,parola frequente
+W-essere,1,W-parole,essere,,,,,parola,,,,0,1,2,,45,parola frequente
+W-o,1,W-parole,o,,,,,parola,,,,0,1,2,,46,parola frequente
+W-su,1,W-parole,su,,,,,parola,,,,0,1,2,,47,parola frequente
+W-cui,1,W-parole,cui,,,,,parola,,,,0,1,2,,48,parola frequente
+W-prima,1,W-parole,prima,,,,,parola,,,,0,1,2,,49,parola frequente
+W-ed,1,W-parole,ed,,,,,parola,,,,0,1,2,,50,parola frequente
+W-dalla,1,W-parole,dalla,,,,,parola,,,,0,1,2,,51,parola frequente
+W-hanno,1,W-parole,hanno,,,,,parola,,,,0,1,2,,52,parola frequente
+W-se,1,W-parole,se,,,,,parola,,,,0,1,2,,53,parola frequente
+W-sul,1,W-parole,sul,,,,,parola,,,,0,1,2,,54,parola frequente
+W-ai,1,W-parole,ai,,,,,parola,,,,0,1,2,,55,parola frequente
+W-loro,1,W-parole,loro,,,,,parola,,,,0,1,2,,56,parola frequente
+W-parte,1,W-parole,parte,,,,,parola,,,,0,1,2,,57,parola frequente
+W-questa,1,W-parole,questa,,,,,parola,,,,0,1,2,,58,parola frequente
+W-fu,1,W-parole,fu,,,,,parola,,,,0,1,2,,59,parola frequente
+W-alle,1,W-parole,alle,,,,,parola,,,,0,1,2,,60,parola frequente
+W-degli,1,W-parole,degli,,,,,parola,,,,0,1,2,,61,parola frequente
+W-solo,1,W-parole,solo,,,,,parola,,,,0,1,2,,62,parola frequente
+W-ci,1,W-parole,ci,,,,,parola,,,,0,1,2,,63,parola frequente
+W-uno,1,W-parole,uno,,,,,parola,,,,0,1,2,,64,parola frequente
+W-quando,1,W-parole,quando,,,,,parola,,,,0,1,2,,65,parola frequente
+W-poi,1,W-parole,poi,,,,,parola,,,,0,1,2,,66,parola frequente
+W-tutti,1,W-parole,tutti,,,,,parola,,,,0,1,2,,67,parola frequente
+W-molto,1,W-parole,molto,,,,,parola,,,,0,1,2,,68,parola frequente
+W-sempre,1,W-parole,sempre,,,,,parola,,,,0,1,2,,69,parola frequente
+W-viene,1,W-parole,viene,,,,,parola,,,,0,1,2,,70,parola frequente
+W-nei,1,W-parole,nei,,,,,parola,,,,0,1,2,,71,parola frequente
+W-sia,1,W-parole,sia,,,,,parola,,,,0,1,2,,72,parola frequente
+W-sulla,1,W-parole,sulla,,,,,parola,,,,0,1,2,,73,parola frequente
+W-ancora,1,W-parole,ancora,,,,,parola,,,,0,1,2,,74,parola frequente
+W-nelle,1,W-parole,nelle,,,,,parola,,,,0,1,2,,75,parola frequente
+W-stata,1,W-parole,stata,,,,,parola,,,,0,1,2,,76,parola frequente
+W-può,1,W-parole,può,,,,,parola,,,,0,1,2,,77,parola frequente
+W-così,1,W-parole,così,,,,,parola,,,,0,1,2,,78,parola frequente
+W-tutto,1,W-parole,tutto,,,,,parola,,,,0,1,2,,79,parola frequente
+W-tempo,1,W-parole,tempo,,,,,parola,,,,0,1,2,,80,parola frequente
+W-l_uomo,1,W-parole,l'uomo,,,,,elisione,,,l'uomo,0,1,2,43.3234,1,apostrofo: forma elisa l'
+W-dell_anno,1,W-parole,dell'anno,,,,,elisione,,,dell'anno,0,1,2,16.1717,2,apostrofo: forma elisa dell'
+W-all_interno,1,W-parole,all'interno,,,,,elisione,,,all'interno,0,1,2,10.4095,3,apostrofo: forma elisa all'
+W-un_altra,1,W-parole,un'altra,,,,,elisione,,,un'altra,0,1,2,6.3531,4,apostrofo: forma elisa un'
+W-d_italia,1,W-parole,d'italia,,,,,elisione,,,d'italia,0,1,2,5.7935,5,apostrofo: forma elisa d'
+W-nell_ambito,1,W-parole,nell'ambito,,,,,elisione,,,nell'ambito,0,1,2,4.6236,6,apostrofo: forma elisa nell'
+W-dall_inizio,1,W-parole,dall'inizio,,,,,elisione,,,dall'inizio,0,1,2,3.9993,7,apostrofo: forma elisa dall'
+W-c_era,1,W-parole,c'era,,,,,elisione,,,c'era,0,1,2,3.2315,8,apostrofo: forma elisa c'
+W-quest_ultimo,1,W-parole,quest'ultimo,,,,,elisione,,,quest'ultimo,0,1,2,1.585,9,apostrofo: forma elisa quest'
+W-sull_isola,1,W-parole,sull'isola,,,,,elisione,,,sull'isola,0,1,2,1.5699,10,apostrofo: forma elisa sull'

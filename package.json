@@ -1,0 +1,24 @@
+{
+  "name": "hand",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Unified parametric stroke engine (tratto), connected calligraphy, and botanical composition system",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:single": "SINGLEFILE=1 vite build --outDir dist-single",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "polygon-clipping": "^0.15.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6",
+    "vite-plugin-singlefile": "^2.0.3",
+    "vitest": "^2.1.8"
+  }
+}

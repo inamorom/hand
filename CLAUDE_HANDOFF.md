@@ -1,52 +1,42 @@
-# Handoff Instructions for Claude Code
+# Handoff Notes — Antigravity → Claude Code (`inamorom/hand`)
 
-Welcome! This repository (`inamorom/hand`) is the shared home for a four-part parametric drawing and handwriting project:
-
-1. **Part 1 — Pen Engine:** Turning a 1D vector curve ("spine") into a physical pen stroke (closed 2D vector outline + optional textured ink rasterization).
-2. **Part 2 — Connected-Flow Shape Builder:** Defining shapes (starting with botanical flowers and vegetables) as an ordered graph of **Lines & Junctions** with parametric rules so strokes flow logically from one to the next.
-3. **Part 3 — Scene Compositor:** Placing multiple procedural objects into a scene while enforcing spatial rules (e.g., stems starting from a root zone, flower heads never overlapping).
-4. **Part 4 — Handwriting & Font Generation:** Modeling connected cursive letterforms with the same stroke/junction engine, supporting both live parametric rendering and installable OpenType (`.otf` / `.ttf`) export.
+> **Start with [`CLAUDE.md`](CLAUDE.md)** — it contains Gio's permanent rules, full repository map, commands, and open decisions (`[D1]`) and is loaded automatically when starting `claude` in the repository root.
 
 ---
 
-## Where to Put Your Prior Part 1 Work
+## Status Summary (Completed Foundation)
 
-The user has already started exploring **Part 1 (vector curve → pen shape / rasterized stroke)** in a previous Claude Code session. Please organize and place everything useful from that prior session inside `docs/handoff/` in this repository:
+The initial repository scaffolding, mathematical core, 30-engine *tratto* laboratory, connected-flow calligraphy module, exploratory botanical compositor, printable A4 capture generator, and offline 6-tab Atelier Studio are built and tested in `main`:
 
-```text
-docs/handoff/
-├── SUMMARY.md        <-- Required: structured summary of Part 1 findings (see template below)
-├── notes.md          <-- Optional: verbatim excerpts, prompt logs, or math notes worth preserving
-├── code/             <-- Prototype scripts, shaders, stroke algorithms, configs, or tests
-└── assets/           <-- Sample input curves, reference sketches, and rendered test images
-```
+- **Core Curve & Envelope Mathematics (`src/core/`):**
+  - **John Hobby (1986)** fair spline fitter + centripetal Catmull-Rom + endpoint-pinned curvature wobble (`wobble.ts`).
+  - **Decoupled curve stations (`dividePureSpine`)**, explicit **$G^0 / G^1 / C^1 / G^2$ chain & socket continuity**, minimum-variation $G^2$ bridges (`connectSocketsFair`), and nested `StrokeGraph` modules.
+  - **1D Parameter Envelope Engine (`src/core/envelopes.ts`):** Manual knots + 6 procedural generators (`plamondon`, `swell`, `taper`, `wave`, `ramp`, `curvature`) across 6 physical channels (`width`, `tilt`, `pressure`, `azimuth`, `speed`, `wetness`), supporting **per-knot & per-span continuity (`step`, `C0`, `C1`, `C2`)** plus global arc-length $s$ **cross-stroke junction continuity (`none`, `C0`, `C1`, `C2`)** across unequal stroke lengths.
 
-### 1. Create `docs/handoff/SUMMARY.md`
-Please write a clear, structured summary covering:
-1. **Visual Aesthetic & Pen Behavior Targeted:** What kind of physical pen/ink look the user wanted (e.g., fineliner, fountain pen nib, brush taper, bleed, pressure/velocity response).
-2. **Algorithms, Math & Libraries Explored:** Every approach tried for sweeping/expanding a vector curve into a pen outline or rasterizing it (e.g., variable-width ribbons, nib stamping, shader/canvas approaches, curve representations).
-3. **What Worked vs. What Failed:** What produced good visual results, what caused artifacts (cusp folds, kinks, performance bottlenecks, blurry edges), and why.
-4. **Architectural Decisions & Open Questions:** Any data formats, coordinate systems, parameter choices, or unresolved trade-offs discovered during those experiments.
-5. **Inventory of Files:** A brief list describing each file placed into `docs/handoff/code/` and `docs/handoff/assets/`.
+- **30 Parametric Tratto Engines & 5 Architecture Proposals (`src/pen/`):**
+  - Landmark-anchored Plamondon Sigma-Lognormal kinematics (`dynamics.ts`), 5 cached seamless `512×512` paper substrates (`cold-press`, `laid`, `sketch`, `smooth`, `raw-rice`), 5 sheet tones defaulting to **Pure White `#FFFFFF`** + **Monochrome Black `#111214`**, Kubelka-Munk `K/S` optical pigment mixing (`pigment.ts`), and 5 documented SOTA Engine Architecture Proposals (`A–E`).
+  - Full metrological analyzer (`analyzeEvaluatedStroke`), SVG export (`exportSvg.ts`), and interactive world-space camera (`src/studio/camera.ts`, `0.75×–12×` zoom, pan, physical mm scale bar, and debounced macro re-evaluation up to `48 px/mm`).
 
-### 2. Populate `docs/handoff/code/`
-- Copy in any working or experimental scripts, stroke prototypes, shaders, test harnesses, or configuration files from the previous session.
-- **Do NOT commit** `node_modules/`, virtual environments (`venv/`), build caches, compiled binaries, or any `.env` / secret files.
+- **6-Tab Offline Atelier Studio (`src/studio/`):**
+  - **Pure White + Black Ink** default with 1-click toggle to **Instrument Colors**, **Dark Slate `#1F242E`**, and 4 additional sheet tones.
+  - **7-Color Provenance X-Ray View (`[data-testid="toggle-provenance-xray"]`)** OFF by default to keep normal drafting clean, revealing all 7 color-coded origin/status tags + solo filter + hover rationale bar when enabled.
+  - Passive `PointerEvent` (`pressure`, `tiltX`, `tiltY`, `touch-action: none`) support on the Freehand canvas so desktop mouse/trackpad works effortlessly and iPad Air + Apple Pencil works zero-install in Safari.
 
-### 3. Populate `docs/handoff/assets/`
-- Copy in any sample test outputs, reference drawings, or comparison images.
-- Keep individual files well under **10 MB** (GitHub strictly blocks files ≥ 100 MB and recommends keeping total repository size under 1 GB). Avoid committing large videos or huge uncompressed bitmaps.
-
-### 4. Optional: `docs/handoff/notes.md`
-- If there are important design explanations, formulas, or user feedback from the prior Claude Code conversation that don't fit cleanly in `SUMMARY.md`, paste them here.
+- **Typography & Printable A4 Capture Kit (`tools/`):**
+  - [`tools/font/build_test_font.py`](tools/font/build_test_font.py): compiles an 8-glyph Segno B1 §5 proof-of-concept `.otf` (`CFF` + `GSUB` `calt` cyclic & `.alta` high-entry joins + `OS/2`).
+  - [`tools/capture/generate_handwriting_pdfs.py`](tools/capture/generate_handwriting_pdfs.py) + [`tools/capture/data/combinazioni_proposte.csv`](tools/capture/data/combinazioni_proposte.csv): generates exact-mm A4 PDFs (Fase 0 discovery + 6-pen calibration lanes; Fase 1 B3 Minimum Set) plus machine-readable box JSON for future OpenCV scan extraction.
 
 ---
 
-## Git Instructions
+## Where Previous Materials Live
 
-After adding your files under `docs/handoff/`:
-1. Pull the latest `main` first (`git pull origin main`) if you haven't already.
-2. Stage and commit your handoff files to `main` (or push a branch named `handoff/claude-part1` if you prefer not to commit directly to `main`).
-3. Push to `origin` (`git push origin main` or `git push -u origin handoff/claude-part1`).
-
-Do **not** scaffold the main application yet—the next session will review your handoff materials together with the user before finalizing the app architecture.
+- **Inside this repo:**
+  - [`CLAUDE.md`](CLAUDE.md) — rules, architecture map, 30-engine inventory, commands, and roadmap.
+  - [`README.md`](README.md) — quickstart and overview.
+  - [`docs/references/curve-theory.md`](docs/references/curve-theory.md) — spline continuity and curvature theory.
+  - [`docs/references/tratto-experiments.md`](docs/references/tratto-experiments.md) — technical reference for all 30 engines, papers, proposals, and Phase 0 calibration.
+  - `docs/handoff/` — reserved cleanly for any extra code snippets or excerpts Gio may add manually.
+- **Outside git (read-only archives):**
+  - Google Drive (`1RF - 2611 - segno`, `1AA - vegetali`, `Fiori e visione animale`).
+  - Gio's Windows machine (`C:\Users\giova\raccolta progetti personali`).
+  - Print-ready PDFs, high-res specimen PNGs, and offline `tratto_lab.html` live as downloadable session artifacts outside GitHub so the repository stays tiny and fast to clone.

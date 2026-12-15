@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-single/
+.venv/
+coverage/
+*.log
+*.otf
+*.ttf
+*.png
+*.pdf
+.DS_Store

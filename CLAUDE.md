@@ -1,0 +1,164 @@
+# CLAUDE.md — Project Guide & Permanent Working Contract (`inamorom/hand`)
+
+Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric drawing, pen-physics (*tratto*), connected-flow composition, and handwriting-to-font workbench. Every domain — **Part 1 (Tratto / Pen Engine)**, **Part 2 (Connected Lines & Junctions)**, **Part 3 (Scene Compositor)**, and **Part 4 (Handwriting & OpenType Font)** — shares one mathematical **Spine (`CubicBezier[]`) + Continuity + Socket + 1D Parameter Envelope** grammar.
+
+> **Important collaboration stance:** Gio is a visual artist/designer, **not** a software developer. Treat Gio's technical phrasing as design intent and proposals: explain trade-offs in clear plain language (Italian or English), propose better architectures when appropriate, and avoid assuming prior software-engineering familiarity.
+
+---
+
+## 1. Gio's Six Permanent Non-Negotiable Rules
+
+1. **Always Parameterize Material & Aesthetic Decisions:**
+   Never hardcode a single "best" look. Expose paper grain (`cold-press`, `laid`, `sketch`, `smooth`, `raw-rice`), sheet tones (`white`, `cotton`, `bristol`, `kraft`, `slate`), chalk character (**Dry/Powdery ↔ Creamy/Smudged**), color vs monochrome, tilt, smear, water wash, and geometry tolerances as parametric controls.
+
+2. **Default Canvas: Pure White (`#FFFFFF`) + Pure Black Ink (`#111214`):**
+   Gio's current abstract study focus is monochrome black-on-white (`sheetTone: 'white'`, `monochromeBlack: true`, composition default `'abstract-bw-study'`). Keep instrument colors (`Instrument Colors` toggle) and botanical compositions one click away for later compositor sessions. *(When selecting `'slate'` `#1F242E` paper or `'gessi-on-slate'`, auto-switch to instrument chalk colors so chalk remains vividly visible.)*
+
+3. **Graph Editor Continuity Invariant (Mandatory on EVERY Graph Editor):**
+   Whenever you build or extend **any** 1D graph or curve editor, ALWAYS let Gio control continuity **at every single knot AND between consecutive points**:
+   - **Per-knot modes:** `step` (`■` flat hold + step jump), `C0` (`◆` sharp corner), `C1` (`●` smooth slope + draggable tangent handles), `C2` (`◎` continuous curvature cubic spline).
+   - **Per-span modes:** `auto`, `linear` (straight ramp, zero S-bend overshoot), `smooth`, `step`.
+   - **Multi-stroke junction continuity (`Free / C0 / C1 / C2`)** normalized in **global physical arc-length `s` (mm)** (`df/ds`, `d²f/ds²`) so unequal segment lengths join seamlessly (`src/core/envelopes.ts`).
+
+4. **Clean Normal UI + Toggleable 7-Color Provenance X-Ray View (`src/studio/provenance.ts`):**
+   Do not clutter the normal drafting interface with permanent provenance pills/colors. Keep the dedicated **`Provenance View` (`[data-testid="toggle-provenance-xray"]`)** toggle in the header; when activated (`body[data-provenance-view="on"]`), highlight UI blocks/features across all 7 categories without shifting layout and update the live hover rationale bar:
+   - `U1` `#1D4ED8` **Chiesto da te** (`user-explicit`)
+   - `U2` `#4338CA` **Progetti / Drive** (`user-inherited`)
+   - `A1` `#047857` **Ricerca SOTA** (`agent-sota-expansion`)
+   - `A2` `#0E7490` **Motore Matematico** (`agent-math-infra`)
+   - `A3` `#7C3AED` **Esperimento Bonus** (`agent-experimental`)
+   - `H1` `#B45309` **Ipotesi Parametrica** (`parametric-hypothesis`)
+   - `D1` `#BE123C` **Tua Opinione** (`needs-your-decision`)
+
+5. **Never Trust Numeric Unit Tests Alone for Visual Strokes:**
+   Whenever modifying any rendering strategy (`src/pen/strategies/*`, `src/pen/renderer.ts`, `src/composition/presets.ts`), **render actual high-resolution PNG screenshots via headless Chrome/Playwright and visually inspect them** for artificial artifacts (concentric cartoon halo rings, hollow outlined watercolor pipes, smooth Gaussian blur airbrush glows, visible circular pool dots, cow-spot borders, overlapping labels, or clipping).
+
+6. **Desktop-First + Passive iPad Apple Pencil Support + Keep GitHub Light:**
+   - Software targets **desktop/laptop first** (browser / local Vite dev / desktop offline HTML, zero iPad app installs). Preserve passive `PointerEvent` capture (`touch-action: none`, `pressure`, `tiltX`, `tiltY` on iPad Air + magnetic Apple Pencil 2nd Gen or USB-C fallback to Plamondon).
+   - **NEVER commit** binaries (`*.png`, `*.otf`, `*.ttf`, `*.pdf`, `node_modules/`, `dist/`, `dist-single/`, `.venv/`) to GitHub. Keep `.gitignore` strict.
+
+---
+
+## 2. Repository Map
+
+```text
+inamorom/hand/
+├── CLAUDE.md                                # Auto-loaded project contract for Claude Code
+├── CLAUDE_HANDOFF.md                        # Transition summary & setup guide
+├── README.md                                # Quickstart, scripts, and system overview
+├── index.html                               # Vite SPA shell (100% offline, 0 external CDNs)
+├── package.json                             # Vite + Vitest + TypeScript + polygon-clipping
+├── docs/
+│   ├── handoff/                             # Reserved slot if Gio adds extra local excerpts
+│   └── references/
+│       ├── curve-theory.md                  # Freya Holmér splines, G/C continuity, Hobby, wobble
+│       └── tratto-experiments.md            # 30 engines, 5 papers, Proposals A–E, Phase 0 guide
+├── src/
+│   ├── core/
+│   │   ├── types.ts                         # Shared Segno types, PaperKind/Tone, 30 PenStrategyIds
+│   │   ├── geometry.ts                      # John Hobby 1986 spline solver, Catmull-Rom, arc-length
+│   │   ├── continuity.ts                    # G0/G1/C1/G2 chain joins, dividePureSpine stations
+│   │   ├── socket.ts                        # SocketFrame + connectSocketsFair minimum-variation
+│   │   ├── wobble.ts                        # Endpoint-pinned curvature-space wobble
+│   │   ├── envelopes.ts                     # 1D Parameter Envelopes (step/C0/C1/C2 + s-chain solver)
+│   │   ├── graph.ts                         # Connected stroke graph & nested module chains
+│   │   ├── prng.ts                          # Deterministic seeded PRNG + 1D/2D fBm
+│   │   ├── stroke.ts                        # PEN_ID_REGISTRY & Segno JSON serialization
+│   │   └── index.ts
+│   ├── pen/
+│   │   ├── presets.ts                       # All 30 parametric instrument presets
+│   │   ├── dynamics.ts                      # Landmark-anchored Plamondon Sigma-Lognormal + envelopes
+│   │   ├── paper.ts                         # 5 seamless 512x512 paper height-fields
+│   │   ├── pigment.ts                       # Kubelka-Munk K/S optical mixing & 5 PAPER_SHEET_TONES
+│   │   ├── engineProposals.ts               # 5 SOTA Engine Architecture Proposals (A–E)
+│   │   ├── metrology.ts                     # Width stats, LER RMS, coverage %, nodes, computeMs
+│   │   ├── exportSvg.ts                     # Clean vector SVG + Segno/Font glyph JSON export
+│   │   ├── renderer.ts                      # 30-engine dispatch, camera/zoom projection, overlays
+│   │   └── strategies/                      # 27 strategy modules implementing all 30 engines
+│   ├── calligraphy/                         # Segno B1 metrics (UPM 1000, x=400, low=100, high=400),
+│   │                                        # .alta joins after b/o/v/w/r, 4-slot calt rotation
+│   ├── composition/                         # Botanical Gambo_S, Fiore, Strict Non-Overlapping Meadow
+│   │                                        # Solver, and 10 preset scenes (default: abstract-bw-study)
+│   └── studio/                              # 6-tab offline Atelier Studio UI (`>=12px` typography)
+│       ├── app.ts                           # Header, Global Paper Bar, Monochrome/Slate, __HAND_APP__
+│       ├── camera.ts                        # Macro Microscope Zoom (0.75x–12x), Pan, 48px/mm re-eval
+│       ├── provenance.ts                    # 7-Color Provenance X-Ray spectrum & rationale lookups
+│       ├── styles.css                       # Light Parchment & Dark Chrome tokens (0 external URLs)
+│       └── views/                           # trattoLab, envelopeEditor, experimentMatrix,
+│                                            # proposalsView, calligraphyView, compositionView, notesView
+├── tests/                                   # 7 Vitest suites (core, envelopes, vector, texture,
+│                                            # hyperreal, explorations, calligraphy-composition)
+└── tools/
+    ├── font/build_test_font.py              # B1 §5 8-glyph .otf CFF + GSUB calt compiler (ufoLib2/ufo2ft)
+    └── capture/
+        ├── generate_handwriting_pdfs.py     # Print-ready 1:1 mm SVG->A4 PDF generator (Fase 0 & Fase 1)
+        └── data/combinazioni_proposte.csv   # Segno B3 869-row Italian capture corpus (87 KB)
+```
+
+---
+
+## 3. All 30 Tratto Engines, 5 Papers & 5 Architecture Proposals
+
+### Gio's 4 Core Instruments + Direct Expansions (`Real + Hyper` & `Bic & Gessi`)
+- `s1-fineliner-308` (STAEDTLER pigment liner 308 0.3), `s1-lumocolor-halo` (STAEDTLER Lumocolor F 318 multiply + organic felt bleed)
+- `s2-pocket-brush` (Pentel GFKP 14-bristle vector), `s-pentel-hyperreal` (36-hair elastic particle brush)
+- `s3-woody-dry` (STABILO Woody 880/405 point), `s3-woody-dry-side` (broad flat bevel tilt), `s3-woody-wet` (continuous 0–100% water wash + Chamfer EDT backrun)
+- `s-bic-ballpoint` (oily translucent ballpoint paste + turn globs + fast skips)
+- `s-gesso-pastel` (Soft Chalk Pastel with Dry↔Creamy parametric slider & opaque `normal` blend), `s-gesso-conte` (Rectangular Conté Gessetto `1.1↔8.2 mm` edge/plane flip)
+
+### Specialty Nibs, Dry/Wet Media & Graphic Experiments (Remaining 20 Engines)
+- **Nibs (9):** `s-sailor-fude`, `s-kakimori-brass`, `s-pilot-parallel`, `s-ruling-pen`, `s5-broad-nib`, `s5-pointed-flex`, `s5-architect-nib`, `s-dip-quill`, `s-bamboo-reed`
+- **Dry & Wet Media (4):** `s4-quilted-exemplar` (Efros-Freeman DP quilting), `s-sumi-wick` (anisotropic capillary tendrils), `s-graphite-pencil`, `s-charcoal-vine`
+- **Graphic & Experimental (7):** `s5-skeletal-brush`, `s6-hybrid-grain` (Marching-Squares hybrid), `s-ink-hatch`, `s-stipple-pointillism`, `s-engraving-burin`, `s-sketchy-multipass`, `s-calligraphic-ribbon-3d`
+
+### 5 Engine Architecture Proposals (`src/pen/engineProposals.ts`)
+- **A · Analytical Vector Curve Engine** (Levien & Uguray 2024 Euler-Spiral + polygon union)
+- **B · Custom Physical Media Engine** *(Recommended for Hyper-Realism)* (Rudolf wax smear + Kubelka-Munk + particle bristles + tactile raster substrates)
+- **C · Data-Driven Scan Exemplar & Quilting** (RealBrush + Efros-Freeman min-error seam cut)
+- **D · Dual-Pipeline Hybrid "Nucleo + Uscite" Architecture** *(Recommended Core)* (Shared Segno spine + continuity outputting both clean vector & rich raster)
+- **E · External Studio / GPU Compute Bridge** (Phase-2 WebGPU compute or Rhino 9 / Grasshopper JSON-bridge)
+
+---
+
+## 4. Essential Commands
+
+```bash
+# 1. Install & develop locally
+npm install
+npm run dev                  # Live Vite dev server (opens Studio in browser)
+
+# 2. Verify TypeScript, unit tests, and production bundles
+npm run typecheck            # tsc --noEmit
+npm test                     # Vitest (7 suites)
+npm run build                # Multi-file production build -> dist/
+npm run build:single         # Self-contained offline single HTML -> dist-single/index.html
+
+# 3. Optional Python tools (separate venv recommended, never commit binaries)
+python3 tools/font/build_test_font.py --input contours.json --output out.otf
+python3 tools/capture/generate_handwriting_pdfs.py \
+  --csv tools/capture/data/combinazioni_proposte.csv \
+  --out-fase0 /tmp/hand_fase0_scoperta_e_penne_A4.pdf \
+  --out-fase1 /tmp/hand_fase1_cattura_minimo_A4.pdf \
+  --out-layout /tmp/handwriting_capture_layout.json
+```
+
+---
+
+## 5. External Archives & Where Prior Research Lives (Read-Only!)
+
+- **Google Drive Folders (attached in Gio's Drive, keep read-only):**
+  - `1RF - 2611 - segno` — Segno docs (`00 - mappa del percorso`, `00 - condivisi/decisioni.md`, A1 pen specs, A2 Rhino/Grasshopper notes, B1 typography rules & UPM 1000 metrics, B2 `fase-0/genera_fase0.py` & `layout_fase0.json`, B3 `combinazioni_proposte.csv`). *(Key CSV is already mirrored locally at `tools/capture/data/combinazioni_proposte.csv`.)*
+  - `1AA - vegetali` & `Fiori e visione animale` — Early botanical & growth-grammar references for Part 3.
+- **Gio's Windows PC Local Archive (outside git):**
+  - `C:\Users\giova\raccolta progetti personali` (`A - alberi e vegetali`, `B - tralicci alta tensione`, `C - segno penne e font`).
+
+---
+
+## 6. Next Priorities & Open Architectural Decisions (`[D1]` for Gio)
+
+1. **Phase 0 Scan Ingestion & Calibration Pipeline (High Priority when Gio scans A4 sheets):**
+   Write a Python OpenCV calibration script (`tools/capture/`) reading Gio's 600 DPI RGB scans + `/tmp/handwriting_capture_layout.json` (`656` boxes, 4 corner fiducials, magenta `#E0569C` channel drop-out) to deskew, extract real letter skeletons/widths/pressure profiles, and calibrate `PEN_PRESETS` (`[H1]` parametric estimates -> `[U1]` measured values).
+2. **Visual Node / Grasshopper-Style Compositor for Abstract Connected Flow (`[D1]`):**
+   Design the visual rule-chaining / branching graph editor for abstract stroke sequences (`Line -> Junction -> Nested Sub-Chain`) before locking complex botanical planting rules.
+3. **Architecture Choice (`[D1]`):**
+   Keep **Proposal D + Proposal B** CPU pipeline for offline portability vs adding a **Proposal E** WebGPU shader tier / Rhino 9 Python bridge once live stroke counts reach thousands.
