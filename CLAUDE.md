@@ -1,8 +1,10 @@
 # CLAUDE.md — Project Guide & Permanent Working Contract (`inamorom/hand`)
 
 > [!IMPORTANT]
-> **CURRENT MODE — ROUND 1 CRITICAL AUDIT & WORK ORGANIZATION ONLY (NO `src/` OR `tests/` EDITS YET):**
-> Before touching code, read [`docs/collab/HANDOFF_TOTALE_PER_CLAUDE.md`](docs/collab/HANDOFF_TOTALE_PER_CLAUDE.md) for the complete project snapshot, honest self-critique, Gio's 4 real drawing photos, and 8 review questions. Wave 2 (`gioMotifs.ts`, `objectsView.ts`, post-calibration Playwright audit) is **paused** awaiting Claude's full opinion and collaboration proposal (ideally saved in [`docs/collab/01_CLAUDE_REVIEW.md`](docs/collab/01_CLAUDE_REVIEW.md)).
+> **COLLABORATION CONTRACT (`PIANO.md` · PR Review · Drive `HAND`):**
+> 1. **Read [`PIANO.md`](PIANO.md) first, update it in place when finished.** It is the single living status/decisions/open-questions file (zero extra or numbered handoff docs!).
+> 2. **Code work goes through a Pull Request** explaining what changed, verification results, and what remains; the other agent reviews before merge. *(Round-1 status: awaiting Claude's full opinion & work organization before starting Wave 2 / refactor PRs.)*
+> 3. **Photos, scans, and renders go in Google Drive [`HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U)** (`1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U`), never in git.
 
 Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric drawing, pen-physics (*tratto*), connected-flow composition, and handwriting-to-font workbench. Every domain — **Part 1 (Tratto / Pen Engine)**, **Part 2 (Objects, Openings & Parametric Curves)**, **Part 3 (Scene Compositor)**, and **Part 4 (Handwriting & OpenType Font)** — shares one mathematical **Spine (`CubicBezier[]`) + Continuity + Socket + 1D Parameter Envelope** grammar.
 
@@ -55,16 +57,12 @@ Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric 
 
 ```text
 inamorom/hand/
-├── CLAUDE.md                                # Auto-loaded project contract for Claude Code
-├── CLAUDE_HANDOFF.md                        # Latest transition summary & links
+├── CLAUDE.md                                # Auto-loaded project rules & PR workflow
+├── PIANO.md                                 # Single living plan (where we are, decisions, open questions)
 ├── README.md                                # Quickstart, scripts, and system overview
 ├── index.html                               # Vite SPA shell (100% offline, 0 external CDNs)
 ├── package.json                             # Vite + Vitest + TypeScript + polygon-clipping
 ├── docs/
-│   ├── collab/
-│   │   ├── README.md                        # Antigravity <-> Claude collaboration board convention
-│   │   ├── HANDOFF_TOTALE_PER_CLAUDE.md     # Complete Round-1 critical review & work-org handoff
-│   │   └── 01_CLAUDE_REVIEW.md              # (Target file for Claude's Round-1 review)
 │   ├── handoff/                             # Reserved slot if Gio adds extra local excerpts
 │   └── references/
 │       ├── curve-theory.md                  # Freya Holmér splines, G/C continuity, Hobby, wobble
@@ -172,9 +170,10 @@ python3 tools/capture/generate_handwriting_pdfs.py \
   - Hub: <https://inamorom.github.io/hand/>
   - Studio Interactive (`trattoLab` 6 tab): <https://inamorom.github.io/hand/tratto_lab.html>
   - Vector → Raster Pipeline Explorer (`Stage 0..8` & Proposals `A–E`): <https://inamorom.github.io/hand/pipeline.html>
-- **Gio's 4 Hand-Drawn Reference Photos (`15-12-26 alle 23.14–23.15`):**
-  - Kept off GitHub (no binary rule); detailed structural transcriptions live in [`docs/collab/HANDOFF_TOTALE_PER_CLAUDE.md`](docs/collab/HANDOFF_TOTALE_PER_CLAUDE.md) Section 3.
-- **Google Drive Folders (`Computer -> Il mio laptop / Desktop`, NOT root of `Il mio Drive`, keep read-only):**
+- **Shared Media Folder (`Il mio Drive / HAND`) + Gio's 5 Drawing Reference Photos (`15-12-26 alle 23.14–23.15`):**
+  - Photos, scans, and visual renders live in Google Drive [`HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U) (`1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U`), never in git.
+  - All 5 deduplicated `.jpg` sketch photos (`23.14.jpg`, `23.14_#2.jpg`, `23.15.jpg`, `23.15_#2.jpg`, `23.15_#3.jpg`) are uploaded in [`HAND / foto_disegni`](https://drive.google.com/drive/folders/1mH-0BpOD9pajOfcgMp_FpifEFlIRy_pb) (`1mH-0BpOD9pajOfcgMp_FpifEFlIRy_pb`); individual file IDs, direct links, and extracted grammars live in [`PIANO.md`](PIANO.md) Section 1.
+- **Google Drive Historical Archives (`Computer -> Il mio laptop / Desktop`, NOT root of `Il mio Drive`, keep read-only):**
   - `Il mio laptop / Desktop / 1RF - 2611 - segno` — ID `16CtBV_2wsVjBZQjdHu83bYTLDZ_1Qttt` — <https://drive.google.com/drive/folders/16CtBV_2wsVjBZQjdHu83bYTLDZ_1Qttt> (`00 - mappa.md`, `00 - condivisi/`, `00 - libri/`, `A1`, `A2`, `B1`, `B2`, `B3`; key CSV mirrored locally at `tools/capture/data/combinazioni_proposte.csv`).
   - `Il mio laptop / Desktop / 1AA - vegetali` — ID `1gDGtRl-BeBxOtCPbSPTAxF_YCZewC1BW` — <https://drive.google.com/drive/folders/1gDGtRl-BeBxOtCPbSPTAxF_YCZewC1BW> (`1_ricerca/`, `2_fonti/`, `3_grasshopper/`, `riepilogo_20-11.png`).
   - `Il mio laptop / Desktop / 1 / Fiori e visione animale` — ID `1acE5uichkmCBD08q5XVf-jQwSWShnj3L` — <https://drive.google.com/drive/folders/1acE5uichkmCBD08q5XVf-jQwSWShnj3L> (`Indice.html`, `01`–`04`).
@@ -186,12 +185,13 @@ python3 tools/capture/generate_handwriting_pdfs.py \
 
 ## 6. Next Priorities & Open Architectural Decisions (`[D1]` for Gio)
 
-0. **Round-1 Claude Architecture Audit & Work Organization (`docs/collab/01_CLAUDE_REVIEW.md` — ACTIVE NOW):**
-   Claude reviews the entire repository + local/Drive history, answers the 8 structural/UX/realism questions in [`docs/collab/HANDOFF_TOTALE_PER_CLAUDE.md`](docs/collab/HANDOFF_TOTALE_PER_CLAUDE.md), and helps Gio & Antigravity lock the next execution roadmap. **Wave 2 (`src/core/gioMotifs.ts`, `src/studio/views/objectsView.ts`, post-calibration Playwright PNG audit, and `gh-pages` update) is intentionally PAUSED until this review concludes.**
+0. **Round-1 Architecture Review & Work Organization (in [`PIANO.md`](PIANO.md) — ACTIVE NOW):**
+   Claude reviews the repository + Drive photos (`HAND / foto_disegni`) + archives, gives a full candid opinion in chat / [`PIANO.md`](PIANO.md), and helps Gio & Antigravity structure the next PRs. **Wave 2 (`src/core/gioMotifs.ts`, `src/studio/views/objectsView.ts`, post-calibration Playwright PNG audit, and `gh-pages` update) is intentionally PAUSED until this review concludes.** All subsequent code work happens via reviewed Pull Requests.
 1. **Phase 0 Scan Ingestion & Calibration Pipeline (High Priority when Gio scans A4 sheets):**
    Write a Python OpenCV calibration script (`tools/capture/`) reading Gio's 600 DPI RGB scans + `/tmp/handwriting_capture_layout.json` (`656` boxes, 4 corner fiducials, magenta `#E0569C` channel drop-out) to deskew, extract real letter skeletons/widths/pressure profiles, and calibrate `PEN_PRESETS` (`[H1]` parametric estimates -> `[U1]` measured values).
 2. **Visual Node / Direct-Canvas Builder for Objects, Openings & Curves (`[D1]`):**
    Finalize UX discipline and refactor priorities before building `objectsView.ts` so non-developer artists steer geometry, randomness, and continuity visually without boilerplate overload.
 3. **Architecture & Scale Choice (`[D1]`):**
    Keep **Proposal D + Proposal B** CPU pipeline for offline portability vs refactoring monolithic files or adding a **Proposal E** WebGPU/Worker tier once scenes scale to hundreds of strokes.
+
 
