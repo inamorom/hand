@@ -109,14 +109,14 @@ Prima di toccare qualsiasi cosa serve poter dire "non ho rotto niente".
 *Fatto quando:* per ogni penna che Gio ha scansionato c'è un confronto che lui approva.
 
 ### Dopo i due filoni
-- **Scrittura e font · ⏸ in attesa della domanda 2.** Usa l'editor dei segni (S1–S3) e le penne tarate (T5). Il metodo, contorno scansionato o asse più penna simulata, lo sceglie Gio.
-- **Ponte verso Rhino/Grasshopper · ⏸ in attesa della domanda 4.** Esportazione delle spine e delle aperture. Se Gio dice che hand vive solo nel browser, si toglie dal piano.
+- **Scrittura e font · ⏸ in attesa della domanda 2.** Usa l'editor dei segni (S1–S4) e le penne tarate (T5). Il metodo, contorno scansionato o asse più penna simulata, lo sceglie Gio.
+- **Ponte verso Rhino/Grasshopper · non ora.** Gio (`#20`): "for now work bounded only by custom code ignore other program boundaries"; per l'uscita bastano raster, PDF e SVG. Si riprende quando lo chiede lui.
 - **GPU (Proposta E):** solo se una scena reale misurata va sotto i tempi di T4. Per ora no.
 
 ### Come si lavora in ogni wave
 Una wave si spezza in PR piccole, una per argomento, ognuna con cosa cambia, come è stata verificata (test, impronte, PNG) e cosa resta. Claude usa subagenti in parallelo dentro una wave quando i pezzi sono indipendenti, per esempio un gruppo di motori per subagente in T1, e prima di aprire la PR fa rileggere il diff a un revisore con occhi nuovi. Antigravity rivede le PR di Claude, Claude rivede quelle di Antigravity: nessuno approva il proprio codice. Alla fine di ogni wave si aggiorna questo file e, solo dopo la verifica a vista, `gh-pages`.
 
-Ordine consigliato: Wave 0 (per il tratto è T0), poi i due filoni in parallelo: S1, S2, S3 da una parte e T1, T2, T3, T4 dall'altra. T5 parte quando Gio stampa e scansiona, perché richiede tempo suo.
+Ordine consigliato: Wave 0 (per il tratto è T0), poi S1 e T1 in parallelo, poi S2–S3 insieme a T2–T4, poi S4 e S5. T5 parte quando Gio stampa e scansiona, perché richiede tempo suo.
 
 ---
 
