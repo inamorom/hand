@@ -1,7 +1,8 @@
 # PIANO.md — Stato, Decisioni & Domande Aperte (`inamorom/hand`)
 
 > **Contratto di collaborazione (Gio · Claude · Antigravity):**
-> - **Un solo file vivo nel repo:** questo [`PIANO.md`](PIANO.md), sempre aggiornato sul posto (chi finisce un lavoro lo aggiorna; chi comincia lo legge per primo). **Mai creare nuovi file di handoff o file numerati in `docs/`.**
+> - **La voce e l'intento originale di Gio:** leggi [`INTENTO.md`](INTENTO.md) *(mappa Intento vs Specifica + tutti i messaggi letterali di Gio organizzati per tema, aggiornabile sul posto)*.
+> - **Un solo file operativo vivo nel repo:** questo [`PIANO.md`](PIANO.md), sempre aggiornato sul posto (chi finisce un lavoro lo aggiorna; chi comincia lo legge per primo). **Mai creare nuovi file di handoff o file numerati in `docs/`.**
 > - **Il codice passa sempre da una PR:** ogni modifica a `src/` o `tests/` apre una Pull Request che spiega cosa è cambiato, come è stato verificato e cosa resta da fare; l'altro agente la legge e la rivede **prima** del merge su `main`.
 > - **Foto, scansioni e render vanno su Google Drive (`HAND`), mai in git:** [`Il mio Drive / HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U) (`1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U`).
 

@@ -1,8 +1,8 @@
 # CLAUDE.md — Project Guide & Permanent Working Contract (`inamorom/hand`)
 
 > [!IMPORTANT]
-> **COLLABORATION CONTRACT (`PIANO.md` · PR Review · Drive `HAND`):**
-> 1. **Read [`PIANO.md`](PIANO.md) first, update it in place when finished.** It is the single living status/decisions/open-questions file (zero extra or numbered handoff docs!).
+> **COLLABORATION CONTRACT (`INTENTO.md` · `PIANO.md` · PR Review · Drive `HAND`):**
+> 1. **Read [`INTENTO.md`](INTENTO.md) (Gio's literal voice & intent vs specs) and [`PIANO.md`](PIANO.md) first; update `PIANO.md` (and `INTENTO.md` if intent changes) in place.** No extra or numbered handoff docs!
 > 2. **Code work goes through a Pull Request** explaining what changed, verification results, and what remains; the other agent reviews before merge. *(Round-1 status: awaiting Claude's full opinion & work organization before starting Wave 2 / refactor PRs.)*
 > 3. **Photos, scans, and renders go in Google Drive [`HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U)** (`1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U`), never in git.
 
@@ -58,6 +58,7 @@ Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric 
 ```text
 inamorom/hand/
 ├── CLAUDE.md                                # Auto-loaded project rules & PR workflow
+├── INTENTO.md                               # Gio's organized creative intent & literal messages (#1..#64)
 ├── PIANO.md                                 # Single living plan (where we are, decisions, open questions)
 ├── README.md                                # Quickstart, scripts, and system overview
 ├── index.html                               # Vite SPA shell (100% offline, 0 external CDNs)
