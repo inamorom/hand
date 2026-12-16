@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > **COLLABORATION CONTRACT (`PIANO.md` · PR Review · Drive `HAND`):**
 > 1. **Read [`PIANO.md`](PIANO.md) first, update it in place when finished.** It is the single living status/decisions/open-questions file (zero extra or numbered handoff docs!).
-> 2. **Code work goes through a Pull Request** explaining what changed, verification results, and what remains; the other agent reviews before merge. *(Round-1 status: awaiting Claude's full opinion & work organization before starting Wave 2 / refactor PRs.)*
+> 2. **Code work goes through a Pull Request** explaining what changed, verification results, and what remains; the other agent reviews before merge. *(Plan: two tracks in waves, see `PIANO.md` §2.)*
 > 3. **Photos, scans, and renders go in Google Drive [`HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U)** (`1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U`), never in git.
 
 Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric drawing, pen-physics (*tratto*), connected-flow composition, and handwriting-to-font workbench. Every domain — **Part 1 (Tratto / Pen Engine)**, **Part 2 (Objects, Openings & Parametric Curves)**, **Part 3 (Scene Compositor)**, and **Part 4 (Handwriting & OpenType Font)** — shares one mathematical **Spine (`CubicBezier[]`) + Continuity + Socket + 1D Parameter Envelope** grammar.
@@ -183,15 +183,6 @@ python3 tools/capture/generate_handwriting_pdfs.py \
 
 ---
 
-## 6. Next Priorities & Open Architectural Decisions (`[D1]` for Gio)
+## 6. Next Priorities: Two Tracks in Waves (see [`PIANO.md`](PIANO.md) §2)
 
-0. **Round-1 Architecture Review & Work Organization (in [`PIANO.md`](PIANO.md) — ACTIVE NOW):**
-   Claude reviews the repository + Drive photos (`HAND / foto_disegni`) + archives, gives a full candid opinion in chat / [`PIANO.md`](PIANO.md), and helps Gio & Antigravity structure the next PRs. **Wave 2 (`src/core/gioMotifs.ts`, `src/studio/views/objectsView.ts`, post-calibration Playwright PNG audit, and `gh-pages` update) is intentionally PAUSED until this review concludes.** All subsequent code work happens via reviewed Pull Requests.
-1. **Phase 0 Scan Ingestion & Calibration Pipeline (High Priority when Gio scans A4 sheets):**
-   Write a Python OpenCV calibration script (`tools/capture/`) reading Gio's 600 DPI RGB scans + `/tmp/handwriting_capture_layout.json` (`656` boxes, 4 corner fiducials, magenta `#E0569C` channel drop-out) to deskew, extract real letter skeletons/widths/pressure profiles, and calibrate `PEN_PRESETS` (`[H1]` parametric estimates -> `[U1]` measured values).
-2. **Visual Node / Direct-Canvas Builder for Objects, Openings & Curves (`[D1]`):**
-   Finalize UX discipline and refactor priorities before building `objectsView.ts` so non-developer artists steer geometry, randomness, and continuity visually without boilerplate overload.
-3. **Architecture & Scale Choice (`[D1]`):**
-   Keep **Proposal D + Proposal B** CPU pipeline for offline portability vs refactoring monolithic files or adding a **Proposal E** WebGPU/Worker tier once scenes scale to hundreds of strokes.
-
-
+Since 16/12/2026 the work is organized in two separate tracks, as Gio asked: **S · Editor dei segni** (spines, continuity, openings, motifs, scenes: `src/core/`, `src/composition/`) and **T · Tratto** (pens, paper, water, grain: `src/pen/`). The contract between them is the `Stroke` type in `src/core/types.ts`; changing it is a PR of its own reviewed by both agents. Waves: **0** safety net (fingerprint tests, CI, clean test env), **S1** one object model, **S2** Gio's 5 motifs from the photos, **S3** direct-canvas sign editor in the Studio, **S4** scene compositor; **T1** common pen engine + registry, **T2** fluid drawing, **T3** physical fixes of unconvincing pens, **T4** Phase 0 scans + calibration. Waves marked ⏸ in `PIANO.md` wait for Gio's answers in §4 there. `PIANO.md` is the source of truth; update it, not this section.
