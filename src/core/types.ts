@@ -226,6 +226,14 @@ export interface PenParams {
   fiberAnisotropy?: number;
   waxSmearAmount?: number;
   waxTiltRatio?: number;
+  /** 0 hard crayon (on/off crest speckle) .. 1 soft core that leaves a thin film on the tooth shoulders. */
+  waxSoftness?: number;
+  /** 0 the pigment stays in the wax .. 1 all of it dissolves under the wet brush. */
+  waxSolubility?: number;
+  /** 0 wash dried on dry paper (crisp edge) .. 1 wet-in-wet feathered edge. */
+  wetEdgeSoftness?: number;
+  /** How far the wet brush pushes the dissolved pigment sideways, in stroke half-widths. */
+  wetSpread?: number;
   // Two-tone / reservoir / Bic / Gessi / Experimental
   secondaryInkColor?: string;
   inkReservoirMm?: number;

@@ -65,31 +65,45 @@ function sampleBufBilinear(
   return top + (bot - top) * ty;
 }
 
-/**
- * Simulates dry STABILO woody 880/405 wax crayon on a fixed world-space paper height-field:
- * - Continuous `waxTiltRatio` (0.0 pointed ~3.4 mm <-> 1.0 flat beveled side ~9.6 mm)
- * - Arc-length separated multi-pass tracking (zero false blobs on curved/dense spines)
- * - Tactile windward paper-crest wax scraping + Rudolf, Mould & Neufeld directional wax smearing
- *   along local stroke tangent into leeward valleys
- * - Kubelka-Munk optical compression deepening + subtle waxy burnished crest sheen
- */
-export function generateWoodyWaxStrategy(
-  kinematics: KinematicsSample[],
-  params: PenParams,
-  inkColor: string,
-  seed: number | string,
-  pxPerMm = 14,
-): {
-  rasterLayers: RasterStampLayer[];
-  contours: VectorContour[];
+export interface WoodyWaxField {
+  boundsMm: { x: number; y: number; width: number; height: number };
+  widthPx: number;
+  heightPx: number;
+  pxPerMm: number;
+  /** Wax coverage 0..1 after crest deposition and directional smear. */
+  waxAlpha: Float32Array;
+  /** Paper height 0..1 sampled in world space for every pixel of the layer. */
+  paperH: Float32Array;
+  striation: Float32Array;
+  revisit: Float32Array;
+  smearShear: Float32Array;
+  passCount: Uint8Array;
+  pressure: Float32Array;
+  tanX: Float32Array;
+  tanY: Float32Array;
+  /** Arc length (mm) of the stroke sample that owns each pixel; -1e9 where the crayon never touched. */
+  arcMm: Float32Array;
   leftEdge: Vec2[];
   rightEdge: Vec2[];
-  foldClamps: Vec2[];
-} {
-  if (kinematics.length === 0) {
-    return { rasterLayers: [], contours: [], leftEdge: [], rightEdge: [], foldClamps: [] };
-  }
+  halfWidths: Float64Array;
+  smearAmount: number;
+  effectiveContrast: number;
+}
 
+/**
+ * Dry wax deposition shared by the dry Woody engines and by the wet Woody wash
+ * (which dissolves this same wax layer with water): the wet engine at water = 0
+ * is therefore exactly the dry engine.
+ *
+ * `extraPadMm` enlarges the raster around the stroke so a wash can spread past the crayon mark.
+ */
+export function computeWoodyWaxField(
+  kinematics: KinematicsSample[],
+  params: PenParams,
+  seed: number | string,
+  pxPerMm = 14,
+  extraPadMm = 0,
+): WoodyWaxField {
   const seedNum = hashSeed(seed);
   const isSidePreset = params.strategy === 's3-woody-dry-side';
   const baseElevation = isSidePreset ? 0.36 : 1.12;
@@ -102,6 +116,9 @@ export function generateWoodyWaxStrategy(
   const smearAmount = clamp(finiteOr(params.waxSmearAmount, 0.48), 0, 4.0);
   const rawGrainContrast = clamp(finiteOr(params.grainContrast, 0.78), 0, 3.5);
   const rawPressureFill = clamp(finiteOr(params.pressureFill, 0.64), 0, 2.5);
+  // Soft cores (Woody) leave a thin continuous film on the shoulders of the paper tooth instead of
+  // an on/off speckle; hard crayons (softness 0) only mark the crests.
+  const softness = clamp(finiteOr(params.waxSoftness, 0), 0, 3.0);
 
   // Smooth continuous width scaling across waxTiltRatio 0.0 (~3.4 mm) <-> 1.0 (~9.6 mm)
   // while remaining proportional if caller overrides baseWidthMm directly.
@@ -111,11 +128,6 @@ export function generateWoodyWaxStrategy(
     params.waxTiltRatio !== undefined && Number.isFinite(params.waxTiltRatio)
       ? targetTiltBase / presetNominalBase
       : 1.0;
-
-  const baseRgb = parseInkColorRgb(inkColor || params.defaultInkColor);
-  const [baseR, baseG, baseB] = baseRgb;
-  const deepRgb = deepenPigmentKM(baseRgb, 0.72);
-  const ultraDeepRgb = deepenPigmentKM(baseRgb, 1.35);
 
   const leftEdge: Vec2[] = [];
   const rightEdge: Vec2[] = [];
@@ -151,7 +163,11 @@ export function generateWoodyWaxStrategy(
   }
 
   const smearPadMm = smearAmount > 0 ? Math.min(8.5, 0.55 + 0.85 * smearAmount) : 0;
-  const padMm = clamp(Math.max(1.2, maxHalfW * 0.3 + 0.8 + smearPadMm), 1.2, 26);
+  const padMm = clamp(
+    Math.max(1.2, maxHalfW * 0.3 + 0.8 + smearPadMm) + Math.max(0, finiteOr(extraPadMm, 0)),
+    1.2,
+    40,
+  );
   const rawMinX = minX - padMm;
   const rawMinY = minY - padMm;
   const rawWidth = Math.max(0.5, maxX + padMm - rawMinX);
@@ -408,7 +424,9 @@ export function generateWoodyWaxStrategy(
 
       // Crest thresholding: paper valleys resist wax on dry touch, windward crests scrape wax off stick
       const toothResistance =
-        Math.pow(Math.max(0, 1 - h), 1.08) * (0.44 + 0.74 * effectiveContrast);
+        Math.pow(Math.max(0, 1 - h), 1.08) *
+        (0.44 + 0.74 * effectiveContrast) *
+        (1 - 0.3 * Math.min(softness, 1.5));
       const waxDrive = effExp * (0.48 + 0.92 * effPressureFill) + revisitBoost * 0.28;
       const crumb =
         fbm2D(xMm * 3.8, yMm * 3.8, seedNum + 977, 2) * 0.054 +
@@ -416,7 +434,10 @@ export function generateWoodyWaxStrategy(
       const contact = waxDrive - toothResistance + windwardCatch + crumb;
 
       const edgeEnvelope = smoothstep(0.015, 0.14, baseExp);
-      const deposit = smoothstep(-0.035, 0.2, contact) * edgeEnvelope;
+      // Hard wax: near on/off crest contact. Soft wax: the contact ramps over a wide band, so the
+      // shoulders of each paper bump carry a thinner, lighter film.
+      const deposit =
+        smoothstep(-0.035 - 0.3 * softness, 0.2 + 0.34 * softness, contact) * edgeEnvelope;
       rawWaxAlpha[idx] = clamp01(deposit * lerp(0.97, 0.93, tilt01));
     }
   }
@@ -491,71 +512,152 @@ export function generateWoodyWaxStrategy(
     finalWaxAlpha.set(rawWaxAlpha);
   }
 
-  // --- Pass 3: Kubelka-Munk optical compression & waxy sheen composite ---
-  const rgba = new Uint8ClampedArray(nPx * 4);
+  return {
+    boundsMm,
+    widthPx,
+    heightPx,
+    pxPerMm: effPxPerMm,
+    waxAlpha: finalWaxAlpha,
+    paperH,
+    striation: striationBuf,
+    revisit: revisitBuf,
+    smearShear,
+    passCount,
+    pressure: bestPressure,
+    tanX: bestTanX,
+    tanY: bestTanY,
+    arcMm: bestArcMm,
+    leftEdge,
+    rightEdge,
+    halfWidths,
+    smearAmount,
+    effectiveContrast,
+  };
+}
 
-  for (let py = 0; py < heightPx; py++) {
-    const rowOffset = py * widthPx;
-    for (let px = 0; px < widthPx; px++) {
-      const idx = rowOffset + px;
-      const alpha = finalWaxAlpha[idx];
-      if (alpha <= 0.004) continue;
+/**
+ * Kubelka-Munk tone of the dry wax at one pixel (deepening under pressure and multi-pass
+ * buildup, chalky graze on thin crest touches, burnished sheen along the striations).
+ * Returned as straight RGB 0..255; alpha is the wax coverage itself.
+ */
+export function shadeWoodyWaxPixel(
+  field: WoodyWaxField,
+  idx: number,
+  alpha: number,
+  palette: WoodyWaxPalette,
+  out: [number, number, number],
+): void {
+  const { base, deep, ultraDeep } = palette;
+  const h = field.paperH[idx];
+  const striationSignal = field.striation[idx];
+  const revisitExposure = field.revisit[idx];
+  const smearAmount = field.smearAmount;
+  const multiPassPush = field.passCount[idx] > 1 ? Math.min(0.36, revisitExposure * 0.44) : 0;
 
-      const h = paperH[idx];
-      const striationSignal = striationBuf[idx];
-      const revisitExposure = revisitBuf[idx];
-      const multiPassPush = passCount[idx] > 1 ? Math.min(0.36, revisitExposure * 0.44) : 0;
+  // Kubelka-Munk dense cobalt compression in heavy pressure / multi-pass wax buildup
+  const compression = clamp01(
+    Math.max(0, alpha - 0.5) * 1.3 +
+      Math.max(0, field.pressure[idx] - 0.5) * 0.52 +
+      multiPassPush,
+  );
+  let r: number;
+  let g: number;
+  let b: number;
+  if (compression < 0.65) {
+    const t = compression / 0.65;
+    r = lerp(base[0], deep[0], t);
+    g = lerp(base[1], deep[1], t);
+    b = lerp(base[2], deep[2], t);
+  } else {
+    const t = (compression - 0.65) / 0.35;
+    r = lerp(deep[0], ultraDeep[0], t);
+    g = lerp(deep[1], ultraDeep[1], t);
+    b = lerp(deep[2], ultraDeep[2], t);
+  }
 
-      // Kubelka-Munk dense cobalt compression in heavy pressure / multi-pass wax buildup
-      const compression = clamp01(
-        Math.max(0, alpha - 0.5) * 1.3 +
-          Math.max(0, bestPressure[idx] - 0.5) * 0.52 +
-          multiPassPush,
-      );
-      const kmMix = compression;
-      let r: number;
-      let g: number;
-      let b: number;
-      if (kmMix < 0.65) {
-        const t = kmMix / 0.65;
-        r = lerp(baseR, deepRgb[0], t);
-        g = lerp(baseG, deepRgb[1], t);
-        b = lerp(baseB, deepRgb[2], t);
-      } else {
-        const t = (kmMix - 0.65) / 0.35;
-        r = lerp(deepRgb[0], ultraDeepRgb[0], t);
-        g = lerp(deepRgb[1], ultraDeepRgb[1], t);
-        b = lerp(deepRgb[2], ultraDeepRgb[2], t);
-      }
+  // Chalky crest graze on thin high-tooth touches
+  const crestGraze = clamp01(
+    Math.max(0, 0.58 - alpha) * 1.05 +
+      Math.max(0, h - 0.6) * 0.38 +
+      Math.max(0, striationSignal) * 0.18,
+  );
+  const grazeAmt = crestGraze * (1 - 0.62 * compression);
+  r += (234 - r) * 0.14 * grazeAmt;
+  g += (240 - g) * 0.15 * grazeAmt;
+  b += (255 - b) * 0.2 * grazeAmt;
 
-      // Chalky crest graze on thin high-tooth touches
-      const crestGraze = clamp01(
-        Math.max(0, 0.58 - alpha) * 1.05 +
-          Math.max(0, h - 0.6) * 0.38 +
-          Math.max(0, striationSignal) * 0.18,
-      );
-      const grazeAmt = crestGraze * (1 - 0.62 * compression);
-      r += (234 - r) * 0.14 * grazeAmt;
-      g += (240 - g) * 0.15 * grazeAmt;
-      b += (255 - b) * 0.2 * grazeAmt;
+  // Burnished waxy specular sheen ridge along tangent striations + smeared crest shoulders
+  const burnishRidge = clamp01(
+    smoothstep(0.18, 0.72, striationSignal) *
+      smoothstep(0.42, 0.86, h) *
+      smoothstep(0.35, 0.85, alpha) *
+      (0.16 + 0.28 * Math.min(smearAmount, 2.5) + 0.22 * field.smearShear[idx]),
+  );
+  r += (242 - r) * burnishRidge * 0.28;
+  g += (246 - g) * burnishRidge * 0.28;
+  b += (255 - b) * burnishRidge * 0.32;
 
-      // Burnished waxy specular sheen ridge along tangent striations + smeared crest shoulders
-      const burnishRidge = clamp01(
-        smoothstep(0.18, 0.72, striationSignal) *
-          smoothstep(0.42, 0.86, h) *
-          smoothstep(0.35, 0.85, alpha) *
-          (0.16 + 0.28 * Math.min(smearAmount, 2.5) + 0.22 * smearShear[idx]),
-      );
-      r += (242 - r) * burnishRidge * 0.28;
-      g += (246 - g) * burnishRidge * 0.28;
-      b += (255 - b) * burnishRidge * 0.32;
+  out[0] = r;
+  out[1] = g;
+  out[2] = b;
+}
 
-      const outIdx = idx * 4;
-      rgba[outIdx] = clamp(Math.round(r), 0, 255);
-      rgba[outIdx + 1] = clamp(Math.round(g), 0, 255);
-      rgba[outIdx + 2] = clamp(Math.round(b), 0, 255);
-      rgba[outIdx + 3] = clamp(Math.round(alpha * 255), 0, 255);
-    }
+export interface WoodyWaxPalette {
+  base: [number, number, number];
+  deep: [number, number, number];
+  ultraDeep: [number, number, number];
+}
+
+export function makeWoodyWaxPalette(inkColor: string): WoodyWaxPalette {
+  const base = parseInkColorRgb(inkColor);
+  return {
+    base,
+    deep: deepenPigmentKM(base, 0.72),
+    ultraDeep: deepenPigmentKM(base, 1.35),
+  };
+}
+
+/**
+ * Simulates dry STABILO woody 880/405 wax crayon on a fixed world-space paper height-field:
+ * - Continuous `waxTiltRatio` (0.0 pointed ~3.4 mm <-> 1.0 flat beveled side ~9.6 mm)
+ * - Arc-length separated multi-pass tracking (zero false blobs on curved/dense spines)
+ * - Tactile windward paper-crest wax scraping + Rudolf, Mould & Neufeld directional wax smearing
+ *   along local stroke tangent into leeward valleys
+ * - `waxSoftness` (0 hard, on/off crest speckle <-> 1 soft core leaving a thin film on the tooth shoulders)
+ * - Kubelka-Munk optical compression deepening + subtle waxy burnished crest sheen
+ */
+export function generateWoodyWaxStrategy(
+  kinematics: KinematicsSample[],
+  params: PenParams,
+  inkColor: string,
+  seed: number | string,
+  pxPerMm = 14,
+): {
+  rasterLayers: RasterStampLayer[];
+  contours: VectorContour[];
+  leftEdge: Vec2[];
+  rightEdge: Vec2[];
+  foldClamps: Vec2[];
+} {
+  if (kinematics.length === 0) {
+    return { rasterLayers: [], contours: [], leftEdge: [], rightEdge: [], foldClamps: [] };
+  }
+
+  const field = computeWoodyWaxField(kinematics, params, seed, pxPerMm);
+  const { boundsMm, widthPx, heightPx, waxAlpha } = field;
+  const palette = makeWoodyWaxPalette(inkColor || params.defaultInkColor);
+  const rgba = new Uint8ClampedArray(widthPx * heightPx * 4);
+  const rgb: [number, number, number] = [0, 0, 0];
+
+  for (let idx = 0; idx < waxAlpha.length; idx++) {
+    const alpha = waxAlpha[idx];
+    if (alpha <= 0.004) continue;
+    shadeWoodyWaxPixel(field, idx, alpha, palette, rgb);
+    const outIdx = idx * 4;
+    rgba[outIdx] = clamp(Math.round(rgb[0]), 0, 255);
+    rgba[outIdx + 1] = clamp(Math.round(rgb[1]), 0, 255);
+    rgba[outIdx + 2] = clamp(Math.round(rgb[2]), 0, 255);
+    rgba[outIdx + 3] = clamp(Math.round(alpha * 255), 0, 255);
   }
 
   return {
@@ -564,15 +666,15 @@ export function generateWoodyWaxStrategy(
         boundsMm,
         widthPx,
         heightPx,
-        pxPerMm: effPxPerMm,
+        pxPerMm: field.pxPerMm,
         rgba,
         kind: 'woody-dry',
         blendMode: 'multiply',
       },
     ],
     contours: [],
-    leftEdge,
-    rightEdge,
+    leftEdge: field.leftEdge,
+    rightEdge: field.rightEdge,
     foldClamps: [],
   };
 }
