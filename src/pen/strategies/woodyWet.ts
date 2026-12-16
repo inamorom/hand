@@ -120,6 +120,8 @@ export function generateWoodyWetStrategy(
   const streaks = clamp(finiteOr(params.wetStreaks, 0.4), 0, 3.0);
   const tint = clamp(finiteOr(params.wetTint, 3.2), 0, 10.0);
   const mixing = clamp(finiteOr(params.wetMixing, 0.12), 0, 4.0);
+  const edgeLineMm = clamp(finiteOr(params.wetEdgeLineMm, 0.09), 0.01, 1.5);
+  const deepening = clamp(finiteOr(params.wetDeepening, 0.55), 0, 1);
 
   const sampleWater = new Float64Array(kinematics.length);
   let maxWaterAmt = 0;
@@ -135,13 +137,31 @@ export function generateWoodyWetStrategy(
   const maxSpreadMul = 1 + spread * Math.min(maxWaterAmt, 2.6);
   // Hand-made wobble of the wet boundary (see `wobble` below) can push it out by `wetEdgeWobble`.
   const wobbleReach = 1 + wobbleAmt * 0.85;
+  // The brush is a second gesture: it does not retrace the crayon line exactly. Its path drifts
+  // to one side and back (so the wash is wider on one bank, absent on the other, never a band
+  // of constant width around the mark) and its width breathes with the hand. This does not
+  // depend on how much water there is: a nearly dry brush is just as imprecise.
+  const driftNoise = new Float64Array(kinematics.length);
+  const breathMul = new Float64Array(kinematics.length);
+  let maxAbsDrift = 0;
+  let maxBreath = 1;
+  for (let i = 0; i < kinematics.length; i++) {
+    const sMm = kinematics[i].s;
+    driftNoise[i] = fbm2D(sMm * 0.085, 7.31, seedNum + 1907, 2);
+    breathMul[i] = Math.max(0.55, 1 + wobbleAmt * 0.55 * fbm2D(sMm * 0.13, 91.7, seedNum + 2389, 2));
+    if (Math.abs(driftNoise[i]) > maxAbsDrift) maxAbsDrift = Math.abs(driftNoise[i]);
+    if (breathMul[i] > maxBreath) maxBreath = breathMul[i];
+  }
   // Half-widths are owned by the wax field, which needs the padding before it runs: the padding
   // uses the preset's widest possible stroke instead.
   const roughMaxHalfW = Math.max(0.5, 0.5 * finiteOr(params.maxWidthMm, 6.4) * 1.4);
   const featherMm = Math.pow(edgeSoftness, 1.5) * 0.9 * roughMaxHalfW;
   const extraPadMm =
     maxWaterAmt > 0.005
-      ? roughMaxHalfW * (maxSpreadMul * wobbleReach - 1) + featherMm + 0.6
+      ? roughMaxHalfW * (maxSpreadMul * maxBreath * wobbleReach - 1) +
+        roughMaxHalfW * wobbleAmt * 1.5 * maxAbsDrift +
+        featherMm +
+        0.6
       : 0;
 
   const field = computeWoodyWaxField(kinematics, params, seed, pxPerMm, extraPadMm);
@@ -151,15 +171,20 @@ export function generateWoodyWetStrategy(
   const nPx = widthPx * heightPx;
   const topMm = boundsMm.y + boundsMm.height;
 
+  const wetHalf = new Float64Array(kinematics.length);
+  const wetCenter: Vec2[] = [];
   const leftEdge: Vec2[] = [];
   const rightEdge: Vec2[] = [];
   let meanWetR = 0;
   for (let i = 0; i < kinematics.length; i++) {
     const k = kinematics[i];
-    const wetHw = halfWidths[i] * (1 + spread * Math.min(sampleWater[i], 2.6));
+    const wetHw = halfWidths[i] * (1 + spread * Math.min(sampleWater[i], 2.6)) * breathMul[i];
+    wetHalf[i] = wetHw;
     meanWetR += wetHw;
-    leftEdge.push(addVec(k.pos, scaleVec(k.normal, wetHw)));
-    rightEdge.push(addVec(k.pos, scaleVec(k.normal, -wetHw)));
+    const c = addVec(k.pos, scaleVec(k.normal, halfWidths[i] * wobbleAmt * 1.5 * driftNoise[i]));
+    wetCenter.push(c);
+    leftEdge.push(addVec(c, scaleVec(k.normal, wetHw)));
+    rightEdge.push(addVec(c, scaleVec(k.normal, -wetHw)));
   }
   meanWetR /= kinematics.length;
 
@@ -208,13 +233,14 @@ export function generateWoodyWetStrategy(
   const segCount = Math.max(1, kinematics.length - 1);
 
   for (let i = 0; i < segCount; i++) {
-    const k0 = kinematics[i];
     const i1 = Math.min(i + 1, kinematics.length - 1);
-    const k1 = kinematics[i1];
+    // Wet footprint follows the brush path (`wetCenter`), not the crayon axis.
+    const k0 = { pos: wetCenter[i], normal: kinematics[i].normal };
+    const k1 = { pos: wetCenter[i1], normal: kinematics[i1].normal };
     const w0 = sampleWater[i];
     const w1 = sampleWater[i1];
-    const wr0 = halfWidths[i] * (1 + spread * Math.min(w0, 2.6));
-    const wr1 = halfWidths[i1] * (1 + spread * Math.min(w1, 2.6));
+    const wr0 = wetHalf[i];
+    const wr1 = wetHalf[i1];
     const reach = Math.max(wr0, wr1) * wobbleReach + featherMm + 0.3;
 
     const px0 = clamp(Math.floor((Math.min(k0.pos.x, k1.pos.x) - reach - boundsMm.x) * effPxPerMm), 0, widthPx - 1);
@@ -281,7 +307,7 @@ export function generateWoodyWetStrategy(
       const h = paperH[idx];
       const sd =
         sd0 +
-        wetR * water01 * wobbleAmt * (0.5 * sway + 0.42 * wobble + 0.13 * ripple) +
+        wetR * (0.3 + 0.7 * water01) * wobbleAmt * (0.5 * sway + 0.42 * wobble + 0.13 * ripple) +
         (0.5 - h) * 0.14 * water01;
 
       const halfEdge = 0.03 + Math.pow(edgeSoftness, 1.5) * 0.9 * wetR;
@@ -377,8 +403,8 @@ export function generateWoodyWetStrategy(
   gaussianBlur(maskBlur, tmp, widthPx, heightPx, sigmaPx);
 
   // --- Pass 5: drying (granulation, edge line), residual wax, composite ---
-  const washDeep = deepenPigmentKM(palette.base, 0.55);
-  const rimSigmaMm = 0.09 + 0.1 * clamp01(maxWaterAmt) + 0.5 * edgeSoftness;
+  const washDeep = deepenPigmentKM(palette.base, deepening);
+  const rimSigmaMm = edgeLineMm + 0.1 * clamp01(maxWaterAmt) + 0.5 * edgeSoftness;
   const rimFade = 1 - 0.85 * clamp01(edgeSoftness * 1.4);
   const granAmt = clamp(field.effectiveContrast, 0, 2.5);
 

@@ -228,6 +228,10 @@ export interface PenParams {
   waxTiltRatio?: number;
   /** 0 hard crayon (on/off crest speckle) .. 1 soft core that leaves a thin film on the tooth shoulders. */
   waxSoftness?: number;
+  /** 0 soft, blurred wax film .. 1 the film breaks on the paper tooth into flecks with crisp edges. */
+  waxCrispness?: number;
+  /** How much the fine paper fibre (finer than the paper bumps) chips the edge of every wax fleck. */
+  waxToothDetail?: number;
   /** 0 the pigment stays in the wax .. 1 all of it dissolves under the wet brush. */
   waxSolubility?: number;
   /** 0 wash dried on dry paper (crisp edge) .. 1 wet-in-wet feathered edge. */
@@ -244,6 +248,10 @@ export interface PenParams {
   wetTint?: number;
   /** How far the brush mixes the pigment through the water, in wet half-widths per unit of water. */
   wetMixing?: number;
+  /** Width (mm) of the darker line left where the wash dries. */
+  wetEdgeLineMm?: number;
+  /** How much the wash colour deepens where the pigment is thick (0 flat tint .. 1 strong). */
+  wetDeepening?: number;
   // Two-tone / reservoir / Bic / Gessi / Experimental
   secondaryInkColor?: string;
   inkReservoirMm?: number;

@@ -362,6 +362,45 @@ describe('woodyWax & woodyWet upgrades (Rudolf smearing, tilt, continuous water)
     expect(h1).toBeGreaterThan(hMid * 1.25);
   });
 
+  it('waxCrispness turns the gray wax veil into flecks with sharp edges without changing how much wax there is', () => {
+    const spine = makeStraightSpine(0, 0, 26, 0);
+    const kin = uniformKin(spine, 0.32, { pressure: 0.5, speed: 1.0 });
+    const pSoft = makeParams({
+      strategy: 's3-woody-dry-side',
+      waxTiltRatio: 1.0,
+      waxSmearAmount: 0.5,
+      waxSoftness: 0.7,
+      waxCrispness: 0,
+      waxToothDetail: 0,
+      grainContrast: 0.85,
+      pressureFill: 0.56,
+    });
+    const measure = (params: PenParams) => {
+      const layer = generateWoodyWaxStrategy(kin, params, '#111214', 'crisp-seed', 14).rasterLayers[0];
+      let covered = 0;
+      let veil = 0;
+      let alphaSum = 0;
+      for (let i = 3; i < layer.rgba.length; i += 4) {
+        const a = layer.rgba[i] / 255;
+        if (a <= 0.02) continue;
+        covered++;
+        alphaSum += a;
+        if (a > 0.2 && a < 0.8) veil++;
+      }
+      return { veilShare: veil / Math.max(1, covered), alphaSum };
+    };
+
+    const soft = measure(pSoft);
+    const crisp = measure({ ...pSoft, waxCrispness: 1.0, waxToothDetail: 0.7 });
+
+    // Soft film: a good share of the mark is half-covered gray. Crisp wax: almost none of it.
+    expect(soft.veilShare).toBeGreaterThan(0.25);
+    expect(crisp.veilShare).toBeLessThan(soft.veilShare * 0.5);
+    // Same crayon, same pressure: the amount of wax on the paper stays in the same range.
+    expect(crisp.alphaSum).toBeGreaterThan(soft.alphaSum * 0.7);
+    expect(crisp.alphaSum).toBeLessThan(soft.alphaSum * 1.3);
+  });
+
   it('bridges woodyWet from the dry crayon (water 0, identical to the dry Woody) to a full wash (water 1)', () => {
     const spine = makeStraightSpine(0, 0, 26, 0);
     const kin = uniformKin(spine, 0.34, { pressure: 0.54, speed: 1.0 });

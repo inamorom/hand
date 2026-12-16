@@ -119,6 +119,11 @@ export function computeWoodyWaxField(
   // Soft cores (Woody) leave a thin continuous film on the shoulders of the paper tooth instead of
   // an on/off speckle; hard crayons (softness 0) only mark the crests.
   const softness = clamp(finiteOr(params.waxSoftness, 0), 0, 3.0);
+  // Crisp wax: a thin film does not stay a gray veil, it breaks on the paper tooth into flecks
+  // with sharp edges, and the holes take the shape of the grain.
+  const crispness = clamp(finiteOr(params.waxCrispness, 0), 0, 2.0);
+  // Fine paper fibre, finer than the paper bumps: it chips the outline of every fleck.
+  const toothDetail = clamp(finiteOr(params.waxToothDetail, 0), 0, 3.0);
 
   // Smooth continuous width scaling across waxTiltRatio 0.0 (~3.4 mm) <-> 1.0 (~9.6 mm)
   // while remaining proportional if caller overrides baseWidthMm directly.
@@ -359,6 +364,7 @@ export function computeWoodyWaxField(
   // --- Pass 1: Compute primary Sousa-Buchanan / Rudolf windward crest wax deposition field ---
   const paperH = new Float32Array(nPx);
   const rawWaxAlpha = new Float32Array(nPx);
+  const toothFibre = new Float32Array(nPx);
   const striationBuf = new Float32Array(nPx);
   const revisitBuf = new Float32Array(nPx);
 
@@ -434,7 +440,16 @@ export function computeWoodyWaxField(
       const crumb =
         fbm2D(xMm * 3.8, yMm * 3.8, seedNum + 977, 2) * 0.054 +
         fbm2D(xMm * 9.6, yMm * 9.6, seedNum + 1481, 2) * 0.026 * h;
-      const contact = waxDrive - toothResistance + windwardCatch + crumb;
+      // Ridged fine noise: thin crease lines, like paper fibres, instead of round bumps.
+      let fibre = 0;
+      if (toothDetail > 0) {
+        const g1 = fbm2D(xMm * 4.4 + 31.7, yMm * 4.4 - 12.3, seedNum + 2203, 3);
+        const g2 = fbm2D(xMm * 11.0 - 5.1, yMm * 11.0 + 44.9, seedNum + 2957, 2);
+        fibre = 0.5 - 2.2 * Math.abs(g1) + 0.6 * g2;
+        toothFibre[idx] = fibre;
+      }
+      const contact =
+        waxDrive - toothResistance + windwardCatch + crumb + toothDetail * 0.2 * fibre;
 
       const edgeEnvelope = smoothstep(0.015, 0.14, baseExp);
       // Hard wax: near on/off crest contact. Soft wax: the contact ramps over a wide band, so the
@@ -513,6 +528,22 @@ export function computeWoodyWaxField(
     }
   } else {
     finalWaxAlpha.set(rawWaxAlpha);
+  }
+
+  // --- Pass 3: crisp wax. Half-covered pixels are decided by the paper under them: crests and
+  // fibres keep the wax, valleys lose it. Full and empty areas stay as they are. ---
+  if (crispness > 0.002) {
+    const c01 = Math.min(crispness, 1);
+    const halfRamp = lerp(0.5, 0.06, c01);
+    for (let idx = 0; idx < nPx; idx++) {
+      const a = finalWaxAlpha[idx];
+      if (a <= 0.003 || a >= 0.997) continue;
+      const midTone = 1 - Math.abs(2 * a - 1);
+      const bias =
+        ((paperH[idx] - 0.5) * 0.55 * crispness + toothFibre[idx] * 0.16 * toothDetail) * midTone;
+      const crisp = smoothstep(0.5 - halfRamp, 0.5 + halfRamp, a + bias);
+      finalWaxAlpha[idx] = lerp(a, crisp, c01);
+    }
   }
 
   return {
