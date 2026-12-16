@@ -18,7 +18,7 @@ npm test              # Run all Vitest suites (incl. scene fingerprints)
 npm run test:update   # Re-record fingerprints after an INTENDED drawing change (say why in the PR)
 npm run build         # Production multi-file build -> dist/
 npm run build:single  # Single offline zero-CDN HTML -> dist-single/index.html
-npm run build:prove   # S1 trial page (anemone in three trial interfaces) as one HTML -> dist-prove/prove.html
+npm run build:prove   # S1 trial page (anemone from base pieces: nodes and direct click) as one HTML -> dist-prove/prove.html
 ```
 
 The font test needs Python with `tools/requirements.txt` (`python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt`, then `FONT_PYTHON=.venv/bin/python npm test`); without it that one test is skipped with a warning. Every PR runs typecheck, tests and build in GitHub Actions (`.github/workflows/ci.yml`).

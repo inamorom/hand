@@ -1,0 +1,301 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Impronte dei disegni sul motore della grammatica > Anemone rado · seme a: il disegno non è cambiato 1`] = `
+{
+  "aperture": "46c2f3f9b4ab10c3",
+  "giunti": "2ad3519d16c0517a",
+  "problemi": [],
+  "strokes": "f1fbdd2e7b9ca81a",
+  "tratti": 13,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Anemone rado · seme b: il disegno non è cambiato 1`] = `
+{
+  "aperture": "008f8aaf8a2050ee",
+  "giunti": "7a5a1e60a9f268c0",
+  "problemi": [],
+  "strokes": "ce2c563d25842ae0",
+  "tratti": 13,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Anemone rado · seme c: il disegno non è cambiato 1`] = `
+{
+  "aperture": "ad8e21fe39ae5713",
+  "giunti": "6238e75a0f5a29aa",
+  "problemi": [],
+  "strokes": "c448d723f72506f3",
+  "tratti": 13,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Anemone · seme a: il disegno non è cambiato 1`] = `
+{
+  "aperture": "daea9f6e309154a3",
+  "giunti": "7bc644a80046459c",
+  "problemi": [],
+  "strokes": "ba31160849b62876",
+  "tratti": 23,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Anemone · seme b: il disegno non è cambiato 1`] = `
+{
+  "aperture": "8a928a1820b754df",
+  "giunti": "55aea138298c678a",
+  "problemi": [],
+  "strokes": "986cd359264cdde2",
+  "tratti": 22,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Anemone · seme c: il disegno non è cambiato 1`] = `
+{
+  "aperture": "39e67736bf018102",
+  "giunti": "60e99ad71294f027",
+  "problemi": [],
+  "strokes": "827bee5133b66eee",
+  "tratti": 25,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Cascata di fiori · seme a: il disegno non è cambiato 1`] = `
+{
+  "aperture": "089bed9f0481d260",
+  "giunti": "126398cd15e1e999",
+  "problemi": [],
+  "strokes": "2b783e92d863aad7",
+  "tratti": 13,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Cascata di fiori · seme b: il disegno non è cambiato 1`] = `
+{
+  "aperture": "089bed9f0481d260",
+  "giunti": "126398cd15e1e999",
+  "problemi": [],
+  "strokes": "95c26f4026b0428f",
+  "tratti": 13,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Cascata di fiori · seme c: il disegno non è cambiato 1`] = `
+{
+  "aperture": "089bed9f0481d260",
+  "giunti": "126398cd15e1e999",
+  "problemi": [],
+  "strokes": "59db4de0bd9f1d91",
+  "tratti": 13,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Fila di fiori · seme a: il disegno non è cambiato 1`] = `
+{
+  "aperture": "ab7bda8fa861ba1e",
+  "giunti": "ee17b1c62c89e7ed",
+  "problemi": [],
+  "strokes": "997b36a05d45db72",
+  "tratti": 21,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Fila di fiori · seme b: il disegno non è cambiato 1`] = `
+{
+  "aperture": "df5dda5617e20f25",
+  "giunti": "fec60df3258c86a6",
+  "problemi": [],
+  "strokes": "32464e516f7a025b",
+  "tratti": 21,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Fila di fiori · seme c: il disegno non è cambiato 1`] = `
+{
+  "aperture": "82497c987256148d",
+  "giunti": "fe072c5b3fc28db5",
+  "problemi": [],
+  "strokes": "7bfc5822da7458e8",
+  "tratti": 21,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Fiore del prato · seme a: il disegno non è cambiato 1`] = `
+{
+  "aperture": "f0356018e44d90f6",
+  "giunti": "87880cde5ae5c062",
+  "problemi": [],
+  "strokes": "28e715269dcd1745",
+  "tratti": 3,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Fiore del prato · seme b: il disegno non è cambiato 1`] = `
+{
+  "aperture": "f0356018e44d90f6",
+  "giunti": "87880cde5ae5c062",
+  "problemi": [],
+  "strokes": "cb559cc311883f56",
+  "tratti": 3,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Fiore del prato · seme c: il disegno non è cambiato 1`] = `
+{
+  "aperture": "f0356018e44d90f6",
+  "giunti": "87880cde5ae5c062",
+  "problemi": [],
+  "strokes": "bae60884c006aa8a",
+  "tratti": 3,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Nastro dalla regola · seme a: il disegno non è cambiato 1`] = `
+{
+  "aperture": "f9d66cc190e6b9b8",
+  "giunti": "12fa517f0436fdbc",
+  "problemi": [],
+  "strokes": "737591edf9483605",
+  "tratti": 11,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Nastro dalla regola · seme b: il disegno non è cambiato 1`] = `
+{
+  "aperture": "5d4814588ee8a4ec",
+  "giunti": "e579b06977771484",
+  "problemi": [],
+  "strokes": "d28bb240bc8a50c3",
+  "tratti": 11,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Nastro dalla regola · seme c: il disegno non è cambiato 1`] = `
+{
+  "aperture": "d804a8b718507dcc",
+  "giunti": "fb3da890068c9173",
+  "problemi": [],
+  "strokes": "29ec75b3ed7dea9b",
+  "tratti": 11,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Nastro ricalcato · seme a: il disegno non è cambiato 1`] = `
+{
+  "aperture": "b7beda3fbce409fb",
+  "giunti": "3d32fa29f6433cb5",
+  "problemi": [],
+  "strokes": "ab0250969766cb37",
+  "tratti": 11,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Nastro ricalcato · seme b: il disegno non è cambiato 1`] = `
+{
+  "aperture": "b7beda3fbce409fb",
+  "giunti": "3d32fa29f6433cb5",
+  "problemi": [],
+  "strokes": "f2e63bf4899a66a2",
+  "tratti": 11,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Nastro ricalcato · seme c: il disegno non è cambiato 1`] = `
+{
+  "aperture": "b7beda3fbce409fb",
+  "giunti": "3d32fa29f6433cb5",
+  "problemi": [],
+  "strokes": "c989376f9c89fdf2",
+  "tratti": 11,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Soffione · seme a: il disegno non è cambiato 1`] = `
+{
+  "aperture": "b6232983f0d15d7c",
+  "giunti": "386b17a81258f398",
+  "problemi": [],
+  "strokes": "67ca6a5f53a76b2f",
+  "tratti": 37,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Soffione · seme b: il disegno non è cambiato 1`] = `
+{
+  "aperture": "73f7814dbda880e9",
+  "giunti": "c098590223d4a9d6",
+  "problemi": [],
+  "strokes": "eeea13895030c471",
+  "tratti": 37,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > Soffione · seme c: il disegno non è cambiato 1`] = `
+{
+  "aperture": "043a96ee166c0e22",
+  "giunti": "b24b9d9b065e371d",
+  "problemi": [],
+  "strokes": "c80a24f98119cdd5",
+  "tratti": 37,
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > ogni pezzo della libreria «corone», da solo: nessun numero è cambiato 1`] = `
+{
+  "Anemone": "5568a4ca053b0b76",
+  "Anemone rado": "9e8a7af316b51049",
+  "Ansa": "0e85dc950c331b78",
+  "Puntino": "8913b1e1e011ca60",
+  "Raggio": "13d9f4cb15d66d15",
+  "Soffione": "bfe0a625941b6b99",
+  "Stelo lungo": "605dac377435dc0f",
+  "Viticcio": "4f67017ccb64ae34",
+  "Viticcio a tre onde": "aa7018696576c883",
+  "Viticcio con ricciolo": "01870ed2498038c5",
+  "Viticcio lungo": "eedc4b8e2009c22a",
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > ogni pezzo della libreria «fiori», da solo: nessun numero è cambiato 1`] = `
+{
+  "Baffo": "4aec89c8a636a026",
+  "Base": "c3b2f4e274928990",
+  "Cascata": "6b00d3e3e43e1594",
+  "Coda": "b36bb3fd46c95a78",
+  "Fila di fiori": "5db3bc352f2dcaaa",
+  "Fiore a occhielli": "ffbac7104ce5b153",
+  "Fiore a puntino": "4cbd943f3f5b2cd9",
+  "Fiore del prato": "18686605b48466e4",
+  "Giro": "ecc56e7974d5dc63",
+  "Occhiello": "f92700ffa854449d",
+  "Occhiello doppio": "b35f277676029287",
+  "Puntino": "8913b1e1e011ca60",
+  "Punto di terra": "6bcc01c7a9ac9237",
+  "Stelo": "e47d7ae4ecb8f932",
+  "Stelo a S": "060c780fc36c4ba2",
+  "Terra": "d3afc8a168c3f1e8",
+}
+`;
+
+exports[`Impronte dei disegni sul motore della grammatica > ogni pezzo della libreria «nastro», da solo: nessun numero è cambiato 1`] = `
+{
+  "Coda (ricalco)": "f431229ca64ddd96",
+  "Coda di nastro": "64839c61e2932dcb",
+  "Gomito": "2902d925752b56d7",
+  "Gomito 5 (ricalco)": "e7c51730ad4f43a4",
+  "Gomito 6 (ricalco)": "e5435c08fa131952",
+  "Gomito 7 (ricalco)": "3333eb054c136f0a",
+  "Gomito 8 (ricalco)": "081ec82d1452de18",
+  "Ingresso": "1ae54d2943e78279",
+  "Ingresso (ricalco)": "3c8f3c2855ffbd6a",
+  "Nastro": "effb27a737142e6e",
+  "Nastro ricalcato": "5921a6f5d5be8f14",
+  "Occhiello 1 (ricalco)": "17190d00ebbf41c0",
+  "Occhiello 2 (ricalco)": "69988279b132e76c",
+  "Occhiello 3 (ricalco)": "3428234a4fa84e59",
+  "Occhiello 4 (ricalco)": "274af15d50523c49",
+  "Occhiello 9 (ricalco)": "164d6ebf9e8135bd",
+  "Occhiello lungo": "7e03b5c3fce7dd3e",
+  "Occhiello tondo": "ce3965f04517fe16",
+}
+`;

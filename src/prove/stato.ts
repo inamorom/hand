@@ -1,6 +1,6 @@
 /**
  * Stato condiviso delle interfacce di prova: una sola libreria di oggetti,
- * guardata e modificata da tre interfacce diverse. Con annulla e ripeti.
+ * guardata e modificata da più interfacce. Con annulla e ripeti.
  */
 
 import type { ObjectLibrary } from '../core';
