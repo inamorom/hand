@@ -177,7 +177,8 @@ export type Forma =
 
 /** A value that lives along the line: a graph (u from 0 to 1) and a per-copy multiplier. */
 export interface LungoLaLinea {
-  grafico: Grafico;
+  /** With no graph the channel is flat: 1 everywhere, so only `scala` counts. */
+  grafico?: Grafico;
   /** Multiplies the whole graph for this copy (a Valore: fixed, ± at random…). */
   scala?: Num;
 }
@@ -370,6 +371,20 @@ export interface GiuntoPosato {
   apertura: number;
   /** For each variable somebody wrote, the step it came from; missing = starting value. */
   origine: Partial<Record<string, Gradino>>;
+  /** Label of the opening and library key of what was attached (`''` when the choice was "nothing"). */
+  etichetta: string;
+  cosa: string;
+  /** The object that owns the rule: the path of its copy and its library key. */
+  padre: string;
+  oggetto: string;
+}
+
+/** One copy on the sheet: which thing of the library it is. Its path says who put it there. */
+export interface Copia {
+  percorso: string;
+  /** Key in the library. */
+  id: string;
+  tipo: 'linea' | 'oggetto';
 }
 
 export interface Ingombro {
@@ -412,4 +427,6 @@ export interface Risultato {
   problemi: Problema[];
   /** Filled when the evaluation is asked to explain itself. */
   valori: ValoreSpiegato[];
+  /** Every copy of a line or of an object, the root first. */
+  copie: Copia[];
 }
