@@ -38,17 +38,40 @@ import { evaluatedGlyphsToFontJson } from '../src/pen/exportSvg';
 import { PEN_STRATEGY_ORDER } from '../src/pen/presets';
 import { evaluateScene, evaluateStrokeGeometry } from '../src/pen/renderer';
 
-const FONT_VENV_PYTHON =
-  '/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/8b2651db-8066-4279-bc67-2ae22b8a15e2/scratch/font_venv/bin/python';
-
+/**
+ * Il test del font ha bisogno di Python 3 con i pacchetti di
+ * `tools/requirements.txt` (ufo2ft, ufoLib2). Si può indicare un interprete
+ * preciso con la variabile d'ambiente FONT_PYTHON; altrimenti si usa `python3`.
+ */
 function resolveFontPython(): string {
   if (process.env.FONT_PYTHON && existsSync(process.env.FONT_PYTHON)) {
     return process.env.FONT_PYTHON;
   }
-  if (existsSync(FONT_VENV_PYTHON)) {
-    return FONT_VENV_PYTHON;
-  }
   return 'python3';
+}
+
+function probeFontToolchain(): { ok: boolean; reason: string } {
+  const python = resolveFontPython();
+  try {
+    execFileSync(python, ['-c', 'import ufo2ft, ufoLib2, fontTools'], { stdio: 'pipe' });
+    return { ok: true, reason: '' };
+  } catch {
+    return {
+      ok: false,
+      reason:
+        `il test del font è stato saltato: "${python}" non trova ufo2ft/ufoLib2. ` +
+        'Per attivarlo: python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt ' +
+        '&& FONT_PYTHON=.venv/bin/python npm test',
+    };
+  }
+}
+
+const FONT_TOOLCHAIN = probeFontToolchain();
+if (!FONT_TOOLCHAIN.ok) {
+  if (process.env.REQUIRE_FONT_TOOLCHAIN === '1') {
+    throw new Error(`REQUIRE_FONT_TOOLCHAIN=1 ma ${FONT_TOOLCHAIN.reason}`);
+  }
+  console.warn(`\n[hand] ATTENZIONE: ${FONT_TOOLCHAIN.reason}\n`);
 }
 
 describe('Calligraphy Metrics & Glyphs (Segno B1)', () => {
@@ -448,7 +471,7 @@ describe('Showcase Presets (10 Scenes, 30 Engines) & B1 §5 8-Glyph OTF Pipeline
     expect((scene.headBounds ?? []).length).toBe(1);
   });
 
-  it('compiles the 8-glyph B1 §5 proof-of-concept .otf with calt rules via build_test_font.py', () => {
+  it.skipIf(!FONT_TOOLCHAIN.ok)('compiles the 8-glyph B1 §5 proof-of-concept .otf with calt rules via build_test_font.py', () => {
     const fontSpines = getTestFontGlyphSpines('s5-broad-nib', 'S');
     const keys = Object.keys(fontSpines.glyphs);
     expect(keys).toEqual(['.notdef', 'space', 'a', 'a.v2', 'a.v3', 'o', 'n', 'n.alta']);
