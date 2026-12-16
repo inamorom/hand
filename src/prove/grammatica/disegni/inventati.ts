@@ -1,77 +1,138 @@
 /**
- * Cinque fiori inventati (16/12, chiesti da Gio): non vengono da una foto.
+ * Fiori inventati (16/12, chiesti da Gio): non vengono da una foto.
  *
- * Servono a provare che con i pezzi dei suoi disegni se ne fanno altri senza
- * aggiungere niente alla grammatica: la linea con tre valori (quanto è lunga,
- * quanto gira, dove gira), il puntino con la corona, le aperture lungo una
- * linea, la catena, il Valore (a turno, per ordine, più o meno a caso).
+ * Il primo giro (chiocciola, margherita, mughetto, ombrella, rosa) non gli è
+ * piaciuto: troppo fiori veri. Questi sono gesti: nodi, scatti, scoppi, linee
+ * tratteggiate. Servono a provare che con i pezzi dei suoi disegni se ne fanno
+ * altri senza aggiungere niente alla grammatica: la linea con tre valori, il
+ * puntino con la corona, le aperture lungo una linea, la catena, lo stacco,
+ * un oggetto dentro l'altro, le linee che tengono le distanze.
  */
 
 import type { Libreria } from '../tipi';
 import { CORONE } from './corone';
 import { FIORI } from './fiori';
+import { NASTRO } from './nastro';
 import { fasce, lineaPiegata } from './pezzi';
 
 const A_CASO: { caso: Array<[boolean, number]> } = { caso: [[true, 1], [false, 1]] };
+const PIEGHE = Object.keys(NASTRO).filter((n) => /^(Occhiello|Gomito) \d \(ricalco\)$/.test(n));
 
 export const INVENTATI: Libreria = {
   ...FIORI,
   ...CORONE,
+  ...NASTRO,
 
-  // Uno stelo che sale appena a S: lo usano tutti e cinque.
   'Stelo a S': lineaPiegata('Stelo a S', 7, 30, fasce([0.3, 0.9, 1, 0.6, 0.1, -0.4, -0.9, -1, -0.6, -0.2])),
-
-  // --- 1 · Chiocciola: stelo, nodo, una linea che gira sempre più stretto, stacco, puntino.
+  Tratto: lineaPiegata('Tratto', 2, 0),
   Spirale: lineaPiegata('Spirale', 9, 860, fasce([0.05, 0.25, 0.4, 0.5, 0.65, 0.85, 1.1, 1.5, 2.0, 2.8, 3.9])),
-  Chiocciola: {
+
+  // --- 1 · Nodo: uno stelo che in cima si annoda. Le pieghe sono quelle del nastro,
+  // in ordine casuale, più piccole; le linee tengono le distanze.
+  Nodo: {
     tipo: 'oggetto',
-    nome: 'Chiocciola',
+    nome: 'Nodo',
     parti: [
       {
         id: 'stelo',
         oggetto: 'Stelo a S',
         angolo: 90,
-        ritocchi: {
-          'passaggi/allunga/di': { fisso: 7, caso: 1.5 },
-          'passaggi/piega/gradi': { fisso: 30, caso: 20 },
-          'oggetto/specchiato': A_CASO,
-        },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 8, caso: 2 }, 'oggetto/specchiato': A_CASO },
       },
     ],
     regole: [
       {
-        nome: 'spirale',
+        nome: 'pieghe',
         dove: { parte: 'stelo', etichetta: 'fine' },
-        cosa: 'Spirale',
-        ritocchi: {
-          'passaggi/allunga/di': { fisso: 9, caso: 2 },
-          'passaggi/piega/gradi': { fisso: 860, caso: 120 },
-          'oggetto/specchiato': A_CASO,
-        },
+        cosa: { caso: PIEGHE.map((n): [string, number] => [n, 1]) },
+        volte: { fisso: 4, caso: 1.4, intero: true },
+        ritocchi: { 'oggetto/grandezza': { fisso: 0.5, caso: 0.14 }, 'oggetto/specchiato': A_CASO },
+      },
+      {
+        nome: 'coda',
+        dove: { parte: 'pieghe', etichetta: 'fine', quali: 'ultima' },
+        cosa: 'Coda (ricalco)',
+        ritocchi: { 'passaggi/piega/gradi': { fisso: 0, caso: 90 }, 'oggetto/grandezza': { fisso: 0.7, caso: 0.3 } },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 2.5, tentativi: 30 },
+  },
+
+  // --- 2 · Saetta: lo stelo sale a scatti, tutti giunti a spigolo, uno a sinistra e
+  // uno a destra, sempre più corti. In cima uno stacco lungo, un puntino e tre raggi diversi.
+  Saetta: {
+    tipo: 'oggetto',
+    nome: 'Saetta',
+    parti: [{ id: 'base', oggetto: 'Tratto', angolo: 90, ritocchi: { 'passaggi/allunga/di': { fisso: 3.4, caso: 0.8 } } }],
+    regole: [
+      {
+        nome: 'scatti',
+        dove: { parte: 'base', etichetta: 'fine' },
+        cosa: 'Tratto',
+        volte: { fisso: 6, caso: 1.4, intero: true },
+        // La direzione di ogni scatto è rispetto al foglio: su a sinistra, su a destra.
+        come: { continuita: 'spigolo', rispettoA: 'foglio', angolo: { turno: [138, 48], caso: 24 } },
+        ritocchi: { 'passaggi/allunga/di': { posizione: [[0, 2.7], [1, 0.7]], caso: 0.5 } },
       },
       {
         nome: 'puntino',
-        dove: { parte: 'spirale', etichetta: 'fine' },
+        dove: { parte: 'scatti', etichetta: 'fine', quali: 'ultima' },
         cosa: 'Puntino',
-        come: { stacco: true, distanza: 1.6, angolo: 60 },
+        come: { stacco: true, distanza: { fisso: 6, caso: 2 }, angolo: { fisso: 0, caso: 30 } },
+        ritocchi: {
+          'aperture/corona/quante': 3,
+          'aperture/corona/direzione': { posizione: [[0, -55], [1, 55]], caso: 18 },
+        },
+      },
+      {
+        nome: 'raggi',
+        dove: { parte: 'puntino', etichetta: 'corona' },
+        cosa: 'Raggio',
+        come: { stacco: true, distanza: { fisso: 2, caso: 0.6 } },
+        ritocchi: { 'passaggi/allunga/di': { turno: [0.6, 2.6, 1.2], caso: 0.4 } },
       },
     ],
   },
 
-  // --- 2 · Margherita: il puntino dell'anemone, ma ogni apertura porta un petalo vuoto.
-  // Il petalo è una linea che esce, gira stretto in punta e torna quasi dove è partita.
-  Petalo: lineaPiegata('Petalo', 3.2, 232, fasce([-0.35, -0.2, 0.1, 0.45, 1.3, 3.6, 3.6, 1.3, 0.45, 0.1, -0.2, -0.35])),
-  Margherita: {
+  // --- 3 · Scoppio: un oggetto dentro l'altro. Un puntino con i viticci attorno; in
+  // fondo a quasi ogni viticcio, staccata, una scintilla: di nuovo puntino e viticci, più piccoli.
+  Scintilla: {
     tipo: 'oggetto',
-    nome: 'Margherita',
+    nome: 'Scintilla',
     parti: [
       {
         id: 'puntino',
         oggetto: 'Puntino',
         ritocchi: {
-          'aperture/corona/quante': 11,
-          // La prima apertura guarda in giù: è quella dello stelo.
-          'aperture/corona/direzione': { posizione: [[0, 270], [1, 630]], anello: true, caso: 5 },
+          'aperture/corona/quante': { fisso: 4, caso: 1.4, intero: true },
+          'aperture/corona/direzione': { posizione: [[0, -80], [1, 80]], caso: 22 },
+        },
+      },
+    ],
+    regole: [
+      {
+        nome: 'viticci',
+        dove: { parte: 'puntino', etichetta: 'corona' },
+        cosa: 'Viticcio',
+        come: { stacco: true, distanza: { fisso: 1.6, caso: 0.5 } },
+        ritocchi: {
+          'passaggi/allunga/di': { fisso: 1.5, caso: 0.8 },
+          'passaggi/piega/gradi': { fisso: 70, caso: 60 },
+          'oggetto/specchiato': A_CASO,
+        },
+      },
+    ],
+  },
+  Scoppio: {
+    tipo: 'oggetto',
+    nome: 'Scoppio',
+    parti: [
+      {
+        id: 'puntino',
+        oggetto: 'Puntino',
+        ritocchi: {
+          'aperture/corona/quante': 8,
+          'aperture/corona/direzione': { posizione: [[0, 270], [1, 630]], anello: true, caso: 14 },
         },
       },
     ],
@@ -80,159 +141,110 @@ export const INVENTATI: Libreria = {
         nome: 'stelo',
         dove: { parte: 'puntino', etichetta: 'corona', quali: 'prima' },
         cosa: 'Stelo a S',
-        come: { stacco: true, distanza: 7 },
-        ritocchi: { 'passaggi/allunga/di': { fisso: 8, caso: 1.5 }, 'oggetto/specchiato': A_CASO },
+        come: { stacco: true, distanza: 5 },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 7, caso: 2 }, 'oggetto/specchiato': A_CASO },
       },
       {
-        nome: 'petali',
+        nome: 'bracci',
         dove: { parte: 'puntino', etichetta: 'corona' },
-        cosa: 'Petalo',
-        come: { stacco: true, distanza: { fisso: 2.2, caso: 0.5 }, angolo: { fisso: -18, caso: 6 } },
+        cosa: { caso: [['Viticcio', 6], [null, 1]] },
+        come: { stacco: true, distanza: { fisso: 3, caso: 1 } },
         ritocchi: {
-          'passaggi/allunga/di': { fisso: 3.2, caso: 0.7 },
-          'passaggi/piega/gradi': { fisso: 232, caso: 12 },
+          'passaggi/allunga/di': { fisso: 3, caso: 1.6 },
+          'passaggi/piega/gradi': { fisso: 70, caso: 60 },
+          'oggetto/specchiato': A_CASO,
         },
+      },
+      {
+        nome: 'scintille',
+        dove: { parte: 'bracci', etichetta: 'fine' },
+        cosa: { caso: [['Scintilla', 4], [null, 1]] },
+        come: { stacco: true, distanza: { fisso: 2.6, caso: 0.8 } },
+        ritocchi: { 'oggetto/grandezza': { fisso: 0.75, caso: 0.25 } },
       },
     ],
   },
 
-  // --- 3 · Mughetto: uno stelo ad arco con le aperture lungo la linea; a ognuna pende
-  // una campanella, sempre più piccola verso la punta (per ordine).
-  'Stelo ad arco': {
-    ...lineaPiegata('Stelo ad arco', 11, -95, fasce([0.05, 0.1, 0.25, 0.5, 0.9, 1.3, 1.6, 1.7, 1.5])),
-    aperture: [{ etichetta: 'gemma', quante: 5, da: 52, a: 97, irregolarita: 25 }],
-  },
-  Gambo: lineaPiegata('Gambo', 1.1, 30),
-  Campanella: {
+  // --- 4 · Morse: niente stelo. Un puntino; da ogni apertura della corona parte una fila di
+  // trattini staccati che girano tutti dalla stessa parte, sempre più corti (catena con lo
+  // stacco); in fondo a quasi ogni fila un puntino.
+  Trattino: lineaPiegata('Trattino', 1, 25),
+  Morse: {
     tipo: 'oggetto',
-    nome: 'Campanella',
-    parti: [{ id: 'gambo', oggetto: 'Gambo', ritocchi: { 'passaggi/piega/gradi': { fisso: 25, caso: 20 } } }],
-    regole: [
-      {
-        nome: 'campana',
-        dove: { parte: 'gambo', etichetta: 'fine' },
-        cosa: 'Giro',
-        ritocchi: {
-          'passaggi/allunga/di': { fisso: 2.6, caso: 0.4 },
-          'passaggi/piega/gradi': { fisso: 330, caso: 20 },
-        },
-      },
-    ],
-  },
-  Mughetto: {
-    tipo: 'oggetto',
-    nome: 'Mughetto',
-    parti: [
-      {
-        id: 'stelo',
-        oggetto: 'Stelo ad arco',
-        angolo: 90,
-        ritocchi: { 'passaggi/allunga/di': { fisso: 11, caso: 1.5 }, 'passaggi/piega/gradi': { fisso: -95, caso: 15 } },
-      },
-    ],
-    regole: [
-      {
-        nome: 'campanelle',
-        dove: { parte: 'stelo', etichetta: 'gemma' },
-        cosa: 'Campanella',
-        // Pendono: la direzione è rispetto al foglio, non allo stelo.
-        come: { continuita: 'spigolo', rispettoA: 'foglio', angolo: { fisso: -75, caso: 14 } },
-        ritocchi: {
-          'oggetto/grandezza': { posizione: [[0, 1.05], [1, 0.5]], caso: 0.06 },
-        },
-      },
-    ],
-  },
-
-  // --- 4 · Ombrella: un oggetto dentro l'altro. In cima allo stelo un puntino con mezza
-  // corona; a ogni apertura un raggio; in fondo a ogni raggio una stellina (puntino e corona).
-  Stellina: {
-    tipo: 'oggetto',
-    nome: 'Stellina',
+    nome: 'Morse',
     parti: [
       {
         id: 'puntino',
         oggetto: 'Puntino',
         ritocchi: {
-          'aperture/corona/quante': { fisso: 7, caso: 1.4, intero: true },
+          'aperture/corona/quante': { fisso: 8, caso: 2, intero: true },
           'aperture/corona/direzione': { posizione: [[0, 0], [1, 360]], anello: true, caso: 10 },
         },
       },
     ],
     regole: [
       {
-        nome: 'raggi',
+        nome: 'primi',
         dove: { parte: 'puntino', etichetta: 'corona' },
-        cosa: 'Raggio',
-        come: { stacco: true, distanza: { fisso: 1.3, caso: 0.3 } },
-        ritocchi: { 'passaggi/allunga/di': { fisso: 0.42, caso: 0.16 }, 'passaggi/piega/gradi': { fisso: 0, caso: 14 } },
+        cosa: 'Trattino',
+        come: { stacco: true, distanza: { fisso: 3, caso: 1 } },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 1.5, caso: 0.5 }, 'passaggi/piega/gradi': { fisso: 30, caso: 12 } },
       },
-    ],
-  },
-  Ombrella: {
-    tipo: 'oggetto',
-    nome: 'Ombrella',
-    parti: [
       {
-        id: 'stelo',
-        oggetto: 'Stelo a S',
-        angolo: 90,
-        ritocchi: { 'passaggi/allunga/di': { fisso: 8, caso: 1.5 }, 'oggetto/specchiato': A_CASO },
-      },
-    ],
-    regole: [
-      {
-        nome: 'nodo',
-        dove: { parte: 'stelo', etichetta: 'fine' },
-        cosa: 'Puntino',
-        come: { stacco: true, distanza: 1.2 },
+        nome: 'trattini',
+        dove: { parte: 'primi', etichetta: 'fine' },
+        // Ogni tanto la fila si ferma prima.
+        cosa: { caso: [['Trattino', 6], [null, 1]] },
+        volte: 4,
+        come: { stacco: true, distanza: { fisso: 3, caso: 1 } },
         ritocchi: {
-          'aperture/corona/quante': 7,
-          'aperture/corona/direzione': { posizione: [[0, 72], [1, -72]], caso: 5 },
+          'passaggi/allunga/di': { posizione: [[0, 1.3], [1, 0.3]], caso: 0.25 },
+          'passaggi/piega/gradi': { fisso: 30, caso: 12 },
         },
       },
       {
-        nome: 'raggi',
-        dove: { parte: 'nodo', etichetta: 'corona' },
-        cosa: 'Raggio',
-        come: { stacco: true, distanza: 1.4 },
-        ritocchi: {
-          // I raggi di mezzo più lunghi di quelli ai lati.
-          'passaggi/allunga/di': { posizione: [[0, 2.1], [0.5, 2.9], [1, 2.1]], caso: 0.4 },
-          'passaggi/piega/gradi': { posizione: [[0, -22], [0.5, 0], [1, 22]], caso: 8 },
-        },
-      },
-      {
-        nome: 'stelline',
-        dove: { parte: 'raggi', etichetta: 'fine' },
-        cosa: 'Stellina',
-        come: { stacco: true, distanza: 2.2 },
+        nome: 'punti',
+        dove: { parte: 'trattini', etichetta: 'fine' },
+        cosa: { caso: [['Puntino', 3], [null, 1]] },
+        come: { stacco: true, distanza: { fisso: 3, caso: 0.8 } },
+        ritocchi: { 'aperture/corona/quante': 0 },
       },
     ],
   },
 
-  // --- 5 · Rosa: una linea sola. Lo stelo, poi cinque giri in catena, ognuno più
-  // grande di quello prima e un po' più che un giro intero, così la rosa si apre girando.
-  Rosa: {
+  // --- 5 · Due ricci: in cima allo stelo un nodo con due attacchi. Due spirali, una per
+  // parte, mai grandi uguali.
+  'Stelo a due': { ...lineaPiegata('Stelo a due', 7, 20, fasce([1, 0.6, -0.4, -1])), fine: { attacchi: 2 } },
+  'Due ricci': {
     tipo: 'oggetto',
-    nome: 'Rosa',
+    nome: 'Due ricci',
     parti: [
       {
         id: 'stelo',
-        oggetto: 'Stelo a S',
+        oggetto: 'Stelo a due',
         angolo: 90,
-        ritocchi: { 'passaggi/allunga/di': { fisso: 7.5, caso: 1.5 }, 'oggetto/specchiato': A_CASO },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 7, caso: 2 }, 'oggetto/specchiato': A_CASO },
       },
     ],
     regole: [
       {
-        nome: 'giri',
+        nome: 'riccio grande',
         dove: { parte: 'stelo', etichetta: 'fine' },
-        cosa: 'Giro',
-        volte: 5,
+        cosa: 'Spirale',
+        come: { continuita: 'spigolo', angolo: { fisso: 28, caso: 12 } },
         ritocchi: {
-          'passaggi/allunga/di': { posizione: [[0, 1.6], [1, 7.2]], caso: 0.35 },
-          'passaggi/piega/gradi': { fisso: 400, caso: 18 },
+          'passaggi/allunga/di': { fisso: 8.5, caso: 2 },
+          'passaggi/piega/gradi': { fisso: -800, caso: 150 },
+        },
+      },
+      {
+        nome: 'riccio piccolo',
+        dove: { parte: 'stelo', etichetta: 'fine' },
+        cosa: 'Spirale',
+        come: { continuita: 'spigolo', angolo: { fisso: -28, caso: 12 } },
+        ritocchi: {
+          'passaggi/allunga/di': { fisso: 4.5, caso: 1.5 },
+          'passaggi/piega/gradi': { fisso: 700, caso: 150 },
         },
       },
     ],
