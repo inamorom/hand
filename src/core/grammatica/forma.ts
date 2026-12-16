@@ -110,12 +110,15 @@ export function formaDaFamiglia(
   famiglia: string,
   parametri: Record<string, unknown>,
   seme: string,
-): PuntoLinea[] {
+): { punti: PuntoLinea[]; avviso?: string } {
   const curva = generateCurve(famiglia, parametri, { normalizeOrigin: true, seed: seme });
+  // A family that takes a formula keeps a good shape when the formula is wrong, and says why: pass the reason on.
+  const errore = curva.metadata?.exprError;
+  const avviso = typeof errore === 'string' && errore.length > 0 ? errore : undefined;
   const p = campionaSpina(curva.spine);
-  if (p.length === 0) return [{ x: 0, y: 0 }];
+  if (p.length === 0) return { punti: [{ x: 0, y: 0 }], avviso };
   const o = p[0];
-  return p.map((q) => ({ ...q, x: q.x - o.x, y: q.y - o.y }));
+  return { punti: p.map((q) => ({ ...q, x: q.x - o.x, y: q.y - o.y })), avviso };
 }
 
 export function lunghezze(p: Punto[]): number[] {
