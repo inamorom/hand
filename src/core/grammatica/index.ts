@@ -11,12 +11,13 @@ export {
   registraPassaggio,
   togliPassaggio,
   PASSAGGI_DI_OGNI_LINEA,
-  type AiutiPasso,
+  type AiutiPassaggio,
   type DefPassaggio,
   type PosaDelGiunto,
   type RicercaOggetto,
   type SchemaValore,
-  type ValoriPasso,
+  type ValoriPassaggio,
 } from './passaggi';
 export { lunghezza, scartoDallaSpina, spinaDa, type PuntoLinea } from './forma';
 export { COLORE_DI_PARTENZA, GIUNTO_DI_PARTENZA, PENNA_DI_PARTENZA, valuta, type Opzioni } from './valuta';
+export { CHI_LA_PARTENZA, VARIABILI, chiInParole, variabile, type Chi, type CosaDellaMappa, type Variabile } from './variabili';

@@ -36,7 +36,8 @@ export const FIORI: Libreria = {
     fasce([0.76, 0.97, 0.73, 0.88, 1.17, 1.55, 1.03, 0.91, 0.72, 0.53, 0.54, 0.73, 0.99, 1.18, 2.0, 1.31]),
   ),
 
-  // Regola A · Stelo, poi in catena Occhiello e Giro; al secondo nodo la linea torna indietro.
+  // Regola A · Stelo, nodo, Occhiello, nodo, Giro: pezzi attaccati uno dopo l'altro (#69).
+  // Al primo nodo la linea continua liscia; al secondo fa una rientranza, più o meno aperta.
   'Fiore a occhielli': {
     tipo: 'oggetto',
     nome: 'Fiore a occhielli',
@@ -53,17 +54,23 @@ export const FIORI: Libreria = {
     ],
     regole: [
       {
-        nome: 'testa',
+        nome: 'occhiello',
         dove: { parte: 'stelo', etichetta: 'fine' },
-        cosa: { turno: ['Occhiello', 'Giro'] },
-        volte: 2,
-        come: {
-          continuita: { turno: ['liscio', 'spigolo'] },
-          angolo: { turno: [5, -180], caso: 10 },
-        },
+        cosa: 'Occhiello',
         ritocchi: {
-          'passaggi/allunga/di': { turno: [6.4, 7.4], caso: 0.7 },
-          'passaggi/piega/gradi': { turno: [460, 345], caso: 22 },
+          'passaggi/allunga/di': { fisso: 6.4, caso: 0.7 },
+          'passaggi/piega/gradi': { fisso: 460, caso: 22 },
+        },
+      },
+      {
+        nome: 'giro',
+        dove: { parte: 'occhiello', etichetta: 'fine' },
+        cosa: 'Giro',
+        // Misurato sui tre fiori di Gio: la linea riparte girata di 83°, 167° e 201°.
+        come: { continuita: 'spigolo', angolo: { fisso: -145, caso: 50 } },
+        ritocchi: {
+          'passaggi/allunga/di': { fisso: 7.4, caso: 0.7 },
+          'passaggi/piega/gradi': { fisso: 345, caso: 22 },
         },
       },
     ],
@@ -94,14 +101,14 @@ export const FIORI: Libreria = {
   },
   'Occhiello doppio': lineaPiegata(
     'Occhiello doppio',
-    5.72,
-    -467.5,
+    5.52,
+    -450.86,
     fasce([0.9, 0.93, 1.07, 0.87, 1.88, 1.91, 1.32, 0.21, 0.62, 0.71, 0.99, 1.54, 1.04, 0.95, 0.6, 0.46]),
   ),
   Coda: lineaPiegata(
     'Coda',
-    2.33,
-    49.25,
+    2.07,
+    25.19,
     fasce([-0.42, -0.42, -0.42, -0.42, -0.26, 0.31, 1.1, 1.59, 2.01, 1.82, 1.56, 1.5, 1.06, 1.03, 1.03, 1.03]),
   ),
   Baffo: {
@@ -131,9 +138,9 @@ export const FIORI: Libreria = {
         nome: 'occhiello doppio',
         dove: { parte: 'stelo', etichetta: 'fine' },
         cosa: 'Occhiello doppio',
-        come: { angolo: 17.7 },
       },
-      { nome: 'coda', dove: { parte: 'occhiello doppio', etichetta: 'fine' }, cosa: 'Coda', come: { angolo: -9.3 } },
+      // Stelo, occhiello doppio e coda sono una linea sola di Gio: i due nodi sono lisci, senza gomiti.
+      { nome: 'coda', dove: { parte: 'occhiello doppio', etichetta: 'fine' }, cosa: 'Coda' },
       {
         nome: 'puntino',
         dove: { parte: 'coda', etichetta: 'fine' },
@@ -199,16 +206,26 @@ export const FIORI: Libreria = {
             'oggetto/specchiato': true,
             'parte/stelo/passaggi/allunga/di': 1.82,
             'parte/stelo/passaggi/piega/gradi': 37,
-            'regole/testa/come/angolo': { turno: [4, -167.5] },
-            'regole/testa/cosa/passaggi/allunga/di': { turno: [5.69, 7.34] },
-            'regole/testa/cosa/passaggi/piega/gradi': { turno: [445, 340.5] },
+            // Al primo nodo la linea ricalcata gira di poco: è uno spigolo, e lo dice.
+            'regole/occhiello/come/continuita': 'spigolo',
+            'regole/occhiello/come/angolo': 4,
+            'regole/occhiello/cosa/passaggi/allunga/di': 5.69,
+            'regole/occhiello/cosa/passaggi/piega/gradi': 445,
+            'regole/giro/come/angolo': -167.5,
+            'regole/giro/cosa/passaggi/allunga/di': 7.34,
+            'regole/giro/cosa/passaggi/piega/gradi': 340.5,
           },
           2: {
             'parte/stelo/passaggi/allunga/di': 3.42,
             'parte/stelo/passaggi/piega/gradi': -45,
-            'regole/testa/come/angolo': { turno: [40, -200.75] },
-            'regole/testa/cosa/passaggi/allunga/di': { turno: [7.5, 7.84] },
-            'regole/testa/cosa/passaggi/piega/gradi': { turno: [488.5, 363] },
+            // Qui Gio fa un gomito vero tra stelo e occhiello: uno spigolo di 40°.
+            'regole/occhiello/come/continuita': 'spigolo',
+            'regole/occhiello/come/angolo': 40,
+            'regole/occhiello/cosa/passaggi/allunga/di': 7.5,
+            'regole/occhiello/cosa/passaggi/piega/gradi': 488.5,
+            'regole/giro/come/angolo': -200.75,
+            'regole/giro/cosa/passaggi/allunga/di': 7.84,
+            'regole/giro/cosa/passaggi/piega/gradi': 363,
           },
         },
       },
@@ -243,9 +260,13 @@ export const FIORI: Libreria = {
           1: {
             'parte/stelo/passaggi/allunga/di': 8.52,
             'parte/stelo/passaggi/piega/gradi': 14,
-            'regole/testa/come/angolo': { turno: [-1.5, -83.25] },
-            'regole/testa/cosa/passaggi/allunga/di': { turno: [5.38, 3.1] },
-            'regole/testa/cosa/passaggi/piega/gradi': { turno: [446, 228.5] },
+            'regole/occhiello/come/continuita': 'spigolo',
+            'regole/occhiello/come/angolo': -1.5,
+            'regole/occhiello/cosa/passaggi/allunga/di': 5.38,
+            'regole/occhiello/cosa/passaggi/piega/gradi': 446,
+            'regole/giro/come/angolo': -83.25,
+            'regole/giro/cosa/passaggi/allunga/di': 3.1,
+            'regole/giro/cosa/passaggi/piega/gradi': 228.5,
           },
         },
       },
@@ -279,6 +300,8 @@ export const FIORI: Libreria = {
         ritocchi: {
           'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
           'oggetto/grandezza': { fisso: 0.95, caso: 0.15 },
+          // Nel prato (23.15) la testa ha una rientranza aperta, non una punta che torna indietro.
+          'regole/giro/come/angolo': { fisso: -100, caso: 35 },
         },
       },
     ],

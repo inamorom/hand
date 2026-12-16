@@ -20,6 +20,11 @@ export const CORONE: Libreria = {
     ...lineaPiegata('Viticcio', 2.4, 120, fasce([0.1, 0.5, 1.1, 1.2, 0.7, -0.1, -0.8, -1.2, -1.0, -0.5])),
     lungo: { width: { grafico: grafico([[0, 1.15], [0.25, 1], [1, 0.8]]) } },
   },
+  // Il viticcio più frequente nella foto: ondeggia tre volte, e l'ultima onda è la più stretta.
+  'Viticcio a tre onde': {
+    ...lineaPiegata('Viticcio a tre onde', 2.8, 190, fasce([0.1, 0.6, 1.0, 0.7, -0.2, -0.9, -1.2, -0.8, 0.1, 0.9, 1.5, 1.7])),
+    lungo: { width: { grafico: grafico([[0, 1.15], [0.25, 1], [1, 0.8]]) } },
+  },
   // Lo stesso gesto, ma in punta gira su se stesso.
   'Viticcio con ricciolo': {
     ...lineaPiegata('Viticcio con ricciolo', 4, 430, fasce([0.2, 0.5, 0.4, -0.2, -0.5, -0.3, 0.4, 1.4, 3, 4.6])),
@@ -66,11 +71,15 @@ export const CORONE: Libreria = {
       {
         nome: 'corona',
         dove: { parte: 'puntino', etichetta: 'corona' },
-        cosa: { caso: [['Viticcio', 22], ['Viticcio con ricciolo', 1], [null, 2]] },
+        // Nella foto quasi tutti ondeggiano due o tre volte; qualcuno finisce con un ricciolo.
+        cosa: { caso: [['Viticcio a tre onde', 13], ['Viticcio', 8], ['Viticcio con ricciolo', 2], [null, 2]] },
         come: { stacco: true, distanza: { fisso: 3.6, caso: 0.7 } },
         ritocchi: {
           'passaggi/allunga/di': { fisso: 3.3, caso: 1.5, tendenza: -0.2 },
-          'passaggi/piega/gradi': { fisso: 100, caso: 45 },
+          'passaggi/piega/gradi': { fisso: 150, caso: 60 },
+          // Ogni viticcio ondeggia un po' a modo suo.
+          'passaggi/tremolio/mm': { fisso: 1.1, caso: 0.6 },
+          'passaggi/tremolio/onda': { fisso: 16, caso: 5 },
           // Quasi tutti girano dallo stesso verso, come nel disegno.
           'oggetto/specchiato': { caso: [[true, 1], [false, 4]] },
         },

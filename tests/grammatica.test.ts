@@ -444,21 +444,34 @@ describe('Regola e Oggetto: dove, cosa, come, quante volte', () => {
     expect(r.strokes.map((s) => s.meta?.role)).toEqual(['Centro', 'Raggio', 'Corto', 'Raggio', 'Corto']);
   });
 
-  it('precedenza del giunto: partenza → apertura → regola → ritocco da fuori → questa sola copia; ogni variabile dice da dove viene', () => {
+  it('il giunto si scrive in tre gradini: il gruppo di aperture, la regola, questa sola copia; ogni variabile dice da quale viene', () => {
     const lib: Libreria = {
       ...fiore([
         { nome: 'r', dove: { etichetta: 'corona' }, cosa: 'Raggio', come: { distanza: 2 }, singoli: { 2: { 'giunto/distanza': 9 } } },
       ], 3),
       Fuori: oggetto('Fuori', { parti: [{ id: 'fiore', oggetto: 'Fiore', ritocchi: { 'regole/r/come/angolo': 15 } }] }),
     };
-    const dentro = valuta(lib, 'Fiore');
+    const dentro = valuta(lib, 'Fiore', { spiega: true });
     expect(dentro.giunti.map((g) => g.distanza)).toEqual([2, 9, 2]);
     expect(dentro.giunti.map((g) => g.stacco)).toEqual([true, true, true]);
-    expect(dentro.giunti[0].origine).toMatchObject({ continuita: 'partenza', stacco: 'apertura', distanza: 'regola', angolo: 'partenza' });
+    // What nobody wrote has no step: it is at its starting value.
+    expect(dentro.giunti[0].origine).toEqual({ stacco: 'apertura', distanza: 'regola' });
     expect(dentro.giunti[1].origine.distanza).toBe('copia');
-    const fuori = valuta(lib, 'Fuori');
+    // "Spiega" names the place, not only the step: which group, which rule, which opening.
+    const di = (percorso: string, variabile: string) =>
+      dentro.valori.find((x) => x.percorso === percorso && x.indirizzo === `giunto/${variabile}`)!;
+    expect(di('Fiore/r.0.0', 'stacco')).toMatchObject({ gradino: 'apertura', da: 'Linea «Centro», aperture «corona»' });
+    expect(di('Fiore/r.0.0', 'distanza')).toMatchObject({ gradino: 'regola', da: 'Oggetto «Fiore», regola «r»' });
+    expect(di('Fiore/r.0.1', 'distanza')).toMatchObject({ gradino: 'copia', valore: 9 });
+    expect(di('Fiore/r.0.1', 'distanza').da).toBe('Oggetto «Fiore», regola «r», apertura 2 → giunto/distanza');
+    expect(di('Fiore/r.0.0', 'angolo')).toMatchObject({ da: 'partenza' });
+    expect(di('Fiore/r.0.0', 'angolo').gradino).toBeUndefined();
+    // A retouch of the rule's joint from an outer object is still the step "regola", and says where it was written.
+    const fuori = valuta(lib, 'Fuori', { spiega: true });
     expect(fuori.problemi).toEqual([]);
-    expect(fuori.giunti[0].origine.angolo).toBe('ritocco');
+    expect(fuori.giunti[0].origine.angolo).toBe('regola');
+    const angolo = fuori.valori.find((x) => x.indirizzo === 'giunto/angolo')!;
+    expect(angolo.da).toBe('Oggetto «Fuori», parte «fiore» → regole/r/come/angolo');
     expect(diff(fuori.giunti[0].dir * GRADI, 15)).toBeLessThan(1e-6);
   });
 
@@ -667,7 +680,7 @@ describe('Regola e Oggetto: dove, cosa, come, quante volte', () => {
     expect(r.problemi.at(-1)!.testo).toContain('troppi oggetti');
   });
 
-  it('spiega: ogni valore calcolato dice da dove viene (partenza, oggetto, o il ritocco che l\'ha cambiato)', () => {
+  it('spiega: ogni valore calcolato dice dove è scritto (partenza, la cosa col suo nome, o il ritocco che l\'ha cambiato)', () => {
     const lib: Libreria = {
       L: arco('L', 20, 30),
       O: oggetto('O', { parti: [{ id: 'l', oggetto: 'L', ritocchi: { 'passaggi/piega/gradi': 45 } }] }),
@@ -676,7 +689,8 @@ describe('Regola e Oggetto: dove, cosa, come, quante volte', () => {
     const di = (indirizzo: string) => v.find((x) => x.indirizzo === indirizzo)!;
     expect(di('passaggi/piega/gradi')).toMatchObject({ valore: 45 });
     expect(di('passaggi/piega/gradi').da).toContain('parte «l»');
-    expect(di('passaggi/allunga/di')).toMatchObject({ valore: 2, da: 'oggetto' });
+    expect(di('passaggi/piega/gradi').da).toBe('Oggetto «O», parte «l» → passaggi/piega/gradi');
+    expect(di('passaggi/allunga/di')).toMatchObject({ valore: 2, da: 'Linea «L»' });
     expect(di('oggetto/grandezza')).toMatchObject({ valore: 1, da: 'partenza' });
     expect(valuta(lib, 'O').valori).toEqual([]);
   });

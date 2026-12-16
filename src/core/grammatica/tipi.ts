@@ -67,11 +67,19 @@ export interface Ordine {
 
 // --- Continuity: one vocabulary ----------------------------------------------
 
-/** Shape continuity at a joint: G0, G1, C1, G2. */
+/**
+ * Shape continuity at a joint: G0, G1, C1, G2. `liscio` = same direction on the two
+ * sides; `liscio-pari-velocita` adds the same speed of the pen's parameter.
+ */
 export type Continuita = 'spigolo' | 'liscio' | 'liscio-pari-velocita' | 'liscio-in-curvatura';
 /** Continuity at a hand-placed point of a line's shape. */
 export type ContinuitaPunto = 'spigolo' | 'liscio' | 'liscio-in-curvatura';
-/** Continuity of a value (width, pressure…) across a joint. `libero`: the two values ignore each other. */
+/**
+ * Continuity of a value (width, pressure…) across a joint. `libero`: the two values
+ * ignore each other. `liscio` means the same everywhere: the same slope on the two
+ * sides. A value along a line is measured per millimetre of line, so its slope is
+ * already "at equal speed": that is why this list has no `liscio-pari-velocita`.
+ */
 export type ContinuitaValore = 'libero' | 'spigolo' | 'liscio' | 'liscio-in-curvatura';
 
 export type Canale = EnvelopeChannelId;
@@ -86,7 +94,7 @@ export type Posto = 'linea' | 'aperture' | 'giunto' | 'oggetto';
  * joint or an object. `tipo` names an entry of the open step registry
  * (`passaggi.ts`) or, on a line, a behaviour of `NodeBehaviorRegistry`.
  */
-export interface Passo {
+export interface Passaggio {
   tipo: string;
   /** Name used in addresses (`passaggi/<nome>/<valore>`); defaults to `tipo`. */
   nome?: string;
@@ -118,7 +126,7 @@ export interface Giunto {
   morbidezza: Num;
   /** Continuity of the values along the line across the joint, per channel (#26). */
   valori: Partial<Record<Canale, ContinuitaValore>>;
-  passaggi: Passo[];
+  passaggi: Passaggio[];
 }
 
 // --- Gruppo di aperture --------------------------------------------------------
@@ -151,7 +159,7 @@ export interface Gruppo {
   giunto?: Partial<Giunto>;
   /** Joint continuities this group accepts; anything else is reported, not corrected. */
   continuitaPermesse?: Continuita[];
-  passaggi?: Passo[];
+  passaggi?: Passaggio[];
   singole?: Record<number, AperturaSingola>;
 }
 
@@ -189,7 +197,7 @@ export interface Linea {
   nome: string;
   etichette?: string[];
   forma: Forma;
-  passaggi?: Passo[];
+  passaggi?: Passaggio[];
   /** Width is the multiplier of the pen's width, as `envelopes.width` (the page shows mm). */
   lungo?: Partial<Record<Canale, LungoLaLinea>>;
   aperture?: Gruppo[];
@@ -276,7 +284,7 @@ export interface Oggetto {
   /** Openings seen from outside: automatic (all the visible ones) or these labels. */
   fuori?: string[];
   ingombro?: number;
-  passaggi?: Passo[];
+  passaggi?: Passaggio[];
   /**
    * Values of the object with a name: read once for each copy of the object and handed,
    * the same number, to every address listed in `a` (addresses as in `ritocchi`).
@@ -341,8 +349,13 @@ export interface AperturaPosata {
   livello: number;
 }
 
-/** Which step of the precedence gave a joint variable. */
-export type Gradino = 'partenza' | 'apertura' | 'regola' | 'ritocco' | 'copia';
+/**
+ * The three steps where a joint variable can be written, nearest to the copy last:
+ * `apertura` = every opening of the group (the group's joint), `regola` = this rule
+ * (written in the rule, or retouched on the rule from an outer object), `copia` =
+ * this one opening only. A variable nobody wrote has no step: it is at its starting value.
+ */
+export type Gradino = 'apertura' | 'regola' | 'copia';
 
 export interface GiuntoPosato {
   pos: Punto;
@@ -355,8 +368,8 @@ export interface GiuntoPosato {
   percorso: string;
   /** Number of the opening inside its label. */
   apertura: number;
-  /** For each variable, the step of the precedence it came from. */
-  origine: Record<string, Gradino>;
+  /** For each variable somebody wrote, the step it came from; missing = starting value. */
+  origine: Partial<Record<string, Gradino>>;
 }
 
 export interface Ingombro {
@@ -376,8 +389,16 @@ export interface ValoreSpiegato {
   percorso: string;
   indirizzo: string;
   valore: number | string | boolean | null;
-  /** `partenza` (does nothing), `oggetto` (as defined), or where the retouch was written. */
+  /**
+   * Where the value was written, in words the page can show as they are:
+   * `partenza` (nobody wrote it: the starting value), `Linea «Viticcio»` or
+   * `Oggetto «Anemone»` (as the thing is defined), `Oggetto «Anemone», regola «viticci»`
+   * (the rule's joint), `Linea «Puntino», aperture «corona»` (the group's joint), or the
+   * place of the retouch followed by ` → ` and the address it wrote.
+   */
   da: string;
+  /** For a joint variable: which of the three steps. */
+  gradino?: Gradino;
 }
 
 export interface Risultato {

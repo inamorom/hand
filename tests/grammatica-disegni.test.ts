@@ -6,10 +6,10 @@
  * looking at the render beside the photo (CLAUDE.md rule 5).
  */
 import { describe, expect, it } from 'vitest';
-import { lunghezza, scartoDallaSpina, valuta, type Risultato } from '../src/core/grammatica';
-import { CORONE } from '../src/composition/disegni/corone';
-import { FIORI } from '../src/composition/disegni/fiori';
-import { NASTRO } from '../src/composition/disegni/nastro';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { VARIABILI, lunghezza, scartoDallaSpina, valuta, variabile, type Risultato } from '../src/core/grammatica';
+import { CORONE, DISEGNI, FIORI, NASTRO } from '../src/composition/disegni';
 
 const disegnati = (r: Risultato) => r.tratti.filter((t) => !t.costruzione);
 const conta = (r: Risultato) => {
@@ -104,7 +104,7 @@ describe('grammatica · il puntino con la corona (foto 23.14 e 23.14_#2)', () =>
       const per = conta(r);
       expect(r.problemi).toEqual([]);
       expect(per.Puntino).toBe(1);
-      const linee = (per.Viticcio ?? 0) + (per['Viticcio con ricciolo'] ?? 0);
+      const linee = (per.Viticcio ?? 0) + (per['Viticcio a tre onde'] ?? 0) + (per['Viticcio con ricciolo'] ?? 0);
       expect(linee).toBeGreaterThanOrEqual(18);
       expect(linee).toBeLessThanOrEqual(25);
       for (const s of r.strokes) {
@@ -199,6 +199,119 @@ describe('grammatica · dalla linea fitta alla spina del tratto', () => {
       for (const t of disegnati(valuta(lib, radice, 'a'))) {
         expect(scartoDallaSpina(t.punti, t.stroke!.spine)).toBeLessThan(0.06);
       }
+    }
+  });
+});
+
+describe('grammatica · quello che i disegni dichiarano è quello che si vede', () => {
+  const GRADI = 180 / Math.PI;
+
+  it('un giunto a penna giù dichiarato liscio non fa mai un gomito', () => {
+    for (const disegno of DISEGNI) {
+      for (const seme of ['a', 'b', 'c']) {
+        const r = valuta(disegno.libreria, disegno.radice, seme);
+        for (const g of r.giunti) {
+          if (g.stacco || g.continuita === 'spigolo' || g.distanza > 0) continue;
+          const figlio = r.tratti.find((t) => t.stroke && t.percorso.startsWith(g.percorso) && Math.hypot(t.punti[0].x - g.pos.x, t.punti[0].y - g.pos.y) < 0.02);
+          const padre = r.tratti.find((t) => {
+            const fine = t.punti[t.punti.length - 1];
+            return t.stroke && !t.percorso.startsWith(g.percorso) && Math.hypot(fine.x - g.pos.x, fine.y - g.pos.y) < 0.02;
+          });
+          if (!figlio?.stroke || !padre?.stroke) continue;
+          const a = padre.stroke.spine[padre.stroke.spine.length - 1];
+          const b = figlio.stroke.spine[0];
+          const prima = Math.atan2(a.p3.y - a.p2.y, a.p3.x - a.p2.x);
+          const dopo = Math.atan2(b.p1.y - b.p0.y, b.p1.x - b.p0.x);
+          const gomito = Math.abs(Math.atan2(Math.sin(dopo - prima), Math.cos(dopo - prima))) * GRADI;
+          expect(gomito, `${disegno.nome}, seme ${seme}, ${g.percorso}`).toBeLessThan(0.5);
+        }
+      }
+    }
+  });
+
+  it('nella fila di fiori la testa ha una rientranza aperta: al secondo nodo la linea non torna indietro a punta', () => {
+    for (const seme of ['a', 'b', 'c', 'd']) {
+      const r = valuta(FIORI, 'Fila di fiori', seme);
+      const nodi = r.giunti.filter((g) => g.regola === 'giro');
+      expect(nodi.length).toBeGreaterThan(3);
+      for (const g of nodi) {
+        const occhiello = r.tratti.find((t) => t.linea === 'Occhiello' && Math.hypot(t.punti[t.punti.length - 1].x - g.pos.x, t.punti[t.punti.length - 1].y - g.pos.y) < 0.02)!;
+        const p = occhiello.punti;
+        const arriva = Math.atan2(p[p.length - 1].y - p[p.length - 2].y, p[p.length - 1].x - p[p.length - 2].x);
+        const gira = Math.abs(Math.atan2(Math.sin(g.dir - arriva), Math.cos(g.dir - arriva))) * GRADI;
+        expect(gira).toBeGreaterThan(60);
+        expect(gira).toBeLessThan(140);
+      }
+    }
+  });
+
+  it('nell\'anemone i viticci ondeggiano: quasi tutti cambiano verso almeno una volta, e molti due', () => {
+    const r = valuta(CORONE, 'Anemone', 'a');
+    const cambi = disegnati(r)
+      .filter((t) => t.linea.startsWith('Viticcio'))
+      .map((t) => {
+        let n = 0;
+        let ultimo = 0;
+        for (let i = 4; i < t.punti.length - 4; i += 4) {
+          const a = t.punti[i - 4];
+          const b = t.punti[i];
+          const c = t.punti[i + 4];
+          const gira = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+          if (Math.abs(gira) < 1e-3) continue;
+          if (ultimo !== 0 && Math.sign(gira) !== ultimo) n += 1;
+          ultimo = Math.sign(gira);
+        }
+        return n;
+      });
+    expect(cambi.filter((n) => n >= 1).length / cambi.length).toBeGreaterThan(0.9);
+    expect(cambi.filter((n) => n >= 2).length / cambi.length).toBeGreaterThan(0.4);
+  });
+});
+
+describe('grammatica · la mappa delle variabili (#65)', () => {
+  const intento = readFileSync(join(__dirname, '..', 'INTENTO.md'), 'utf8');
+
+  it('ogni indirizzo che il motore legge nei disegni ha una riga nella mappa, con chi l\'ha voluto', () => {
+    const senza = new Set<string>();
+    for (const disegno of DISEGNI) {
+      const r = valuta(disegno.libreria, disegno.radice, { seme: 'a', spiega: true });
+      expect(r.valori.length).toBeGreaterThan(0);
+      for (const v of r.valori) {
+        const riga = variabile(v.indirizzo);
+        if (!riga) senza.add(v.indirizzo);
+        else expect(riga.chi.da === 'agente' ? riga.chi.perche : riga.chi.da === 'foto' ? riga.chi.nota : riga.chi.messaggi.length).toBeTruthy();
+      }
+    }
+    expect([...senza]).toEqual([]);
+  });
+
+  it('i messaggi di Gio citati nella mappa e nei disegni esistono in INTENTO.md', () => {
+    const numeri = new Set<number>();
+    for (const chi of [...VARIABILI.flatMap((v) => [v.chi, v.partenzaDa]), ...DISEGNI.map((d) => d.numeri)]) {
+      if (chi?.da === 'gio') chi.messaggi.forEach((n) => numeri.add(n));
+    }
+    expect(numeri.size).toBeGreaterThan(5);
+    for (const n of numeri) expect(intento.includes(`[#${n}]`), `#${n}`).toBe(true);
+  });
+
+  it('ogni indirizzo della mappa è scritto una volta sola per cosa, e il giunto della regola risponde con la riga del giunto', () => {
+    const visti = new Set<string>();
+    for (const v of VARIABILI) {
+      const chiave = `${v.cosa}|${v.indirizzo}`;
+      expect(visti.has(chiave), chiave).toBe(false);
+      visti.add(chiave);
+    }
+    expect(variabile('regole/viticci/come/distanza')?.indirizzo).toBe('giunto/distanza');
+    expect(variabile('passaggi/piega/gradi')?.nome).toBe('Piega: quanto gira');
+    expect(variabile('passaggi/non-si-toccano/margine', 'oggetto')?.cosa).toBe('oggetto');
+    expect(variabile('aperture/corona/quante')?.cosa).toBe('gruppo');
+    expect(variabile('parte/stelo/passaggi/allunga/di')?.sezione).toBe('Parti');
+  });
+
+  it('di ogni disegno si sa chi ha scelto i numeri', () => {
+    for (const d of DISEGNI) {
+      expect(d.libreria[d.radice], d.nome).toBeDefined();
+      expect(d.numeri.da === 'foto' ? d.numeri.nota : d.numeri.da === 'agente' ? d.numeri.perche : '').not.toBe('');
     }
   });
 });

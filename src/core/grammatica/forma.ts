@@ -26,7 +26,7 @@ export interface PuntoLinea extends Punto {
   spigolo?: boolean;
 }
 
-export const PASSO_MM = 0.4;
+export const FITTEZZA_MM = 0.4;
 
 const ang = (dx: number, dy: number): number => Math.atan2(dy, dx);
 
@@ -35,7 +35,7 @@ export function campionaSpina(spina: CubicBezier[], fuori: PuntoLinea[] = []): P
   spina.forEach((c, j) => {
     const corda = Math.hypot(c.p3.x - c.p0.x, c.p3.y - c.p0.y);
     const braccia = Math.hypot(c.p1.x - c.p0.x, c.p1.y - c.p0.y) + Math.hypot(c.p3.x - c.p2.x, c.p3.y - c.p2.y);
-    const n = Math.max(4, Math.ceil((Math.max(corda, braccia) * 1.6) / PASSO_MM));
+    const n = Math.max(4, Math.ceil((Math.max(corda, braccia) * 1.6) / FITTEZZA_MM));
     if (j > 0 && fuori.length > 0) {
       const prima = spina[j - 1];
       const a = ang(prima.p3.x - prima.p2.x, prima.p3.y - prima.p2.y);
@@ -137,7 +137,7 @@ export function infittisci(p: PuntoLinea[]): PuntoLinea[] {
     if (i > 0) {
       const a = p[i - 1];
       const d = Math.hypot(p[i].x - a.x, p[i].y - a.y);
-      const n = Math.ceil(d / (PASSO_MM * 1.25));
+      const n = Math.ceil(d / (FITTEZZA_MM * 1.25));
       for (let j = 1; j < n; j++) fuori.push({ x: a.x + ((p[i].x - a.x) * j) / n, y: a.y + ((p[i].y - a.y) * j) / n });
     }
     fuori.push(p[i]);
@@ -238,10 +238,10 @@ export function piega(p0: PuntoLinea[], gradi: number, lungo?: Grafico, spigoli?
  * Tremolio della forma: moves the line sideways with a soft irregular wave.
  * It is zero at the start, so the attached end does not move.
  */
-export function tremolio(p: PuntoLinea[], mm: number, passoMm: number, caso: (i: number) => number): PuntoLinea[] {
+export function tremolio(p: PuntoLinea[], mm: number, ondaMm: number, caso: (i: number) => number): PuntoLinea[] {
   if (p.length < 3 || mm === 0) return p;
   const s = lunghezze(p);
-  const passo = Math.max(0.2, passoMm);
+  const onda = Math.max(0.2, ondaMm);
   const morbido = (t: number) => t * t * (3 - 2 * t);
   const rumore = (x: number) => {
     const i = Math.floor(x);
@@ -254,8 +254,8 @@ export function tremolio(p: PuntoLinea[], mm: number, passoMm: number, caso: (i:
     const lung = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const nx = -(b.y - a.y) / lung;
     const ny = (b.x - a.x) / lung;
-    const entra = morbido(Math.min(1, s[i] / (passo * 1.5)));
-    const d = mm * entra * (rumore(s[i] / passo) + 0.5 * rumore((s[i] / passo) * 2.3 + 17));
+    const entra = morbido(Math.min(1, s[i] / (onda * 1.5)));
+    const d = mm * entra * (rumore(s[i] / onda) + 0.5 * rumore((s[i] / onda) * 2.3 + 17));
     return { ...q, x: q.x + nx * d, y: q.y + ny * d };
   });
 }

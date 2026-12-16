@@ -4,7 +4,7 @@
 >
 > **Come si aggiorna:**
 > - **Parte 1 (Mappa dell'Intento):** è viva — Gio, Claude o Antigravity possono aggiornarla o correggere eventuali interpretazioni sbagliate di ciò che Gio intendeva.
-> - **Parti 2 e 3 (Citazioni Letterali `#1..#74`):** riportano **parola per parola** i messaggi originali di Gio senza riscritture né correzioni ortografiche (inclusi refusi e passaggi EN/IT).
+> - **Parti 2 e 3 (Citazioni Letterali `#1..#79`):** riportano **parola per parola** i messaggi originali di Gio senza riscritture né correzioni ortografiche (inclusi refusi e passaggi EN/IT).
 > - **Nota di trasparenza sulle risposte numerate (`#2`, `#20`, `#23`, `#41`):** alcune risposte di Gio rispondevano a domande numerate dell'agente il cui testo originale è andato perso durante la compattazione automatica della sessione. Qui sotto riportiamo le risposte letterali di Gio **senza inventare o ricostruire a memoria** le domande mancanti.
 
 ---
@@ -66,6 +66,11 @@
 - **`[#57]`** *(scelta parametrica / casuale dell'oggetto alla connessione)*:
   > i also want the choiche at the connection to be parametric i can be able to choose randomly what object
 
+- **`[#75]`** *(16/12/2026, 11:25 UTC, quindi prima di `[#65]`; ha il numero 75 perché è stato trascritto dopo. Risposte `1–3` alle domande della guida del compositore sul piano: le uscite, l'intento, le informazioni)*:
+  > 1. non pensiamo troppo ora all'output a patto che non sia fondamentale pensarci ora, ma mi immagino dei raster/ pdf/ svg... niente di troppo coomplicato per ora
+  > 2. questa domanda mi sembra che non hai capito bene l'intento del progetto
+  > 3. ribadisco che forse non hai tutte le info di cui hai bisogno
+
 - **`[#65]`** *(16/12/2026, dopo aver provato la pagina dell'anemone nelle tre interfacce: nodi e clic sul disegno, e la richiesta di una logica ferrea sulle variabili)*:
   > quello a nodi mi sembra l'ideale ma anche il click sul disegno non mi dispiace, ti dico che ancora è molto poco chiaro tutto non riesco a capire che valori hai deciso di valorizzare in che modo si collegano le cose vorrei ci fosse una logica ferrea su quali variabili gestire e come e dove
 
@@ -77,6 +82,9 @@
 
 - **`[#68]`** *(16/12/2026, in due fasi: prima la ricostruzione, poi regole più semplici e facilità d'uso)*:
   > faglielo fare in fasi, un primo tentativo di riocstruzione e poi uno di ottimizzazione delle regole/ semplicità d'uso
+
+- **`[#76]`** *(16/12/2026, 15:30 UTC, quindi tra `[#68]` e `[#69]`; ha il numero 76 perché è stato trascritto dopo: prima di tutto vedere i propri disegni con la grammatica separata, in bozza)*:
+  > mi fai vedere i miei disegni prima separandone la grammatica in bozza?
 
 - **`[#69]`–`[#73]`** *(16/12/2026, 15:41–15:46 UTC: Gio corregge la lettura dei fiori disegnando a mano sopra le tavole della bozza della grammatica. Le quattro tavole annotate sono in [`HAND / tavole_annotate_da_Gio`](https://drive.google.com/drive/folders/1d9xga9NYfzvcm8Vhes7J6_fHFGsL2RTv). L'abbinamento tra frase e tavola segue l'ordine di invio. Le descrizioni tra parentesi sono degli agenti, non di Gio.)*
   - `[#69]` *([tavola della cascata](https://drive.google.com/file/d/1PJMwHjlCLH4Ksr6l1EhftiM0fnL0-zzq/view): un fiore ripassato in rosso in tre pezzi numerati 1, 2, 3, con due pallini blu dove un pezzo finisce e comincia il successivo)*:
@@ -91,6 +99,15 @@
     > questo usa delle regole separate dagli altri non so se hai notato
 - **`[#74]`** *(16/12/2026, 16:50 UTC: la regola del nastro della foto `23.14_#2`, dopo aver visto i nastri ridisegnati dalla regola)*:
   > La regola del nastro è che non si intersecano le linee molto. C'è una spazialità, una sorta di offset tra le linee ben ragionato. Meno l'ordine specifico delle piegature, che in realtà è randomico.
+
+- **`[#77]`** *(16/12/2026, 16:51 UTC: chiede fiori nuovi, inventati con la stessa grammatica)*:
+  > Prova a inventarti altri 5 fiori.
+
+- **`[#78]`, `[#79]`** *(16/12/2026, 17:01 UTC: giudizio sui cinque fiori inventati dal thread dell'architettura)*:
+  - `[#78]`:
+    > non mi piacciono falli più astratti
+  - `[#79]`:
+    > divertiti di più perlomeno
 
 ---
 
@@ -283,7 +300,7 @@
 
 ---
 
-## Parte 3 — Registro Cronologico dei Brevi Messaggi Operativi di Sessione (`#1..#74`)
+## Parte 3 — Registro Cronologico dei Brevi Messaggi Operativi di Sessione (`#1..#79`)
 
 Per completezza e tracciabilità integrale, qui ci sono tutti i restanti messaggi brevi di coordinamento, domande rapide e UI scambiati nella conversazione *(più la nota su `[#61]`)*:
 

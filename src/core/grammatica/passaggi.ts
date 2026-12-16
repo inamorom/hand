@@ -40,9 +40,9 @@ export interface SchemaValore {
   descrizione?: string;
 }
 
-export type ValoriPasso = Record<string, number | string | boolean>;
+export type ValoriPassaggio = Record<string, number | string | boolean>;
 
-export interface AiutiPasso {
+export interface AiutiPassaggio {
   ctx: Contesto;
   /** A stable random number (0…1) for this step, copy and key. */
   caso: (chiave: string) => number;
@@ -78,10 +78,10 @@ export interface DefPassaggio {
    * the origin, before the joint places it), `foglio` = on the sheet.
    */
   spazio?: 'linea' | 'foglio';
-  linea?: (p: PuntoLinea[], v: ValoriPasso, aiuti: AiutiPasso) => PuntoLinea[];
-  aperture?: (aperture: AperturaPosata[], v: ValoriPasso, aiuti: AiutiPasso) => AperturaPosata[];
-  giunto?: (posa: PosaDelGiunto, v: ValoriPasso, aiuti: AiutiPasso) => PosaDelGiunto;
-  oggetto?: (v: ValoriPasso, aiuti: AiutiPasso) => RicercaOggetto;
+  linea?: (p: PuntoLinea[], v: ValoriPassaggio, aiuti: AiutiPassaggio) => PuntoLinea[];
+  aperture?: (aperture: AperturaPosata[], v: ValoriPassaggio, aiuti: AiutiPassaggio) => AperturaPosata[];
+  giunto?: (posa: PosaDelGiunto, v: ValoriPassaggio, aiuti: AiutiPassaggio) => PosaDelGiunto;
+  oggetto?: (v: ValoriPassaggio, aiuti: AiutiPassaggio) => RicercaOggetto;
 }
 
 const registro = new Map<string, DefPassaggio>();
@@ -160,7 +160,7 @@ export function elencoPassaggi(posto?: Posto): DefPassaggio[] {
 /** The four steps every line has, in this order when they are not written out. */
 export const PASSAGGI_DI_OGNI_LINEA = ['allunga', 'piega', 'di-lato', 'tremolio'] as const;
 
-const num = (v: ValoriPasso, chiave: string, partenza: number): number =>
+const num = (v: ValoriPassaggio, chiave: string, partenza: number): number =>
   typeof v[chiave] === 'number' && Number.isFinite(v[chiave] as number) ? (v[chiave] as number) : partenza;
 
 registraPassaggio({
@@ -206,9 +206,9 @@ registraPassaggio({
   spazio: 'linea',
   valori: [
     { chiave: 'mm', nome: 'quanto', unita: 'mm', partenza: 0, min: 0 },
-    { chiave: 'passo', nome: 'lunghezza dell\'onda', unita: 'mm', partenza: 9, min: 0.2 },
+    { chiave: 'onda', nome: 'lunghezza dell\'onda', unita: 'mm', partenza: 9, min: 0.2 },
   ],
-  linea: (p, v, aiuti) => tremolio(p, num(v, 'mm', 0), num(v, 'passo', 9), (i) => aiuti.caso(`onda/${i}`)),
+  linea: (p, v, aiuti) => tremolio(p, num(v, 'mm', 0), num(v, 'onda', 9), (i) => aiuti.caso(`onda/${i}`)),
 });
 
 const versoIl = (dir: number, verso: number, forza: number): number => {

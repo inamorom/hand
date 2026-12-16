@@ -28,9 +28,9 @@ import {
 import {
   PASSAGGI_DI_OGNI_LINEA,
   passaggio,
-  type AiutiPasso,
+  type AiutiPassaggio,
   type RicercaOggetto,
-  type ValoriPasso,
+  type ValoriPassaggio,
 } from './passaggi';
 import type {
   AperturaPosata,
@@ -48,7 +48,7 @@ import type {
   LungoLaLinea,
   Num,
   Oggetto,
-  Passo,
+  Passaggio,
   Posto,
   Problema,
   Punto,
@@ -192,6 +192,8 @@ class Lettore {
     private giro: Giro,
     private rits: Rits,
     public ctx: Contesto,
+    /** The thing being read, as the page names it: `Linea «Viticcio»`, `Oggetto «Anemone»`. */
+    private qui: string,
   ) {}
 
   /** The raw value: the retouch if there is one, else the thing's own. */
@@ -201,7 +203,7 @@ class Lettore {
       this.giro.usati.add(r.chiave);
       return { v: r.v as V, da: r.chiave };
     }
-    return { v: proprio, da: proprio === undefined ? 'partenza' : 'oggetto' };
+    return { v: proprio, da: proprio === undefined ? 'partenza' : this.qui };
   }
 
   ha(indirizzo: string): boolean {
@@ -238,40 +240,40 @@ class Lettore {
 
 // --- Steps -------------------------------------------------------------------
 
-interface PassoPronto {
+interface PassaggioPronto {
   def: NonNullable<ReturnType<typeof passaggio>>;
-  valori: ValoriPasso;
-  aiuti: AiutiPasso;
+  valori: ValoriPassaggio;
+  aiuti: AiutiPassaggio;
 }
 
 /** Resolves the Valori of a list of steps for one copy; `base` is the address of the list. */
 function preparaPassaggi(
   giro: Giro,
   lettore: Lettore,
-  lista: Passo[] | undefined,
+  lista: Passaggio[] | undefined,
   posto: Posto,
   base: string,
   dove: string,
-): PassoPronto[] {
-  const pronti: PassoPronto[] = [];
-  for (const passo of lista ?? []) {
-    const nome = passo.nome ?? passo.tipo;
-    const def = passaggio(passo.tipo);
+): PassaggioPronto[] {
+  const pronti: PassaggioPronto[] = [];
+  for (const scritto of lista ?? []) {
+    const nome = scritto.nome ?? scritto.tipo;
+    const def = passaggio(scritto.tipo);
     if (!def) {
-      problema(giro, dove, `Il passaggio «${passo.tipo}» non è nel registro.`);
+      problema(giro, dove, `Il passaggio «${scritto.tipo}» non è nel registro.`);
       continue;
     }
     if (!def.posti.includes(posto)) {
       problema(giro, dove, `Il passaggio «${def.nome}» non agisce su: ${posto}.`);
       continue;
     }
-    if (lettore.fisso(`${base}/${nome}/spento`, passo.spento, false)) continue;
-    const valori: ValoriPasso = {};
-    const chiavi = new Set([...def.valori.map((s) => s.chiave), ...Object.keys(passo.valori ?? {})]);
+    if (lettore.fisso(`${base}/${nome}/spento`, scritto.spento, false)) continue;
+    const valori: ValoriPassaggio = {};
+    const chiavi = new Set([...def.valori.map((s) => s.chiave), ...Object.keys(scritto.valori ?? {})]);
     for (const chiave of chiavi) {
       const schema = def.valori.find((s) => s.chiave === chiave);
       const indirizzo = `${base}/${nome}/${chiave}`;
-      const proprio = passo.valori?.[chiave];
+      const proprio = scritto.valori?.[chiave];
       const crudo = lettore.crudo(indirizzo, proprio).v;
       if (typeof crudo === 'string' || typeof crudo === 'boolean') valori[chiave] = lettore.fisso<string | boolean>(indirizzo, undefined, crudo);
       else if (crudo === undefined && typeof schema?.partenza !== 'number') {
@@ -279,8 +281,8 @@ function preparaPassaggi(
       } else valori[chiave] = lettore.num(indirizzo, proprio as Num | undefined, (schema?.partenza as number) ?? 0);
     }
     const grafici: Record<string, Grafico | undefined> = {};
-    for (const chiave of new Set([...(def.grafici ?? []).map((g) => g.chiave), ...Object.keys(passo.grafici ?? {})])) {
-      grafici[chiave] = lettore.crudo(`${base}/${nome}/${chiave}`, passo.grafici?.[chiave]).v;
+    for (const chiave of new Set([...(def.grafici ?? []).map((g) => g.chiave), ...Object.keys(scritto.grafici ?? {})])) {
+      grafici[chiave] = lettore.crudo(`${base}/${nome}/${chiave}`, scritto.grafici?.[chiave]).v;
     }
     pronti.push({
       def,
@@ -402,9 +404,10 @@ function cerchio(punti: Punto[]): { centro: Punto; raggio: number } {
 // --- Linea -------------------------------------------------------------------
 
 function valutaLinea(giro: Giro, def: Linea, posa: Posa, ctx0: Contesto, rits: Rits): Parziale {
-  const seme0 = new Lettore(giro, rits, ctx0).fisso('oggetto/seme', def.seme, ctx0.seme);
+  const qui = `Linea «${def.nome}»`;
+  const seme0 = new Lettore(giro, rits, ctx0, qui).fisso('oggetto/seme', def.seme, ctx0.seme);
   const ctx: Contesto = { ...ctx0, seme: seme0 };
-  const lettore = new Lettore(giro, rits, ctx);
+  const lettore = new Lettore(giro, rits, ctx, qui);
   const dove = ctx.percorso;
 
   // 1. Forma
@@ -435,7 +438,7 @@ function valutaLinea(giro: Giro, def: Linea, posa: Posa, ctx0: Contesto, rits: R
   const specchio = posa.specchio * (specchiato ? -1 : 1);
 
   // 2. Passaggi, in the order written. The four every line has are there even when not written.
-  const lista: Passo[] = [...(def.passaggi ?? [])];
+  const lista: Passaggio[] = [...(def.passaggi ?? [])];
   for (const tipo of PASSAGGI_DI_OGNI_LINEA) {
     const scritto = lista.some((q) => (q.nome ?? q.tipo) === tipo);
     if (!scritto && Object.keys(rits).some((indirizzo) => indirizzo.startsWith(`passaggi/${tipo}/`))) lista.push({ tipo });
@@ -593,10 +596,10 @@ function filtra(aperture: AperturaPosata[], quali: Quali | undefined): AperturaP
 // --- Oggetto -----------------------------------------------------------------
 
 function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rits: Rits, profondita: number): Parziale {
-  const seme0 = new Lettore(giro, rits, ctx0).fisso('oggetto/seme', def.seme, ctx0.seme);
-  const ctx: Contesto = { ...ctx0, seme: seme0 };
   const quiDentro = `Oggetto «${def.nome}»`;
-  let lettore = new Lettore(giro, rits, ctx);
+  const seme0 = new Lettore(giro, rits, ctx0, quiDentro).fisso('oggetto/seme', def.seme, ctx0.seme);
+  const ctx: Contesto = { ...ctx0, seme: seme0 };
+  let lettore = new Lettore(giro, rits, ctx, quiDentro);
 
   // Values with a name: one number for each copy of the object, the same at every
   // address that lists it. A retouch from outside on one of those addresses still wins.
@@ -607,7 +610,7 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
       for (const indirizzo of v.a) condivisi[indirizzo] = n;
     }
     rits = copri(giro, dichiara(giro, condivisi, `${quiDentro}, valori`), rits);
-    lettore = new Lettore(giro, rits, ctx);
+    lettore = new Lettore(giro, rits, ctx, quiDentro);
   }
   const scala = posa.scala * lettore.num('oggetto/grandezza', def.grandezza, 1);
   const specchiato = lettore.scelta('oggetto/specchiato', def.specchiato, false);
@@ -686,7 +689,7 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
         const ord = volte > 1 ? { k: volta, n: volte } : scelte.length > 1 ? { k, n: scelte.length } : ctx.ord;
         const ctxR: Contesto = { ...ctx, percorso: `${ctx.percorso}/${regola.nome}.${volta}.${k}`, ord };
         const numero = candidate.indexOf(ap) + 1;
-        const lettoreR = new Lettore(giro, rits, ctxR);
+        const lettoreR = new Lettore(giro, rits, ctxR, quiDentro);
         const figlio = scegli(lettoreR.crudo<Scelta<string | null>>(`${base}/scelta`, regola.cosa).v, ctxR, 'cosa', null);
         if (figlio === null) return;
         if (!giro.lib[figlio]) {
@@ -694,24 +697,31 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
           return;
         }
 
-        // The joint. Precedence: start → opening of the parent → rule → retouch → this copy.
+        // The joint: starting values, then the three steps where it can be written,
+        // nearest to the copy last: the group of openings, this rule (as written, then as
+        // retouched on the rule from an outer object), this one opening only.
         const diQuestaCopia = dichiara(giro, regola.singoli?.[numero], `${quiRegola}, apertura ${numero}`);
-        const gradini: Array<[Gradino, Record<string, unknown>]> = [
-          ['partenza', GIUNTO_DI_PARTENZA as unknown as Record<string, unknown>],
-          ['apertura', (ap.giunto ?? {}) as Record<string, unknown>],
-          ['regola', (regola.come ?? {}) as Record<string, unknown>],
-          ['ritocco', Object.fromEntries(Object.entries(comeDaFuori).map(([chiave, r]) => [chiave, r.v]))],
-          ['copia', Object.fromEntries(Object.entries(entra(diQuestaCopia, 'giunto/')).map(([chiave, r]) => [chiave, r.v]))],
+        const soloGiunto = entra(diQuestaCopia, 'giunto/');
+        const scritti = (r: Rits): Array<[string, unknown, string]> =>
+          Object.entries(r).map(([chiave, ritocco]) => [chiave, ritocco.v, ritocco.chiave]);
+        const delGruppo = `Linea «${ap.tratto?.linea ?? '?'}», aperture «${ap.etichetta}»`;
+        const gradini: Array<[Gradino, Array<[string, unknown, string]>]> = [
+          ['apertura', Object.entries(ap.giunto ?? {}).map(([chiave, v]) => [chiave, v, delGruppo])],
+          ['regola', Object.entries(regola.come ?? {}).map(([chiave, v]) => [chiave, v, quiRegola])],
+          ['regola', scritti(comeDaFuori)],
+          ['copia', scritti(soloGiunto)],
         ];
         for (const r of Object.values(comeDaFuori)) giro.usati.add(r.chiave);
-        for (const r of Object.values(entra(diQuestaCopia, 'giunto/'))) giro.usati.add(r.chiave);
-        const g = {} as Giunto;
-        const origine: Record<string, Gradino> = {};
+        for (const r of Object.values(soloGiunto)) giro.usati.add(r.chiave);
+        const g = { ...GIUNTO_DI_PARTENZA } as Giunto;
+        const origine: Partial<Record<string, Gradino>> = {};
+        const scrittoDa: Record<string, string> = {};
         for (const [gradino, variabili] of gradini) {
-          for (const [chiave, v] of Object.entries(variabili)) {
+          for (const [chiave, v, da] of variabili) {
             if (v === undefined) continue;
             (g as unknown as Record<string, unknown>)[chiave] = v;
             origine[chiave] = gradino;
+            scrittoDa[chiave] = da;
           }
         }
         const continuita = scegli(g.continuita, ctxR, 'giunto/continuita', 'liscio' as Continuita);
@@ -721,7 +731,13 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
         const morbidezza = val(g.morbidezza, ctxR, 'giunto/morbidezza', 1);
         if (giro.valori) {
           const ricorda = (variabile: string, valore: number | string | boolean): void => {
-            giro.valori?.push({ percorso: ctxR.percorso, indirizzo: `giunto/${variabile}`, valore, da: origine[variabile] });
+            giro.valori?.push({
+              percorso: ctxR.percorso,
+              indirizzo: `giunto/${variabile}`,
+              valore,
+              da: scrittoDa[variabile] ?? 'partenza',
+              gradino: origine[variabile],
+            });
           };
           ricorda('continuita', continuita);
           ricorda('stacco', stacco);
