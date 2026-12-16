@@ -50,9 +50,26 @@ export function lunghezze(p: Punto[]): number[] {
   return s;
 }
 
-/** Allunga: scala lungo l'asse del disegno (x), i lati restano. */
+/**
+ * Allunga: scala lungo l'asse del disegno (x), i lati restano. Una linea
+ * allungata resta fitta: se i punti si allontanano se ne aggiungono, così i
+ * passaggi dopo (piega, tremolio) e la direzione ai capi lavorano sul fino.
+ */
 export function allunga(p: Punto[], di: number): Punto[] {
-  return p.map((q) => ({ x: q.x * di, y: q.y }));
+  return infittisci(p.map((q) => ({ x: q.x * di, y: q.y })));
+}
+
+/** Aggiunge punti sui tratti più lunghi del passo. I punti che c'erano restano. */
+export function infittisci(p: Punto[]): Punto[] {
+  const fuori: Punto[] = p.length > 0 ? [p[0]] : [];
+  for (let i = 1; i < p.length; i++) {
+    const a = p[i - 1];
+    const b = p[i];
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / PASSO_MM);
+    for (let k = 1; k < n; k++) fuori.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
+    fuori.push(b);
+  }
+  return fuori;
 }
 
 /** Di lato: scala di traverso (y). Negativo = specchiato. */

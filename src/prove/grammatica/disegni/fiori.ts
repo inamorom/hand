@@ -127,9 +127,9 @@ export const FIORI: Libreria = {
         nome: 'occhiello doppio',
         dove: { parte: 'stelo', etichetta: 'fine' },
         cosa: 'Occhiello doppio',
-        come: { angolo: -16 },
+        come: { angolo: -15 },
       },
-      { nome: 'coda', dove: { parte: 'occhiello doppio', etichetta: 'fine' }, cosa: 'Coda', come: { angolo: 6 } },
+      { nome: 'coda', dove: { parte: 'occhiello doppio', etichetta: 'fine' }, cosa: 'Coda', come: { angolo: 8 } },
       {
         nome: 'puntino',
         dove: { parte: 'coda', etichetta: 'fine' },
@@ -167,7 +167,7 @@ export const FIORI: Libreria = {
     inizio: false,
     fine: false,
     aperture: [
-      { etichetta: 'attacco', quante: 3, da: 0, a: 100, direzione: { posizione: [[0, 87.5], [0.5, 86], [1, 58.5]] } },
+      { etichetta: 'attacco', quante: 3, da: 0, a: 100, direzione: { posizione: [[0, 87.75], [0.5, 85.5], [1, 58.5]] } },
     ],
   },
   Cascata: {
@@ -183,17 +183,17 @@ export const FIORI: Libreria = {
         singoli: {
           1: {
             'oggetto/specchiato': true,
-            'parte/stelo/passaggi/allunga/di': 1.82,
+            'parte/stelo/passaggi/allunga/di': 1.81,
             'parte/stelo/passaggi/piega/gradi': 37,
             'regole/testa/come/angolo': { turno: [5, -166] },
-            'regole/testa/cosa/passaggi/allunga/di': { turno: [5.68, 7.33] },
-            'regole/testa/cosa/passaggi/piega/gradi': { turno: [445, 341] },
+            'regole/testa/cosa/passaggi/allunga/di': { turno: [5.69, 7.33] },
+            'regole/testa/cosa/passaggi/piega/gradi': { turno: [445, 340] },
           },
           2: {
             'parte/stelo/passaggi/allunga/di': 3.38,
-            'parte/stelo/passaggi/piega/gradi': -50,
-            'regole/testa/come/angolo': { turno: [41, -199] },
-            'regole/testa/cosa/passaggi/allunga/di': { turno: [7.53, 7.82] },
+            'parte/stelo/passaggi/piega/gradi': -49,
+            'regole/testa/come/angolo': { turno: [40, -200] },
+            'regole/testa/cosa/passaggi/allunga/di': { turno: [7.52, 7.83] },
             'regole/testa/cosa/passaggi/piega/gradi': { turno: [489, 363] },
           },
         },
@@ -212,7 +212,7 @@ export const FIORI: Libreria = {
     ],
     inizio: false,
     fine: false,
-    aperture: [{ etichetta: 'attacco', quante: 1, da: 0, a: 0, direzione: 67.5 }],
+    aperture: [{ etichetta: 'attacco', quante: 1, da: 0, a: 0, direzione: 67.4 }],
   },
   'Fiore del prato': {
     tipo: 'oggetto',
@@ -227,9 +227,9 @@ export const FIORI: Libreria = {
           1: {
             'parte/stelo/passaggi/allunga/di': 8.52,
             'parte/stelo/passaggi/piega/gradi': 14,
-            'regole/testa/come/angolo': { turno: [1, -87] },
+            'regole/testa/come/angolo': { turno: [0, -86] },
             'regole/testa/cosa/passaggi/allunga/di': { turno: [5.31, 3.14] },
-            'regole/testa/cosa/passaggi/piega/gradi': { turno: [446, 237] },
+            'regole/testa/cosa/passaggi/piega/gradi': { turno: [446, 235] },
           },
         },
       },
