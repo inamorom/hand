@@ -101,8 +101,8 @@ inamorom/hand/
 │   ├── composition/                         # Botanical Gambo_S, Fiore, Strict Non-Overlapping Meadow
 │   │                                        # Solver, and 10 preset scenes (default: abstract-bw-study)
 │   │                                        # nestedChain.ts: [S2] 1:1 module sizes of the Studio nested chain (rule 7)
-│   ├── prove/                               # [S1] Trial page (NOT the Studio): Gio's anemone from base pieces in three trial
-│   │                                        # interfaces (direct click, blocks, nodes) sharing one state + one control list (campi.ts)
+│   ├── prove/                               # [S1] Trial page (NOT the Studio): Gio's anemone from base pieces in two interfaces
+│   │                                        # (nodes first, direct click beside it: #65) sharing one state + one control list (campi.ts)
 │   └── studio/                              # 6-tab offline Atelier Studio UI (`>=12px` typography)
 │       ├── app.ts                           # Header, Global Paper Bar, Monochrome/Slate, __HAND_APP__
 │       ├── camera.ts                        # Macro Microscope Zoom (0.75x–12x), Pan, 48px/mm re-eval
@@ -111,7 +111,7 @@ inamorom/hand/
 │       └── views/                           # trattoLab (with 100% params + Break Mode), envelopeEditor,
 │                                            # experimentMatrix, proposalsView, calligraphyView, compositionView, notesView
 │                                            # (Wave 2 PAUSED: objectsView.ts not created yet)
-├── tests/                                   # Vitest suites (scene-fingerprints + helpers/fingerprint.ts, prove-pieces, one-model, core, envelopes, object-nesting,
+├── tests/                                   # Vitest suites (scene-fingerprints + helpers/fingerprint.ts, prove-pieces, one-model, object-fingerprints, core, envelopes, object-nesting,
 │                                            # curve-generators, pen-vector, pen-texture, pen-hyperreal,
 │                                            # pen-explorations, calligraphy-composition)
 └── tools/

@@ -1,5 +1,5 @@
 /**
- * Dal descrittore `Campo` all'elemento sullo schermo. Le tre interfacce usano
+ * Dal descrittore `Campo` all'elemento sullo schermo. Le interfacce usano
  * tutte questa fabbrica: cambiano dove mettono i controlli, non cosa sono.
  */
 

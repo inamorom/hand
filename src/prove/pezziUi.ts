@@ -1,6 +1,6 @@
 /**
  * Gruppi di controlli già composti (variazione, elenco delle scelte, miniature)
- * che le tre interfacce dispongono ognuna a modo suo.
+ * che le interfacce dispongono ognuna a modo suo.
  */
 
 import { evaluateObject, type ObjectLibrary } from '../core';
