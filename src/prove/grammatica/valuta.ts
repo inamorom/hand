@@ -450,7 +450,8 @@ function valutaOggetto(
           const continuita = scegli(g.continuita, ctxT, 'giunto/continuita', 'liscio' as Continuita);
           const stacco = scegli(g.stacco, ctxT, 'giunto/stacco', false);
           const distanza = val(g.distanza, ctxT, 'giunto/distanza') * scala;
-          const angolo = val(g.angolo, ctxT, 'giunto/angolo') * RAD;
+          // Un giunto liscio e senza stacco non ha angolo: la linea prosegue e basta.
+          const angolo = continuita === 'spigolo' || stacco ? val(g.angolo, ctxT, 'giunto/angolo') * RAD : 0;
           const dir = g.rispettoA === 'foglio' ? angolo : ap.dir + angolo;
           const suoi: Ritocchi = {
             ...(regola.ritocchi ?? {}),

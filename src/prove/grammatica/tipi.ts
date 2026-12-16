@@ -54,7 +54,7 @@ export interface Giunto {
   stacco: Scelta<boolean>;
   /** mm tra l'apertura e la partenza di chi si attacca. */
   distanza: Num;
-  /** Gradi. */
+  /** Gradi. Vale solo se il giunto è a spigolo o ha lo stacco: un giunto liscio non ha angolo. */
   angolo: Num;
   rispettoA: 'apertura' | 'foglio';
   /** Con quale capo si attacca l'oggetto. */

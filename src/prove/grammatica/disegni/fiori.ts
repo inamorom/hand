@@ -58,8 +58,9 @@ export const FIORI: Libreria = {
         cosa: { turno: ['Occhiello', 'Giro'] },
         volte: 2,
         come: {
+          // Primo nodo liscio (un giunto liscio non ha angolo); al secondo la linea torna indietro.
           continuita: { turno: ['liscio', 'spigolo'] },
-          angolo: { turno: [5, -180], caso: 10 },
+          angolo: { turno: [0, -180], caso: 10 },
         },
         ritocchi: {
           'passaggi/allunga/di': { turno: [6.4, 7.4], caso: 0.7 },
@@ -157,6 +158,8 @@ export const FIORI: Libreria = {
             'oggetto/specchiato': true,
             'parte/stelo/passaggi/allunga/di': 1.81,
             'parte/stelo/passaggi/piega/gradi': 37,
+            // In questo fiore anche il primo nodo fa un piccolo spigolo, di 5°.
+            'regole/testa/come/continuita': 'spigolo',
             'regole/testa/come/angolo': { turno: [5, -166] },
             'regole/testa/cosa/passaggi/allunga/di': { turno: [5.69, 7.33] },
             'regole/testa/cosa/passaggi/piega/gradi': { turno: [445, 340] },
@@ -164,6 +167,8 @@ export const FIORI: Libreria = {
           2: {
             'parte/stelo/passaggi/allunga/di': 3.38,
             'parte/stelo/passaggi/piega/gradi': -49,
+            // Qui il primo nodo è uno spigolo vero, di 40°.
+            'regole/testa/come/continuita': 'spigolo',
             'regole/testa/come/angolo': { turno: [40, -200] },
             'regole/testa/cosa/passaggi/allunga/di': { turno: [7.52, 7.83] },
             'regole/testa/cosa/passaggi/piega/gradi': { turno: [489, 363] },

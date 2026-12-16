@@ -60,7 +60,8 @@ describe('grammatica: arriva a', () => {
   }
 
   it('entro N mm: non ritocca niente, sceglie tra i tentativi quello che finisce più vicino', () => {
-    const lib = libreria('liscio');
+    // A spigolo: un giunto liscio non ha angolo, e senza i 65° di partenza l'arco non sale.
+    const lib = libreria('spigolo');
     const ponte = lib.Ponte;
     if (ponte.tipo !== 'oggetto') throw new Error('Ponte è un oggetto');
     const regola = ponte.regole[0];

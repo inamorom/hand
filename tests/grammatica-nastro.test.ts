@@ -51,7 +51,7 @@ describe('grammatica: il nastro', () => {
       expect(strappo(r.tratti)).toBeLessThan(0.01);
       expect(r.giunti.every((g) => !g.stacco)).toBe(true);
       ordini.add(r.tratti.map((t) => t.linea).join('|'));
-      // Avanza da sinistra a destra e resta in una fascia, come il nastro della foto (173 × 67 mm).
+      // Avanza da sinistra a destra e resta in una fascia, come il nastro della foto (175 × 83 mm con la coda).
       const xs = r.tratti.flatMap((t) => t.punti.map((p) => p.x));
       const ys = r.tratti.flatMap((t) => t.punti.map((p) => p.y));
       const larga = Math.max(...xs) - Math.min(...xs);

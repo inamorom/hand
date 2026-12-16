@@ -120,7 +120,6 @@ export const PRATO: Libreria = {
         nome: 'occhiello',
         dove: { parte: 'stelo', etichetta: 'fine' },
         cosa: 'Occhiello di prato',
-        come: { angolo: { fisso: 5, caso: 12 } },
         ritocchi: {
           'passaggi/allunga/di': { fisso: 5.2, caso: 1 },
           'passaggi/piega/gradi': { fisso: 445, caso: 30 },

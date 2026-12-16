@@ -154,6 +154,9 @@ export const NASTRO: Libreria = {
         // L'ordine delle pieghe è a caso: le pieghe sono le sue, misurate sulla foto.
         cosa: { caso: RICALCO.slice(0, 9).map((n): [string, number] => [n, 1]) },
         volte: 9,
+        // Quasi sempre la linea passa liscia; ogni tanto fa la punta e torna indietro, come
+        // al triangolo della foto (143°). L'angolo vale solo quando il giunto è a spigolo.
+        come: { continuita: { caso: [['liscio', 8], ['spigolo', 1]] }, angolo: { turno: [143, -143], caso: 25 } },
         ritocchi: {
           'oggetto/grandezza': { fisso: 1, caso: 0.15 },
           // Il verso del giro è a caso.
@@ -172,6 +175,6 @@ export const NASTRO: Libreria = {
       },
     ],
     // Le linee tengono le distanze: ogni giro prova più volte e resta quello che passa meno vicino agli altri.
-    nonSiToccano: { linee: true, margineMm: 4, tentativi: 30 },
+    nonSiToccano: { linee: true, margineMm: 4, tentativi: 12 },
   },
 };
