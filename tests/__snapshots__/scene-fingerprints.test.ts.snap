@@ -1,0 +1,131 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Impronte delle scene preset (geometria del compositore) > abstract-bw-study: la geometria non è cambiata 1`] = `
+{
+  "improntaScena": "f5ecb38504b6e2ee",
+  "improntaSpine": "596d16bf27e7d843",
+  "improntaTratti": "b932acff360f577d",
+  "penne": 6,
+  "segmenti": 59,
+  "stacchiDiPenna": 18,
+  "teste": 0,
+  "tratti": 18,
+}
+`;
+
+exports[`Impronte delle scene preset (geometria del compositore) > all-engines-showcase: la geometria non è cambiata 1`] = `
+{
+  "improntaScena": "cafd977c9cc698e7",
+  "improntaSpine": "81aa28300b8945de",
+  "improntaTratti": "a4b602391ab8ec12",
+  "penne": 16,
+  "segmenti": 668,
+  "stacchiDiPenna": 179,
+  "teste": 3,
+  "tratti": 217,
+}
+`;
+
+exports[`Impronte delle scene preset (geometria del compositore) > calligraphy-flow: la geometria non è cambiata 1`] = `
+{
+  "improntaScena": "a4adb448efb70c1a",
+  "improntaSpine": "f2a8d0f8035bbb20",
+  "improntaTratti": "3209ca3379e14e63",
+  "penne": 1,
+  "segmenti": 504,
+  "stacchiDiPenna": 19,
+  "teste": 0,
+  "tratti": 106,
+}
+`;
+
+exports[`Impronte delle scene preset (geometria del compositore) > continuity-stress: la geometria non è cambiata 1`] = `
+{
+  "improntaScena": "1e70f0582a93b49d",
+  "improntaSpine": "0d2f1fd97dbbc228",
+  "improntaTratti": "41d7bc4c24c0dabc",
+  "penne": 2,
+  "segmenti": 13,
+  "stacchiDiPenna": 5,
+  "teste": 0,
+  "tratti": 6,
+}
+`;
+
+exports[`Impronte delle scene preset (geometria del compositore) > cursive-grows-flower: la geometria non è cambiata 1`] = `
+{
+  "improntaScena": "0cff9443b97481e0",
+  "improntaSpine": "24dac6ceead025e0",
+  "improntaTratti": "cb80e64ee13b1cb3",
+  "penne": 4,
+  "segmenti": 202,
+  "stacchiDiPenna": 49,
+  "teste": 1,
+  "tratti": 63,
+}
+`;
+
+exports[`Impronte delle scene preset (geometria del compositore) > gessi-on-slate: la geometria non è cambiata 1`] = `
+{
+  "improntaScena": "228b6fbd3f3ff2d7",
+  "improntaSpine": "5fe268b32d8512ea",
+  "improntaTratti": "b6059f6441918996",
+  "penne": 5,
+  "segmenti": 556,
+  "stacchiDiPenna": 153,
+  "teste": 2,
+  "tratti": 186,
+}
+`;
+
+exports[`Impronte delle scene preset (geometria del compositore) > herbarium-plate: la geometria non è cambiata 1`] = `
+{
+  "improntaScena": "b2951ee702f4b498",
+  "improntaSpine": "a48280b98d90fc5d",
+  "improntaTratti": "61aaef23360e72e9",
+  "penne": 5,
+  "segmenti": 674,
+  "stacchiDiPenna": 181,
+  "teste": 2,
+  "tratti": 223,
+}
+`;
+
+exports[`Impronte delle scene preset (geometria del compositore) > meadow-composed: la geometria non è cambiata 1`] = `
+{
+  "improntaScena": "78bdcfa02ae8b34d",
+  "improntaSpine": "41070ff4814975b6",
+  "improntaTratti": "9c2b2c1ebd6aa330",
+  "penne": 2,
+  "segmenti": 1479,
+  "stacchiDiPenna": 493,
+  "teste": 6,
+  "tratti": 512,
+}
+`;
+
+exports[`Impronte delle scene preset (geometria del compositore) > tratto-macro-sheet: la geometria non è cambiata 1`] = `
+{
+  "improntaScena": "7285a01a0e67454d",
+  "improntaSpine": "856b80bc31870f49",
+  "improntaTratti": "241ac37fd0b90779",
+  "penne": 13,
+  "segmenti": 66,
+  "stacchiDiPenna": 18,
+  "teste": 0,
+  "tratti": 18,
+}
+`;
+
+exports[`Impronte delle scene preset (geometria del compositore) > tratto-matrix: la geometria non è cambiata 1`] = `
+{
+  "improntaScena": "20a2293622e57e2c",
+  "improntaSpine": "0745de06640f9808",
+  "improntaTratti": "74746803ecf8210e",
+  "penne": 30,
+  "segmenti": 150,
+  "stacchiDiPenna": 60,
+  "teste": 0,
+  "tratti": 60,
+}
+`;
