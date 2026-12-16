@@ -23,6 +23,16 @@ import {
 } from './curveGenerators';
 import { fitHobbySpline } from './geometry';
 import {
+  applyNodeBehaviorChain,
+  createNodeBehaviorContext,
+  getNodeBehavior,
+  getNodeBehaviorDefaults,
+  listNodeBehaviors,
+  type NodeBehaviorCategory,
+  type NodeBehaviorDefinition,
+  type NodeBehaviorInstance,
+} from './nodeBehaviors';
+import {
   createCompositeObject,
   createPrimitiveObject,
   wouldCreateCycle,
@@ -337,6 +347,170 @@ export function withRing(
     (o) => !o.tags?.includes(input.tag),
   );
   return { ...prim, customOpenings: [...others, ...ringOpenings(input)] };
+}
+
+// ---------------------------------------------------------------------------
+// Comportamenti della linea (registro aperto)
+// ---------------------------------------------------------------------------
+//
+// Gio (#52): "sviluppa un architettura flessibile ti farò aggiungere feature
+// del comportamento nei nodi durante lo svliluppo". I comportamenti non sono un
+// elenco chiuso scritto qui: sono quelli del registro aperto di
+// `nodeBehaviors.ts`. Qui un comportamento è un passaggio sulla linea di un
+// oggetto: la piega, la deforma, la trasforma. Il motore degli oggetti lo
+// applica a ogni copia, sul foglio, e l'estremo attaccato non si sposta mai.
+//
+// LIMITE DI OGGI, detto chiaro: il modello ha un posto solo per i
+// comportamenti che cambiano la forma della linea (categorie `geometry`,
+// `field`, `custom`). Un comportamento nuovo che lavora su un giunto, su un
+// attacco o sulle aperture (categorie `continuity`, `attachment`,
+// `filtering`, `variation`) si può registrare, ma non ha ancora un punto del
+// modello in cui agire: quelle cose oggi si fanno solo con regole, giunti e
+// variazione degli oggetti. Dare un posto anche a giunti e aperture è il
+// lavoro di S2b (`PIANO.md`). Se uno di questi finisce comunque su una linea,
+// resta lì col suo motivo (regola dei Tralicci), non sparisce da solo.
+
+const LINE_BEHAVIOR_CATEGORIES: NodeBehaviorCategory[] = ['geometry', 'field', 'custom'];
+
+/**
+ * I comportamenti del registro che agiscono sulla forma di una linea: gli
+ * unici per cui il modello ha un posto oggi (vedi il limite scritto sopra).
+ */
+export function lineBehaviorsAvailable(): NodeBehaviorDefinition[] {
+  return listNodeBehaviors().filter((b) => LINE_BEHAVIOR_CATEGORIES.includes(b.category));
+}
+
+/** I comportamenti messi su una linea, nell'ordine in cui si applicano. */
+export function lineBehaviors(line: PrimitiveObjectDef): NodeBehaviorInstance[] {
+  return line.behaviors ?? [];
+}
+
+/** I parametri di un comportamento che hanno senso adesso. */
+export function lineBehaviorFields(step: NodeBehaviorInstance): CurveParamSchemaField[] {
+  const def = getNodeBehavior(step.behaviorId);
+  if (!def) return [];
+  const params = { ...getNodeBehaviorDefaults(step.behaviorId), ...step.params };
+  return def.paramSchema.filter(
+    (f) => !f.showWhen || params[f.showWhen.key] === f.showWhen.equals,
+  );
+}
+
+function sameSpine(a: CubicBezier[], b: CubicBezier[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    for (const k of ['p0', 'p1', 'p2', 'p3'] as const) {
+      if (Math.abs(a[i][k].x - b[i][k].x) > 1e-9 || Math.abs(a[i][k].y - b[i][k].y) > 1e-9) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Perché un comportamento non funziona su questa linea, oppure `null` se va
+ * bene. Una scelta non valida non si corregge da sola: resta col suo motivo.
+ */
+export function lineBehaviorProblem(
+  line: PrimitiveObjectDef,
+  step: NodeBehaviorInstance,
+): string | null {
+  const def = getNodeBehavior(step.behaviorId);
+  if (!def) return `Il comportamento «${step.behaviorId}» non è nel registro.`;
+  // Stesso passaggio, stessa linea, stessa definizione: stessa risposta, senza rifare la prova.
+  const saved = problemMemo.get(step);
+  if (saved && saved.spine === line.spine && saved.def === def) return saved.problem;
+  const problem = findLineBehaviorProblem(line, step, def);
+  problemMemo.set(step, { spine: line.spine, def, problem });
+  return problem;
+}
+
+const problemMemo = new WeakMap<
+  NodeBehaviorInstance,
+  { spine: CubicBezier[]; def: NodeBehaviorDefinition; problem: string | null }
+>();
+
+function findLineBehaviorProblem(
+  line: PrimitiveObjectDef,
+  step: NodeBehaviorInstance,
+  def: NodeBehaviorDefinition,
+): string | null {
+  const params = { ...getNodeBehaviorDefaults(step.behaviorId), ...step.params };
+  for (const f of lineBehaviorFields(step)) {
+    if (f.type !== 'expr') continue;
+    const esito = safeCompileMathExpr(String(params[f.key] ?? ''));
+    if (!esito.ok) return `${f.label}: ${esito.error}`;
+  }
+  if (line.spine.length === 0) return null;
+  try {
+    const out = applyNodeBehaviorChain(
+      createNodeBehaviorContext({ nodeId: line.id, seed: 'prova', spine: line.spine }),
+      [{ ...step, enabled: true }],
+    );
+    if (out.warnings.length > 0) return out.warnings[0];
+    if (!spineIsUsable(out.spine)) return 'Con questi valori la linea non ha più lunghezza.';
+    if (!LINE_BEHAVIOR_CATEGORIES.includes(def.category) && sameSpine(out.spine, line.spine)) {
+      return 'Questo comportamento non cambia la forma della linea. Oggi i comportamenti hanno posto solo sulla linea: per giunti, attacchi e aperture si usano le regole dell\'oggetto.';
+    }
+    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
+  }
+}
+
+function withBehaviors(line: PrimitiveObjectDef, steps: NodeBehaviorInstance[]): PrimitiveObjectDef {
+  const { behaviors: _old, ...rest } = line;
+  void _old;
+  return steps.length > 0 ? { ...rest, behaviors: steps } : rest;
+}
+
+/** Aggiunge in fondo un comportamento del registro, con i suoi valori di partenza. */
+export function withLineBehavior(line: PrimitiveObjectDef, behaviorId: string): PrimitiveObjectDef {
+  const steps = lineBehaviors(line);
+  let n = 1;
+  while (steps.some((b) => b.id === `${behaviorId}-${n}`)) n++;
+  return withBehaviors(line, [
+    ...steps,
+    {
+      id: `${behaviorId}-${n}`,
+      behaviorId,
+      enabled: true,
+      params: { ...getNodeBehaviorDefaults(behaviorId) },
+    },
+  ]);
+}
+
+/** Toglie un comportamento dalla linea. */
+export function withoutLineBehavior(line: PrimitiveObjectDef, stepId: string): PrimitiveObjectDef {
+  return withBehaviors(line, lineBehaviors(line).filter((b) => b.id !== stepId));
+}
+
+/** Cambia un passaggio (un valore, acceso o spento). */
+export function withLineBehaviorChange(
+  line: PrimitiveObjectDef,
+  stepId: string,
+  change: { enabled?: boolean; params?: Record<string, unknown> },
+): PrimitiveObjectDef {
+  return withBehaviors(
+    line,
+    lineBehaviors(line).map((b) =>
+      b.id !== stepId
+        ? b
+        : {
+            ...b,
+            ...(change.enabled !== undefined ? { enabled: change.enabled } : {}),
+            params: { ...b.params, ...(change.params ?? {}) },
+          },
+    ),
+  );
+}
+
+/** Sposta un passaggio prima (-1) o dopo (+1): l'ordine conta. */
+export function moveLineBehavior(line: PrimitiveObjectDef, stepId: string, delta: -1 | 1): PrimitiveObjectDef {
+  const steps = [...lineBehaviors(line)];
+  const i = steps.findIndex((b) => b.id === stepId);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= steps.length) return line;
+  [steps[i], steps[j]] = [steps[j], steps[i]];
+  return withBehaviors(line, steps);
 }
 
 // ---------------------------------------------------------------------------

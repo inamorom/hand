@@ -94,7 +94,7 @@ function avvia(): void {
   const mancaMenu = h('details', { class: 'menu' },
     h('summary', { class: 'btn', title: 'Cosa questa prova non fa ancora' }, 'Cosa manca'),
     h('div', { class: 'menu-corpo' },
-      h('div', { class: 'nota' }, 'I comportamenti ai nodi (#52) non sono in questa prova: nel motore il loro registro c’è già, arrivano con l’editor nello Studio.'),
+      h('div', { class: 'nota' }, 'I comportamenti (#52) per ora hanno posto solo sulla linea di un oggetto: ce ne sono tre di esempio, e uno nuovo che cambia la linea compare da solo. Un comportamento nuovo per un giunto o per le aperture non ha ancora un posto: lì oggi si usano solo le regole dell’oggetto. È il prossimo pezzo di lavoro.'),
       h('div', { class: 'nota' }, 'I parametri delle famiglie di curve hanno ancora i nomi inglesi del registro.'),
       h('div', { class: 'nota' }, 'Il tremolio dei punti su una linea nata da equazione viene seghettato, perché quella linea ha molti punti: si sistema con il modello unico degli oggetti.'),
       h('div', { class: 'nota' }, 'L’altro anemone della foto, con le anse che tornano al centro, arriva con gli altri disegni.'),

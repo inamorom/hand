@@ -51,6 +51,8 @@ import {
   type CurveParamSchemaField,
   type VectorFieldPresetId,
 } from './curveGenerators';
+// Types only (erased at build time): the object model owns these shapes.
+import type { OpeningMetadata, VariationSpec } from './objects';
 
 // ---------------------------------------------------------------------------
 // Plugin Architecture & Context Contracts
@@ -65,23 +67,14 @@ export type NodeBehaviorCategory =
   | 'continuity'
   | 'custom';
 
-export interface BehaviorOpening {
-  id: string;
-  /** 1-based opening number (1..N) */
-  index: number;
-  label: string;
-  role: 'entry' | 'exit' | 'station' | 'custom';
-  tags: string[];
-  side: 'center' | 'left' | 'right';
-  u?: number;
+/**
+ * An opening as a behaviour sees it: the same `OpeningMetadata` the object
+ * model uses (number, label, role, tags, side, continuity, pen-up…), plus its
+ * frame on the sheet and how many connections it already carries.
+ */
+export interface BehaviorOpening extends OpeningMetadata {
   frame: SocketFrame;
-  continuity: Continuity;
-  channelContinuity?: Partial<Record<EnvelopeChannelId, EnvelopeContinuity>>;
-  penUp: boolean;
-  angleOffsetDeg: number;
-  maxConnections: number;
   occupiedCount: number;
-  exposed: boolean;
 }
 
 export interface BehaviorChildPlacement {
@@ -115,14 +108,8 @@ export interface BehaviorContinuityConfig {
   nextSegment?: CubicBezier;
 }
 
-export interface VariationParamSpec {
-  base: number;
-  mode: 'fixed' | 'random' | 'progression';
-  range?: number;
-  step?: number;
-  min?: number;
-  max?: number;
-}
+/** The one variation description of hand: the object model's `VariationSpec`. */
+export type VariationParamSpec = VariationSpec;
 
 export interface NodeBehaviorContext {
   nodeId: string;
@@ -1387,6 +1374,19 @@ const tropismVectorBehavior: NodeBehaviorDefinition = {
     newPts[0] = { ...origStart };
 
     if (preserveLength) {
+      // Bend, do not flatten. Every piece of the line keeps its own turning
+      // (a curl stays a curl, a hook stays a hook) and the whole line leans a
+      // little more toward the tropism direction at every step. The lean is
+      // one continuous angle carried along the line, so two neighbouring
+      // pieces can never be turned opposite ways: no cusps, no zig-zag where
+      // the line points away from the direction.
+      //
+      // Per step the remaining angle d to the direction follows d' = -sin(d)
+      // over the pull gained in that step, solved exactly:
+      // tan(d1 / 2) = tan(d0 / 2) * exp(-pull). On a straight line and for
+      // small angles this is the same exp(-strength * u^falloff) approach as
+      // before; it cannot overshoot whatever the strength.
+      let lean = 0;
       for (let i = 1; i < n; i++) {
         const d = subVec(samples[i].pos, samples[i - 1].pos);
         const ds = lenVec(d);
@@ -1394,11 +1394,17 @@ const tropismVectorBehavior: NodeBehaviorDefinition = {
           newPts[i] = { ...newPts[i - 1] };
           continue;
         }
-        const uMid = 0.5 * (samples[i - 1].u + samples[i].u);
         const curAngle = Math.atan2(d.y, d.x);
-        const deltaAngle = wrapAngleRad(tropAngle - curAngle);
-        const pullWeight = 1 - Math.exp(-strength * Math.pow(uMid, falloff));
-        const nextAngle = curAngle + deltaAngle * pullWeight;
+        const stepPull =
+          strength *
+          (Math.pow(samples[i].u, falloff) - Math.pow(samples[i - 1].u, falloff));
+        const remaining = wrapAngleRad(tropAngle - (curAngle + lean));
+        if (stepPull > 0 && Math.abs(remaining) < Math.PI - 1e-6) {
+          const after =
+            2 * Math.atan(Math.tan(remaining / 2) * Math.exp(-stepPull));
+          lean += remaining - after;
+        }
+        const nextAngle = curAngle + lean;
         newPts[i] = {
           x: newPts[i - 1].x + Math.cos(nextAngle) * ds,
           y: newPts[i - 1].y + Math.sin(nextAngle) * ds,

@@ -19,11 +19,32 @@ import { DEFAULT_SIMPLE_PEN, simplePenPathD } from './penna';
 import type { Store } from './stato';
 import { ordineOggetti } from './azioni';
 
+/**
+ * La stessa libreria e lo stesso oggetto danno la stessa miniatura: si calcola
+ * una volta sola per ridisegno, anche se compare in più punti della pagina.
+ * La libreria non viene mai modificata sul posto (ogni cambio ne crea una
+ * nuova), quindi il ricordo non può restare indietro.
+ */
+const miniCalcolate = new WeakMap<ObjectLibrary, Map<string, ReturnType<typeof evaluateObject>>>();
+function valutaMini(lib: ObjectLibrary, objectId: string): ReturnType<typeof evaluateObject> {
+  let perLibreria = miniCalcolate.get(lib);
+  if (!perLibreria) {
+    perLibreria = new Map();
+    miniCalcolate.set(lib, perLibreria);
+  }
+  let res = perLibreria.get(objectId);
+  if (!res) {
+    res = evaluateObject(lib, objectId, { seed: 'mini', maxStrokes: 200 });
+    perLibreria.set(objectId, res);
+  }
+  return res;
+}
+
 /** Un piccolo disegno di un oggetto, per riconoscerlo a colpo d'occhio. */
 export function miniatura(lib: ObjectLibrary, objectId: string, lato = 44): SVGSVGElement {
   const svg = s('svg', { class: 'mini', width: lato, height: lato });
   if (!lib[objectId]) return svg;
-  const res = evaluateObject(lib, objectId, { seed: 'mini', maxStrokes: 200 });
+  const res = valutaMini(lib, objectId);
   const b = res.boundsMm;
   const m = Math.max(1.5, Math.max(b.width, b.height) * 0.08);
   const lato2 = Math.max(4, Math.max(b.width, b.height) + m * 2);

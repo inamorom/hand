@@ -238,3 +238,17 @@ body[data-color-code='on'] .btn[data-prov] { box-shadow: inset 3px 0 0 var(--pro
 
 .blocco { scroll-margin-top: 60px; scroll-margin-bottom: 12px; }
 .nodo { scroll-margin: 16px; }
+
+/* Comportamenti della linea (passaggi dal registro aperto) */
+.comportamenti { display: flex; flex-direction: column; gap: 4px; }
+.comportamenti[hidden] { display: none; }
+.passi { display: flex; flex-direction: column; gap: 4px; border-radius: 6px; }
+.passi:empty { display: none; }
+.passo { border: 1px solid var(--bordo); border-radius: 6px; padding: 3px 6px; background: var(--carta); }
+.passo-testa { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; }
+.passo-testa::-webkit-details-marker { display: none; }
+.passo-nome { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.passo[open] > .passo-testa { margin-bottom: 4px; }
+.passo .btn-mini { padding: 0 6px; min-width: 22px; line-height: 20px; }
+.famiglia-parametri .interruttore { justify-content: flex-start; }
+.forma-base { fill: none; stroke: #9aa3b2; stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
