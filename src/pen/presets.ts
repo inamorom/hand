@@ -196,8 +196,8 @@ export const PEN_PRESETS: Record<PenStrategyId, PenParams> = {
     paperKind: 'cold-press',
     paperScaleMm: 1.35,
     provenance: {
-      minWidthMm: 'measured',
-      maxWidthMm: 'measured',
+      minWidthMm: 'hypothesis',
+      maxWidthMm: 'hypothesis',
       baseWidthMm: 'hypothesis',
       bristleCount: 'hypothesis',
       bristleLagMm: 'hypothesis',
@@ -238,8 +238,8 @@ export const PEN_PRESETS: Record<PenStrategyId, PenParams> = {
     grainContrast: 0.72,
     pressureFill: 0.78,
     provenance: {
-      minWidthMm: 'measured',
-      maxWidthMm: 'measured',
+      minWidthMm: 'hypothesis',
+      maxWidthMm: 'hypothesis',
       bristleCount: 'hypothesis',
       bristleLagMm: 'hypothesis',
       inkDepletion: 'hypothesis',
@@ -276,7 +276,7 @@ export const PEN_PRESETS: Record<PenStrategyId, PenParams> = {
     waxTiltRatio: 0.0,
     provenance: {
       defaultInkColor: 'manufacturer',
-      baseWidthMm: 'measured',
+      baseWidthMm: 'hypothesis',
       paperKind: 'hypothesis',
       grainContrast: 'hypothesis',
       pressureFill: 'hypothesis',
@@ -314,7 +314,7 @@ export const PEN_PRESETS: Record<PenStrategyId, PenParams> = {
     waxTiltRatio: 1.0,
     provenance: {
       defaultInkColor: 'manufacturer',
-      baseWidthMm: 'measured',
+      baseWidthMm: 'hypothesis',
       grainContrast: 'hypothesis',
       pressureFill: 'hypothesis',
       waxSmearAmount: 'hypothesis',
@@ -352,7 +352,7 @@ export const PEN_PRESETS: Record<PenStrategyId, PenParams> = {
     waxSmearAmount: 0.32,
     provenance: {
       defaultInkColor: 'manufacturer',
-      baseWidthMm: 'measured',
+      baseWidthMm: 'hypothesis',
       wetWaterAmount: 'hypothesis',
       edgeDarkening: 'hypothesis',
     },
@@ -732,8 +732,8 @@ export const PEN_PRESETS: Record<PenStrategyId, PenParams> = {
     flexSpread: 1.0,
     railroadThreshold: 1.38,
     provenance: {
-      minWidthMm: 'measured',
-      maxWidthMm: 'measured',
+      minWidthMm: 'hypothesis',
+      maxWidthMm: 'hypothesis',
       flexSpread: 'hypothesis',
       railroadThreshold: 'hypothesis',
     },

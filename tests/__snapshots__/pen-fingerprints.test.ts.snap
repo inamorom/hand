@@ -1,0 +1,1425 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-bamboo-reed · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "f543968134618a5b",
+  "improntaVettore": "195ee895300768f9",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-bamboo-reed · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "3e015b5855a476fb",
+  "improntaVettore": "61240796ef2272cc",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-bamboo-reed · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "ee03f1ea281ad966",
+  "improntaVettore": "9ba4f8f570375d94",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-bamboo-reed · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "2c4caa62c8ccf5fc",
+  "improntaVettore": "85272345d5a45e2f",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-bic-ballpoint · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "19f0347e1053dca3",
+  "improntaTutto": "362e254d04f7e76a",
+  "improntaVettore": "258c92632a717963",
+  "layerRaster": [
+    "bic-ballpoint 629×211",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-bic-ballpoint · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "52fc8a5e1d248da6",
+  "improntaTutto": "e66e5d99c4882867",
+  "improntaVettore": "ba7716904825a1c5",
+  "layerRaster": [
+    "bic-ballpoint 629×209",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-bic-ballpoint · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "bfcd6c10a2c921f4",
+  "improntaTutto": "7da7d66915f438e6",
+  "improntaVettore": "ee83671c779e3f02",
+  "layerRaster": [
+    "bic-ballpoint 629×229",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-bic-ballpoint · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "f518d633c91e1e9f",
+  "improntaTutto": "33e7a4ced99c12df",
+  "improntaVettore": "b464ce3578a357db",
+  "layerRaster": [
+    "bic-ballpoint 629×29",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-calligraphic-ribbon-3d · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 3,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "4db60c8b7ffa9e3e",
+  "improntaVettore": "00c41bba49c0e9a1",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-calligraphic-ribbon-3d · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 4,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "771468a41fab18a4",
+  "improntaVettore": "179cd788e600db34",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-calligraphic-ribbon-3d · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 4,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "e79e541df32ba448",
+  "improntaVettore": "2c6cb1260d901278",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-calligraphic-ribbon-3d · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 4,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "c48e4c5127bc2e40",
+  "improntaVettore": "102abd8f916e56f0",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-charcoal-vine · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "ccab7dc6d8ab9a61",
+  "improntaTutto": "75be9aa77eabc41c",
+  "improntaVettore": "163555dee00aaddd",
+  "layerRaster": [
+    "charcoal-vine 727×309",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-charcoal-vine · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "6bf5d09c039d32c5",
+  "improntaTutto": "870628bb86de3a23",
+  "improntaVettore": "d98ec8dda9716a12",
+  "layerRaster": [
+    "charcoal-vine 724×313",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-charcoal-vine · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "a6a6fe2798fc727b",
+  "improntaTutto": "237e910d8257a99c",
+  "improntaVettore": "fff1692e1c9ef562",
+  "layerRaster": [
+    "charcoal-vine 726×326",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-charcoal-vine · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "73f53624bf51e4bd",
+  "improntaTutto": "4aa79e3e6b3fc5e4",
+  "improntaVettore": "3830e9d4a4eb4034",
+  "layerRaster": [
+    "charcoal-vine 726×132",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-dip-quill · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 3,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "988c05c351228568",
+  "improntaVettore": "72970ea821a9ef67",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-dip-quill · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 3,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "3e6479556fce3bac",
+  "improntaVettore": "0a137a6e2a1d5e82",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-dip-quill · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 3,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "66a13a1735bf3a07",
+  "improntaVettore": "c7779cb71c7e87a2",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-dip-quill · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "2b1acdd768f1b575",
+  "improntaVettore": "5361bc9b16a987a5",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-engraving-burin · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 5,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "3bd9c1d2436b3ef5",
+  "improntaVettore": "71286a6a65900f73",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-engraving-burin · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 5,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "02833fa0e27c92ce",
+  "improntaVettore": "6f12aaef55fd13ea",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-engraving-burin · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 5,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "791657befee1e05e",
+  "improntaVettore": "a978d0a0433c4dc8",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-engraving-burin · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 5,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "9e89aade535ce524",
+  "improntaVettore": "1e12089e325ad9c4",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-gesso-conte · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "a3d2c6b0d8b3dd8b",
+  "improntaTutto": "50ab2d1db13e1020",
+  "improntaVettore": "8f43512e5cadd73d",
+  "layerRaster": [
+    "gesso-conte 733×316",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-gesso-conte · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "bb96c1216c9f64c8",
+  "improntaTutto": "fe65956f6eaf9983",
+  "improntaVettore": "fdc75ffdf69a5f72",
+  "layerRaster": [
+    "gesso-conte 732×316",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-gesso-conte · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "ce850627ee59edfb",
+  "improntaTutto": "bdf5748b7d0013c8",
+  "improntaVettore": "981c61f10b936117",
+  "layerRaster": [
+    "gesso-conte 733×334",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-gesso-conte · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "96df72adb5483619",
+  "improntaTutto": "3954c3c613445ee8",
+  "improntaVettore": "f2a3424201234445",
+  "layerRaster": [
+    "gesso-conte 733×136",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-gesso-pastel · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "8e2c873f3d91d2a6",
+  "improntaTutto": "3b5e861b76a683a4",
+  "improntaVettore": "e592110d8624428e",
+  "layerRaster": [
+    "gesso-pastel 736×317",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-gesso-pastel · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "3f5a270904a21e71",
+  "improntaTutto": "37be86e6c2d59a2f",
+  "improntaVettore": "c91ec11118d567db",
+  "layerRaster": [
+    "gesso-pastel 734×318",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-gesso-pastel · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "79fc1acd590a8496",
+  "improntaTutto": "2c055c843523a804",
+  "improntaVettore": "e04bd7ee4ae7fbb8",
+  "layerRaster": [
+    "gesso-pastel 736×335",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-gesso-pastel · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "29366998d23bb762",
+  "improntaTutto": "d612ce2170b7970b",
+  "improntaVettore": "73969436d58a0610",
+  "layerRaster": [
+    "gesso-pastel 736×139",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-graphite-pencil · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "2c004a95a93d679f",
+  "improntaTutto": "d10057d5dd4b1c6c",
+  "improntaVettore": "cb885a1110ed8099",
+  "layerRaster": [
+    "graphite-pencil 624×209",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-graphite-pencil · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "f88d45151be53232",
+  "improntaTutto": "62a6007f45000c1a",
+  "improntaVettore": "adc7cc4bcbb56113",
+  "layerRaster": [
+    "graphite-pencil 625×215",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-graphite-pencil · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "b20cd4fea4210fd6",
+  "improntaTutto": "1386e1604927cca2",
+  "improntaVettore": "1e9de2cc3fdfbb6e",
+  "layerRaster": [
+    "graphite-pencil 626×231",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-graphite-pencil · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "427870db87dea35b",
+  "improntaTutto": "f7caae1fc0d0b537",
+  "improntaVettore": "f767d13f6ed29efe",
+  "layerRaster": [
+    "graphite-pencil 624×34",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-ink-hatch · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "d7aa8f3d5e15c431",
+  "improntaVettore": "98b754852c10b711",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-ink-hatch · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "1293c6bd0c211fa0",
+  "improntaVettore": "7411a79c934be39e",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-ink-hatch · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "1b674683ab00bbd4",
+  "improntaVettore": "f2013266086d8474",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-ink-hatch · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "5741623ffae5b3f0",
+  "improntaVettore": "4c68688cfb4b81ba",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-kakimori-brass · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "77c16207f4f48cbe",
+  "improntaTutto": "51d88b16d8cd512f",
+  "improntaVettore": "82507fd5e4c8700e",
+  "layerRaster": [
+    "kakimori-brass 638×221",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-kakimori-brass · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "ef62f35fceee4c0c",
+  "improntaTutto": "654875c4bf3ac96f",
+  "improntaVettore": "2f2ba25708c1586c",
+  "layerRaster": [
+    "kakimori-brass 632×218",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-kakimori-brass · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "cccfd747ccee7b63",
+  "improntaTutto": "e93a7ace70527b8a",
+  "improntaVettore": "302bd749b251dfc1",
+  "layerRaster": [
+    "kakimori-brass 636×238",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-kakimori-brass · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "3c210981ec8ca3c7",
+  "improntaTutto": "708d4e6451d36693",
+  "improntaVettore": "9c213e8bddd3ab1c",
+  "layerRaster": [
+    "kakimori-brass 633×39",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-pentel-hyperreal · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "be58406faf6e7fce",
+  "improntaTutto": "19a994e9951cc558",
+  "improntaVettore": "1794ee4721528ad6",
+  "layerRaster": [
+    "pentel-hyperreal 641×242",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-pentel-hyperreal · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "8791d7fa6836c3a7",
+  "improntaTutto": "8ed0ed9dd471aeb8",
+  "improntaVettore": "37b7cb3a961d8d11",
+  "layerRaster": [
+    "pentel-hyperreal 643×289",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-pentel-hyperreal · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "6713728931b68f34",
+  "improntaTutto": "d8d29eaf53dfbbae",
+  "improntaVettore": "96145fb3b10e36d0",
+  "layerRaster": [
+    "pentel-hyperreal 644×275",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-pentel-hyperreal · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "5c6cb21937bd8caa",
+  "improntaTutto": "40c3e6646787e6d1",
+  "improntaVettore": "012e01f20e366539",
+  "layerRaster": [
+    "pentel-hyperreal 640×78",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-pilot-parallel · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "9e4884ed5e3dcedb",
+  "improntaTutto": "aed1a6ab1bcf3f47",
+  "improntaVettore": "887ca89265bdb967",
+  "layerRaster": [
+    "pilot-parallel 648×221",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-pilot-parallel · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "8b78fa0d8ff2f70b",
+  "improntaTutto": "8cf4b8b9c8c4a609",
+  "improntaVettore": "d9e66973aeeed04f",
+  "layerRaster": [
+    "pilot-parallel 648×220",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-pilot-parallel · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "255f0768dad649e8",
+  "improntaTutto": "a4fd04491015aac0",
+  "improntaVettore": "b189ce1c9c116a65",
+  "layerRaster": [
+    "pilot-parallel 648×240",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-pilot-parallel · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "7d006be7575d3c83",
+  "improntaTutto": "bd12a4db56af2250",
+  "improntaVettore": "ae3613e5fd680635",
+  "layerRaster": [
+    "pilot-parallel 648×40",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-ruling-pen · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "84d04d85aac896d2",
+  "improntaVettore": "264cdb039e79befd",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-ruling-pen · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "8adaeb75c0ef32e3",
+  "improntaVettore": "056e7c69945aa9a1",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-ruling-pen · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "f1d6ca33b1dacb40",
+  "improntaVettore": "b43638a7d452748a",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-ruling-pen · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "444f85e28e858651",
+  "improntaVettore": "e31f3717aa9f30da",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-sailor-fude · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "278ef71d9e2ef09d",
+  "improntaVettore": "1cfd7eb73d3b4724",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-sailor-fude · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "4136e26760cc9751",
+  "improntaVettore": "c278e832473b069a",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-sailor-fude · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "d9bb6ece6e3ac2aa",
+  "improntaVettore": "fe74310b27e0bcb9",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-sailor-fude · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "4d3c61b8f4d60bcf",
+  "improntaVettore": "5fefb2061318ffef",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-sketchy-multipass · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 4,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "9332a3b77c39e027",
+  "improntaVettore": "2db2bf2a1a755700",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-sketchy-multipass · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 4,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "9c0acb92d828fc26",
+  "improntaVettore": "e970d952d5299ed0",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-sketchy-multipass · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 4,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "7a2c8b79c5d33881",
+  "improntaVettore": "50c48ba828eec20a",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-sketchy-multipass · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 4,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "43a6ab443ee591ef",
+  "improntaVettore": "740f2dc40b0c3639",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-stipple-pointillism · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "1bf27928a379ca27",
+  "improntaVettore": "20d100659d70eb6b",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-stipple-pointillism · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "1baf3c796907feee",
+  "improntaVettore": "fb0e9e31ffe38fdc",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-stipple-pointillism · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "e6bcff53e9473128",
+  "improntaVettore": "4904b016c41da4b4",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-stipple-pointillism · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "83b39581132f71c3",
+  "improntaVettore": "7c1e4c5fc95a8a4c",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-sumi-wick · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "9913497e6257af84",
+  "improntaTutto": "8922e0933767960e",
+  "improntaVettore": "60fb566fc0bf60a9",
+  "layerRaster": [
+    "sumi-wick 689×278",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-sumi-wick · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "c7c7ff80420486ff",
+  "improntaTutto": "182048e8662e29e3",
+  "improntaVettore": "816ba59b75e162c9",
+  "layerRaster": [
+    "sumi-wick 690×294",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-sumi-wick · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "bde5c9cdd7c049de",
+  "improntaTutto": "f60f2c64496bcf34",
+  "improntaVettore": "7a94c0bea86f4081",
+  "layerRaster": [
+    "sumi-wick 690×303",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s-sumi-wick · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "7c214610d0f40019",
+  "improntaTutto": "1a9ced3e18a7f0cd",
+  "improntaVettore": "471d7052d2969c4c",
+  "layerRaster": [
+    "sumi-wick 690×111",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s1-fineliner-308 · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "bc0ef1b278b891ab",
+  "improntaVettore": "cb761e353e288cd9",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s1-fineliner-308 · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "6fdb6bd09c24e6e9",
+  "improntaVettore": "508b12f30b23c1fc",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s1-fineliner-308 · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "33e7154b1fbac636",
+  "improntaVettore": "6b892144be7f3241",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s1-fineliner-308 · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "de1b2114f0a702ee",
+  "improntaVettore": "bda0a5c7889dd492",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s1-lumocolor-halo · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 3,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "60f8b4a455b1bcf2",
+  "improntaVettore": "acbdd1d4f808f806",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s1-lumocolor-halo · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 3,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "18feee74fdf539c6",
+  "improntaVettore": "af86fd3b27108111",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s1-lumocolor-halo · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 3,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "ed9707d53fb85b3e",
+  "improntaVettore": "78e2fb64d12206a1",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s1-lumocolor-halo · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 3,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "07237bec3b4a286b",
+  "improntaVettore": "2822ba8043976c41",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s2-pocket-brush · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "fbe9556d9c42eb57",
+  "improntaVettore": "1599617514f8776d",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s2-pocket-brush · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "8b2a7ec830c80415",
+  "improntaVettore": "656b7b3504eae21e",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s2-pocket-brush · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "e4965dbbba44df0e",
+  "improntaVettore": "8ff6ce2cef6b9ad2",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s2-pocket-brush · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "0e1ca6f62e2157e6",
+  "improntaVettore": "39348c615bfda6cf",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s3-woody-dry · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "30897a9c4bb52611",
+  "improntaTutto": "500442965722963b",
+  "improntaVettore": "3688a60c0752d5a8",
+  "layerRaster": [
+    "woody-dry 681×262",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s3-woody-dry · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "f1f55a748e023bbf",
+  "improntaTutto": "a0f8acfe723c8bf2",
+  "improntaVettore": "5b12a5a6fb2520d7",
+  "layerRaster": [
+    "woody-dry 680×262",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s3-woody-dry · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "fba0a6d14cbd8adb",
+  "improntaTutto": "c9786a7e7333ef19",
+  "improntaVettore": "4d33c0630b95411c",
+  "layerRaster": [
+    "woody-dry 681×280",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s3-woody-dry · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "f72a1264f07ac3ce",
+  "improntaTutto": "07aaa78ebced532c",
+  "improntaVettore": "0c5d87bc4eb7c3c9",
+  "layerRaster": [
+    "woody-dry 680×83",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s3-woody-dry-side · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "078b825f325ac6ab",
+  "improntaTutto": "1e22a3ace668063a",
+  "improntaVettore": "39cd2cefcd89c8be",
+  "layerRaster": [
+    "woody-dry 781×363",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s3-woody-dry-side · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "2a185cd178853093",
+  "improntaTutto": "920baf5ceae7afc0",
+  "improntaVettore": "47a4dedb24287ae1",
+  "layerRaster": [
+    "woody-dry 780×365",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s3-woody-dry-side · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "df3100db674fe5ef",
+  "improntaTutto": "2c4de5503d353303",
+  "improntaVettore": "a9136f64d5b936c5",
+  "layerRaster": [
+    "woody-dry 783×382",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s3-woody-dry-side · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "e6a4f24fd7973f44",
+  "improntaTutto": "6b34206323d4aaf1",
+  "improntaVettore": "60bbd9729326b4b2",
+  "layerRaster": [
+    "woody-dry 781×185",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s3-woody-wet · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "9cf6f6e5913d7e11",
+  "improntaTutto": "3b18594f8e474b28",
+  "improntaVettore": "85de2deef4cff855",
+  "layerRaster": [
+    "woody-wet 731×307",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s3-woody-wet · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "8bba19de4f09a29b",
+  "improntaTutto": "eb9f15ed24f43e6f",
+  "improntaVettore": "0b4d948eb3a30686",
+  "layerRaster": [
+    "woody-wet 725×305",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s3-woody-wet · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "7c9236c191222255",
+  "improntaTutto": "952fd35b226fc85f",
+  "improntaVettore": "5bcf87cecfb48e0a",
+  "layerRaster": [
+    "woody-wet 728×320",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s3-woody-wet · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "01e180cfd8f7912f",
+  "improntaTutto": "cface4f007008889",
+  "improntaVettore": "7f9e1e5925b5e62d",
+  "layerRaster": [
+    "woody-wet 729×130",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s4-quilted-exemplar · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "18a89739b112c698",
+  "improntaTutto": "bcaa13ac7342b916",
+  "improntaVettore": "6b7e694d3da15217",
+  "layerRaster": [
+    "quilted-exemplar 640×236",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s4-quilted-exemplar · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "8896faa923699a23",
+  "improntaTutto": "c8b33afb5251ce0b",
+  "improntaVettore": "fa8f7e9ad3e0905b",
+  "layerRaster": [
+    "quilted-exemplar 641×259",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s4-quilted-exemplar · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "4d9ea569bfa1828f",
+  "improntaTutto": "9fb5fdaa9bf8cf29",
+  "improntaVettore": "22cd85a605db2810",
+  "layerRaster": [
+    "quilted-exemplar 643×267",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s4-quilted-exemplar · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 0,
+  "improntaRaster": "f3ab8e73c84725b8",
+  "improntaTutto": "f1d7e61f1f548ec6",
+  "improntaVettore": "febce8bc530f4f19",
+  "layerRaster": [
+    "quilted-exemplar 639×73",
+  ],
+  "uscita": "raster",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s5-architect-nib · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "249dc214d0d621dc",
+  "improntaVettore": "93e795f838fefe62",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s5-architect-nib · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "617efbfd30c57745",
+  "improntaVettore": "a9bec017ec248c8f",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s5-architect-nib · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "f88a973484521ce5",
+  "improntaVettore": "95327f4be6094554",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s5-architect-nib · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "85a6cc975a02543e",
+  "improntaVettore": "fb256419d0ab753e",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s5-broad-nib · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "15b914a3ff38b4c6",
+  "improntaVettore": "68eb98aa416ae776",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s5-broad-nib · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "5433142908ab45db",
+  "improntaVettore": "8e816e438b3942a5",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s5-broad-nib · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "7eae6344ae05b00a",
+  "improntaVettore": "a72fde48f3480b6a",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s5-broad-nib · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "73356ca70f3f9411",
+  "improntaVettore": "1fe2bcf1b9f6c138",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s5-pointed-flex · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "814994a1de295775",
+  "improntaVettore": "4e6a9d92f6d08f8e",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s5-pointed-flex · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "59b8915c58c39e32",
+  "improntaVettore": "fa8aa96413f842d9",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s5-pointed-flex · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "931e74d6891363b6",
+  "improntaVettore": "85c2eea464e9cf16",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s5-pointed-flex · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 2,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "f337630f6a7ad424",
+  "improntaVettore": "aeec0d80c97a97e9",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s5-skeletal-brush · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "6f61e273b9151884",
+  "improntaVettore": "757c67e593d4de8e",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s5-skeletal-brush · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "a4feea87d42dbfcb",
+  "improntaVettore": "7fccf68dab13f92e",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s5-skeletal-brush · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "35d67ef896527447",
+  "improntaVettore": "0e5aae2c6e2332b4",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s5-skeletal-brush · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "a300a6517f020131",
+  "improntaVettore": "1484235b85dea0f9",
+  "layerRaster": [],
+  "uscita": "vector",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s6-hybrid-grain · esse: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "a2d141e1f2f4603a",
+  "improntaVettore": "52c9595c8935cfa1",
+  "layerRaster": [],
+  "uscita": "hybrid",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s6-hybrid-grain · gomiti: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "2f7d71f013ba68f2",
+  "improntaVettore": "0070ddd7cffdb4ca",
+  "layerRaster": [],
+  "uscita": "hybrid",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s6-hybrid-grain · occhiello: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "1938e3c4b708049b",
+  "improntaVettore": "47f3f1c3b13f8587",
+  "layerRaster": [],
+  "uscita": "hybrid",
+}
+`;
+
+exports[`Impronte delle 30 penne (uscita dei motori del tratto) > s6-hybrid-grain · retta: il tratto non è cambiato 1`] = `
+{
+  "contorni": 1,
+  "improntaRaster": "725f6a2b9b0b7b14",
+  "improntaTutto": "e2c8935479606f00",
+  "improntaVettore": "002ca67e11590917",
+  "layerRaster": [],
+  "uscita": "hybrid",
+}
+`;
