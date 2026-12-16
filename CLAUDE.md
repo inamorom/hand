@@ -58,7 +58,7 @@ Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric 
 ```text
 inamorom/hand/
 ├── CLAUDE.md                                # Auto-loaded project rules & PR workflow
-├── INTENTO.md                               # Gio's organized creative intent & literal messages (#1..#66)
+├── INTENTO.md                               # Gio's organized creative intent & literal messages (#1..#68)
 ├── PIANO.md                                 # Single living plan (where we are, decisions, open questions)
 ├── README.md                                # Quickstart, scripts, and system overview
 ├── index.html                               # Vite SPA shell (100% offline, 0 external CDNs)
