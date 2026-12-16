@@ -218,6 +218,127 @@ function sovrapposizione(nuovi: Ingombro[], vecchi: Ingombro[], etichetta: strin
   return somma;
 }
 
+/** Le linee già tracciate, messe in caselle larghe quanto la distanza da tenere. */
+function grigliaDi(tratti: Tratto[], margine: number): Map<string, Punto[]> {
+  const caselle = new Map<string, Punto[]>();
+  for (const t of tratti) {
+    for (const p of t.punti) {
+      const k = `${Math.floor(p.x / margine)},${Math.floor(p.y / margine)}`;
+      const c = caselle.get(k);
+      if (c) c.push(p);
+      else caselle.set(k, [p]);
+    }
+  }
+  return caselle;
+}
+
+/**
+ * Quanti millimetri delle linee nuove passano più vicino di `margine` alle
+ * linee già tracciate. Un incrocio netto costa poco (due volte il margine),
+ * due linee appiccicate o che si incrociano di striscio costano molto. Non si
+ * conta il primo pezzetto di una linea legata: lì tocca per forza quella da cui parte.
+ */
+function vicinanza(nuovi: Tratto[], caselle: Map<string, Punto[]>, margine: number): number {
+  let mm = 0;
+  for (const t of nuovi) {
+    const s = lunghezze(t.punti);
+    const salta = t.legatoInizio ? margine * 2 : 0;
+    for (let i = 1; i < t.punti.length; i++) {
+      if (s[i] < salta) continue;
+      const p = t.punti[i];
+      const cx = Math.floor(p.x / margine);
+      const cy = Math.floor(p.y / margine);
+      let vicino = false;
+      for (let dx = -1; dx <= 1 && !vicino; dx++) {
+        for (let dy = -1; dy <= 1 && !vicino; dy++) {
+          const c = caselle.get(`${cx + dx},${cy + dy}`);
+          if (c) vicino = c.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < margine);
+        }
+      }
+      if (vicino) mm += s[i] - s[i - 1];
+    }
+  }
+  return mm;
+}
+
+/**
+ * "Arriva a": cerca i due numeri che portano la fine della linea sul punto di
+ * arrivo. Giunto liscio: lunghezza e gradi (la partenza non si tocca). Giunto
+ * a spigolo, o linea senza piega: angolo del giunto e lunghezza. Si parte dai
+ * valori che la regola avrebbe dato comunque, e si cambia il meno possibile.
+ */
+function faArrivare(
+  giro: Giro,
+  figlio: string,
+  suoi: Ritocchi,
+  continuita: Continuita,
+  ctx: Contesto,
+  arrivo: Punto,
+  posa: (giraDi: number, in_piu: Ritocchi) => Risultato,
+): Risultato {
+  const def = giro.lib[figlio];
+  if (!def || def.tipo !== 'linea') {
+    giro.avvisi.push(`"Arriva a" per ora vale solo per le linee: «${figlio}» resta dove finisce.`);
+    return posa(0, {});
+  }
+  const proprio = (tipo: 'allunga' | 'piega'): number => {
+    const neutro = NEUTRO[tipo];
+    const indirizzo = `passaggi/${tipo}/${neutro.parametro}`;
+    const passo = def.passaggi?.find((q) => q.tipo === tipo) as unknown as Record<string, Num> | undefined;
+    const v = indirizzo in suoi ? (suoi[indirizzo] as Num) : passo?.[neutro.parametro];
+    return val(v, ctx, indirizzo, neutro.valore);
+  };
+  const conPiega = continuita === 'liscio' && (def.passaggi ?? []).some((q) => q.tipo === 'piega');
+  const lung0 = proprio('allunga');
+  // x[0] è sempre la lunghezza; x[1] i gradi della piega oppure i gradi di cui gira il giunto.
+  let x: [number, number] = [lung0, conPiega ? proprio('piega') : 0];
+  const prova = (v: [number, number]): Risultato =>
+    conPiega
+      ? posa(0, { 'passaggi/allunga/di': v[0], 'passaggi/piega/gradi': v[1] })
+      : posa(v[1] * RAD, { 'passaggi/allunga/di': v[0] });
+  const errore = (v: [number, number]): [number, number] => {
+    const t = prova(v).aperture.find((a) => a.etichetta === 'fine');
+    const fine = t?.pos ?? prova(v).tratti.at(-1)?.punti.at(-1) ?? arrivo;
+    return [fine.x - arrivo.x, fine.y - arrivo.y];
+  };
+  let e = errore(x);
+  for (let giro_ = 0; giro_ < 24 && Math.hypot(e[0], e[1]) > 0.02; giro_++) {
+    const dL = Math.max(0.01, Math.abs(x[0]) * 0.01);
+    const eL = errore([x[0] + dL, x[1]]);
+    const eG = errore([x[0], x[1] + 1]);
+    const a = (eL[0] - e[0]) / dL;
+    const c = (eL[1] - e[1]) / dL;
+    const b = eG[0] - e[0];
+    const d = eG[1] - e[1];
+    const det = a * d - b * c;
+    if (Math.abs(det) < 1e-9) break;
+    let pL = (-e[0] * d + b * e[1]) / det;
+    let pG = (-a * e[1] + c * e[0]) / det;
+    // Passi corti: la linea deve restare parente di quella da cui si è partiti.
+    const freno = Math.min(1, (0.25 * Math.max(0.3, Math.abs(x[0]))) / Math.max(1e-9, Math.abs(pL)), 30 / Math.max(1e-9, Math.abs(pG)));
+    pL *= freno;
+    pG *= freno;
+    let passo = 1;
+    let meglio = false;
+    for (let k = 0; k < 5; k++) {
+      const y: [number, number] = [Math.max(0.05, x[0] + pL * passo), x[1] + pG * passo];
+      const ey = errore(y);
+      if (Math.hypot(ey[0], ey[1]) < Math.hypot(e[0], e[1])) {
+        x = y;
+        e = ey;
+        meglio = true;
+        break;
+      }
+      passo /= 2;
+    }
+    if (!meglio) break;
+  }
+  if (Math.hypot(e[0], e[1]) > 0.3) {
+    giro.avvisi.push(`«${figlio}» non arriva alla sua apertura: manca ${Math.hypot(e[0], e[1]).toFixed(1)} mm.`);
+  }
+  return prova(x);
+}
+
 function valutaOggetto(
   giro: Giro,
   def: Oggetto,
@@ -281,6 +402,13 @@ function valutaOggetto(
       else if (indirizzo.startsWith(`${base}/cosa/`)) cosaRitoccata[indirizzo.slice(base.length + 6)] = v;
     }
     let sorgenti = fuori.aperture.filter((a) => !regola.dove.parte || a.parte === regola.dove.parte);
+    // "Arriva a": le aperture di arrivo, nell'ordine in cui stanno; `prossimo` è la prima non ancora raggiunta.
+    const arrivi = regola.arrivaA
+      ? fuori.aperture.filter(
+          (a) => a.etichetta === regola.arrivaA!.etichetta && (!regola.arrivaA!.parte || a.parte === regola.arrivaA!.parte),
+        )
+      : [];
+    let prossimo = 0;
     for (let passo = 0; passo < volte; passo++) {
       // "Quali" conta le aperture con quell'etichetta, libere o no: il numero di
       // un'apertura non cambia quando un'altra regola ne occupa una.
@@ -296,49 +424,92 @@ function valutaOggetto(
         const ctxR: Contesto = { ...ctx, percorso: `${ctx.percorso}/${regola.nome}.${passo}.${k}`, pos };
         // `regole/<nome>/scelta` cambia da fuori che cosa attacca la regola.
         const cosa = `${base}/scelta` in ritocchi ? (ritocchi[`${base}/scelta`] as Scelta<string | null>) : regola.cosa;
-        const figlio = scegli(cosa, ctxR, 'cosa', null);
-        if (figlio === null) return;
-        if (!giro.lib[figlio]) {
-          giro.avvisi.push(`La regola «${regola.nome}» sceglie «${figlio}», che non è nella libreria.`);
+        const primo = scegli(cosa, ctxR, 'cosa', null);
+        if (primo === null) return;
+        if (!giro.lib[primo]) {
+          giro.avvisi.push(`La regola «${regola.nome}» sceglie «${primo}», che non è nella libreria.`);
           return;
         }
-        // Precedenza: partenza generale → apertura del genitore → regola.
-        const g: Giunto = { ...GIUNTO_DI_PARTENZA, ...(ap.giunto ?? {}), ...(regola.come ?? {}), ...comeRitoccato };
-        const continuita = scegli(g.continuita, ctxR, 'giunto/continuita', 'liscio' as Continuita);
-        const stacco = scegli(g.stacco, ctxR, 'giunto/stacco', false);
-        const distanza = val(g.distanza, ctxR, 'giunto/distanza') * scala;
-        const angolo = val(g.angolo, ctxR, 'giunto/angolo') * RAD;
-        const dir = g.rispettoA === 'foglio' ? angolo : ap.dir + angolo;
-        const attacca = (tentativo: number): Risultato =>
-          istanzia(
-            giro,
-            figlio,
-            {
-              pos: { x: ap.pos.x + Math.cos(dir) * distanza, y: ap.pos.y + Math.sin(dir) * distanza },
-              ang: dir,
-              continuita,
-              capo: g.capo,
-              legato: !stacco,
-              scala,
-            },
-            { ...ctxR, tentativo },
-            { ...(regola.ritocchi ?? {}), ...cosaRitoccata, ...(regola.singoli?.[candidate.indexOf(ap) + 1] ?? {}) },
-            profondita + 1,
-          );
-        let sub = attacca(ctx.tentativo);
-        const cerca = def.nonSiToccano;
+        // "Arriva a": salta le aperture già superate (quella da cui parto compresa) e prende la prossima.
+        let arrivo: Punto | undefined;
+        const entro = regola.arrivaA?.entroMm;
+        if (regola.arrivaA) {
+          const qui = arrivi.findIndex((a) => Math.hypot(a.pos.x - ap.pos.x, a.pos.y - ap.pos.y) < 0.01);
+          if (qui >= 0) prossimo = Math.max(prossimo, qui + 1);
+          if (prossimo >= arrivi.length) return;
+          arrivo = arrivi[prossimo].pos;
+          prossimo++;
+        }
+        // Un tentativo ritira tutti i dadi di questa copia: che cosa, come si attacca, i suoi numeri.
+        const attacca = (tentativo: number): { sub: Risultato; stacco: boolean; continuita: Continuita } => {
+          const ctxT: Contesto = { ...ctxR, tentativo };
+          const scelto = scegli(cosa, ctxT, 'cosa', null);
+          const figlio = scelto !== null && giro.lib[scelto] ? scelto : primo;
+          // Precedenza: partenza generale → apertura del genitore → regola.
+          const g: Giunto = { ...GIUNTO_DI_PARTENZA, ...(ap.giunto ?? {}), ...(regola.come ?? {}), ...comeRitoccato };
+          const continuita = scegli(g.continuita, ctxT, 'giunto/continuita', 'liscio' as Continuita);
+          const stacco = scegli(g.stacco, ctxT, 'giunto/stacco', false);
+          const distanza = val(g.distanza, ctxT, 'giunto/distanza') * scala;
+          const angolo = val(g.angolo, ctxT, 'giunto/angolo') * RAD;
+          const dir = g.rispettoA === 'foglio' ? angolo : ap.dir + angolo;
+          const suoi: Ritocchi = {
+            ...(regola.ritocchi ?? {}),
+            ...cosaRitoccata,
+            ...(regola.singoli?.[candidate.indexOf(ap) + 1] ?? {}),
+          };
+          const posa = (giraDi = 0, in_piu: Ritocchi = {}): Risultato =>
+            istanzia(
+              giro,
+              figlio,
+              {
+                pos: { x: ap.pos.x + Math.cos(dir) * distanza, y: ap.pos.y + Math.sin(dir) * distanza },
+                ang: dir + giraDi,
+                continuita,
+                capo: g.capo,
+                legato: !stacco,
+                scala,
+              },
+              ctxT,
+              { ...suoi, ...in_piu },
+              profondita + 1,
+            );
+          const sub = arrivo && entro === undefined ? faArrivare(giro, figlio, suoi, continuita, ctxT, arrivo, posa) : posa();
+          return { sub, stacco, continuita };
+        };
+        let scelta = attacca(ctx.tentativo);
+        const cerca = def.nonSiToccano ?? (arrivo && entro !== undefined ? { margineMm: 0 } : undefined);
         if (cerca) {
-          let meglio = sovrapposizione(sub.ingombri, fuori.ingombri, cerca.etichetta, cerca.margineMm);
+          // Due modi di misurare: l'ingombro delle parti con un'etichetta, oppure le linee una per una.
+          const griglia = cerca.linee ? grigliaDi(fuori.tratti, cerca.margineMm) : null;
+          // "Arriva a, entro N mm": quanto manca alla tappa oltre la tolleranza. Pesa il doppio.
+          const lontano = (r: Risultato): number => {
+            if (!arrivo || entro === undefined) return 0;
+            const fine = r.aperture.filter((a) => a.etichetta === 'fine').at(-1)?.pos ?? r.tratti.at(-1)?.punti.at(-1);
+            return fine ? 2 * Math.max(0, Math.hypot(fine.x - arrivo.x, fine.y - arrivo.y) - entro) : 0;
+          };
+          const costo = (r: Risultato): number =>
+            (griglia ? vicinanza(r.tratti, griglia, cerca.margineMm) : 0) +
+            (cerca.etichetta ? sovrapposizione(r.ingombri, fuori.ingombri, cerca.etichetta, cerca.margineMm) : 0) +
+            lontano(r);
+          const avvisiPrima = giro.avvisi.length;
+          let avvisiScelti = giro.avvisi.splice(avvisiPrima);
+          let meglio = costo(scelta.sub) + avvisiScelti.length * 1000;
           for (let t = 1; t < (cerca.tentativi ?? 24) && meglio > 0; t++) {
             const prova = attacca(ctx.tentativo + t);
-            const quanto = sovrapposizione(prova.ingombri, fuori.ingombri, cerca.etichetta, cerca.margineMm);
+            const suoiAvvisi = giro.avvisi.splice(avvisiPrima);
+            const quanto = costo(prova.sub) + suoiAvvisi.length * 1000;
             if (quanto < meglio) {
               meglio = quanto;
-              sub = prova;
+              scelta = prova;
+              avvisiScelti = suoiAvvisi;
             }
           }
-          if (meglio > 0) giro.avvisi.push(`«${def.nome}»: una parte «${cerca.etichetta}» tocca ancora le altre (${meglio.toFixed(1)} mm).`);
+          giro.avvisi.push(...avvisiScelti);
+          if (meglio > 0 && cerca.etichetta && !cerca.linee) {
+            giro.avvisi.push(`«${def.nome}»: una parte «${cerca.etichetta}» tocca ancora le altre (${meglio.toFixed(1)} mm).`);
+          }
         }
+        const { sub, stacco, continuita } = scelta;
         ap.usate++;
         if (!stacco && ap.tratto) {
           if (ap.u >= 0.999) ap.tratto.legatoFine = true;

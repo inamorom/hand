@@ -12,9 +12,12 @@
  * visti. Lunghezze e gradi sono ritoccati da `strumenti/aggiusta-nastro.ts`
  * perché la catena resti sul tratto della foto.
  *
- * "Nastro" è la regola: tre gesti (occhiello tondo, occhiello lungo, gomito),
- * pezzi sempre più piccoli, il verso del giro che cambia a fasce. Il verso è
- * "specchiato", la variabile che ha ogni oggetto.
+ * "Nastro" è la regola come l'ha detta Gio (16/12): l'ordine delle pieghe è a
+ * caso, quello che conta è che le linee si incrociano poco e tengono una
+ * distanza tra loro. Le pieghe sono le sue nove, misurate sulla foto; il verso
+ * è "specchiato", a caso. "Non si toccano", misurato sulle linee, tiene le
+ * distanze. Una strada senza inchiostro dà la direzione: ogni piega finisce
+ * vicino alla prossima tappa ("arriva a", entro 10 mm).
  */
 
 import type { Libreria } from '../tipi';
@@ -123,67 +126,52 @@ export const NASTRO: Libreria = {
     ],
   },
 
-  // --- Regola: tre gesti. Tutti entrano dritti, fanno un giro a sinistra ed escono
-  // dritti: è il tratto dritto che fa avanzare il nastro. "Specchiato" li fa girare a destra.
-  'Occhiello tondo': lineaPiegata(
-    'Occhiello tondo',
-    9,
-    360,
-    fasce([0.05, 0.3, 1.2, 1.3, 1.3, 1.2, 1.1, 1.2, 1.3, 1.2, 0.3, 0.05]),
-  ),
-  'Occhiello lungo': lineaPiegata(
-    'Occhiello lungo',
-    9,
-    360,
-    fasce([0.05, 0.2, 2.0, 2.2, 0.6, 0.2, 0.3, 1.2, 2.6, 1.4, 0.2, 0.05]),
-  ),
-  Gomito: lineaPiegata('Gomito', 9, 360, fasce([0.05, 0.2, 2.6, 0.5, 0.2, 2.4, 0.6, 0.1, 0.3, 2.9, 0.2, 0.05])),
-  Ingresso: lineaPiegata('Ingresso', 5, 45),
-  'Coda di nastro': lineaPiegata('Coda di nastro', 4, 20),
+  // --- Regola, come l'ha detta Gio: l'ordine delle pieghe è a caso; quello che conta è
+  // che le linee si incrociano poco e tengono una distanza tra loro.
+  // La strada: una linea di costruzione, senza inchiostro. Dice da che parte va il
+  // nastro; le sue aperture sono le tappe verso cui va una piega dopo l'altra.
+  Strada: {
+    ...lineaPiegata('Strada', 12.5, 0, fasce([1, 0.4, -0.6, -1, 0.2, 1, 0.6])),
+    penna: 'nessuna',
+    inizio: false,
+    fine: false,
+    aperture: [{ etichetta: 'tappa', quante: 9, da: 11, a: 100, irregolarita: 40 }],
+  },
 
   Nastro: {
     tipo: 'oggetto',
     nome: 'Nastro',
-    parti: [{ id: 'ingresso', oggetto: 'Ingresso' }],
+    parti: [
+      { id: 'ingresso', oggetto: 'Ingresso (ricalco)', angolo: 27.1 },
+      { id: 'strada', oggetto: 'Strada', x: 33.6, y: 34.8, angolo: -8 },
+    ],
     regole: [
       {
         nome: 'continua',
         dove: { parte: 'ingresso', etichetta: 'fine' },
-        // Prima occhielli, poi gomiti, in fondo di nuovo un occhiello.
-        cosa: {
-          posizione: [
-            [0.05, 'Occhiello tondo'],
-            [0.3, 'Occhiello lungo'],
-            [0.8, 'Gomito'],
-            [1, 'Occhiello tondo'],
-          ],
-        },
+        // Ogni piega finisce vicino alla prossima tappa della strada: così il nastro avanza.
+        arrivaA: { parte: 'strada', etichetta: 'tappa', entroMm: 10 },
+        // L'ordine delle pieghe è a caso: le pieghe sono le sue, misurate sulla foto.
+        cosa: { caso: RICALCO.slice(0, 9).map((n): [string, number] => [n, 1]) },
         volte: 9,
         ritocchi: {
-          // Sempre più piccoli, da sinistra a destra.
-          'passaggi/allunga/di': { posizione: [[0, 11], [1, 6.5]], caso: 1.5 },
-          // Un giro scarso e uno abbondante, a turno: il nastro ondeggia ma tiene la sua strada.
-          'passaggi/piega/gradi': { turno: [330, 390], caso: 20 },
-          // Il verso del giro: il primo a sinistra, poi a destra, poi a sinistra, l'ultimo a destra.
-          'oggetto/specchiato': {
-            posizione: [
-              [0.05, false],
-              [0.5, true],
-              [0.9, false],
-              [1, true],
-            ],
-          },
+          'oggetto/grandezza': { fisso: 1, caso: 0.15 },
+          // Il verso del giro è a caso.
+          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
         },
       },
       {
         nome: 'coda',
         dove: { parte: 'continua', etichetta: 'fine', quali: 'ultima' },
-        cosa: 'Coda di nastro',
+        cosa: 'Coda (ricalco)',
+        // Anche la coda cerca il suo spazio: gira un po' di più o di meno, da una parte o dall'altra.
         ritocchi: {
-          'passaggi/allunga/di': { fisso: 4, caso: 1.5 },
-          'passaggi/piega/gradi': { fisso: 0, caso: 30 },
+          'passaggi/piega/gradi': { fisso: 27, caso: 50 },
+          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
         },
       },
     ],
+    // Le linee tengono le distanze: ogni giro prova più volte e resta quello che passa meno vicino agli altri.
+    nonSiToccano: { linee: true, margineMm: 4, tentativi: 30 },
   },
 };

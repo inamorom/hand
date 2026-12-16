@@ -109,9 +109,9 @@ export const PRATO: Libreria = {
         id: 'stelo',
         oggetto: 'Stelo di prato',
         ritocchi: {
-          // Steli corti e lunghi: le teste finiscono a quote diverse.
-          'passaggi/allunga/di': { fisso: 5.8, caso: 3.6 },
-          'passaggi/piega/gradi': { fisso: 40, caso: 28 },
+          // Steli lunghi, uno più dell'altro: le teste trovano posto a quote diverse.
+          'passaggi/allunga/di': { fisso: 7, caso: 3.6 },
+          'passaggi/piega/gradi': { fisso: 34, caso: 20 },
         },
       },
     ],
@@ -154,7 +154,8 @@ export const PRATO: Libreria = {
         // A ogni cuspide uno stelo, oppure niente.
         cosa: { caso: [['Fiore di prato', 7], [null, 1]] },
         // Piccolo stacco, e lo stelo va in su qualunque sia la direzione dell'arco.
-        come: { stacco: true, distanza: 1.5, rispettoA: 'foglio', angolo: { fisso: 90, caso: 10 } },
+        // Quasi dritti e quasi paralleli: non si aprono a ventaglio.
+        come: { stacco: true, distanza: 1.5, rispettoA: 'foglio', angolo: { fisso: 86, caso: 5 } },
         ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
       },
       {
@@ -166,6 +167,6 @@ export const PRATO: Libreria = {
         ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
       },
     ],
-    nonSiToccano: { etichetta: 'testa', margineMm: 1.5, tentativi: 40 },
+    nonSiToccano: { etichetta: 'testa', margineMm: 1.5, tentativi: 120 },
   },
 };

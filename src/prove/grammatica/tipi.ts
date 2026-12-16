@@ -126,6 +126,18 @@ export interface Regola {
   singoli?: Record<number, Ritocchi>;
   /** Quante volte: ripete la regola su ciò che ha appena attaccato (catena). */
   volte?: Num;
+  /**
+   * Arriva a: la linea attaccata non finisce dove capita, finisce su un'altra
+   * apertura. Ogni copia prende la prima apertura con questa etichetta che la
+   * regola non ha ancora raggiunto né superato.
+   * Senza `entroMm` arriva esatta: si ritoccano due numeri soli (giunto liscio:
+   * lunghezza e gradi, la partenza resta quella; giunto a spigolo: angolo del
+   * giunto e lunghezza). Va bene per archi e linee semplici.
+   * Con `entroMm` basta finire lì vicino: non si ritocca niente, tra i
+   * tentativi resta quello che finisce più vicino. Va bene per i giri interi,
+   * che non si possono tirare fino a un punto senza sformarli.
+   */
+  arrivaA?: { parte?: string; etichetta: string; entroMm?: number };
 }
 
 export interface Parte {
@@ -145,8 +157,15 @@ export interface Oggetto {
   regole: Regola[];
   grandezza?: Num;
   specchiato?: Scelta<boolean>;
-  /** Passaggio d'oggetto: le parti con questa etichetta non si toccano. */
-  nonSiToccano?: { etichetta: string; margineMm: number; tentativi?: number };
+  /**
+   * Passaggio d'oggetto: tiene le distanze. Ogni copia nuova prova più volte
+   * (ogni tentativo ritira i suoi dadi) e resta quella che disturba meno.
+   * `etichetta`: le parti con questa etichetta non si toccano (si misura
+   * l'ingombro). `linee`: le linee stanno ad almeno `margineMm` da quelle già
+   * tracciate; si contano i millimetri di linea troppo vicini, così un incrocio
+   * netto costa poco e due linee appiccicate costano molto.
+   */
+  nonSiToccano?: { etichetta?: string; linee?: boolean; margineMm: number; tentativi?: number };
 }
 
 export type Libreria = Record<string, Linea | Oggetto>;
