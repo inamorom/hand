@@ -106,7 +106,7 @@ inamorom/hand/
 │       └── views/                           # trattoLab (with 100% params + Break Mode), envelopeEditor,
 │                                            # experimentMatrix, proposalsView, calligraphyView, compositionView, notesView
 │                                            # (Wave 2 PAUSED: objectsView.ts not created yet)
-├── tests/                                   # 9 Vitest suites / 164 tests (core, envelopes, object-nesting,
+├── tests/                                   # Vitest suites (scene-fingerprints + helpers/fingerprint.ts, core, envelopes, object-nesting,
 │                                            # curve-generators, pen-vector, pen-texture, pen-hyperreal,
 │                                            # pen-explorations, calligraphy-composition)
 └── tools/
@@ -150,7 +150,8 @@ npm run dev                  # Live Vite dev server (opens Studio in browser)
 
 # 2. Verify TypeScript, unit tests, and production bundles
 npm run typecheck            # tsc --noEmit
-npm test                     # Vitest (9 suites, 164 tests)
+npm test                     # Vitest (all suites, incl. scene fingerprints; font test needs tools/requirements.txt)
+npm run test:update          # Re-record fingerprints after an INTENDED drawing change (explain why in the PR)
 npm run build                # Multi-file production build -> dist/
 npm run build:single         # Self-contained offline single HTML -> dist-single/index.html
 
@@ -186,4 +187,4 @@ python3 tools/capture/generate_handwriting_pdfs.py \
 
 ## 6. Next Priorities: Two Tracks in Waves (see [`PIANO.md`](PIANO.md) §2)
 
-Since 16/12/2026 the work is organized in two separate tracks, as Gio asked: **S · Editor dei segni** (spines, continuity, openings, motifs, scenes: `src/core/`, `src/composition/`) and **T · Tratto** (pens, paper, water, grain: `src/pen/`). The contract between them is the `Stroke` type in `src/core/types.ts`; changing it is a PR of its own reviewed by both agents. Waves: **0** safety net (fingerprint tests, CI, clean test env), **S1** one object model, **S2** Gio's 5 motifs from the photos, **S3** direct-canvas sign editor in the Studio, **S4** scene compositor; **T1** common pen engine + registry, **T2** fluid drawing, **T3** physical fixes of unconvincing pens, **T4** Phase 0 scans + calibration. Waves marked ⏸ in `PIANO.md` wait for Gio's answers in §4 there. `PIANO.md` is the source of truth; update it, not this section.
+Since 16/12/2026 the work is organized in two separate tracks, as Gio asked: **S · Editor dei segni** (spines, continuity, openings, motifs, scenes: `src/core/`, `src/composition/`) and **T · Tratto** (pens, paper, water, grain: `src/pen/`). The contract between them is the `Stroke` type in `src/core/types.ts`; changing it is a PR of its own reviewed by both agents. Waves: **0** safety net (fingerprint tests, CI, clean test env), **S1** first visible slice (Gio's anemone built from base pieces, tried in three trial interfaces: direct canvas, blocks, nodes), **S2** one object model (keeping everything Gio asked for), **S3** Gio's other drawings from the same pieces, **S4** sign editor in the Studio, **S5** scene compositor; **T0** pen safety net (pen fingerprints, headless render), **T1** compare each pen family with the real pen and fix it (no pen set aside, no parameter hidden), **T2** see every step from vector to raster, **T3** common pen engine + registry behind the scenes, **T4** fluid drawing, **T5** calibration on Gio's scans. Waves marked ⏸ in `PIANO.md` wait for Gio's answers in §4 there. `PIANO.md` is the source of truth; update it, not this section.
