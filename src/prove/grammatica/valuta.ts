@@ -294,7 +294,9 @@ function valutaOggetto(
         // cosa sola non è una ripetizione, e la posizione resta quella del genitore.
         const pos = volte > 1 ? { k: passo, n: volte } : scelte.length > 1 ? { k, n: scelte.length } : ctx.pos;
         const ctxR: Contesto = { ...ctx, percorso: `${ctx.percorso}/${regola.nome}.${passo}.${k}`, pos };
-        const figlio = scegli(regola.cosa, ctxR, 'cosa', null);
+        // `regole/<nome>/scelta` cambia da fuori che cosa attacca la regola.
+        const cosa = `${base}/scelta` in ritocchi ? (ritocchi[`${base}/scelta`] as Scelta<string | null>) : regola.cosa;
+        const figlio = scegli(cosa, ctxR, 'cosa', null);
         if (figlio === null) return;
         if (!giro.lib[figlio]) {
           giro.avvisi.push(`La regola «${regola.nome}» sceglie «${figlio}», che non è nella libreria.`);

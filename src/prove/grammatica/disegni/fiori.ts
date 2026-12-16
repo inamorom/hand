@@ -13,24 +13,12 @@
  * verificare con Gio.
  */
 
-import type { Grafico, Libreria, Linea } from '../tipi';
-
-const lineaPiegata = (nome: string, allunga: number, gradi: number, lungo?: Grafico): Linea => ({
-  tipo: 'linea',
-  nome,
-  punti: [
-    { x: 0, y: 0 },
-    { x: 10, y: 0 },
-  ],
-  passaggi: [
-    { tipo: 'allunga', di: allunga },
-    { tipo: 'piega', gradi, lungo },
-  ],
-});
-
-const fasce = (v: number[]): Grafico => v.map((y, i) => [(i + 0.5) / v.length, y]);
+import type { Libreria } from '../tipi';
+import { PEZZI, fasce, lineaPiegata } from './pezzi';
 
 export const FIORI: Libreria = {
+  ...PEZZI,
+
   // 1 · Stelo: una linea appena piegata.
   Stelo: lineaPiegata('Stelo', 2.6, -30),
   // 2 · Occhiello: parte dritto, gira stretto, si distende, poi gira largo.
@@ -114,26 +102,6 @@ export const FIORI: Libreria = {
     53,
     fasce([-0.42, -0.42, -0.42, -0.42, -0.26, 0.31, 1.1, 1.59, 2.01, 1.82, 1.56, 1.5, 1.06, 1.03, 1.03, 1.03]),
   ),
-  Puntino: {
-    tipo: 'linea',
-    nome: 'Puntino',
-    punti: [
-      { x: 0, y: 0 },
-      { x: 0.3, y: 0 },
-    ],
-    inizio: false,
-    fine: false,
-    aperture: [
-      {
-        etichetta: 'corona',
-        quante: 3,
-        da: 50,
-        a: 50,
-        direzione: { posizione: [[0, 25], [0.5, -30], [1, -38]] },
-        giunto: { stacco: true, distanza: 2 },
-      },
-    ],
-  },
   Baffo: {
     tipo: 'linea',
     nome: 'Baffo',
@@ -167,11 +135,17 @@ export const FIORI: Libreria = {
         dove: { parte: 'coda', etichetta: 'fine' },
         cosa: 'Puntino',
         come: { stacco: true, distanza: 2.3, angolo: 18 },
+        // Lo stesso puntino dell'anemone: qui la corona ha tre aperture, strette a ventaglio.
+        ritocchi: {
+          'aperture/corona/quante': 3,
+          'aperture/corona/direzione': { posizione: [[0, 25], [0.5, -30], [1, -38]] },
+        },
       },
       {
         nome: 'baffi',
         dove: { parte: 'puntino', etichetta: 'corona' },
         cosa: 'Baffo',
+        come: { stacco: true, distanza: 2 },
         ritocchi: {
           'passaggi/allunga/di': { posizione: [[0, 0.55], [0.5, 0.7], [1, 1]] },
           'passaggi/di-lato/di': { posizione: [[0, 0.1], [0.5, 0.15], [1, 1]] },

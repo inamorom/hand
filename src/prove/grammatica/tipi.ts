@@ -111,7 +111,7 @@ export interface Linea {
 export type Quali = 'tutte' | 'prima' | 'ultima' | 'interne' | { ogni: number; da: number } | number[];
 
 /** Ritocchi: indirizzo della variabile → valore, solo per questo uso. */
-export type Ritocchi = Record<string, Num | Scelta<boolean>>;
+export type Ritocchi = Record<string, Num | Scelta<boolean> | Scelta<string | null>>;
 
 export interface Regola {
   nome: string;
