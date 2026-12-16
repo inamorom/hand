@@ -8,7 +8,7 @@ Questo è l'unico file operativo del progetto: dove siamo, cosa facciamo dopo, c
 
 ## 1. Dove siamo
 
-`main` @ `520503b` più la rete di sicurezza della Wave 0. Typecheck pulito, build verde (anche il file unico offline), 189 test su 189 passano con gli strumenti Python del font installati; senza, il test del font si salta con un avviso e gli altri 188 passano (verificato il 16/12, in locale e nella CI). `ufo2ft` ora è dichiarato in `tools/requirements.txt`. Circa 55.000 righe in `src/`, cresciute in un giorno solo.
+`main` @ `991c0a4` (intento e piano dei due filoni, rete di sicurezza della Wave 0). Typecheck pulito, build verde (anche il file unico offline), 341 test su 341 passano con gli strumenti Python del font installati; senza, il test del font si salta con un avviso e gli altri 340 passano (verificato il 16/12, in locale e nella CI). Di questi, 151 sono le impronte delle 30 penne (T0). `ufo2ft` ora è dichiarato in `tools/requirements.txt`. Circa 55.000 righe in `src/`, cresciute in un giorno solo.
 
 La review del Round 1 (15/12, in chat) ha concluso: il nucleo matematico è buono e riproducibile al pixel, ma il progetto è cresciuto più in fretta di quanto si possa controllare. Circa 9.000 righe di oggetti, curve e comportamenti non sono collegate a niente, la stessa idea di "catena di oggetti" è scritta tre volte, 9 valori delle penne sono marcati "measured" senza scansioni, il Woody bagnato è artificiale e lo Studio ha 6 schede e oltre 100 controlli. Il consiglio: smettere di aggiungere, consolidare, ripartire dalle penne vere e dai disegni di Gio.
 
@@ -93,22 +93,34 @@ Quindi hand non offre disegni pronti da regolare. Offre pochi pezzi base con cui
 
 *Guida: thread "Guidare il progetto Tratto". Riscritto il 16/12 dopo aver riletto [`INTENTO.md`](INTENTO.md): la prima versione tagliava cose che Gio ha chiesto. Qui non si mette da parte nessuna penna (`#11`, `#15`, `#18`), non si nasconde nessun parametro (`#43`, `#46`) e non si aspettano le scansioni di Gio per correggere (`#42`).*
 
-**T0 · Rete di sicurezza delle penne · Claude · fatta nel ramo `claude/project-thread-pjqelk`**
+**T0 · Rete di sicurezza delle penne · Claude · fatta**
 - `tests/pen-fingerprints.test.ts`: 4 tratti di prova fissi (retta, esse, occhiello, gomiti) per ognuna delle 30 penne, con l'impronta di contorni e pixel. Se un motore cambia anche un solo pixel il test dice quale penna e quale tratto.
 - `tools/render/`: `node tools/render/render.mjs --pens <id> --zoom 1,4` salva i PNG degli stessi tratti a 1× e 4× senza aprire lo Studio. Serve a guardare ogni modifica (regola 5).
 - I 9 valori di larghezza marcati "measured" senza scansione sono tornati "hypothesis".
 
 **T1 · Confronto con la penna vera e correzione, una famiglia alla volta · Claude** (`#17`, `#31`, `#42`)
 - Per ogni famiglia: tavola con il tratto simulato a 1× e 4× accanto a foto o scansioni della stessa penna o di penne simili, elenco dei difetti visibili, correzione nel motore, tavola prima/dopo su Drive `HAND`.
-- Ordine: Woody (bagnato, secco, di lato: i "wet" che a Gio sembrano strani), poi gessi, Pocket Brush, Bic, 308 e Lumocolor, poi pennini, grafite e carboncino, sumi, e i grafici sperimentali.
+- Tutte le famiglie, in quest'ordine, con i difetti già visti dal giudice del Realismo su `main` (immagini in Drive `HAND / giudice_realismo`):
+  1. **Woody** (bagnato, secco, di lato): manicotto grigio sfumato attorno a un nucleo a coriandoli; grana che non segue la carta.
+  2. **Gessi** (pastello morbido, Conté): stessa grana a coriandoli; pallini grigi tondi a 4×.
+  3. **Carboncino e grafite**: pallini grigi tondi nel carboncino; la grafite esce nera come inchiostro.
+  4. **Pennelli** (Pocket Brush, 36 setole, Sailor fude, sumi): bordi a poligono e linea fantasma.
+  5. **Bic**: grumi come perline fuori dalla linea.
+  6. **Punte fini** (308, Lumocolor): reggono a 1×, da verificare a 4×.
+  7. **Pennini** (broad, pointed flex, architect, quill, bambù, Kakimori, Parallel, tiralinee): buco esagonale bianco nel pointed flex, righe del Kakimori.
+  8. **Grafici e sperimentali** (quilted, hybrid grain, hatch, stipple, bulino, multipass, nastro 3D, skeletal): confronto con stampe e incisioni vere dove ha senso.
+- Prima di correggere una famiglia: 2–3 foto o scansioni della stessa penna o di penne simili in Drive `HAND / riferimenti_penne`, con la fonte, affiancate al render alla stessa scala in mm.
+- I numeri fissi che decidono l'aspetto diventano parametri mentre si corregge (`#43`); "Rompi la penna" deve allargare anche i cursori della carta.
 - Ogni correzione resta parametrica: nessun look fissato a mano, i nuovi comportamenti sono parametri in più (regola 1).
-- Le foto di riferimento vere vanno su Drive `HAND / riferimenti_penne`. Finché non ci sono le scansioni di Gio valgono foto di penne uguali o simili, e la tavola lo dichiara.
+- Finché non ci sono le scansioni di Gio valgono foto di penne uguali o simili, e la tavola lo dichiara.
+- **Stato Woody (16/12): corretto in due giri, senza foto di confronto.** Il bagnato non è più un alone sfumato: ora è il pastello secco con sopra l'acqua del pennello. Il pennello è un secondo gesto che non ricalca la linea: devia da un lato e dall'altro e cambia larghezza, quindi la velatura non è mai una fascia a spessore costante. Il pigmento esce dalla cera e resta dentro l'acqua, e dove asciuga resta una riga sottile più scura. Senza acqua è identico al Woody secco, pixel per pixel. Secco e di lato: la cera si rompe sulla grana della carta in scaglie dai bordi netti, con buchi a forma di grana, e il tratto di lato non finisce più con un taglio tondo. Tredici parametri nuovi con cursore nel laboratorio del tratto, tutti marcati "ipotesi". Tavole prima/dopo in Drive `HAND / tratto_woody`. **Manca ancora (`#42` resta aperto):** il confronto affiancato con foto o scansioni di un Woody vero o di pastelli simili. Il limite è tecnico: da questa sessione non si scaricano immagini dal web. Vanno bene foto di chiunque, non solo di Gio, messe in `HAND / riferimenti_penne` con la fonte. I valori di serie dell'acqua sono scelti a occhio.
 
 *Fatto quando:* per ogni famiglia i giudici del Realismo non trovano più i difetti della regola 5 a 4×, e Gio ha visto la tavola.
 
 **T2 · Vedere tutti i passaggi dal vettore al raster · Claude (motore), Antigravity (Studio)** (`#44`, `#46`, `#47`)
-- Per ogni approccio (non per ogni penna) una vista che mostra tutti i passaggi in ordine: spina, campionamento, mano sintetica (pressione, velocità, inclinazione), forma della punta, deposito, carta, acqua, immagine finale. A ogni passaggio si vedono le variabili che agiscono lì, con il loro valore.
-- Una spiegazione semplice della differenza tra le proposte B e D, con lo stesso tratto fatto nei due modi.
+- Prende il posto della scheda "Proposals" nello Studio, e le cinque proposte A–E restano tutte visibili dentro la nuova vista, ognuna con i suoi passaggi (`#15`). Per ogni approccio (non per ogni penna) mostra tutti i passaggi in ordine: spina, campionamento, mano sintetica (pressione, velocità, inclinazione), forma della punta, deposito, carta, acqua, immagine finale. A ogni passaggio si vedono le variabili che agiscono lì, con il loro valore.
+- I parametri restano tutti, raggruppati per quello che fanno alla linea e con nomi semplici in italiano (oggi "Hobby 1986", "Plamondon", "LER RMS").
+- La differenza tra B e D in parole semplici: **D è l'ossatura, B è la materia.** D dice che ogni tratto nasce da una sola linea d'asse e può uscire in due modi, pulito (vettore) o ricco (raster). B è il modo ricco: simula cera, acqua, setole e carta. Non sono alternative: B vive dentro D. Lo stesso tratto fatto nei due modi lo mostra.
 
 *Fatto quando:* Gio apre la vista, sceglie un approccio e vede ogni passaggio con le sue variabili senza leggere codice.
 
@@ -120,7 +132,7 @@ Quindi hand non offre disegni pronti da regolare. Offre pochi pezzi base con cui
 
 **T4 · Disegnare in modo fluido · Claude (motore), Antigravity (Studio)**
 - Mentre trascini un cursore vedi subito un'anteprima veloce; la grana fisica completa si calcola al rilascio.
-- Obiettivo: nessun cursore sopra i 100 ms durante il trascinamento. Oggi i 4 tratti di prova a 1× costano circa 2,0 s al Woody di lato, 2,2 s al gesso morbido e 2,6 s al Conté (misurato il 16/12 con `tools/render`).
+- Obiettivo: nessun cursore sopra i 100 ms durante il trascinamento. Oggi i 4 tratti di prova a 1× costano circa 2,0 s al Woody di lato, 2,2 s al gesso morbido e 2,6 s al Conté (misurato il 16/12 con `tools/render`). La correzione del Woody ha aggiunto fisica e quindi tempo: per gli stessi 4 tratti il bagnato passa da circa 1,0 a 1,5–2,1 s a 1× e da circa 4,3 a 5,1 s a 4×; il secco a 4× da circa 1,9 a 2,9 s; il lato a 4× da circa 6,5 a 7,2 s.
 
 *Fatto quando:* tempi misurati e scritti nella PR, prova a mano nel browser.
 
@@ -171,7 +183,7 @@ Dalla review del Round 1. Ognuna sblocca una wave. Alle domande 3 e 4 rispondono
 
 Il filone S non ha domande che lo bloccano. Ne arriveranno due, senza fretta: alla fine di S1, quale delle tre interfacce di prova è chiara; prima di S5, se i fiori decorativi di oggi (`botanical.ts`) si archiviano o si rifanno come esempi costruiti con i pezzi base.
 
-1. **Penne (per T1 e T5).** Risposto in parte: i gessi ti piacciono molto e restano tra le principali, nessuna penna viene messa da parte. Restano tre dettagli: la Bic la usi davvero? Quali larghezze del 308 hai? Il Lumocolor è il 318 o il 348? E i gessi li usi su carta bianca, carta colorata o lavagna?
+1. **Penne (per T1 e T5).** Risposto: nessuna penna viene messa da parte, i gessi contano quanto le penne vere, la Bic resta (`#20`). Restano solo due dettagli, senza fretta: quali larghezze del 308 hai, e se il Lumocolor è il 318 o il 348.
 2. **Font (sblocca Scrittura).** Dal contorno vero scansionato, oppure dalla linea d'asse più una penna simulata?
 3. **Fiori: risolta.** Un fiore in hand è un oggetto che Gio costruisce con i pezzi base (`#1`, `#2`); non serve scegliere tra "gesto" e "botanica". La geometria botanica esatta resta nel vecchio progetto Alberi.
 4. **Rhino/Grasshopper: risolta, non ora.** Gio: "for now work bounded only by custom code ignore other program boundaries" (`#20`), e il 16/12: per l'uscita bastano raster, PDF e SVG, "niente di troppo complicato per ora".
