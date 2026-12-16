@@ -8,7 +8,7 @@ Questo è l'unico file operativo del progetto: dove siamo, cosa facciamo dopo, c
 
 ## 1. Dove siamo
 
-`main` @ `520503b` più la rete di sicurezza della Wave 0. Typecheck pulito, build verde (anche il file unico offline), 189 test su 189 passano con gli strumenti Python del font installati; senza, il test del font si salta con un avviso e gli altri 188 passano (verificato il 16/12, in locale e nella CI). `ufo2ft` ora è dichiarato in `tools/requirements.txt`. Circa 55.000 righe in `src/`, cresciute in un giorno solo.
+`main` @ `520503b` più la rete di sicurezza della Wave 0. Typecheck pulito, build verde (anche il file unico offline), 340 test su 340 passano con gli strumenti Python del font installati; senza, il test del font si salta con un avviso e gli altri 339 passano (verificato il 16/12, in locale e nella CI). Di questi, 151 sono le impronte delle 30 penne (T0). `ufo2ft` ora è dichiarato in `tools/requirements.txt`. Circa 55.000 righe in `src/`, cresciute in un giorno solo.
 
 La review del Round 1 (15/12, in chat) ha concluso: il nucleo matematico è buono e riproducibile al pixel, ma il progetto è cresciuto più in fretta di quanto si possa controllare. Circa 9.000 righe di oggetti, curve e comportamenti non sono collegate a niente, la stessa idea di "catena di oggetti" è scritta tre volte, 9 valori delle penne sono marcati "measured" senza scansioni, il Woody bagnato è artificiale e lo Studio ha 6 schede e oltre 100 controlli. Il consiglio: smettere di aggiungere, consolidare, ripartire dalle penne vere e dai disegni di Gio.
 
@@ -93,7 +93,7 @@ Quindi hand non offre disegni pronti da regolare. Offre pochi pezzi base con cui
 
 *Guida: thread "Guidare il progetto Tratto". Riscritto il 16/12 dopo aver riletto [`INTENTO.md`](INTENTO.md): la prima versione tagliava cose che Gio ha chiesto. Qui non si mette da parte nessuna penna (`#11`, `#15`, `#18`), non si nasconde nessun parametro (`#43`, `#46`) e non si aspettano le scansioni di Gio per correggere (`#42`).*
 
-**T0 · Rete di sicurezza delle penne · Claude · fatta nel ramo `claude/project-thread-pjqelk`**
+**T0 · Rete di sicurezza delle penne · Claude · fatta**
 - `tests/pen-fingerprints.test.ts`: 4 tratti di prova fissi (retta, esse, occhiello, gomiti) per ognuna delle 30 penne, con l'impronta di contorni e pixel. Se un motore cambia anche un solo pixel il test dice quale penna e quale tratto.
 - `tools/render/`: `node tools/render/render.mjs --pens <id> --zoom 1,4` salva i PNG degli stessi tratti a 1× e 4× senza aprire lo Studio. Serve a guardare ogni modifica (regola 5).
 - I 9 valori di larghezza marcati "measured" senza scansione sono tornati "hypothesis".
@@ -113,6 +113,7 @@ Quindi hand non offre disegni pronti da regolare. Offre pochi pezzi base con cui
 - I numeri fissi che decidono l'aspetto diventano parametri mentre si corregge (`#43`); "Rompi la penna" deve allargare anche i cursori della carta.
 - Ogni correzione resta parametrica: nessun look fissato a mano, i nuovi comportamenti sono parametri in più (regola 1).
 - Finché non ci sono le scansioni di Gio valgono foto di penne uguali o simili, e la tavola lo dichiara.
+- **Stato Woody (16/12): primo passaggio fatto, senza foto di confronto.** Il bagnato non è più un alone sfumato: ora è il pastello secco con sopra l'acqua del pennello (impronta bagnata dal bordo irregolare e netto, pigmento che esce dalla cera e resta dentro l'acqua, riga sottile più scura dove asciuga). Senza acqua è identico al Woody secco, pixel per pixel. Secco e di lato hanno una cera più morbida, e il tratto di lato non finisce più con un taglio tondo. Nove parametri nuovi con cursore nel laboratorio del tratto, tutti marcati "ipotesi". Tavole prima/dopo in Drive `HAND / tratto_woody`. **Manca ancora:** il confronto con foto o scansioni di un Woody vero (da questa sessione non si riescono a scaricare immagini dal web, servono le foto di Gio in `HAND / riferimenti_penne`); a 4× la grana del pastello è ancora a chiazze tonde invece che a creste di carta.
 
 *Fatto quando:* per ogni famiglia i giudici del Realismo non trovano più i difetti della regola 5 a 4×, e Gio ha visto la tavola.
 

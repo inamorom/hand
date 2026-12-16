@@ -6,6 +6,7 @@
  *   node tools/render/render.mjs --out /tmp/hand-render                 # tutte le penne, 1×
  *   node tools/render/render.mjs --pens s3-woody-wet,s3-woody-dry --zoom 1,4
  *   node tools/render/render.mjs --pens s-bic-ballpoint --spines gomiti --zoom 4 --paper laid
+ *   node tools/render/render.mjs --pens s3-woody-wet --ink '#1533A8' --params '{"wetWaterAmount":0.3}' --suffix poca-acqua
  *
  * 1× = 8 px/mm (circa 200 dpi), 4× = 32 px/mm (circa 800 dpi).
  * I PNG NON vanno in git: caricali su Drive HAND.
@@ -44,6 +45,7 @@ const tone = arg('tone', 'white');
 const seed = arg('seed', 'impronta-1');
 const paramsArg = arg('params', '');
 const suffix = arg('suffix', '');
+const ink = arg('ink', '');
 
 mkdirSync(outDir, { recursive: true });
 
@@ -76,6 +78,7 @@ for (const penId of pens) {
       ...(spinesArg ? { spines: spinesArg.split(',') } : {}),
       ...(paper ? { paperKind: paper } : {}),
       ...(paramsArg ? { params: JSON.parse(paramsArg) } : {}),
+      ...(ink ? { inkColor: ink } : {}),
     };
     const info = await page.evaluate((r) => window.__HAND_HARNESS__.render(r), req);
     await page.setViewportSize({
