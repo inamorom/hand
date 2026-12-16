@@ -39,7 +39,7 @@ import {
   type Vec2,
 } from '../src/core';
 import { nestedChainModuleSizes } from '../src/composition';
-import { buildAnemoneLibrary } from '../src/prove/oggetti/anemone';
+import { buildAnemoneLibrary } from './helpers/anemone-vecchio';
 
 const dist = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 const inizio = (s: CubicBezier[]) => s[0].p0;

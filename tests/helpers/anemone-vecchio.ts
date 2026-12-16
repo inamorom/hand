@@ -1,5 +1,8 @@
 /**
- * L'anemone della foto `23.14`, costruito solo con i pezzi base.
+ * L'anemone della foto `23.14`, costruito solo con i pezzi base del MOTORE VECCHIO
+ * (`objects.ts` + `pieces.ts`). La pagina di prova non lo usa più: disegna con la
+ * grammatica unica (`src/composition/disegni`). Resta qui come caso di prova finché
+ * il motore vecchio non viene tolto, insieme alle prove che lo usano.
  *
  * Non è un disegno pronto: è una libreria di oggetti (`ObjectLibrary`) fatta
  * con gli stessi pezzi che usa chiunque costruisca un oggetto in hand.
@@ -30,7 +33,7 @@ import {
   lineThroughPoints,
   ringOpenings,
   type ObjectLibrary,
-} from '../../core';
+} from '../../src/core';
 
 export const ANEMONE_ROOT_ID = 'anemone';
 export const ANEMONE_RING_TAG = 'corona';
