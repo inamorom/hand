@@ -1,85 +1,156 @@
-# PIANO.md — Stato, Decisioni & Domande Aperte (`inamorom/hand`)
+# PIANO.md — hand
 
-> **Contratto di collaborazione (Gio · Claude · Antigravity):**
-> - **La voce e l'intento originale di Gio:** leggi [`INTENTO.md`](INTENTO.md) *(mappa Intento vs Specifica + tutti i messaggi letterali di Gio organizzati per tema, aggiornabile sul posto)*.
-> - **Un solo file operativo vivo nel repo:** questo [`PIANO.md`](PIANO.md), sempre aggiornato sul posto (chi finisce un lavoro lo aggiorna; chi comincia lo legge per primo). **Mai creare nuovi file di handoff o file numerati in `docs/`.**
-> - **Il codice passa sempre da una PR:** ogni modifica a `src/` o `tests/` apre una Pull Request che spiega cosa è cambiato, come è stato verificato e cosa resta da fare; l'altro agente la legge e la rivede **prima** del merge su `main`.
-> - **Foto, scansioni e render vanno su Google Drive (`HAND`), mai in git:** [`Il mio Drive / HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U) (`1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U`).
+Questo è l'unico file operativo del progetto: dove siamo, cosa facciamo dopo, cosa abbiamo deciso, cosa chiediamo a Gio. La voce di Gio, con i suoi messaggi parola per parola e la mappa tra intento e specifica, sta in [`INTENTO.md`](INTENTO.md): leggilo prima di questo. Chi comincia un lavoro lo legge, chi lo finisce lo aggiorna sul posto. Niente altri file di handoff, niente file numerati. Il codice passa sempre da un ramo e da una PR rivista dall'altro agente. Foto, scansioni e render vanno su Drive [`HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U), mai in git.
+
+*Ultimo aggiornamento: 16/12/2026, Claude (piano a wave dopo la review del Round 1).*
 
 ---
 
-## 1. Dove siamo (Roadmap)
+## 1. Dove siamo
 
-### Stato esatto del repository (`main` @ `8eaa9c3`)
-- **Build e test verdi al 100% su Wave 1:** `npm run typecheck` (`0` errori), `npm test` (**9 suite / 164 test passati** in `73.87s`), `npm run build` (**76 moduli compilati, exit `0`**, zero file binari in git).
-- **Dimensione attuale:** **`67,611` righe** totali (`.ts/.css/.py`), di cui **`55,135` in `src/`**, `9,997` in `tests/` e `2,479` Python in `tools/`. File più estesi da tenere d'occhio:
-  - `src/core/objects.ts` (`4,447` righe) · `src/studio/views/trattoLab.ts` (`3,467`) · `src/composition/presets.ts` (`3,172`) · `src/core/curveGenerators.ts` (`2,626`) · `src/studio/views/envelopeEditor.ts` (`2,515`) · `src/pen/renderer.ts` (`2,417`) · `src/core/nodeBehaviors.ts` (`1,961`).
+`main` @ `f448a05`. Typecheck pulito, build verde, 163 test su 164 passano (verificato il 16/12). Quello che fallisce è il test del font, perché il pacchetto Python `ufo2ft` non è dichiarato da nessuna parte. Circa 55.000 righe in `src/`, cresciute in un giorno solo.
 
-### Avanzamento delle 4 Parti & Wave in corso
-| Parte / Fase | Stato reale | Note oneste e cosa resta |
-| :--- | :--- | :--- |
-| **Parte 1 · Tratto (Penne, Carta, Break Mode)** | **Wave 1 atterrata (`8eaa9c3`)** | 30 motori, 5 carte, Proposte `A–E`, 100% dei `57 PenParams + 7 WobbleConfig` + `"Break the Pen (Unnatural)"` in `trattoLab.ts`, strategie F1–F6 calibrate. **⚠️ Verifica visiva PNG via Playwright post-calibrazione NON ancora eseguita**; mancano le scansioni reali 600 DPI (Fase 0). |
-| **Parte 2 · Oggetti, Aperture, Curve & Comportamenti** | **Core testato (`19+25` test); UI IN PAUSA** | `objects.ts` (scala `1:1` default, annidamento arbitrario, aperture `#1..#N`, `PortSelectorRule`, `ConnectionObjectChoice` pesata/casuale/`null`), `curveGenerators.ts` (8 famiglie + `compileMathExpr`) e `nodeBehaviors.ts` (8 plugin). **Ancora da esportare in `src/core/index.ts`, collegare insieme e dotare di UI (`objectsView.ts`).** |
-| **Parte 3 · Compositore di Scena** | **Esplorativo** | `botanical.ts` (`Gambo_S`, `Fiore`, `Foglia`), `compositor.ts` (`composeMeadow` non-sovrapposto) e 10 preset (`abstract-bw-study` default). Da riallineare dopo aver consolidato Parte 2. |
-| **Parte 4 · Calligrafia & Font OpenType** | **Fondamenta pronte (priorità secondaria)** | Metriche Segno B1 (`UPM 1000`), kit PDF A4 Fase 0/1 (`tools/capture/generate_handwriting_pdfs.py`, corpus `combinazioni_proposte.csv`) e compilatore test `.otf` B1 §5 (`tools/font/build_test_font.py`) già funzionanti. |
-| **Wave 2** (`gioMotifs.ts`, `objectsView.ts`, audit visivo Playwright, re-deploy `gh-pages`) | **⏸️ IN PAUSA** | Ferma intenzionalmente prima di iniziare, in attesa della review critica e riorganizzazione del lavoro con Claude tramite questo `PIANO.md` (e successive PR). |
+La review del Round 1 (15/12, in chat) ha concluso: il nucleo matematico è buono e riproducibile al pixel, ma il progetto è cresciuto più in fretta di quanto si possa controllare. Circa 9.000 righe di oggetti, curve e comportamenti non sono collegate a niente, la stessa idea di "catena di oggetti" è scritta tre volte, 9 valori delle penne sono marcati "measured" senza scansioni, il Woody bagnato è artificiale e lo Studio ha 6 schede e oltre 100 controlli. Il consiglio: smettere di aggiungere, consolidare, ripartire dalle penne vere e dai disegni di Gio.
 
-### Foto reali dei disegni di Gio & Archivi esterni (Drive + Web)
-- **Cartella Drive attiva per media (`HAND`):** <https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U> (`1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U`)
-  - **Sottocartella `HAND / foto_disegni`:** <https://drive.google.com/drive/folders/1mH-0BpOD9pajOfcgMp_FpifEFlIRy_pb> (`1mH-0BpOD9pajOfcgMp_FpifEFlIRy_pb`) — contiene le 5 foto `.jpg` reali caricate da Gio (15/12/2026):
-
-| File su Drive (`HAND / foto_disegni`) | Drive ID & Link | Grammatica visiva chiave per Parte 2 |
-| :--- | :--- | :--- |
-| `Foto_del_15-12-26_alle_23.14.jpg` | [`1uHAOfLjLORMakJn2VqrrL3Y6hW4biNKo`](https://drive.google.com/file/d/1uHAOfLjLORMakJn2VqrrL3Y6hW4biNKo/view) | 2 anemoni a fasci di 15–22 viticci sinuosi da puntino centrale + anello vuoto di respiro ~2–3 mm (`penUp`) + riccioli occasionali. |
-| `Foto_del_15-12-26_alle_23.14_#2.jpg` | [`1V-xTgTjpuxRcPKn23i3KWu1uiRSHoR3_`](https://drive.google.com/file/d/1V-xTgTjpuxRcPKn23i3KWu1uiRSHoR3_/view) | In alto: stelo → puntino + gap `penUp` → raggiera dritta a spilli (`sunburst`). Sotto: nastro corsivo unico con alternanza intenzionale di loop `G2` e gomiti spigolosi `G0`. |
-| `Foto_del_15-12-26_alle_23.15.jpg` | [`1uZ8GaFYcd3GfN0GsD-7jbjV24HrPhuS1`](https://drive.google.com/file/d/1uZ8GaFYcd3GfN0GsD-7jbjV24HrPhuS1/view) | Base di archi catenari eco uniti a cuspidi `G0` → steli a quote sfalsate dopo micro-gap `penUp` → teste-nuvola continue (3–4 lobi + loop a `8`) mai sovrapposte (`headBounds`). |
-| `Foto_del_15-12-26_alle_23.15_#2.jpg` | [`1VkcmTvKx6MEa8Qd47mlFOTXUt_k9wGc-`](https://drive.google.com/file/d/1VkcmTvKx6MEa8Qd47mlFOTXUt_k9wGc-/view) | Dettaglio ravvicinato dello stesso foglio di `#3`: cascata di loop intrecciati da 3 steli → loop a `e` → puntino + `penUp` → 3 baffi sinuosi (`radial-fan`). |
-| `Foto_del_15-12-26_alle_23.15_#3.jpg` | [`1y8nq65HJ9AfY5W4bLK1ATQMgxK7DShSy`](https://drive.google.com/file/d/1y8nq65HJ9AfY5W4bLK1ATQMgxK7DShSy/view) | Inquadratura completa del foglio 4: 3 steli paralleli → cascata corsiva → loop a `e` + collo → puntino + gap `penUp` → 3 baffi a ventaglio. |
-
-- **Preview Web pubbliche su `gh-pages` (verificate `HTTP 200`, stato pre-Wave 1):**
-  - Hub: <https://inamorom.github.io/hand/> · Studio (`trattoLab` 6 tab): <https://inamorom.github.io/hand/tratto_lab.html> · Pipeline `Stage 0..8` & Proposte `A–E`: <https://inamorom.github.io/hand/pipeline.html>
-- **Riferimenti teorici nel repo:** [`CLAUDE.md`](CLAUDE.md), [`docs/references/curve-theory.md`](docs/references/curve-theory.md), [`docs/references/curve-generation-research.md`](docs/references/curve-generation-research.md) (538 righe, 8 famiglie matematiche), [`docs/references/tratto-experiments.md`](docs/references/tratto-experiments.md).
-- **Archivi storici sola lettura (`Google Drive → Computer → Il mio laptop / Desktop` e PC locale):**
-  - `1RF - 2611 - segno` (`16CtBV_2wsVjBZQjdHu83bYTLDZ_1Qttt`): <https://drive.google.com/drive/folders/16CtBV_2wsVjBZQjdHu83bYTLDZ_1Qttt> *(CSV B3 specchiato in `tools/capture/data/combinazioni_proposte.csv`)*
-  - `1AA - vegetali` (`1gDGtRl-BeBxOtCPbSPTAxF_YCZewC1BW`): <https://drive.google.com/drive/folders/1gDGtRl-BeBxOtCPbSPTAxF_YCZewC1BW>
-  - `1 / Fiori e visione animale` (`1acE5uichkmCBD08q5XVf-jQwSWShnj3L`): <https://drive.google.com/drive/folders/1acE5uichkmCBD08q5XVf-jQwSWShnj3L>
-  - `1 / tralicci alta tensione` *(riferimento giunti/metodo)* (`1Q8IlGClZiQ2NhL6KlDHUcgqOXqPqSZ8Y`): <https://drive.google.com/drive/folders/1Q8IlGClZiQ2NhL6KlDHUcgqOXqPqSZ8Y>
-  - PC locale Windows di Gio: `C:\Users\giova\raccolta progetti personali` (`A - alberi e vegetali`, `B - tralicci alta tensione`, `C - segno penne e font`).
+Gio (16/12) ha chiesto di lavorare su **due filoni separati: l'editor dei segni e il tratto**. Il piano qui sotto è costruito così.
 
 ---
 
-## 2. Cosa abbiamo deciso e perché
+## 2. Il piano: due filoni, un contratto
 
-- **Metodo di lavoro ordinato (`PIANO.md` + PR + Drive `HAND`):**
-  - *Perché:* evita proliferazione di file sparsi o cartelle di chat su GitHub e garantisce revisione incrociata Claude ↔ Antigravity sul codice reale prima che entri in `main`, mantenendo GitHub leggero e senza binari.
-- **Profilo collaborativo con Gio:**
-  - Gio è artista/designer visivo, **non** sviluppatore. Le sue indicazioni tecniche sono intenti creativi da tradurre in chiaro, spiegando trade-off e alternative migliori con onestà.
-- **Un'unica spina dorsale matematica (`Proposal D + B`):**
-  - `Spine CubicBezier[] + SocketFrame (G0/G1/C1/G2) + 1D ParamEnvelope (step/C0/C1/C2 in arco fisico s)` alimenta sia il rendering fisico raster sia vettore SVG / `.otf` / futuro ponte Rhino, evitando motori separati per fiori, tratti astratti e lettere.
-- **Le 8 regole permanenti di Gio (`CLAUDE.md` Sezione 1):**
-  1. Parametrizzare ogni scelta estetica/materiale (mai un solo look fisso; 5 carte × 5 toni × parametri gesso/acqua/tilt).
-  2. Default **Bianco puro `#FFFFFF` + Nero `#111214`** (`abstract-bw-study`), con colori strumento e lavagna `#1F242E` a un clic.
-  3. Ogni editor di grafici 1D controlla continuità per nodo (`step/C0/C1/C2`), per segmento (`auto/linear/smooth/step`) e tra segmenti in mm reali `s`.
-  4. UI normale pulita + toggle X-Ray 7 colori (`[data-testid="toggle-provenance-xray"]`) per distinguere richieste di Gio (`U1/U2`), proposte SOTA/matematiche (`A1/A2/A3`), stime da calibrare (`H1`) e decisioni aperte (`D1`).
-  5. Mai fidarsi solo dei test numerici sulle penne: verifica visiva su PNG/Playwright per scovare difetti ottici.
-  6. Target desktop-first (+ `PointerEvent` passivo per iPad Air + Apple Pencil) + zero binari in git.
-  7. **Scala `1:1` di default** sugli oggetti annidati (`A→A→A` non deve mai rimpicciolire come nel vecchio prototipo `ui_preview_deck.html` col bug `0.72`) + scelta parametrica/casuale pesata dell'oggetto alle connessioni (`ConnectionObjectChoice`).
-  8. Modalità **"Break the Pen (Unnatural)"** su tutti i 57+7 parametri + registri aperti estensibili per famiglie di curve (`CurveGeneratorRegistry` + parser matematico sicuro `compileMathExpr` senza `eval`) e comportamenti sui nodi (`NodeBehaviorRegistry`).
-- **Canale preview affidabile:** `gh-pages` orphan per testare l'app web da Mac/iPad/iPhone senza intaccare `main`.
+**Filone S · Editor dei segni.** Decide *dove passa* la linea: spine, continuità nodo per nodo, aperture, ventagli di figli, motivi, poi scene. Oggi vive in `src/core/` (geometry, continuity, socket, envelopes, graph, objects, curveGenerators, nodeBehaviors) e `src/composition/`.
+
+**Filone T · Tratto.** Decide *come appare* la linea: penna, inchiostro, carta, acqua, grana. Oggi vive in `src/pen/` (30 motori, carte, pigmenti, dinamiche).
+
+**Il contratto tra i due è il tipo `Stroke`** (`src/core/types.ts`): una spina di curve di Bézier più gli envelope lungo la lunghezza in mm (pressione, velocità, inclinazione) e un seed. L'editor produce `Stroke[]`, il tratto li disegna. Finché il contratto non cambia, i due filoni vanno avanti in parallelo senza aspettarsi. Ogni modifica al contratto è una PR a sé, rivista da entrambi gli agenti.
+
+Ogni wave ha un obiettivo, un "fatto quando" verificabile e un responsabile. Le wave segnate **⏸ in attesa** dipendono da una risposta di Gio (sezione 4) e non partono prima.
+
+### Wave 0 · Rete di sicurezza (comune ai due filoni) · Claude
+Prima di toccare qualsiasi cosa serve poter dire "non ho rotto niente".
+- Test a impronta fissa: per ogni motore e per ogni scena preset, un'immagine con seed fisso e la sua impronta. Ogni refactor successivo deve lasciarle identiche, oppure spiegare perché cambiano.
+- Ambiente dei test sistemato: `tools/requirements.txt` con `ufo2ft`, il test del font si salta con un messaggio chiaro se Python manca.
+- Una GitHub Action leggera che a ogni PR lancia typecheck, test e build.
+- I 9 valori "measured" senza scansione diventano "hypothesis".
+
+*Fatto quando:* la CI è verde in un ambiente pulito e 30 motori + 10 scene hanno la loro impronta.
+
+### Filone S · Editor dei segni
+
+**S1 · Un solo modello per gli oggetti · Claude**
+- `graph.ts`, `objects.ts` e `nodeBehaviors.ts` diventano un modello unico (quello dichiarativo di `objects.ts`, snellito). I generatori di curve diventano "sorgenti di spina", i comportamenti diventano passaggi che riusano gli stessi tipi.
+- L'anti-sovrapposizione delle teste esiste una volta sola.
+- Via per ora: continuità per canale tra tratti diversi, modalità di "promozione" delle aperture, negoziazione delle continuità. Restano nella storia git.
+- Regola dei Tralicci: una scelta non valida resta rossa col suo motivo, non si corregge da sola.
+- Scala 1:1 di default sugli oggetti annidati (regola 7) protetta da un test.
+
+*Fatto quando:* un solo modello esportato da `src/core/index.ts`, le impronte delle scene invariate, `objects.ts` sotto le 2.000 righe.
+
+**S2 · I 5 motivi dalle foto di Gio · Claude**
+- Le 5 foto in `HAND / foto_disegni` diventano 5 ricette semplici, ognuna con 6–10 parametri in italiano (numero di figli, stacco in mm, lunghezze, wobble, probabilità di ricciolo, seed): anemone a viticci, raggiera dopo il puntino, nastro corsivo G2/G0, archi con teste-nuvola, cascata di loop con baffi a ventaglio.
+- Nuovo elemento base: "puntino + anello di respiro" (stacco di penna attorno a un centro).
+- Ogni ricetta si verifica a vista: render in PNG accanto alla foto, caricati su Drive `HAND`, e Gio dice se il gesto è suo.
+
+*Fatto quando:* Gio ha guardato i 5 confronti e ha detto sì o cosa cambiare.
+
+**S3 · L'editor dei segni nello Studio · Antigravity (UI), Claude rivede**
+- Si lavora direttamente sul disegno, non su una tela a nodi: clic su un punto della spina per farne un'apertura, maniglie da trascinare, continuità G0/G1/G2 scelta nodo per nodo (regola 3).
+- Ogni motivo ha una scheda con i suoi 6–10 slider. Formule, regole pesate e annidamento profondo stanno in un cassetto "Avanzate".
+- L'editor dei grafici 1D diventa una striscia sotto la tela, aperta quando serve.
+- In questa fase il segno si vede con una penna vettoriale semplice: l'editor non aspetta il filone T.
+
+*Fatto quando:* Gio disegna i 5 motivi a mano nello Studio senza leggere codice, e la verifica a vista di Antigravity è allegata alla PR.
+
+**S4 · Compositore di scene · ⏸ in attesa della domanda 3 (fiori)**
+- Le scene preset diventano dati JSON invece di 3.000 righe di codice.
+- Le scene si compongono dai motivi di S2, con l'anti-sovrapposizione di S1.
+- Il destino di `botanical.ts` dipende dalla risposta di Gio sui fiori.
+
+### Filone T · Tratto
+
+**T1 · Un motore comune per le penne · Claude**
+- Un'interfaccia comune per tutti i motori e un registro al posto dello `switch` di 335 righe nel renderer.
+- Funzioni matematiche e di rasterizzazione condivise: una sola `clamp` invece di 38 copie che si comportano in due modi diversi. Si risparmiano 1.500–2.500 righe.
+- Ogni motore ha un campo "livello" (`nucleo` / `esperimenti`). Quali penne sono nel nucleo lo decide Gio (domanda 1): finché non risponde restano tutte visibili.
+
+*Fatto quando:* le impronte dei 30 motori sono identiche al pixel prima e dopo.
+
+**T2 · Disegnare in modo fluido · Claude (motore), Antigravity (Studio)**
+- Mentre trascini vedi subito l'inchiostro con un'anteprima vettoriale veloce. La grana fisica si calcola quando rilasci o all'export.
+- Obiettivo: nessuno slider sopra i 100 ms durante il trascinamento (oggi il Woody di lato a 4× ci mette 2,4–2,9 secondi).
+- "Rompi la penna" diventa un solo cursore da 0 a 100% che rompe la penna e non la geometria. I parametri singoli restano tutti nel cassetto "Avanzate" (regola 8).
+
+*Fatto quando:* tempi misurati e scritti nella PR, prova a mano di Antigravity nel browser.
+
+**T3 · Le penne che non convincono, rifatte nel modello fisico · Claude**
+Questo non è taratura (quella aspetta le scansioni): è correggere difetti di fisica visibili a occhio.
+- Woody bagnato: il bordo che asciuga deve essere più scuro del centro, come nell'acquerello vero, e non il contrario.
+- Woody secco e di lato: la grana deve seguire la carta, senza macchie tonde "a mucca" e senza bande da timbro.
+- Bic: i grumi lungo la linea, non perline attaccate fuori.
+- Pocket Brush: niente sfaccettature dei poligoni a 4×.
+- Ogni correzione si verifica con PNG a 1× e 4× (regola 5), caricati su Drive `HAND`.
+
+*Fatto quando:* nessuno dei difetti elencati nella review è visibile a 4×.
+
+**T4 · Fase 0 reale e taratura sulle scansioni · ⏸ in attesa delle domande 1 e 5 (penne, kit)**
+- Un solo kit di stampa, unendo il vecchio su Drive (A3 per il Woody, scala L, QR, 1200 dpi per le prove penna) e quello del repo. Lo prepara Antigravity, Claude lo rivede.
+- Gio stampa, disegna, scansiona. Le scansioni vanno su Drive `HAND`.
+- Claude scrive lo script di lettura (`tools/capture/`): raddrizza, toglie il magenta, misura spessori, bordi e profili di pressione.
+- Ogni penna del nucleo si tara con confronti fianco a fianco con la scansione allo stesso zoom. I valori passano da "hypothesis" a "measured" solo così.
+
+*Fatto quando:* per ogni penna del nucleo c'è un confronto scansione/render che Gio approva.
+
+### Dopo i due filoni
+- **Scrittura e font · ⏸ in attesa della domanda 2.** Usa l'editor dei segni (S1–S3) e le penne tarate (T4). Il metodo, contorno scansionato o asse più penna simulata, lo sceglie Gio.
+- **Ponte verso Rhino/Grasshopper · ⏸ in attesa della domanda 4.** Esportazione delle spine e delle aperture. Se Gio dice che hand vive solo nel browser, si toglie dal piano.
+- **GPU (Proposta E):** solo se una scena reale misurata va sotto i tempi di T2. Per ora no.
+
+### Come si lavora in ogni wave
+Una wave si spezza in PR piccole, una per argomento, ognuna con cosa cambia, come è stata verificata (test, impronte, PNG) e cosa resta. Claude usa subagenti in parallelo dentro una wave quando i pezzi sono indipendenti, per esempio un gruppo di motori per subagente in T1, e prima di aprire la PR fa rileggere il diff a un revisore con occhi nuovi. Antigravity rivede le PR di Claude, Claude rivede quelle di Antigravity: nessuno approva il proprio codice. Alla fine di ogni wave si aggiorna questo file e, solo dopo la verifica a vista, `gh-pages`.
+
+Ordine consigliato: Wave 0, poi S1 e T1 in parallelo, poi S2 e T2–T3 in parallelo, poi S3. T4 parte appena Gio risponde sulle penne e sul kit, perché stampare e scansionare richiede tempo suo.
 
 ---
 
-## 3. Domande aperte per Gio (e nodi per la review prima di Wave 2)
+## 3. Decisioni
 
-### Nodi critici portati all'attenzione di Claude e Gio
-1. **Esplosione di codice e file monolitici:** `55k` righe in `src/` in una sola giornata, con 7 file sopra le `1,900–4,400` righe e **tre meccanismi parzialmente sovrapposti** (`src/core/graph.ts`, `src/core/objects.ts`, `src/composition/botanical.ts`). Conviene sfoltire/consolidare *prima* di costruire la nuova UI di Wave 2?
-2. **Sovraccarico UX:** 6 tab (più la 7ª in arrivo), 30 penne, 57 parametri per penna, grafici a 4 curve × 4 continuità, formule matematiche e selettori booleani rischiano di sopraffare un artista non programmatore. Che livello di *progressive disclosure* e interazione diretta su tela tenere subito visibile?
-3. **30 motori vs 4–6 penne reali + Fase 0:** Ha senso mantenere attivi 30 motori basati su stime `[H1]` o conviene congelare i secondari e concentrare la calibrazione visiva (e gli scan reali A4 600 DPI di Fase 0) sulle 4–6 penne usate davvero da Gio?
-4. **Fedeltà ai vecchi progetti (`raccolta progetti personali` / Drive):** Confrontando con i materiali originali (incluse le 32 fonti mai lette su `1AA - vegetali` e i doc `A1/A2/B1–B3` su Segno), cosa va riallineato o recuperato prima di procedere?
-5. **Performance CPU Canvas 2D su scene dense:** Oggi la fisica gira single-thread su CPU (9 suite Vitest in ~74s). Fino a quanti tratti regge prima che serva un Worker o Proposta E (WebGPU)?
+| Data | Decisione | Chi | Stato | Perché |
+|---|---|---|---|---|
+| 15/12/2026 | Un solo `PIANO.md`, codice via PR rivista dall'altro agente, media su Drive `HAND` | Gio | decisa | repo ordinato, revisione incrociata, git leggero |
+| 15/12/2026 | Zone: Antigravity = Studio/UI, verifiche nel browser, `gh-pages`, kit PDF e font; Claude = nucleo e architettura, Drive, revisione | Gio | decisa | non pestarsi i piedi |
+| 15/12/2026 | Wave 2 originale (`gioMotifs`, `objectsView`) in pausa fino alla review | Gio | decisa | consolidare prima di aggiungere |
+| 15/12/2026 | Una spina comune per vettore e raster (Proposta D), fisica solo dove conta la texture (B) | Claude | proposta | è l'idea del vecchio A2 |
+| 16/12/2026 | Lavorare su due filoni separati: editor dei segni e tratto | Gio | decisa | richiesta diretta |
+| 16/12/2026 | Contratto tra i filoni = tipo `Stroke`; piano a wave della sezione 2 | Claude | proposta | i due filoni avanzano senza aspettarsi |
+| 16/12/2026 | Nessuna nuova taratura delle penne prima delle scansioni di Fase 0 | Claude | proposta | senza confronto con la scansione ogni ritocco è un'opinione |
 
-### Decisioni dirette richieste a Gio (`[D1]`)
-- **[D1-1 · Priorità e tagli]:** Dopo il parere di Claude su `PIANO.md`, preferisci **snellire e riordinare** prima (consolidando `graph.ts`/`objects.ts`/`botanical.ts` e riducendo i file giganti), oppure **sbloccare subito una piccola UI focalizzata** per provare su schermo i tuoi 4 disegni?
-- **[D1-2 · Focus penne]:** Per le prossime settimane vuoi tarare alla perfezione solo le tue penne reali (`Fineliner 308`, `Lumocolor`, `Pentel Brush`, `Woody Dry/Wet`, `Bic`, `Gessi`), lasciando gli altri 20 motori come archivio secondario?
-- **[D1-3 · UI Oggetti (`Wave 2`)]:** Preferisci partire disegnando/cliccando le aperture direttamente sulla tela con pochissimi controlli base (e un cassetto "Avanzate" chiuso per formule matematiche e regole pesate), anziché avere subito tutte le manopole esposte?
-- **[D1-4 · Tempistica Fase 0 (scan A4)]:** Quando pensi di poter stampare e scansionare le pagine Fase 0 (`hand_fase0_scoperta_e_penne_A4.pdf`) per calibrare le penne su dati reali anziché stime?
+---
+
+## 4. Domande per Gio
+
+Dalla review del Round 1, ancora aperte. Ognuna sblocca una wave.
+
+1. **Penne (sblocca T1 livelli e T4).** Metto al centro le 5 vere (308, Lumocolor, Pocket Brush, Woody secco, Woody bagnato) più i gessi, e le altre in "Esperimenti"? In un messaggio precedente hai scritto "bic yea idk i like gessi a lot" (`INTENTO.md` #20): quindi i gessi restano nel nucleo, e la Bic? I gessi però non sono nel kit di stampa per scansionarli, va deciso come catturarli.
+2. **Font (sblocca Scrittura).** Dal contorno vero scansionato, oppure dalla linea d'asse più una penna simulata?
+3. **Fiori (sblocca S4).** Nel tuo gesto, come nelle foto, oppure geometria botanica esatta per specie come nel progetto Alberi? Claude consiglia la prima e di lasciare la seconda a Grasshopper.
+4. **Rhino/Grasshopper (sblocca il ponte).** Resta un obiettivo, oppure hand vive solo nel browser?
+5. **Fase 0 (sblocca T4).** Quando riesci a stampare e scansionare, e con quale kit: il vecchio su Drive o quello del repo?
+
+---
+
+## 5. Riferimenti
+
+- **Foto dei disegni:** [`HAND / foto_disegni`](https://drive.google.com/drive/folders/1mH-0BpOD9pajOfcgMp_FpifEFlIRy_pb)
+
+| Foto | Cosa c'è da imparare |
+|---|---|
+| [`23.14.jpg`](https://drive.google.com/file/d/1uHAOfLjLORMakJn2VqrrL3Y6hW4biNKo/view) | 2 anemoni: 15–22 viticci sinuosi da un puntino centrale, anello vuoto di 2–3 mm, riccioli occasionali |
+| [`23.14_#2.jpg`](https://drive.google.com/file/d/1V-xTgTjpuxRcPKn23i3KWu1uiRSHoR3_/view) | stelo, puntino, stacco, raggiera dritta; sotto, un nastro corsivo che alterna loop G2 e gomiti G0 |
+| [`23.15.jpg`](https://drive.google.com/file/d/1uZ8GaFYcd3GfN0GsD-7jbjV24HrPhuS1/view) | archi uniti a cuspidi G0, steli a quote sfalsate dopo un micro-stacco, teste-nuvola che non si toccano |
+| [`23.15_#2.jpg`](https://drive.google.com/file/d/1VkcmTvKx6MEa8Qd47mlFOTXUt_k9wGc-/view) | dettaglio: cascata di loop da 3 steli, loop a "e", puntino, stacco, 3 baffi a ventaglio |
+| [`23.15_#3.jpg`](https://drive.google.com/file/d/1y8nq65HJ9AfY5W4bLK1ATQMgxK7DShSy/view) | lo stesso foglio intero |
+
+- **Preview pubbliche** (`gh-pages`, ancora pre-Wave 1): [hub](https://inamorom.github.io/hand/) · [Studio](https://inamorom.github.io/hand/tratto_lab.html) · [pipeline](https://inamorom.github.io/hand/pipeline.html)
+- **Teoria nel repo:** [`curve-theory.md`](docs/references/curve-theory.md) · [`curve-generation-research.md`](docs/references/curve-generation-research.md) · [`tratto-experiments.md`](docs/references/tratto-experiments.md)
+- **Archivi su Drive, sola lettura:** [`1RF - 2611 - segno`](https://drive.google.com/drive/folders/16CtBV_2wsVjBZQjdHu83bYTLDZ_1Qttt) · [`1AA - vegetali`](https://drive.google.com/drive/folders/1gDGtRl-BeBxOtCPbSPTAxF_YCZewC1BW) · [`Fiori e visione animale`](https://drive.google.com/drive/folders/1acE5uichkmCBD08q5XVf-jQwSWShnj3L) · [`tralicci alta tensione`](https://drive.google.com/drive/folders/1Q8IlGClZiQ2NhL6KlDHUcgqOXqPqSZ8Y)
+- **PC di Gio:** `C:\Users\giova\raccolta progetti personali`, leggibile solo quando il PC è acceso e Gio approva la cartella.
