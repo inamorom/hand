@@ -24,9 +24,7 @@ describe('grammatica: i fiori della cascata', () => {
     expect(conta('Stelo')).toBe(2);
     expect(conta('Occhiello')).toBe(2);
     expect(conta('Giro')).toBe(2);
-    expect(conta('Stelo a S')).toBe(1);
-    expect(conta('Occhiello doppio')).toBe(1);
-    expect(conta('Coda')).toBe(1);
+    expect(conta('Linea lunga')).toBe(1);
     expect(conta('Puntino')).toBe(1);
     expect(conta('Baffo')).toBe(3);
     // La base è una linea di costruzione: non lascia segno.

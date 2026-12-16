@@ -2,7 +2,7 @@
  * I fiori della cascata (foto 23.15_#2 e 23.15_#3), scritti con le cinque cose.
  *
  * Lettura di Gio (16/12): ogni fiore è stelo → nodo → occhiello → nodo → giro
- * più grande; il fiore lungo usa regole sue (occhiello doppio, coda, stacco,
+ * più grande; il fiore lungo usa regole sue (una linea lunga sola, stacco,
  * puntino, baffi).
  *
  * Un meccanismo solo fa steli, occhielli e giri: una linea dritta di 10 mm,
@@ -69,38 +69,17 @@ export const FIORI: Libreria = {
     ],
   },
 
-  // Regola B · Stelo a S disegnato a mano, occhiello doppio, coda, stacco, puntino, tre baffi.
-  'Stelo a S': {
-    tipo: 'linea',
-    nome: 'Stelo a S',
-    punti: [
-      { x: 0, y: 0 },
-      { x: 4.2, y: 5 },
-      { x: 10.2, y: 9 },
-      { x: 18.2, y: 14.5 },
-      { x: 26.2, y: 22 },
-      { x: 31.2, y: 32 },
-      { x: 33, y: 44 },
-      { x: 32.2, y: 53 },
-      { x: 28.2, y: 59 },
-      { x: 22.2, y: 64 },
-      { x: 18.2, y: 68 },
-      { x: 14.2, y: 73.5 },
-      { x: 11.7, y: 80 },
-      { x: 11.4, y: 85 },
-    ],
-  },
-  'Occhiello doppio': lineaPiegata(
-    'Occhiello doppio',
-    6.05,
-    -456,
-    fasce([0.9, 0.93, 1.07, 0.87, 1.88, 1.91, 1.32, 0.21, 0.62, 0.71, 0.99, 1.54, 1.04, 0.95, 0.6, 0.46]),
-  ),
-  Coda: lineaPiegata(
-    'Coda',
-    2.15,
-    53,
-    fasce([-0.42, -0.42, -0.42, -0.42, -0.26, 0.31, 1.1, 1.59, 2.01, 1.82, 1.56, 1.5, 1.06, 1.03, 1.03, 1.03]),
+  // Regola B · Una linea lunga, senza nodi: sale a S, fa due giri e finisce con una coda.
+  // È un pezzo solo, come lo legge Gio: lunghezza, gradi e grafico misurati sulla foto.
+  'Linea lunga': lineaPiegata(
+    'Linea lunga',
+    18.82,
+    -711,
+    fasce([
+      0.99, 0.53, 0.03, -0.44, -0.26, -0.24, -0.19, -0.36, -0.75, -0.28, -0.33, -0.49, -0.64, -1.23,
+      0.42, -0.62, 0.57, 0.45, 0.72, 1.05, 1.18, 1.76, 2.31, 4.16, 2.44, 0.95, 1.2, 2.21, 2.63, 1.88,
+      1.12, 0.97, 0.22, -0.95, -0.6, -0.83
+    ]),
   ),
   Baffo: {
     tipo: 'linea',
@@ -121,24 +100,17 @@ export const FIORI: Libreria = {
   'Fiore a puntino': {
     tipo: 'oggetto',
     nome: 'Fiore a puntino',
-    parti: [{ id: 'stelo', oggetto: 'Stelo a S' }],
+    parti: [{ id: 'linea', oggetto: 'Linea lunga' }],
     regole: [
       {
-        nome: 'occhiello doppio',
-        dove: { parte: 'stelo', etichetta: 'fine' },
-        cosa: 'Occhiello doppio',
-        come: { angolo: -15 },
-      },
-      { nome: 'coda', dove: { parte: 'occhiello doppio', etichetta: 'fine' }, cosa: 'Coda', come: { angolo: 8 } },
-      {
         nome: 'puntino',
-        dove: { parte: 'coda', etichetta: 'fine' },
+        dove: { parte: 'linea', etichetta: 'fine' },
         cosa: 'Puntino',
-        come: { stacco: true, distanza: 2.3, angolo: 18 },
+        come: { stacco: true, distanza: 2.8, angolo: 27 },
         // Lo stesso puntino dell'anemone: qui la corona ha tre aperture, strette a ventaglio.
         ritocchi: {
           'aperture/corona/quante': 3,
-          'aperture/corona/direzione': { posizione: [[0, 25], [0.5, -30], [1, -38]] },
+          'aperture/corona/direzione': { posizione: [[0, 15], [0.5, -30], [1, -38]] },
         },
       },
       {
@@ -167,7 +139,7 @@ export const FIORI: Libreria = {
     inizio: false,
     fine: false,
     aperture: [
-      { etichetta: 'attacco', quante: 3, da: 0, a: 100, direzione: { posizione: [[0, 87.75], [0.5, 85.5], [1, 58.5]] } },
+      { etichetta: 'attacco', quante: 3, da: 0, a: 100, direzione: { posizione: [[0, 87.75], [0.5, 85.5], [1, 60.6]] } },
     ],
   },
   Cascata: {
