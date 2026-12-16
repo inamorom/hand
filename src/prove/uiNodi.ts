@@ -237,7 +237,7 @@ export const interfacciaNodi: Interfaccia = (palco, store, disegno) => {
         rin.aggiungi(spessore);
         corpo.append(
           h('div', { class: 'gruppo' }, ...punti.map((c) => c.el)),
-          piega(`${id}/forma`, 'forma', forma.el, false),
+          piega(`${id}/forma`, 'forma e comportamenti', forma.el, false),
           piega(`${id}/spessore`, 'spessore lungo la linea', spessore.el, false),
         );
       }

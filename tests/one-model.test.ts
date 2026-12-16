@@ -21,6 +21,7 @@ import {
   lineBehaviorsAvailable,
   moveLineBehavior,
   registerNodeBehavior,
+  sampleSpineByArcLength,
   serializeObjectLibrary,
   spineArcLength,
   unregisterNodeBehavior,
@@ -89,7 +90,7 @@ describe('un solo punto da cui leggere il modello', () => {
 });
 
 describe('comportamenti sulla linea di un oggetto (#52)', () => {
-  it('l’elenco viene dal registro aperto: un comportamento nuovo compare da solo e funziona', () => {
+  it('l’elenco viene dal registro aperto: un comportamento nuovo che cambia la linea compare da solo e funziona', () => {
     expect(lineBehaviorsAvailable().map((b) => b.id)).toEqual(
       expect.arrayContaining(['tropism-vector', 'vector-field-warp', 'curve-transform']),
     );
@@ -124,6 +125,31 @@ describe('comportamenti sulla linea di un oggetto (#52)', () => {
       unregisterNodeBehavior('prova-alza');
     }
     expect(lineBehaviorsAvailable().some((b) => b.id === 'prova-alza')).toBe(false);
+  });
+
+  it('limite di oggi: un comportamento nuovo per giunti o aperture si registra ma non viene proposto', () => {
+    // Il modello oggi ha posto solo per i comportamenti sulla linea. Questo test descrive il limite:
+    // quando S2b darà un posto anche a giunti e aperture, va cambiato insieme al codice.
+    for (const category of ['attachment', 'continuity', 'filtering'] as const) {
+      registerNodeBehavior({
+        id: `prova-${category}`,
+        name: 'Prova',
+        category,
+        description: '',
+        paramSchema: [],
+        apply: (ctx) => ctx,
+      });
+      try {
+        expect(core.getNodeBehavior(`prova-${category}`)).toBeDefined();
+        expect(lineBehaviorsAvailable().some((b) => b.id === `prova-${category}`)).toBe(false);
+        const { lib, id } = unaLinea();
+        const messo = updateLine(lib, id, (l) => withLineBehavior(l, `prova-${category}`));
+        const passo = lineBehaviors(messo[id] as PrimitiveObjectDef)[0];
+        expect(lineBehaviorProblem(messo[id] as PrimitiveObjectDef, passo)).toMatch(/non cambia la forma della linea/);
+      } finally {
+        unregisterNodeBehavior(`prova-${category}`);
+      }
+    }
   });
 
   it('senza comportamenti, o con tutti spenti, il disegno è identico a prima', () => {
@@ -170,6 +196,43 @@ describe('comportamenti sulla linea di un oggetto (#52)', () => {
     expect(evaluateObject(conTropismo(base, 'viticcio'), 'anemone', { seed: 'a' }).strokes).toEqual(dopo.strokes);
   });
 
+  it('«piega verso un lato» piega riccioli e uncini senza schiacciarli in punte', () => {
+    // La svolta più brusca lungo la linea, in gradi, misurata ogni 0,3 mm.
+    const svoltaMassima = (spine: CubicBezier[]): number => {
+      const pts = sampleSpineByArcLength(spine, 0.3).map((c) => c.pos);
+      let max = 0;
+      for (let i = 2; i < pts.length; i++) {
+        const a = Math.atan2(pts[i - 1].y - pts[i - 2].y, pts[i - 1].x - pts[i - 2].x);
+        const b = Math.atan2(pts[i].y - pts[i - 1].y, pts[i].x - pts[i - 1].x);
+        let d = Math.abs(b - a);
+        if (d > Math.PI) d = 2 * Math.PI - d;
+        max = Math.max(max, (d * 180) / Math.PI);
+      }
+      return max;
+    };
+    const base = buildAnemoneLibrary();
+    for (const id of ['viticcio', 'viticcio-ricciolo']) {
+      const dritta = evaluateObject(base, id, { seed: 's' }).strokes[0].spine;
+      const svoltaBase = svoltaMassima(dritta);
+      // Tutte le direzioni attorno, anche quelle contrarie al verso della linea, con forza normale e forte.
+      for (const forza of [0.65, 2, 6]) {
+        for (let g = 0; g < 360; g += 30) {
+          const lib = conTropismo(base, id, {
+            tx: Math.cos((g * Math.PI) / 180),
+            ty: Math.sin((g * Math.PI) / 180),
+            strength: forza,
+          });
+          const piegata = evaluateObject(lib, id, { seed: 's' }).strokes[0].spine;
+          const dove = `${id}, direzione ${g}°, forza ${forza}`;
+          // Una punta è una svolta di quasi 180°: qui la linea non gira mai molto più di quanto girava già.
+          expect(svoltaMassima(piegata), dove).toBeLessThan(svoltaBase + 12);
+          expect(spineArcLength(piegata) / spineArcLength(dritta), dove).toBeGreaterThan(0.95);
+          expect(spineArcLength(piegata) / spineArcLength(dritta), dove).toBeLessThan(1.05);
+        }
+      }
+    }
+  });
+
   it('una linea appesa per la sua fine resta appesa per la sua fine', () => {
     const { lib, id } = unaLinea();
     const conPiega = conTropismo(lib, id, { strength: 1.2 });
@@ -205,13 +268,14 @@ describe('comportamenti sulla linea di un oggetto (#52)', () => {
   it('i passaggi hanno un ordine, e l’ordine conta', () => {
     const { lib, id } = unaLinea();
     const due = updateLine(conTropismo(lib, id), id, (l) =>
-      withLineBehaviorChange(withLineBehavior(l, 'curve-transform'), 'curve-transform-1', { params: { rotateDeg: 40 } }));
+      withLineBehaviorChange(withLineBehavior(l, 'curve-transform'), 'curve-transform-1', { params: { uEnd: 0.5 } }));
     expect(lineBehaviors(due[id] as PrimitiveObjectDef).map((b) => b.id)).toEqual(['tropism-vector-1', 'curve-transform-1']);
     const girato = updateLine(due, id, (l) => moveLineBehavior(l, 'curve-transform-1', -1));
     expect(lineBehaviors(girato[id] as PrimitiveObjectDef).map((b) => b.id)).toEqual(['curve-transform-1', 'tropism-vector-1']);
     const a = evaluateObject(due, id, { seed: 's' }).strokes[0].spine;
     const b = evaluateObject(girato, id, { seed: 's' }).strokes[0].spine;
-    expect(dist(fine(a), fine(b))).toBeGreaterThan(0.5);
+    // Piegare e poi tagliare a metà non è come tagliare a metà e poi piegare.
+    expect(dist(fine(a), fine(b))).toBeGreaterThan(1);
     // Due volte lo stesso comportamento: due passaggi distinti, con nomi stabili.
     const doppio = updateLine(due, id, (l) => withLineBehavior(l, 'tropism-vector'));
     expect(lineBehaviors(doppio[id] as PrimitiveObjectDef).map((b) => b.id)).toEqual([

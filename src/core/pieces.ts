@@ -356,19 +356,26 @@ export function withRing(
 // Gio (#52): "sviluppa un architettura flessibile ti farò aggiungere feature
 // del comportamento nei nodi durante lo svliluppo". I comportamenti non sono un
 // elenco chiuso scritto qui: sono quelli del registro aperto di
-// `nodeBehaviors.ts`. Un comportamento è un passaggio sulla linea di un
+// `nodeBehaviors.ts`. Qui un comportamento è un passaggio sulla linea di un
 // oggetto: la piega, la deforma, la trasforma. Il motore degli oggetti lo
 // applica a ogni copia, sul foglio, e l'estremo attaccato non si sposta mai.
 //
-// Aperture, regole, giunti e variazione hanno già il loro posto nel modello
-// degli oggetti: i comportamenti del registro che rifanno quelle cose
-// (categorie `filtering`, `attachment`, `variation`, `continuity`) non vengono
-// proposti sulla linea. Se uno finisce comunque su una linea, resta lì col suo
-// motivo (regola dei Tralicci), non sparisce da solo.
+// LIMITE DI OGGI, detto chiaro: il modello ha un posto solo per i
+// comportamenti che cambiano la forma della linea (categorie `geometry`,
+// `field`, `custom`). Un comportamento nuovo che lavora su un giunto, su un
+// attacco o sulle aperture (categorie `continuity`, `attachment`,
+// `filtering`, `variation`) si può registrare, ma non ha ancora un punto del
+// modello in cui agire: quelle cose oggi si fanno solo con regole, giunti e
+// variazione degli oggetti. Dare un posto anche a giunti e aperture è il
+// lavoro di S2b (`PIANO.md`). Se uno di questi finisce comunque su una linea,
+// resta lì col suo motivo (regola dei Tralicci), non sparisce da solo.
 
 const LINE_BEHAVIOR_CATEGORIES: NodeBehaviorCategory[] = ['geometry', 'field', 'custom'];
 
-/** I comportamenti del registro che agiscono sulla forma di una linea. */
+/**
+ * I comportamenti del registro che agiscono sulla forma di una linea: gli
+ * unici per cui il modello ha un posto oggi (vedi il limite scritto sopra).
+ */
 export function lineBehaviorsAvailable(): NodeBehaviorDefinition[] {
   return listNodeBehaviors().filter((b) => LINE_BEHAVIOR_CATEGORIES.includes(b.category));
 }
@@ -408,6 +415,24 @@ export function lineBehaviorProblem(
 ): string | null {
   const def = getNodeBehavior(step.behaviorId);
   if (!def) return `Il comportamento «${step.behaviorId}» non è nel registro.`;
+  // Stesso passaggio, stessa linea, stessa definizione: stessa risposta, senza rifare la prova.
+  const saved = problemMemo.get(step);
+  if (saved && saved.spine === line.spine && saved.def === def) return saved.problem;
+  const problem = findLineBehaviorProblem(line, step, def);
+  problemMemo.set(step, { spine: line.spine, def, problem });
+  return problem;
+}
+
+const problemMemo = new WeakMap<
+  NodeBehaviorInstance,
+  { spine: CubicBezier[]; def: NodeBehaviorDefinition; problem: string | null }
+>();
+
+function findLineBehaviorProblem(
+  line: PrimitiveObjectDef,
+  step: NodeBehaviorInstance,
+  def: NodeBehaviorDefinition,
+): string | null {
   const params = { ...getNodeBehaviorDefaults(step.behaviorId), ...step.params };
   for (const f of lineBehaviorFields(step)) {
     if (f.type !== 'expr') continue;
@@ -423,7 +448,7 @@ export function lineBehaviorProblem(
     if (out.warnings.length > 0) return out.warnings[0];
     if (!spineIsUsable(out.spine)) return 'Con questi valori la linea non ha più lunghezza.';
     if (!LINE_BEHAVIOR_CATEGORIES.includes(def.category) && sameSpine(out.spine, line.spine)) {
-      return 'Questo comportamento non cambia la forma della linea: lavora su aperture, attacchi o variazione, che in hand si scelgono nelle regole dell\'oggetto.';
+      return 'Questo comportamento non cambia la forma della linea. Oggi i comportamenti hanno posto solo sulla linea: per giunti, attacchi e aperture si usano le regole dell\'oggetto.';
     }
     return null;
   } catch (err) {

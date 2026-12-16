@@ -67,6 +67,42 @@ const NOMI_COMPORTAMENTI: Record<string, string> = {
   'curve-transform': 'trasforma la linea',
 };
 
+/** Cosa fa ogni comportamento noto, in parole semplici (compare passando sopra). */
+const DESCRIZIONI_COMPORTAMENTI: Record<string, string> = {
+  'tropism-vector': 'Piega la linea verso un lato del foglio, sempre di più verso la fine. Riccioli e uncini restano tali.',
+  'vector-field-warp': 'Sposta la linea come se la portasse un campo: vento e peso, un vortice, oppure una formula scritta da te.',
+  'curve-transform': 'Taglia un pezzo della linea, la specchia, la ruota o la scala, attorno a un punto scelto.',
+};
+
+/** Spiegazioni in italiano dei parametri noti (compaiono passando sopra). */
+const AIUTI_PARAMETRI: Record<string, string> = {
+  'tropism-vector.tx': 'Da −1 (sinistra) a 1 (destra). Insieme al valore sotto dà la direzione verso cui la linea piega.',
+  'tropism-vector.ty': 'Da −1 (giù) a 1 (su).',
+  'tropism-vector.strength': 'Quanto piega: 0 niente, 1 molto, oltre 2 quasi del tutto.',
+  'tropism-vector.falloffPower': 'Con 1 piega subito, con valori più alti piega soprattutto verso la fine.',
+  'tropism-vector.preserveLength': 'Acceso: la linea piega ma resta lunga uguale. Spento: viene tirata e si allunga.',
+  'tropism-vector.pinExit': 'Acceso: anche la fine della linea resta dov’è, piega solo il mezzo.',
+  'vector-field-warp.preset': 'Quale campo sposta la linea.',
+  'vector-field-warp.strengthMm': 'Di quanti millimetri si sposta la linea, al massimo.',
+  'vector-field-warp.iterations': 'In quanti piccoli passi si fa lo spostamento: più passi, percorso più preciso.',
+  'vector-field-warp.normalizeField': 'Acceso: il campo spinge ovunque con la stessa forza, conta solo la direzione.',
+  'vector-field-warp.pinStart': 'L’inizio della linea non si muove.',
+  'vector-field-warp.pinEnd': 'La fine della linea non si muove.',
+  'vector-field-warp.a': 'Un numero che la formula o il campo scelto possono usare.',
+  'vector-field-warp.b': 'Un numero che la formula o il campo scelto possono usare.',
+  'vector-field-warp.c': 'Un numero che la formula o il campo scelto possono usare.',
+  'vector-field-warp.exprVx': 'Spinta orizzontale in ogni punto (x, y) del foglio. Puoi usare a, b, c.',
+  'vector-field-warp.exprVy': 'Spinta verticale in ogni punto (x, y) del foglio. Puoi usare a, b, c.',
+  'curve-transform.uStart': 'Da 0 a 1: da che punto della linea si comincia a tenerla.',
+  'curve-transform.uEnd': 'Da 0 a 1: fino a che punto della linea la si tiene.',
+  'curve-transform.mirrorX': 'Ribalta la linea da destra a sinistra.',
+  'curve-transform.mirrorY': 'Ribalta la linea dall’alto al basso.',
+  'curve-transform.reverse': 'La linea si disegna dalla fine all’inizio.',
+  'curve-transform.rotateDeg': 'Gradi, in senso antiorario.',
+  'curve-transform.scale': '1 lascia la linea com’è. La scala non cambia mai da sola: solo se lo scrivi qui.',
+  'curve-transform.pivot': 'Il punto che resta fermo mentre la linea ruota, si specchia o si scala.',
+};
+
 /** Etichette in italiano dei parametri noti (`comportamento.chiave`); gli altri tengono il nome del registro. */
 const NOMI_PARAMETRI: Record<string, string> = {
   'tropism-vector.tx': 'Verso destra (−1 sinistra)',
@@ -127,7 +163,7 @@ function campiDaSchema<T>(
   const rinfresca: Array<(t: T) => void> = [];
   const els = campi.map((f) => {
     const etichetta = NOMI_PARAMETRI[`${prefisso}.${f.key}`] ?? f.label;
-    const titolo = f.description ?? f.label;
+    const titolo = AIUTI_PARAMETRI[`${prefisso}.${f.key}`] ?? f.description ?? f.label;
     if (f.type === 'select') {
       const sel = h('select', { class: 'campo-sel', 'aria-label': etichetta },
         ...(f.options ?? []).map((o) =>
@@ -238,11 +274,11 @@ export function formaLinea(store: Store, objectId: string, altezza = 150): Contr
   const errore = h('div', { class: 'errore' });
   // Comportamenti della linea: passaggi presi dal registro aperto, applicati a ogni copia sul foglio.
   const selAggiungi = h('select', { class: 'campo-sel', 'aria-label': 'Aggiungi un comportamento' });
-  const rigaComportamenti = h('label', { class: 'campo', title: 'Un comportamento è un passaggio sulla linea: la piega, la deforma, la trasforma. Vale per ogni copia dell’oggetto, sul foglio, e l’estremo attaccato non si sposta.' },
+  const rigaComportamenti = h('label', { class: 'campo', title: 'Un comportamento è un passaggio sulla linea: la piega, la deforma, la trasforma. Vale per ogni copia dell’oggetto, sul foglio, e l’estremo attaccato non si sposta. Per ora qui stanno solo i comportamenti che cambiano la linea; quelli per giunti e aperture non hanno ancora un posto.' },
     h('span', { class: 'campo-nome' }, 'Comportamenti'), selAggiungi);
   marcaProv(rigaComportamenti, 'user-explicit', '#52: "sviluppa un architettura flessibile ti farò aggiungere feature del comportamento nei nodi durante lo svliluppo".');
   const elencoPassi = h('div', { class: 'passi' });
-  marcaProv(elencoPassi, 'agent-sota-expansion', 'Proposta dell’agente: Gio ha chiesto un’architettura a cui aggiungere comportamenti (#52), non questi tre. Sono esempi presi dal registro (nodeBehaviors.ts) per provare che il posto c’è.');
+  marcaProv(elencoPassi, 'agent-sota-expansion', 'Proposta dell’agente: Gio ha chiesto un’architettura a cui aggiungere comportamenti (#52), non questi tre. Sono esempi presi dal registro (nodeBehaviors.ts). Il posto oggi c’è solo sulla linea: per giunti e aperture non ancora.');
   const comportamenti = h('div', { class: 'comportamenti' }, rigaComportamenti, elencoPassi);
   const el = h('div', { class: 'forma-box', title: 'La forma della linea.' }, rigaNasce, svg, parametri, errore, comportamenti, nota);
   marcaProv(svg, 'user-explicit', '#1, #2: un disegno è fatto di linee; qui si disegna la linea base dell’oggetto.');
@@ -327,7 +363,7 @@ export function formaLinea(store: Store, objectId: string, altezza = 150): Contr
           });
           rinfrescaPassi.push(...fatti.rinfresca);
           return h('details', { class: 'passo', 'data-passo': passo.id, ...(aperti.has(passo.id) ? { open: '' } : {}) },
-            h('summary', { class: 'passo-testa', title: descr?.description ?? '' },
+            h('summary', { class: 'passo-testa', title: DESCRIZIONI_COMPORTAMENTI[passo.behaviorId] ?? descr?.description ?? '' },
               acceso,
               h('span', { class: 'passo-nome' }, `${i + 1}. ${NOMI_COMPORTAMENTI[passo.behaviorId] ?? descr?.name ?? passo.behaviorId}`),
               bottone('↑', () => cambia((l) => moveLineBehavior(l, passo.id, -1)), 'btn-mini', 'Applica prima'),
@@ -378,7 +414,7 @@ export function formaLinea(store: Store, objectId: string, altezza = 150): Contr
     if (document.activeElement !== selAggiungi) {
       selAggiungi.replaceChildren(
         h('option', { value: '' }, '＋ aggiungi…'),
-        ...lineBehaviorsAvailable().map((b) => h('option', { value: b.id, title: b.description }, NOMI_COMPORTAMENTI[b.id] ?? b.name)),
+        ...lineBehaviorsAvailable().map((b) => h('option', { value: b.id, title: DESCRIZIONI_COMPORTAMENTI[b.id] ?? b.description }, NOMI_COMPORTAMENTI[b.id] ?? b.name)),
       );
       selAggiungi.value = '';
     }
