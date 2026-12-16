@@ -232,8 +232,18 @@ export interface PenParams {
   waxSolubility?: number;
   /** 0 wash dried on dry paper (crisp edge) .. 1 wet-in-wet feathered edge. */
   wetEdgeSoftness?: number;
-  /** How far the wet brush pushes the dissolved pigment sideways, in stroke half-widths. */
+  /** How much wider than the crayon mark the wet brush goes, per unit of water (in half-widths). */
   wetSpread?: number;
+  /** Irregularity of the hand-made wet boundary (0 = perfect offset of the crayon mark). */
+  wetEdgeWobble?: number;
+  /** How strongly the dissolved pigment settles in the paper valleys while drying. */
+  wetGranulation?: number;
+  /** Brush streaks along the stroke and slow clouds inside the wash. */
+  wetStreaks?: number;
+  /** Tinting strength of the dissolved pigment (optical density per unit of pigment). */
+  wetTint?: number;
+  /** How far the brush mixes the pigment through the water, in wet half-widths per unit of water. */
+  wetMixing?: number;
   // Two-tone / reservoir / Bic / Gessi / Experimental
   secondaryInkColor?: string;
   inkReservoirMm?: number;

@@ -290,6 +290,9 @@ export function computeWoodyWaxField(
         if (latNorm < -0.55) {
           sideCrown *= 1 - 0.42 * smoothstep(-0.55, -1.04, latNorm);
         }
+        // The flat side has no radial falloff of its own: without this the two ends of a side
+        // rub stop on a hard circular arc (a visible clipping artefact).
+        sideCrown *= 1 - smoothstep(0.78, 1.04, rNorm);
         const crown = lerp(pointCrown, sideCrown, tilt01);
         if (crown <= 0.002) continue;
 
