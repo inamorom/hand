@@ -1,7 +1,8 @@
 /**
  * Due piccoli editor condivisi dalle tre interfacce di prova:
  *
- *  - la forma della linea: i punti per cui passa, da trascinare;
+ *  - la forma della linea: come nasce (punti messi a mano, oppure una famiglia
+ *    di curve del registro, anche da equazione: #52) e i punti da trascinare;
  *  - lo spessore lungo la linea: un grafico con la continuità scelta a ogni
  *    punto e tra un punto e il successivo (regola 3 di CLAUDE.md, #26, #30).
  */
@@ -11,10 +12,18 @@ import {
   ENVELOPE_CHANNEL_META,
   evaluateObject,
   evaluateParamEnvelope,
-  lineThroughPoints,
+  lineFamilies,
+  lineFamilyFields,
+  lineFamilyProblem,
+  lineHasEditablePoints,
+  linePoints,
+  lineSource,
   spineArcLength,
   spineThroughPoints,
   updateLine,
+  withLineFamily,
+  withLineFamilyParam,
+  withLinePoints,
   type EnvelopeKnot,
   type KnotContinuity,
   type ObjectLibrary,
@@ -27,6 +36,18 @@ import { h, marcaProv, s, type Controllo } from './controlli';
 import { SENZA_VARIAZIONE } from './disegno';
 import { DEFAULT_SIMPLE_PEN, simplePenPathD } from './penna';
 import type { Store } from './stato';
+
+/** Nomi in italiano delle famiglie note; una famiglia nuova nel registro usa il suo nome. */
+const NOMI_FAMIGLIE: Record<string, string> = {
+  'bezier-control': 'curva di Bézier (punti di controllo)',
+  'hobby-spline': 'curva di Hobby (passa per i punti)',
+  'catmull-rom': 'Catmull-Rom (passa per i punti)',
+  'bspline-nurbs': 'B-spline / NURBS',
+  'cesaro-curvature': 'da curvatura lungo la linea (Cesàro)',
+  'parametric-equation': 'da equazione x(t), y(t)',
+  'vector-field-streamline': 'lungo un campo di vettori',
+  'pythagorean-hodograph': 'odografo pitagorico',
+};
 
 function linea(lib: ObjectLibrary, id: string): PrimitiveObjectDef | null {
   const d = lib[id];
@@ -83,9 +104,83 @@ export function trascinaSu(
 
 export function formaLinea(store: Store, objectId: string, altezza = 150): Controllo {
   const svg = s('svg', { class: 'forma', height: altezza });
-  const nota = h('div', { class: 'nota' }, 'Trascina i punti. Doppio clic sul foglio aggiunge un punto, doppio clic su un punto lo toglie.');
-  const el = h('div', { class: 'forma-box', title: 'La forma della linea: i punti per cui passa.' }, svg, nota);
-  marcaProv(el, 'user-explicit', '#1, #2: un disegno è fatto di linee; qui si disegna la linea base dell’oggetto.');
+  const nota = h('div', { class: 'nota' });
+  // Come nasce la linea: le voci sono le famiglie del registro aperto, non un elenco scritto qui.
+  const selNasce = h('select', { class: 'campo-sel', 'aria-label': 'Nasce da' });
+  const rigaNasce = h('label', { class: 'campo', title: 'Come nasce la forma della linea: punti messi a mano, oppure una famiglia di curve (anche da equazione).' },
+    h('span', { class: 'campo-nome' }, 'Nasce da'), selNasce);
+  marcaProv(rigaNasce, 'user-explicit', '#52: "voglio anche avere diversi modi per generare curve, non soltanto curve bezier o le altre ozpioni ma anche equazioni matematiche con vettori".');
+  const parametri = h('div', { class: 'famiglia-parametri' });
+  marcaProv(parametri, 'agent-math-infra', 'I parametri di ogni famiglia vengono dal registro delle curve (curveGenerators.ts), con i nomi che hanno lì. Gio ha chiesto più modi di generare curve (#52); quali parametri servono l’ha deciso l’agente.');
+  const errore = h('div', { class: 'errore' });
+  const el = h('div', { class: 'forma-box', title: 'La forma della linea.' }, rigaNasce, svg, parametri, errore, nota);
+  marcaProv(svg, 'user-explicit', '#1, #2: un disegno è fatto di linee; qui si disegna la linea base dell’oggetto.');
+  let firmaParametri = '';
+  let rinfrescaParametri: Array<(l: PrimitiveObjectDef) => void> = [];
+
+  selNasce.addEventListener('change', () =>
+    store.modifica((lib) => updateLine(lib, objectId, (l) => withLineFamily(l, selNasce.value || null))));
+
+  const scriviParametro = (chiave: string, valore: unknown) =>
+    store.modifica(
+      (lib) => updateLine(lib, objectId, (l) => withLineFamilyParam(l, chiave, valore)),
+      `${objectId}/famiglia/${chiave}`,
+    );
+
+  /** I controlli dei parametri si ricostruiscono solo se cambia la famiglia o l'elenco dei parametri. */
+  const disegnaParametri = (def: PrimitiveObjectDef) => {
+    const campi = lineFamilyFields(def).filter((f) => f.key !== 'waypoints');
+    const firma = `${lineSource(def)?.generatorId ?? ''}|${campi.map((f) => f.key).join(',')}`;
+    if (firma !== firmaParametri) {
+      firmaParametri = firma;
+      rinfrescaParametri = [];
+      parametri.replaceChildren(
+        ...campi.map((f) => {
+          const titolo = f.description ?? f.label;
+          if (f.type === 'select') {
+            const sel = h('select', { class: 'campo-sel', 'aria-label': f.label },
+              ...(f.options ?? []).map((o) => h('option', { value: o.value }, o.label)));
+            sel.addEventListener('change', () => scriviParametro(f.key, sel.value));
+            rinfrescaParametri.push((l) => {
+              if (document.activeElement !== sel) sel.value = String(lineSource(l)?.params[f.key] ?? f.default);
+            });
+            return h('label', { class: 'campo', title: titolo }, h('span', { class: 'campo-nome' }, f.label), sel);
+          }
+          if (f.type === 'boolean') {
+            const box = h('input', { type: 'checkbox', 'aria-label': f.label });
+            box.addEventListener('change', () => scriviParametro(f.key, box.checked));
+            rinfrescaParametri.push((l) => {
+              box.checked = Boolean(lineSource(l)?.params[f.key] ?? f.default);
+            });
+            return h('label', { class: 'campo interruttore', title: titolo }, box, h('span', {}, f.label));
+          }
+          const numero = f.type === 'number' || f.type === 'range';
+          const inp = h('input', {
+            type: numero ? 'number' : 'text',
+            class: `campo-testo ${numero ? 'campo-numero' : 'campo-formula'}`,
+            'aria-label': f.label,
+            spellcheck: 'false',
+            ...(numero && f.min !== undefined ? { min: f.min } : {}),
+            ...(numero && f.max !== undefined ? { max: f.max } : {}),
+            ...(numero ? { step: f.step ?? 'any' } : {}),
+          });
+          inp.addEventListener('input', () => {
+            if (!numero) return scriviParametro(f.key, inp.value);
+            const n = Number(inp.value);
+            if (inp.value !== '' && Number.isFinite(n)) scriviParametro(f.key, n);
+          });
+          rinfrescaParametri.push((l) => {
+            if (document.activeElement === inp) return;
+            const v = lineSource(l)?.params[f.key] ?? f.default;
+            inp.value = typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v);
+          });
+          return h('label', { class: `campo ${numero ? '' : 'campo-largo'}`, title: titolo },
+            h('span', { class: 'campo-nome' }, f.unit ? `${f.label} (${f.unit})` : f.label), inp);
+        }),
+      );
+    }
+    for (const r of rinfrescaParametri) r(def);
+  };
   let vista = { x: -5, y: -15, w: 50, h: 30 };
   let inTrascinamento = false;
 
@@ -98,22 +193,39 @@ export function formaLinea(store: Store, objectId: string, altezza = 150): Contr
 
   const scriviPunti = (punti: Vec2[]) =>
     store.modifica(
-      (lib) => updateLine(lib, objectId, (l) => ({ ...l, spine: lineThroughPoints(punti) })),
+      (lib) => updateLine(lib, objectId, (l) => withLinePoints(l, punti)),
       `${objectId}/forma`,
     );
 
   const aggiorna = (lib: ObjectLibrary) => {
     const def = linea(lib, objectId);
     if (!def) return;
-    const punti = spineThroughPoints(def.spine);
+    // Come nasce: l'elenco si rilegge dal registro a ogni giro, così una famiglia nuova compare da sola.
+    const famiglie = lineFamilies();
+    const attuale = lineSource(def)?.generatorId ?? '';
+    if (document.activeElement !== selNasce) {
+      selNasce.replaceChildren(
+        h('option', { value: '' }, 'punti messi a mano'),
+        ...famiglie.map((f) => h('option', { value: f.id, title: f.description }, NOMI_FAMIGLIE[f.id] ?? f.name)),
+      );
+      selNasce.value = attuale;
+    }
+    disegnaParametri(def);
+    errore.textContent = lineFamilyProblem(def) ?? '';
+    const modificabile = lineHasEditablePoints(def);
+    nota.textContent = modificabile
+      ? 'Trascina i punti. Doppio clic sul foglio aggiunge un punto, doppio clic su un punto lo toglie.'
+      : 'Questa linea nasce dai valori qui sotto. Per trascinare i punti scegli «punti messi a mano»: la forma resta quella che vedi.';
+    const punti = modificabile ? linePoints(def) : [];
+    const ingombro = [...punti, ...spineThroughPoints(def.spine)];
     const res = evaluateObject(lib, objectId, {
       seed: 'forma',
       rootVariationOverride: SENZA_VARIAZIONE,
       includeUnexposedOpenings: true,
     });
     if (!inTrascinamento) {
-      const xs = punti.map((p) => p.x);
-      const ys = punti.map((p) => p.y);
+      const xs = ingombro.map((p) => p.x);
+      const ys = ingombro.map((p) => p.y);
       const minX = Math.min(...xs, 0);
       const maxX = Math.max(...xs, 0);
       const minY = Math.min(...ys, 0);
@@ -149,8 +261,8 @@ export function formaLinea(store: Store, objectId: string, altezza = 150): Contr
       c.addEventListener('dblclick', (ev) => {
         ev.stopPropagation();
         const cur = linea(store.get().libreria, objectId);
-        if (!cur) return;
-        const pts = spineThroughPoints(cur.spine);
+        if (!cur || !lineHasEditablePoints(cur)) return;
+        const pts = linePoints(cur);
         if (pts.length <= 2) return;
         pts.splice(i, 1);
         scriviPunti(pts);
@@ -166,8 +278,8 @@ export function formaLinea(store: Store, objectId: string, altezza = 150): Contr
       inTrascinamento = true;
       const q = aMm(ev);
       const cur = linea(store.get().libreria, objectId);
-      if (!cur) return;
-      const pts = spineThroughPoints(cur.spine);
+      if (!cur || !lineHasEditablePoints(cur)) return;
+      const pts = linePoints(cur);
       if (!pts[i]) return;
       pts[i] = { x: Math.round(q.x * 10) / 10, y: Math.round(q.y * 10) / 10 };
       scriviPunti(pts);
@@ -180,9 +292,9 @@ export function formaLinea(store: Store, objectId: string, altezza = 150): Contr
 
   svg.addEventListener('dblclick', (ev) => {
     const cur = linea(store.get().libreria, objectId);
-    if (!cur) return;
+    if (!cur || !lineHasEditablePoints(cur)) return;
     const q = aMm(ev);
-    const pts = spineThroughPoints(cur.spine);
+    const pts = linePoints(cur);
     // Il punto nuovo entra tra i due vicini più prossimi, così la linea non torna indietro.
     let migliore = pts.length;
     let dMin = Infinity;
@@ -247,7 +359,7 @@ export function graficoSpessore(store: Store, objectId: string): Controllo {
       h('span', { class: 'campo-nome' }, 'fino al prossimo'), selTratto));
   const nota = h('div', { class: 'nota' }, 'Trascina i punti: in alto la linea è più spessa. Doppio clic aggiunge o toglie un punto.');
   const el = h('div', { class: 'grafico-box', title: 'Lo spessore lungo la linea, dall’inizio (sinistra) alla fine (destra).' }, svg, rigaNodo, nota);
-  marcaProv(el, 'user-explicit', '#26: un grafico per "thickness of a line" lungo la linea; #30: scegliere sempre la continuità tra i punti.');
+  marcaProv(el, 'user-explicit', '#26: "a graph that is controllable over the line"; #30: "let me specify the kind of continuity between the points".');
   let scelto = 0;
 
   const xDi = (u: number) => P + u * (W - 2 * P);

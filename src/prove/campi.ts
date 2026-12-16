@@ -11,6 +11,7 @@
 
 import {
   createDefaultVariationParams,
+  DEFAULT_SIDE_SCALE_VARIATION,
   describeRing,
   renameObject,
   updateLine,
@@ -82,7 +83,7 @@ export function campiLinea(objectId: string): Campo[] {
       etichetta: 'Punti lungo la linea',
       aiuto: 'Punti numerati messi lungo la linea senza cambiarne la forma: diventano aperture a cui attaccare altro.',
       prov: 'user-explicit',
-      perche: '#4: "add points along a line of the stroke without changing the geometry".',
+      perche: '#4: "I will divide the line in 10 points without changing the geometry".',
       tipo: 'numero',
       min: 0,
       max: 24,
@@ -125,7 +126,7 @@ export const VOCI_VARIAZIONE: VoceVariazione[] = [
     maxRange: 1,
     passo: 0.05,
     prov: 'user-explicit',
-    perche: '#50: le istanze variano, "changing parameters".',
+    perche: '#50: "other general parameters that can change" tra un\'istanza e l\'altra.',
   },
   {
     chiave: 'bendDeg',
@@ -137,7 +138,19 @@ export const VOCI_VARIAZIONE: VoceVariazione[] = [
     maxRange: 180,
     passo: 1,
     prov: 'user-explicit',
-    perche: '#50: le istanze variano, "changing parameters".',
+    perche: '#50: "other general parameters that can change" tra un\'istanza e l\'altra.',
+  },
+  {
+    chiave: 'sideScale',
+    etichetta: 'Di lato',
+    aiuto: 'Quanto si allarga la curva di lato rispetto alla linea disegnata: 1 = uguale, 0 = dritta, sotto zero = specchiata dall’altra parte. La partenza non cambia direzione.',
+    unita: '×',
+    minBase: -3,
+    maxBase: 3,
+    maxRange: 3,
+    passo: 0.05,
+    prov: 'parametric-hypothesis',
+    perche: 'Proposta dopo il confronto con la foto 23.14, dove i viticci piegano da tutte e due le parti. È uno dei parametri che cambiano tra un’istanza e l’altra (#50), ma questo l’ha scelto l’agente.',
   },
   {
     chiave: 'controlPointWobbleMm',
@@ -149,7 +162,7 @@ export const VOCI_VARIAZIONE: VoceVariazione[] = [
     maxRange: 12,
     passo: 0.1,
     prov: 'user-explicit',
-    perche: '#50: variazione tra istanze "wobbling control points".',
+    perche: '#50: "a wobble of the points that define the curve".',
   },
   {
     chiave: 'widthScale',
@@ -161,7 +174,7 @@ export const VOCI_VARIAZIONE: VoceVariazione[] = [
     maxRange: 1,
     passo: 0.05,
     prov: 'user-explicit',
-    perche: '#50: le istanze variano, "changing parameters"; #26: spessore lungo la linea.',
+    perche: '#50: "other general parameters that can change" tra un\'istanza e l\'altra; #26: lo spessore lungo la linea.',
   },
   {
     chiave: 'scale',
@@ -194,7 +207,11 @@ function leggiVariazione(
   chiave: keyof InstanceVariationParams,
 ): VariationSpec {
   const def = lib[dove.objectId];
-  const base = createDefaultVariationParams();
+  // "Di lato" è facoltativa nel motore: se manca, vale 1 (nessun cambiamento).
+  const base: Required<InstanceVariationParams> = {
+    ...createDefaultVariationParams(),
+    sideScale: { ...DEFAULT_SIDE_SCALE_VARIATION },
+  };
   if (!def) return base[chiave];
   if (dove.tipo === 'oggetto') return def.variation?.[chiave] ?? base[chiave];
   if (def.kind !== 'composite') return base[chiave];
@@ -470,7 +487,7 @@ export function campiRegolaDove(objectId: string, ruleId: string): Campo[] {
       etichetta: 'Attacca per',
       aiuto: 'Quale estremo dell’oggetto attaccato tocca l’apertura: il suo inizio o la sua fine.',
       prov: 'user-explicit',
-      perche: '#50: "at the end of C": conta quale estremo si collega.',
+      perche: '#50: "object C has a rule that at the end he must connect only to even numbered openings": conta quale estremo si collega.',
       tipo: 'scelta',
       opzioni: [
         { v: 'entry', t: 'il suo inizio' },
@@ -509,7 +526,7 @@ export function campiGiunto(objectId: string, ruleId: string): Campo[] {
       etichetta: 'Giunto',
       aiuto: 'Come si incontrano le due linee: a spigolo (G0), liscio (G1), liscio con la stessa velocità (C1) o con la stessa curvatura (G2).',
       prov: 'user-explicit',
-      perche: '#2, #4: regole per il giunto e controllo della continuità "between what’s happening behind and after".',
+      perche: '#2, #4: regole per il giunto e controllo della continuità "between what\'s happening behind and after".',
       tipo: 'scelta',
       opzioni: CONTINUITA,
       leggi: (lib) => rule(lib)?.continuity ?? 'G1',

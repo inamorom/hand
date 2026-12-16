@@ -70,7 +70,7 @@ export function elencoCandidati(
   opts: OpzioniCandidati = {},
 ): HTMLElement {
   const box = h('div', { class: 'candidati' });
-  marcaProv(box, 'user-explicit', '#57: alla connessione la scelta dell’oggetto è parametrica o casuale, anche "niente".');
+  marcaProv(box, 'user-explicit', '#57: "i also want the choiche at the connection to be parametric i can be able to choose randomly what object".');
   const lib0 = store.get().libreria;
   const scelta = leggiScelta(lib0, objectId, ruleId);
   scelta.candidates.forEach((cand, i) => {
@@ -114,6 +114,12 @@ export function elencoCandidati(
     void cand;
     box.append(riga);
   });
+  const niente = bottone('＋ niente', () => {
+    store.modifica((l) => aggiungiCandidato(l, objectId, ruleId, { objectId: null, weight: 1 }));
+    opts.dopo?.();
+  }, 'btn-mini', 'Ogni tanto l’apertura resta vuota');
+  // Gio ha chiesto la scelta a caso dell'oggetto (#57); lasciare vuota un'apertura è una proposta.
+  marcaProv(niente, 'agent-sota-expansion', 'Proposta dell’agente: tra le scelte può esserci anche nessun oggetto, così ogni tanto un’apertura resta vuota. Gio non l’ha chiesto.');
   box.append(
     h('div', { class: 'candidati-azioni' },
       bottone('＋ un altro oggetto', () => {
@@ -122,10 +128,7 @@ export function elencoCandidati(
         store.modifica((l) => aggiungiCandidato(l, objectId, ruleId, { objectId: primo, weight: 1 }));
         opts.dopo?.();
       }, 'btn-mini'),
-      bottone('＋ niente', () => {
-        store.modifica((l) => aggiungiCandidato(l, objectId, ruleId, { objectId: null, weight: 1 }));
-        opts.dopo?.();
-      }, 'btn-mini', 'Ogni tanto l’apertura resta vuota'),
+      niente,
     ),
   );
   rin.esegui(store.get().libreria);

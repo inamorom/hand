@@ -17,7 +17,8 @@
  * Le misure sono un'ipotesi: nella foto non c'è un righello. Sono stimate
  * dalla larghezza delle dita che tengono il foglio, che fa pensare a un foglio
  * A5 (circa 4 pixel per millimetro nella foto): viticci da 1,5 a 5 cm, anello
- * vuoto di circa 2 mm. Se il foglio è un A4, tutto va moltiplicato per 1,41.
+ * vuoto largo circa 9 mm (i viticci partono a 3,5–5,5 mm dal puntino, misurato
+ * sull'ingrandimento del centro). Se il foglio è un A4, tutto va moltiplicato per 1,41.
  */
 
 import {
@@ -46,7 +47,7 @@ export function buildAnemoneLibrary(): ObjectLibrary {
     includeEntryOpening: false,
     includeExitOpening: false,
     customOpenings: ringOpenings({
-      count: 24,
+      count: 20,
       tag: ANEMONE_RING_TAG,
       startDeg: 8,
       sweepDeg: 360,
@@ -73,7 +74,11 @@ export function buildAnemoneLibrary(): ObjectLibrary {
     variation: {
       lengthScale: { base: 1, mode: 'random', range: 0.5, min: 0.2, max: 3 },
       bendDeg: { base: 0, mode: 'random', range: 42, min: -180, max: 180 },
-      controlPointWobbleMm: { base: 1.6, mode: 'random', range: 1.3, min: 0, max: 25 },
+      // Nella foto i viticci escono dritti e piegano da tutte e due le parti: l'onda
+      // disegnata qui sopra va sempre dallo stesso lato, questa variazione la allarga,
+      // la appiattisce o la specchia a ogni copia.
+      sideScale: { base: 0, mode: 'random', range: 1.3, min: -5, max: 5 },
+      controlPointWobbleMm: { base: 1.2, mode: 'random', range: 1.0, min: 0, max: 25 },
     },
   });
 
@@ -129,7 +134,7 @@ export function buildAnemoneLibrary(): ObjectLibrary {
         },
         continuity: 'G1',
         penUp: true,
-        gapMm: 2.2,
+        gapMm: 4.5,
       },
     ],
   });

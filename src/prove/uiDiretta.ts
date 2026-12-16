@@ -7,8 +7,10 @@
  */
 
 import {
+  lineHasEditablePoints,
+  linePoints,
   lineThroughPoints,
-  spineThroughPoints,
+  withLinePoints,
   updateLine,
   type ObjectLibrary,
   type Vec2,
@@ -78,7 +80,6 @@ export function sezioniRegola(
 export const interfacciaDiretta: Interfaccia = (palco, store, disegno) => {
   const rin = new Rinfresco();
   let fuoco: Fuoco | null = null;
-  let ancora: { x: number; y: number } | null = null;
   let chiaveScheda = '';
   let inDisegno: Vec2[] | null = null;
   let ultimoTrascinamento = 0;
@@ -97,7 +98,7 @@ export const interfacciaDiretta: Interfaccia = (palco, store, disegno) => {
   // ---- Azioni ----------------------------------------------------------------
   const metti = (f: Fuoco | null, dove?: { x: number; y: number }) => {
     fuoco = f;
-    if (dove) ancora = dove;
+    void dove; // la scheda ora sta a lato del foglio: il punto cliccato non serve più
     chiaveScheda = '';
     store.set({
       selezione: f
@@ -118,7 +119,6 @@ export const interfacciaDiretta: Interfaccia = (palco, store, disegno) => {
     if (conferma && punti && punti.length >= 2) {
       const o = punti[0];
       const id = nuovaLinea(store, punti.map((p) => ({ x: +(p.x - o.x).toFixed(2), y: +(p.y - o.y).toFixed(2) })));
-      ancora = null;
       metti({ objectId: id });
       requestAnimationFrame(() => {
         const nome = scheda.querySelector<HTMLInputElement>('.campo-testo');
@@ -180,10 +180,10 @@ export const interfacciaDiretta: Interfaccia = (palco, store, disegno) => {
         const id = store.get().radice;
         store.modifica((lib) =>
           updateLine(lib, id, (l) => {
-            const pts = spineThroughPoints(l.spine);
+            const pts = linePoints(l);
             if (!pts[i]) return l;
             pts[i] = { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 };
-            return { ...l, spine: lineThroughPoints(pts) };
+            return withLinePoints(l, pts);
           }), `${id}/forma`);
       }
     },
@@ -231,8 +231,8 @@ export const interfacciaDiretta: Interfaccia = (palco, store, disegno) => {
         }
       }
       const radice = stato.libreria[stato.radice];
-      if (radice?.kind === 'primitive' && fuoco?.objectId === radice.id) {
-        spineThroughPoints(radice.spine).forEach((p, i) =>
+      if (radice?.kind === 'primitive' && fuoco?.objectId === radice.id && lineHasEditablePoints(radice)) {
+        linePoints(radice).forEach((p, i) =>
           figli.push(
             s('circle', { cx: p.x, cy: -p.y, r: 6 * u, class: 'maniglia-punto', 'data-i': i, 'data-tipo': 'punto' },
               s('title', {}, `Punto ${i + 1}: trascina`)),
@@ -265,6 +265,10 @@ export const interfacciaDiretta: Interfaccia = (palco, store, disegno) => {
       aggiorna(store.get());
     };
     const titolo = h('span', { class: 'scheda-titolo' });
+    const riaggancia = bottone('⇥', () => {
+      postoScelto = null;
+      ricostruisci();
+    }, 'btn-mini', 'Rimetti la scheda a lato del foglio');
     rin.aggiungi((l) => {
       const r = f.regola ? leggiRegola(l, f.regola.objectId, f.regola.ruleId) : null;
       const contenitore = f.regola && f.regola.objectId !== f.objectId ? `${l[f.regola.objectId]?.name ?? ''} › ` : '';
@@ -273,6 +277,7 @@ export const interfacciaDiretta: Interfaccia = (palco, store, disegno) => {
     const testa = h('div', { class: 'scheda-testa' },
       h('span', { class: 'scheda-tipo' }, def.kind === 'primitive' ? 'Linea' : 'Oggetto'),
       titolo,
+      riaggancia,
       bottone('✕', () => metti(null), 'btn-mini', 'Chiudi'));
     const corpo = h('div', { class: 'scheda-corpo' });
 
@@ -342,7 +347,6 @@ export const interfacciaDiretta: Interfaccia = (palco, store, disegno) => {
         bottone('Mostra da solo', () => store.set({ radice: def.id }), 'btn-mini', 'Mette questo oggetto da solo sul foglio'),
         bottone('⧉ Attacca a se stesso', () => {
           const id = attaccaASeStesso(store, def.id);
-          ancora = null;
           metti({ objectId: id, regola: { objectId: id, ruleId: 'attacco' } });
         }, 'btn-mini', 'Crea un oggetto nuovo fatto di questo oggetto attaccato a se stesso, in scala 1:1'),
         bottone('Elimina', () => {
@@ -358,20 +362,23 @@ export const interfacciaDiretta: Interfaccia = (palco, store, disegno) => {
     scheda.hidden = false;
     rin.esegui(lib);
 
-    // Posizione: sul bordo dell'area, dal lato opposto al punto cliccato, così il
-    // disegno resta scoperto. Se Gio l'ha spostata, resta dove l'ha messa.
+    // Posizione: la scheda sta a lato del foglio e gli lascia tutto il suo spazio,
+    // così non copre mai il disegno. Se Gio la trascina si stacca e resta dove la mette.
     const r = area.getBoundingClientRect();
-    const larg = 340;
     if (postoScelto) {
-      scheda.style.left = `${Math.min(Math.max(8, postoScelto.x), Math.max(8, r.width - 60))}px`;
-      scheda.style.top = `${Math.min(Math.max(0, postoScelto.y), Math.max(0, r.height - 60))}px`;
+      scheda.classList.add('staccata');
+      const x = Math.min(Math.max(8, postoScelto.x), Math.max(8, r.width - 60));
+      const y = Math.min(Math.max(0, postoScelto.y), Math.max(0, r.height - 60));
+      scheda.style.left = `${x}px`;
+      scheda.style.top = `${y}px`;
+      scheda.style.maxHeight = `calc(100% - ${y + 8}px)`;
     } else {
-      const aDestra = !ancora || ancora.x < r.width * 0.5;
-      scheda.style.left = `${aDestra ? Math.max(8, r.width - larg - 12) : 12}px`;
-      scheda.style.top = `${aDestra ? 8 : 48}px`;
+      scheda.classList.remove('staccata');
+      scheda.style.left = '';
+      scheda.style.top = '';
+      scheda.style.maxHeight = '';
     }
-    // Mai più alta dello spazio che ha sotto di sé.
-    scheda.style.maxHeight = `calc(100% - ${scheda.offsetTop + 8}px)`;
+    riaggancia.hidden = !postoScelto;
 
     // La scheda si sposta trascinando la testa.
     testa.addEventListener('pointerdown', (ev) => {
@@ -381,6 +388,8 @@ export const interfacciaDiretta: Interfaccia = (palco, store, disegno) => {
       testa.setPointerCapture(ev.pointerId);
       const muovi = (e: PointerEvent) => {
         postoScelto = { x: e.clientX - x0, y: Math.max(0, e.clientY - y0) };
+        scheda.classList.add('staccata');
+        riaggancia.hidden = false;
         scheda.style.left = `${postoScelto.x}px`;
         scheda.style.top = `${postoScelto.y}px`;
         scheda.style.maxHeight = `calc(100% - ${postoScelto.y + 8}px)`;
@@ -410,7 +419,6 @@ export const interfacciaDiretta: Interfaccia = (palco, store, disegno) => {
     marcaProv(nuova, 'user-explicit', '#1, #2, #4: costruire i propri oggetti partendo da linee, direttamente sul foglio.');
     const attacca = bottone(`⧉ Attacca «${nomeRadice}» a se stesso`, () => {
       const id = attaccaASeStesso(store, stato.radice);
-      ancora = null;
       metti({ objectId: id, regola: { objectId: id, ruleId: 'attacco' } });
     }, '', 'Crea un oggetto nuovo: questo oggetto con altre copie di sé attaccate alle sue aperture, in scala 1:1');
     marcaProv(attacca, 'user-explicit', '#50: "an instance of A can be connected to another A and they can be called B".');
@@ -427,7 +435,6 @@ export const interfacciaDiretta: Interfaccia = (palco, store, disegno) => {
         const b = h('button', { type: 'button', class: `chip${id === stato.radice ? ' attivo' : ''}`, title: 'Mostra sul foglio' },
           miniatura(stato.libreria, id), h('span', {}, stato.libreria[id].name));
         b.addEventListener('click', () => {
-          ancora = null;
           store.set({ radice: id });
           metti({ objectId: id });
         });

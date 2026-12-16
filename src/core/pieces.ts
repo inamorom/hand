@@ -11,6 +11,16 @@
  * nuova, senza toccare l'originale.
  */
 
+import {
+  generateCurve,
+  getCurveGenerator,
+  getCurveGeneratorDefaults,
+  getCurveGeneratorPresetDefaults,
+  listCurveGenerators,
+  safeCompileMathExpr,
+  type CurveGeneratorDescriptor,
+  type CurveParamSchemaField,
+} from './curveGenerators';
 import { fitHobbySpline } from './geometry';
 import {
   createCompositeObject,
@@ -22,6 +32,7 @@ import {
   type ParityFilter,
   type PrimitiveCustomOpening,
   type PrimitiveObjectDef,
+  type PrimitiveSpineSource,
 } from './objects';
 import type { Continuity, CubicBezier, PenStrategyId, Vec2 } from './types';
 
@@ -47,6 +58,157 @@ export function spineThroughPoints(spine: CubicBezier[]): Vec2[] {
   const last = spine[spine.length - 1].p3;
   pts.push({ x: last.x, y: last.y });
   return pts;
+}
+
+// ---------------------------------------------------------------------------
+// Come nasce una linea: punti messi a mano, oppure una famiglia di curve
+// ---------------------------------------------------------------------------
+//
+// Gio (#52): "voglio anche avere diversi modi per generare curve, non soltanto
+// curve bezier o le altre ozpioni ma anche equazioni matematiche con vettori".
+// Le famiglie non sono un elenco chiuso scritto qui: sono quelle del registro
+// aperto di `curveGenerators.ts`. Una famiglia registrata domani compare da sola.
+
+/** Le famiglie di curve con cui può nascere una linea (registro aperto). */
+export function lineFamilies(): CurveGeneratorDescriptor[] {
+  return listCurveGenerators();
+}
+
+/** La ricetta da cui nasce la linea, oppure `null` se i punti sono messi a mano. */
+export function lineSource(line: PrimitiveObjectDef): PrimitiveSpineSource | null {
+  return line.spineSource ?? null;
+}
+
+function familyOf(source: PrimitiveSpineSource | null): CurveGeneratorDescriptor | undefined {
+  return source ? getCurveGenerator(source.generatorId) : undefined;
+}
+
+/** I parametri di una famiglia che hanno senso adesso (alcuni compaiono solo con certe scelte). */
+export function lineFamilyFields(line: PrimitiveObjectDef): CurveParamSchemaField[] {
+  const source = lineSource(line);
+  const family = familyOf(source);
+  if (!source || !family) return [];
+  return family.paramSchema.filter(
+    (f) => !f.showWhen || source.params[f.showWhen.key] === f.showWhen.equals,
+  );
+}
+
+function spineIsUsable(spine: CubicBezier[]): boolean {
+  if (spine.length === 0) return false;
+  let length = 0;
+  for (const c of spine) {
+    for (const q of [c.p0, c.p1, c.p2, c.p3]) {
+      if (!Number.isFinite(q.x) || !Number.isFinite(q.y)) return false;
+    }
+    length += Math.hypot(c.p3.x - c.p0.x, c.p3.y - c.p0.y);
+  }
+  return length > 0.05;
+}
+
+/**
+ * Perché la ricetta di una linea non si può disegnare, oppure `null` se va bene.
+ * Regola dei Tralicci: un valore non valido si mostra col suo motivo, non si
+ * corregge di nascosto. La linea tiene l'ultima forma buona finché non torna valido.
+ */
+export function lineFamilyProblem(line: PrimitiveObjectDef): string | null {
+  const source = lineSource(line);
+  if (!source) return null;
+  const family = familyOf(source);
+  if (!family) return `La famiglia di curve «${source.generatorId}» non è nel registro.`;
+  for (const f of lineFamilyFields(line)) {
+    if (f.type !== 'expr') continue;
+    const esito = safeCompileMathExpr(String(source.params[f.key] ?? ''));
+    if (!esito.ok) return `${f.label}: ${esito.error}`;
+  }
+  try {
+    const spine = generateCurve(source.generatorId, source.params, {
+      normalizeOrigin: !family.supportsWaypoints,
+    }).spine;
+    return spineIsUsable(spine) ? null : 'Con questi valori la curva non ha lunghezza.';
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
+  }
+}
+
+function regenerate(line: PrimitiveObjectDef, source: PrimitiveSpineSource): PrimitiveObjectDef {
+  const next: PrimitiveObjectDef = { ...line, spineSource: source };
+  if (lineFamilyProblem(next)) return next; // resta l'ultima forma buona
+  const family = familyOf(source);
+  const spine = generateCurve(source.generatorId, source.params, {
+    normalizeOrigin: !family?.supportsWaypoints,
+  }).spine;
+  return { ...next, spine };
+}
+
+/**
+ * Fa nascere la linea da una famiglia di curve del registro. Con `null` torna
+ * ai punti messi a mano e tiene la forma che ha in quel momento.
+ * Le famiglie "per punti" (Bézier, Hobby, Catmull-Rom, B-spline) partono dai
+ * punti che la linea ha già, così cambiare famiglia non butta via il disegno.
+ */
+export function withLineFamily(
+  line: PrimitiveObjectDef,
+  generatorId: string | null,
+): PrimitiveObjectDef {
+  if (generatorId === null) {
+    const { spineSource: _tolta, ...rest } = line;
+    void _tolta;
+    return rest;
+  }
+  const family = getCurveGenerator(generatorId);
+  if (!family) return line;
+  const defaults = getCurveGeneratorDefaults(generatorId);
+  const params: Record<string, unknown> =
+    typeof defaults.preset === 'string'
+      ? getCurveGeneratorPresetDefaults(generatorId, defaults.preset)
+      : { ...defaults };
+  if (family.supportsWaypoints) params.waypoints = linePoints(line);
+  return regenerate(line, { generatorId, params });
+}
+
+/** Cambia un parametro della famiglia e ridisegna la linea. */
+export function withLineFamilyParam(
+  line: PrimitiveObjectDef,
+  key: string,
+  value: unknown,
+): PrimitiveObjectDef {
+  const source = lineSource(line);
+  if (!source) return line;
+  const family = familyOf(source);
+  let params: Record<string, unknown> = { ...source.params, [key]: value };
+  // Scegliere una variante della famiglia porta con sé i suoi valori di partenza.
+  if (key === 'preset' && typeof value === 'string' && family?.presetDefaults?.[value]) {
+    params = { ...params, ...family.presetDefaults[value], preset: value };
+  }
+  return regenerate(line, { generatorId: source.generatorId, params });
+}
+
+/** I punti che si possono trascinare: quelli messi a mano, o quelli da cui parte la famiglia. */
+export function linePoints(line: PrimitiveObjectDef): Vec2[] {
+  const source = lineSource(line);
+  const raw = source?.params.waypoints;
+  if (source && Array.isArray(raw) && raw.length >= 2) {
+    return (raw as Vec2[]).map((q) => ({ x: q.x, y: q.y }));
+  }
+  return spineThroughPoints(line.spine);
+}
+
+/** Vero se la forma si cambia trascinando punti (a mano, o famiglia "per punti"). */
+export function lineHasEditablePoints(line: PrimitiveObjectDef): boolean {
+  const source = lineSource(line);
+  return !source || !!familyOf(source)?.supportsWaypoints;
+}
+
+/** Sposta, aggiunge o toglie punti: la linea si ridisegna con il suo modo di nascere. */
+export function withLinePoints(line: PrimitiveObjectDef, points: Vec2[]): PrimitiveObjectDef {
+  if (points.length < 2) return line;
+  const source = lineSource(line);
+  if (!source) return { ...line, spine: lineThroughPoints(points) };
+  if (!lineHasEditablePoints(line)) return line;
+  return regenerate(line, {
+    generatorId: source.generatorId,
+    params: { ...source.params, waypoints: points.map((q) => ({ x: q.x, y: q.y })) },
+  });
 }
 
 /** Una spina cortissima: il segno che lascia la penna quando tocca il foglio. */

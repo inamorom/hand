@@ -6,7 +6,8 @@
 
 import './prove.css';
 import { PROVENANCE_SPECTRUM } from '../studio/provenance';
-import { bottone, h } from './controlli';
+import { bottone, h, marcaProv } from './controlli';
+import { DEFAULT_SIMPLE_PEN, type SimplePenParams } from './penna';
 import { creaDisegno, type Disegno } from './disegno';
 import { creaStore, type Stato, type Store } from './stato';
 import { interfacciaDiretta } from './uiDiretta';
@@ -68,6 +69,41 @@ function avvia(): void {
   const ripeti = bottone('↷ Ripeti', () => store.ripeti());
   const ricomincia = bottone('Ricomincia', () => store.ricomincia(), '', 'Torna all’anemone di partenza (si può annullare)');
 
+  // La penna di prova: quattro numeri, tutti modificabili (regola 1: niente aspetto fisso).
+  const vociPenna: Array<{ k: keyof SimplePenParams; nome: string; aiuto: string; min: number; max: number; passo: number }> = [
+    { k: 'widthMm', nome: 'spessore (mm)', aiuto: 'Spessore della linea piena.', min: 0.05, max: 6, passo: 0.05 },
+    { k: 'taperInMm', nome: 'attacco (mm)', aiuto: 'Su quanti millimetri la linea si ingrossa quando la penna tocca il foglio.', min: 0, max: 30, passo: 0.1 },
+    { k: 'taperOutMm', nome: 'stacco (mm)', aiuto: 'Su quanti millimetri la linea si assottiglia quando la penna si alza.', min: 0, max: 60, passo: 0.5 },
+    { k: 'tipRatio', nome: 'punta (0–1)', aiuto: 'Spessore della punta rispetto alla linea piena: 0 finisce a zero, 1 non si assottiglia.', min: 0, max: 1, passo: 0.02 },
+  ];
+  const campiPenna = vociPenna.map((v) => {
+    const inp = h('input', { type: 'number', class: 'campo-testo campo-numero', min: v.min, max: v.max, step: v.passo, 'aria-label': v.nome });
+    inp.addEventListener('input', () => {
+      const n = Number(inp.value);
+      if (inp.value === '' || !Number.isFinite(n)) return;
+      store.set({ penna: { ...store.get().penna, [v.k]: Math.min(v.max, Math.max(v.min, n)) } });
+    });
+    return { v, inp, riga: h('label', { class: 'campo', title: v.aiuto }, h('span', { class: 'campo-nome' }, v.nome), inp) };
+  });
+  const pennaBox = h('div', { class: 'menu-corpo' },
+    ...campiPenna.map((c) => c.riga),
+    bottone('Torna alla penna di partenza', () => store.set({ penna: { ...DEFAULT_SIMPLE_PEN } }), 'btn-mini'),
+    h('div', { class: 'nota' }, 'È solo un contorno nero: inchiostro, carta e penne vere sono nel filone Tratto.'));
+  marcaProv(pennaBox, 'parametric-hypothesis', 'Ipotesi: una penna fine tipo 308 stimata dalla foto 23.14, senza scansioni. I numeri restano tutti modificabili (#23: "questioni del genere parametrizzale sempre!").');
+  const pennaMenu = h('details', { class: 'menu' }, h('summary', { class: 'btn', title: 'La penna con cui si vede il disegno in questa prova' }, 'Penna'), pennaBox);
+  const mancaMenu = h('details', { class: 'menu' },
+    h('summary', { class: 'btn', title: 'Cosa questa prova non fa ancora' }, 'Cosa manca'),
+    h('div', { class: 'menu-corpo' },
+      h('div', { class: 'nota' }, 'I comportamenti ai nodi (#52) non sono in questa prova: nel motore il loro registro c’è già, arrivano con l’editor nello Studio.'),
+      h('div', { class: 'nota' }, 'I parametri delle famiglie di curve hanno ancora i nomi inglesi del registro.'),
+      h('div', { class: 'nota' }, 'Il tremolio dei punti su una linea nata da equazione viene seghettato, perché quella linea ha molti punti: si sistema con il modello unico degli oggetti.'),
+      h('div', { class: 'nota' }, 'L’altro anemone della foto, con le anse che tornano al centro, arriva con gli altri disegni.'),
+      h('div', { class: 'nota' }, 'I numeri delle aperture di una linea contano prima i punti lungo la linea, poi inizio e fine.')));
+  // Un menu aperto si chiude quando si clicca altrove.
+  document.addEventListener('pointerdown', (ev) => {
+    for (const m of [pennaMenu, mancaMenu]) if (m.open && !m.contains(ev.target as Node)) m.open = false;
+  });
+
   const legenda = h('div', { class: 'legenda' },
     ...PROVENANCE_SPECTRUM.map((p) =>
       h('span', { class: 'legenda-voce', 'data-prov-id': p.id, title: p.description }, h('b', {}, p.badge), ` ${p.label}`)),
@@ -87,6 +123,8 @@ function avvia(): void {
       h('label', { class: 'campo', title: 'Il seme: con lo stesso seme esce sempre lo stesso disegno.' }, h('span', { class: 'campo-nome' }, 'seme'), semeBox),
       h('label', { class: 'campo interruttore', title: 'Mostra le aperture e i loro numeri sul disegno.' }, aperture, h('span', {}, 'Aperture')),
       h('label', { class: 'campo interruttore', title: 'Colora ogni controllo secondo chi l’ha voluto: tu, i tuoi progetti, o una proposta dell’agente.' }, colori, h('span', {}, 'Color-code')),
+      pennaMenu,
+      mancaMenu,
       annulla,
       ripeti,
       ricomincia,
@@ -123,6 +161,9 @@ function avvia(): void {
   const rinfresca = (stato: Stato) => {
     document.body.dataset.colorCode = stato.colorCode ? 'on' : 'off';
     if (document.activeElement !== semeBox) semeBox.value = stato.seme;
+    for (const c of campiPenna) {
+      if (document.activeElement !== c.inp) c.inp.value = String(stato.penna[c.v.k]);
+    }
     aperture.checked = stato.mostraAperture;
     colori.checked = stato.colorCode;
     annulla.disabled = !store.puoAnnullare();

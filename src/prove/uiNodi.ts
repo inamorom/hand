@@ -65,6 +65,7 @@ export const interfacciaNodi: Interfaccia = (palco, store, disegno) => {
   let filoInCorso: { da: string; x: number; y: number } | null = null;
   const aperti = new Map<string, boolean>();
   const avviso = h('div', { class: 'errore nodi-avviso' });
+  let idsPrima = new Set<string>();
 
   disegno.suColpo((c) => {
     if (c.tipo !== 'tratto') {
@@ -385,6 +386,15 @@ export const interfacciaNodi: Interfaccia = (palco, store, disegno) => {
       costruisci(stato);
       colonna.scrollLeft = sx;
       colonna.scrollTop = sy;
+      // Una scatola appena creata deve comparire in vista.
+      const nati = Object.keys(stato.libreria).filter((id) => !idsPrima.has(id));
+      if (idsPrima.size > 0 && nati.length > 0) {
+        const el = tela.querySelector<HTMLElement>(`[data-nodo="${CSS.escape(nati[nati.length - 1])}"]`);
+        el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        el?.classList.add('appena-nato');
+        el?.querySelector<HTMLInputElement>('.campo-testo')?.focus({ preventScroll: true });
+      }
+      idsPrima = new Set(Object.keys(stato.libreria));
     } else {
       rin.esegui(stato.libreria);
     }

@@ -6,6 +6,8 @@
  * lungo la linea).
  */
 
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   addLine,
@@ -13,9 +15,18 @@ import {
   attachmentProblem,
   describeRing,
   evaluateObject,
+  lineFamilies,
+  lineFamilyFields,
+  lineFamilyProblem,
+  lineHasEditablePoints,
+  linePoints,
+  lineSource,
   ringOpenings,
   spineArcLength,
   spineThroughPoints,
+  withLineFamily,
+  withLineFamilyParam,
+  withLinePoints,
   type CompositeObjectDef,
   type ObjectLibrary,
   type PrimitiveObjectDef,
@@ -33,6 +44,7 @@ import {
 } from '../src/prove/campi';
 import { ANEMONE_RING_TAG, ANEMONE_ROOT_ID, buildAnemoneLibrary } from '../src/prove/oggetti/anemone';
 import { DEFAULT_SIMPLE_PEN, simplePenOutline } from '../src/prove/penna';
+import { registerCurveGenerator, unregisterCurveGenerator } from '../src/core/curveGenerators';
 import { fingerprint } from './helpers/fingerprint';
 
 const ONDA: Vec2[] = [
@@ -158,10 +170,10 @@ describe('anemone dai pezzi base (foto 23.14)', () => {
       expect(res.warnings).toEqual([]);
       const viticci = res.strokes.filter((s) => s.meta?.module !== 'puntino');
       expect(res.strokes.length - viticci.length).toBe(1);
-      expect(viticci.length).toBeGreaterThanOrEqual(16);
-      expect(viticci.length).toBeLessThanOrEqual(24);
+      expect(viticci.length).toBeGreaterThanOrEqual(13);
+      expect(viticci.length).toBeLessThanOrEqual(20);
       expect(viticci.every((s) => s.penUpBefore === true)).toBe(true);
-      for (const c of res.connections) expect(c.posGapMm).toBeCloseTo(2.2, 6);
+      for (const c of res.connections) expect(c.posGapMm).toBeCloseTo(4.5, 6);
       expect(res.instances.every((i) => i.cumulativeScale === 1)).toBe(true);
       const lunghezze = viticci.map((s) => Math.round(spineArcLength(s.spine) * 10));
       expect(new Set(lunghezze).size).toBeGreaterThan(viticci.length / 2);
@@ -291,5 +303,168 @@ describe('penna semplice di prova', () => {
     const dot = evaluateObject(lib, 'puntino', { seed: 1 }).strokes[0];
     const ring = simplePenOutline(dot, DEFAULT_SIMPLE_PEN);
     expect(ring).toHaveLength(20);
+  });
+});
+
+describe('come nasce una linea: punti a mano oppure una famiglia di curve (#52)', () => {
+  const base = addLine({}, { name: 'Onda', points: ONDA });
+  const onda = base.library[base.id] as PrimitiveObjectDef;
+
+  it('le famiglie vengono dal registro aperto, compresa quella da equazione', () => {
+    const ids = lineFamilies().map((f) => f.id);
+    expect(ids).toContain('parametric-equation');
+    expect(ids).toContain('vector-field-streamline');
+    expect(ids.length).toBeGreaterThanOrEqual(8);
+    // Una famiglia registrata dopo compare da sola, senza toccare l'interfaccia.
+    registerCurveGenerator({
+      id: 'prova-dritta',
+      name: 'Prova: linea dritta',
+      family: 'custom',
+      description: 'Solo per il test.',
+      paramSchema: [{ key: 'lunga', label: 'Lunga', type: 'number', default: 10 }],
+      generate: (params) => {
+        const L = Number(params.lunga) || 10;
+        const spine = [{ p0: { x: 0, y: 0 }, p1: { x: L / 3, y: 0 }, p2: { x: (2 * L) / 3, y: 0 }, p3: { x: L, y: 0 } }];
+        return {
+          generatorId: 'prova-dritta',
+          spine,
+          samples: [],
+          entry: undefined as never,
+          exit: undefined as never,
+          arcLengthMm: L,
+          metadata: {},
+        };
+      },
+    });
+    try {
+      expect(lineFamilies().map((f) => f.id)).toContain('prova-dritta');
+      const dritta = withLineFamily(onda, 'prova-dritta');
+      expect(spineArcLength(dritta.spine)).toBeCloseTo(10, 6);
+      expect(spineArcLength(withLineFamilyParam(dritta, 'lunga', 25).spine)).toBeCloseTo(25, 6);
+    } finally {
+      unregisterCurveGenerator('prova-dritta');
+    }
+  });
+
+  it('una linea nasce da un’equazione x(t), y(t) scritta da Gio e resta un oggetto come gli altri', () => {
+    let linea = withLineFamily(onda, 'parametric-equation');
+    linea = withLineFamilyParam(linea, 'preset', 'custom-vector');
+    linea = withLineFamilyParam(linea, 'exprX', '30 * u');
+    linea = withLineFamilyParam(linea, 'exprY', '5 * sin(u * tau)');
+    expect(lineFamilyProblem(linea)).toBeNull();
+    expect(lineSource(linea)?.generatorId).toBe('parametric-equation');
+    expect(lineFamilyFields(linea).map((f) => f.key)).toContain('exprX');
+    expect(lineHasEditablePoints(linea)).toBe(false);
+    const fine = linea.spine[linea.spine.length - 1].p3;
+    expect(Math.hypot(fine.x, fine.y)).toBeCloseTo(30, 0);
+    // Si attacca a se stessa in 1:1 come una linea disegnata a mano.
+    const lib = { ...base.library, [base.id]: { ...linea, divisionCount: 4 } };
+    const b = attachToSelf(lib, { objectId: base.id, name: 'B', parity: 'even' });
+    const res = evaluateObject(b.library, b.id, { seed: 1 });
+    expect(res.connections.map((c) => c.targetOpeningIndex)).toEqual([2, 4, 6]);
+    expect(res.instances.every((i) => i.cumulativeScale === 1)).toBe(true);
+  });
+
+  it('una formula sbagliata si mostra col suo motivo e la linea tiene l’ultima forma buona', () => {
+    let linea = withLineFamilyParam(withLineFamily(onda, 'parametric-equation'), 'preset', 'custom-vector');
+    const buona = JSON.stringify(linea.spine);
+    linea = withLineFamilyParam(linea, 'exprY', '5 * sin(u * ');
+    expect(lineFamilyProblem(linea)).toMatch(/y\(t/);
+    expect(JSON.stringify(linea.spine)).toBe(buona);
+    expect(lineSource(linea)?.params.exprY).toBe('5 * sin(u * ');
+  });
+
+  it('tornare ai punti a mano tiene la forma; le famiglie per punti restano trascinabili', () => {
+    const spirale = withLineFamily(onda, 'parametric-equation');
+    const aMano = withLineFamily(spirale, null);
+    expect(lineSource(aMano)).toBeNull();
+    expect(aMano.spine).toEqual(spirale.spine);
+    expect(lineHasEditablePoints(aMano)).toBe(true);
+
+    const catmull = withLineFamily(onda, 'catmull-rom');
+    expect(lineHasEditablePoints(catmull)).toBe(true);
+    expect(linePoints(catmull)).toEqual(ONDA);
+    const mossa = withLinePoints(catmull, [...ONDA.slice(0, 3), { x: 30, y: 9 }]);
+    expect(lineSource(mossa)?.generatorId).toBe('catmull-rom');
+    const fine = mossa.spine[mossa.spine.length - 1].p3;
+    expect(fine.x).toBeCloseTo(30, 6);
+    expect(fine.y).toBeCloseTo(9, 6);
+  });
+});
+
+describe('variazione di lato: i viticci piegano da tutte e due le parti', () => {
+  const lato = (valore: number) => {
+    const a = addLine({}, { name: 'Onda', points: ONDA });
+    const def = a.library[a.id] as PrimitiveObjectDef;
+    const lib = {
+      ...a.library,
+      [a.id]: { ...def, variation: { ...def.variation, sideScale: { base: valore, mode: 'fixed' as const, range: 0, min: -5, max: 5 } } },
+    };
+    return evaluateObject(lib, a.id, { seed: 1 }).strokes[0].spine;
+  };
+
+  it('1 non cambia niente, -1 specchia, 0 raddrizza; la partenza non cambia direzione', () => {
+    const uguale = lato(1);
+    const specchio = lato(-1);
+    const dritta = lato(0);
+    const senza = evaluateObject(addLine({}, { name: 'Onda', points: ONDA }).library, 'onda', { seed: 1 }).strokes[0].spine;
+    expect(uguale).toEqual(senza);
+    // La direzione di partenza è la stessa nelle tre.
+    const dir = (sp: typeof uguale) => Math.atan2(sp[0].p1.y - sp[0].p0.y, sp[0].p1.x - sp[0].p0.x);
+    expect(dir(specchio)).toBeCloseTo(dir(uguale), 9);
+    expect(dir(dritta)).toBeCloseTo(dir(uguale), 9);
+    // Specchiata due volte torna uguale: stessa lunghezza, lato opposto.
+    expect(spineArcLength(specchio)).toBeCloseTo(spineArcLength(uguale), 6);
+    const t = { x: Math.cos(dir(uguale)), y: Math.sin(dir(uguale)) };
+    const diLato = (q: Vec2) => -q.x * t.y + q.y * t.x;
+    for (let i = 0; i < uguale.length; i++) {
+      expect(diLato(specchio[i].p3)).toBeCloseTo(-diLato(uguale[i].p3), 6);
+      expect(Math.abs(diLato(dritta[i].p3))).toBeLessThan(1e-6);
+    }
+  });
+
+  it('nell’anemone i viticci non girano tutti dallo stesso lato', () => {
+    const lib = buildAnemoneLibrary();
+    for (const seed of ['a', 'c', 'e']) {
+      const res = evaluateObject(lib, ANEMONE_ROOT_ID, { seed });
+      let sinistra = 0;
+      let destra = 0;
+      for (const st of res.strokes.filter((x) => x.meta?.module === 'viticcio')) {
+        const p0 = st.spine[0].p0;
+        const p1 = st.spine[0].p1;
+        const t = { x: p1.x - p0.x, y: p1.y - p0.y };
+        // Da che parte sta il primo terzo della linea rispetto alla direzione di partenza.
+        const q = st.spine[Math.floor(st.spine.length / 3)].p3;
+        const lato = t.x * (q.y - p0.y) - t.y * (q.x - p0.x);
+        if (lato > 0) sinistra++;
+        else destra++;
+      }
+      expect(sinistra).toBeGreaterThanOrEqual(4);
+      expect(destra).toBeGreaterThanOrEqual(4);
+    }
+  });
+});
+
+describe('color-code: tra virgolette solo le parole esatte di Gio', () => {
+  const intento = readFileSync(join(__dirname, '..', 'INTENTO.md'), 'utf8').replace(/’/g, "'");
+  const cartella = join(__dirname, '..', 'src', 'prove');
+  const file = [
+    ...readdirSync(cartella).filter((f) => f.endsWith('.ts')).map((f) => join(cartella, f)),
+    join(cartella, 'oggetti', 'anemone.ts'),
+    join(__dirname, '..', 'src', 'core', 'pieces.ts'),
+  ];
+
+  it('ogni citazione accanto a un numero di messaggio (#N) si trova in INTENTO.md', () => {
+    const sbagliate: string[] = [];
+    for (const f of file) {
+      readFileSync(f, 'utf8').split('\n').forEach((riga, i) => {
+        if (!/#\d/.test(riga)) return;
+        for (const m of riga.matchAll(/"([^"]{6,})"/g)) {
+          const citazione = m[1].replace(/\\'/g, "'").replace(/’/g, "'");
+          if (!intento.includes(citazione)) sbagliate.push(`${f}:${i + 1} «${citazione}»`);
+        }
+      });
+    }
+    expect(sbagliate).toEqual([]);
   });
 });

@@ -103,7 +103,7 @@ button, input, select { font: inherit; color: inherit; }
 .strumenti-testo { background: var(--carta); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--bordo); font-size: 13px; }
 .suggerimento { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); color: var(--grigio); font-size: 13px; pointer-events: none; background: rgba(255,255,255,0.85); padding: 2px 10px; border-radius: 999px; }
 .suggerimento:empty { display: none; }
-.scheda { position: absolute; width: 340px; max-height: calc(100% - 16px); display: flex; flex-direction: column; background: var(--carta); border: 1px solid var(--inchiostro); border-radius: 10px; box-shadow: 0 8px 28px rgba(17,18,20,0.16); overflow: hidden; }
+.scheda { position: relative; flex: none; align-self: flex-start; margin: 8px; width: 340px; max-height: calc(100% - 16px); display: flex; flex-direction: column; background: var(--carta); border: 1px solid var(--inchiostro); border-radius: 10px; box-shadow: 0 8px 28px rgba(17,18,20,0.16); overflow: hidden; }
 .scheda-testa { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--bordo); cursor: move; user-select: none; touch-action: none; }
 .scheda-tipo { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; background: var(--inchiostro); color: #fff; border-radius: 4px; padding: 2px 6px; }
 .scheda-titolo { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -212,3 +212,29 @@ body[data-color-code='on'] .btn[data-prov] { box-shadow: inset 3px 0 0 var(--pro
 .tira-filo [data-accetta] { outline: 2px dashed #1d4ed8; outline-offset: 2px; }
 .nodi-avviso { flex-basis: 100%; }
 .nodo .campo-range { display: none; }
+
+/* Parametri della famiglia di curve da cui nasce una linea */
+.famiglia-parametri { display: flex; flex-wrap: wrap; gap: 4px 10px; border-radius: 6px; }
+.famiglia-parametri:empty { display: none; }
+.famiglia-parametri .campo { flex: 1 1 100%; min-width: 0; justify-content: space-between; gap: 8px; }
+.famiglia-parametri .campo-nome { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.famiglia-parametri .campo-sel { flex: 0 1 60%; min-width: 0; }
+.famiglia-parametri .campo-numero { flex: none; width: 84px; }
+.famiglia-parametri .campo-formula { flex: 1; min-width: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+
+/* La scheda del clic diretto sta a lato del foglio; trascinata, si stacca e galleggia. */
+.scheda.staccata { position: absolute; margin: 0; }
+.appena-nato { animation: appena-nato 1.4s ease-out 1; }
+@keyframes appena-nato { from { box-shadow: 0 0 0 4px #1d4ed8; } to { box-shadow: 0 0 0 4px rgba(29,78,216,0); } }
+@media (prefers-reduced-motion: reduce) { .appena-nato { animation: none; } }
+
+/* Piccoli menu a tendina nella testa: penna di prova, cosa manca */
+.menu { position: relative; }
+.menu > summary { list-style: none; cursor: pointer; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu[open] > summary { border-color: var(--inchiostro); }
+.menu-corpo { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 270px; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--carta); border: 1px solid var(--inchiostro); border-radius: 8px; box-shadow: 0 8px 28px rgba(17,18,20,0.16); }
+.menu-corpo .campo { justify-content: space-between; }
+
+.blocco { scroll-margin-top: 60px; scroll-margin-bottom: 12px; }
+.nodo { scroll-margin: 16px; }

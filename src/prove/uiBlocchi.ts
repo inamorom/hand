@@ -46,6 +46,7 @@ export const interfacciaBlocchi: Interfaccia = (palco, store, disegno) => {
   const colonna = h('div', { class: 'colonna blocchi' });
   palco.append(colonna, disegno.el);
   let chiave = '';
+  let idsPrima = new Set<string>();
   const aperti = new Map<string, boolean>();
   disegno.suColpo((c) => {
     if (c.tipo !== 'tratto') {
@@ -215,6 +216,15 @@ export const interfacciaBlocchi: Interfaccia = (palco, store, disegno) => {
       const y = colonna.scrollTop;
       costruisci(stato);
       colonna.scrollTop = y;
+      // Un oggetto appena creato deve comparire in vista, non in fondo alla colonna.
+      const nati = Object.keys(stato.libreria).filter((id) => !idsPrima.has(id));
+      if (idsPrima.size > 0 && nati.length > 0) {
+        const el = colonna.querySelector<HTMLElement>(`[data-blocco="${CSS.escape(nati[nati.length - 1])}"]`);
+        el?.scrollIntoView({ block: 'nearest' });
+        el?.classList.add('appena-nato');
+        el?.querySelector<HTMLInputElement>('.campo-testo')?.focus({ preventScroll: true });
+      }
+      idsPrima = new Set(Object.keys(stato.libreria));
     } else {
       rin.esegui(stato.libreria);
     }

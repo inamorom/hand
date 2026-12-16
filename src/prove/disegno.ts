@@ -54,6 +54,7 @@ export const SENZA_VARIAZIONE = {
   controlPointWobbleMm: { base: 0, mode: 'fixed' as const },
   wobbleNormalMm: { base: 0, mode: 'fixed' as const },
   widthScale: { base: 1, mode: 'fixed' as const },
+  sideScale: { base: 1, mode: 'fixed' as const },
 };
 
 function spinePathD(stroke: Stroke): string {
