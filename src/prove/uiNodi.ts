@@ -62,6 +62,7 @@ export const interfacciaNodi: Interfaccia = (palco, store, disegno) => {
   const colonna = h('div', { class: 'colonna nodi' }, barra, tela);
   palco.append(colonna, disegno.el);
   let chiave = '';
+  let osserva: ResizeObserver | null = null;
   let filoInCorso: { da: string; x: number; y: number } | null = null;
   const aperti = new Map<string, boolean>();
   const avviso = h('div', { class: 'errore nodi-avviso' });
@@ -375,7 +376,42 @@ export const interfacciaNodi: Interfaccia = (palco, store, disegno) => {
     tela.style.minWidth = `${maxX + 40}px`;
     tela.style.minHeight = `${maxY + 40}px`;
     for (const id of [...posizioni.keys()]) if (!nodi.has(id)) posizioni.delete(id);
+
+    // Una scatola che cresce (una sezione aperta, un comportamento in più) fa posto: quelle sotto scendono.
+    osserva?.disconnect();
+    osserva = new ResizeObserver(() => {
+      faPosto(nodi);
+      disegnaFili();
+    });
+    for (const el of nodi.values()) osserva.observe(el);
   };
+
+  /** Nella stessa colonna nessuna scatola resta sotto un'altra: quelle coperte scendono quanto basta. */
+  function faPosto(nodi: Map<string, HTMLElement>): void {
+    const perColonna = new Map<number, string[]>();
+    for (const id of nodi.keys()) {
+      const p = posizioni.get(id);
+      if (!p) continue;
+      const col = Math.round(p.x / 40);
+      perColonna.set(col, [...(perColonna.get(col) ?? []), id]);
+    }
+    let maxY = 0;
+    for (const lista of perColonna.values()) {
+      lista.sort((a, b) => posizioni.get(a)!.y - posizioni.get(b)!.y);
+      let sotto = 0;
+      for (const id of lista) {
+        const el = nodi.get(id)!;
+        const p = posizioni.get(id)!;
+        if (p.y < sotto) {
+          p.y = sotto;
+          el.style.top = `${p.y}px`;
+        }
+        sotto = p.y + el.offsetHeight + 16;
+        maxY = Math.max(maxY, p.y + el.offsetHeight);
+      }
+    }
+    tela.style.minHeight = `${maxY + 40}px`;
+  }
 
   function aggiorna(stato: Stato): void {
     const k = chiaveStruttura(stato.libreria);
@@ -404,6 +440,7 @@ export const interfacciaNodi: Interfaccia = (palco, store, disegno) => {
   return {
     aggiorna,
     smonta() {
+      osserva?.disconnect();
       store.set({ selezione: null });
     },
   };

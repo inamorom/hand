@@ -81,11 +81,11 @@ inamorom/hand/
 │   │   ├── graph.ts                         # Connected stroke graph & nested module chains
 │   │   ├── objects.ts                       # [Wave 1] Arbitrary nesting, openings, selectors, choice
 │   │   ├── curveGenerators.ts               # [Wave 1] Extensible 8-family registry + compileMathExpr
-│   │   ├── nodeBehaviors.ts                 # [Wave 1] Extensible 8-behavior node plugin registry
-│   │   ├── pieces.ts                        # [S1] Base pieces as pure helpers over objects.ts (line, dot, ring of openings, attach-to-self)
+│   │   ├── nodeBehaviors.ts                 # [Wave 1] Extensible 8-behavior node plugin registry ([S2] applied by objects.ts as steps on a line: `behaviors`)
+│   │   ├── pieces.ts                        # [S1/S2] Base pieces as pure helpers over objects.ts (line, dot, ring of openings, attach-to-self, line families, line behaviours)
 │   │   ├── prng.ts                          # Deterministic seeded PRNG + 1D/2D fBm
 │   │   ├── stroke.ts                        # PEN_ID_REGISTRY & Segno JSON serialization
-│   │   └── index.ts                         # Re-exports incl. objects + pieces (curveGenerators/nodeBehaviors not re-exported yet)
+│   │   └── index.ts                         # [S2] Single entry point: objects, pieces, curveGenerators and nodeBehaviors are all re-exported
 │   ├── pen/
 │   │   ├── presets.ts                       # All 30 parametric instrument presets
 │   │   ├── dynamics.ts                      # Landmark-anchored Plamondon Sigma-Lognormal + envelopes + Break bounds
@@ -100,6 +100,7 @@ inamorom/hand/
 │   │                                        # .alta joins after b/o/v/w/r, 4-slot calt rotation
 │   ├── composition/                         # Botanical Gambo_S, Fiore, Strict Non-Overlapping Meadow
 │   │                                        # Solver, and 10 preset scenes (default: abstract-bw-study)
+│   │                                        # nestedChain.ts: [S2] 1:1 module sizes of the Studio nested chain (rule 7)
 │   ├── prove/                               # [S1] Trial page (NOT the Studio): Gio's anemone from base pieces in three trial
 │   │                                        # interfaces (direct click, blocks, nodes) sharing one state + one control list (campi.ts)
 │   └── studio/                              # 6-tab offline Atelier Studio UI (`>=12px` typography)
@@ -110,7 +111,7 @@ inamorom/hand/
 │       └── views/                           # trattoLab (with 100% params + Break Mode), envelopeEditor,
 │                                            # experimentMatrix, proposalsView, calligraphyView, compositionView, notesView
 │                                            # (Wave 2 PAUSED: objectsView.ts not created yet)
-├── tests/                                   # Vitest suites (scene-fingerprints + helpers/fingerprint.ts, prove-pieces, core, envelopes, object-nesting,
+├── tests/                                   # Vitest suites (scene-fingerprints + helpers/fingerprint.ts, prove-pieces, one-model, core, envelopes, object-nesting,
 │                                            # curve-generators, pen-vector, pen-texture, pen-hyperreal,
 │                                            # pen-explorations, calligraphy-composition)
 └── tools/

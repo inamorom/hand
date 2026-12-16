@@ -51,6 +51,8 @@ import {
   type CurveParamSchemaField,
   type VectorFieldPresetId,
 } from './curveGenerators';
+// Types only (erased at build time): the object model owns these shapes.
+import type { OpeningMetadata, VariationSpec } from './objects';
 
 // ---------------------------------------------------------------------------
 // Plugin Architecture & Context Contracts
@@ -65,23 +67,14 @@ export type NodeBehaviorCategory =
   | 'continuity'
   | 'custom';
 
-export interface BehaviorOpening {
-  id: string;
-  /** 1-based opening number (1..N) */
-  index: number;
-  label: string;
-  role: 'entry' | 'exit' | 'station' | 'custom';
-  tags: string[];
-  side: 'center' | 'left' | 'right';
-  u?: number;
+/**
+ * An opening as a behaviour sees it: the same `OpeningMetadata` the object
+ * model uses (number, label, role, tags, side, continuity, pen-up…), plus its
+ * frame on the sheet and how many connections it already carries.
+ */
+export interface BehaviorOpening extends OpeningMetadata {
   frame: SocketFrame;
-  continuity: Continuity;
-  channelContinuity?: Partial<Record<EnvelopeChannelId, EnvelopeContinuity>>;
-  penUp: boolean;
-  angleOffsetDeg: number;
-  maxConnections: number;
   occupiedCount: number;
-  exposed: boolean;
 }
 
 export interface BehaviorChildPlacement {
@@ -115,14 +108,8 @@ export interface BehaviorContinuityConfig {
   nextSegment?: CubicBezier;
 }
 
-export interface VariationParamSpec {
-  base: number;
-  mode: 'fixed' | 'random' | 'progression';
-  range?: number;
-  step?: number;
-  min?: number;
-  max?: number;
-}
+/** The one variation description of hand: the object model's `VariationSpec`. */
+export type VariationParamSpec = VariationSpec;
 
 export interface NodeBehaviorContext {
   nodeId: string;

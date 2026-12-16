@@ -70,6 +70,11 @@ import { enforceChainContinuity } from './continuity';
 import { dividePureSpine } from './graph';
 import { connectSocketsFair } from './socket';
 import { hashSeed, mulberry32 } from './prng';
+import {
+  applyNodeBehaviorChain,
+  createNodeBehaviorContext,
+  type NodeBehaviorInstance,
+} from './nodeBehaviors';
 
 // ---------------------------------------------------------------------------
 // Public Types
@@ -377,6 +382,14 @@ export interface PrimitiveObjectDef {
    * the recipe is kept so an editor can change the parameters and regenerate.
    */
   spineSource?: PrimitiveSpineSource;
+  /**
+   * Optional ordered steps from the open `NodeBehaviorRegistry` applied to the
+   * line of every instance, in sheet coordinates, after placement and wobble
+   * and before the joint continuity is enforced (so the joint always holds).
+   * Absent or empty: nothing changes. An unknown behaviour id is skipped and
+   * reported in the evaluation warnings; it is never silently replaced.
+   */
+  behaviors?: NodeBehaviorInstance[];
 }
 
 export interface PrimitiveSpineSource {
@@ -1357,6 +1370,7 @@ export interface CreatePrimitiveObjectInput {
   defaultSelector?: Partial<PortSelectorRule>;
   headBoundRadiusMm?: number;
   spineSource?: PrimitiveSpineSource;
+  behaviors?: NodeBehaviorInstance[];
 }
 
 export function createPrimitiveObject(
@@ -1475,6 +1489,16 @@ export function createPrimitiveObject(
             generatorId: input.spineSource.generatorId,
             params: { ...(input.spineSource.params ?? {}) },
           },
+        }
+      : {}),
+    ...(Array.isArray(input.behaviors) && input.behaviors.length > 0
+      ? {
+          behaviors: input.behaviors.map((b) => ({
+            id: String(b.id),
+            behaviorId: String(b.behaviorId),
+            enabled: b.enabled !== false,
+            params: { ...(b.params ?? {}) },
+          })),
         }
       : {}),
   };
@@ -2451,6 +2475,83 @@ function rigidTransformSubEval(
   sub.boundsMm = newBounds;
 }
 
+function spineIsFinite(spine: CubicBezier[]): boolean {
+  for (const seg of spine) {
+    for (const p of [seg.p0, seg.p1, seg.p2, seg.p3]) {
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Runs the line's behaviour steps on its placed spine. The end the line is
+ * attached by (its start, or its end when it hangs from its exit) is put back
+ * exactly where it was, so a behaviour can bend or warp the line but cannot
+ * detach it. A step that returns an empty or non-finite line is discarded with
+ * a warning and the line keeps the shape it had before the steps.
+ */
+function applyLineBehaviors(
+  prim: PrimitiveObjectDef,
+  spine: CubicBezier[],
+  ctx: EvalContext,
+  instancePath: string,
+  instanceIndex: number,
+  attachedByExit: boolean,
+): CubicBezier[] {
+  if (spine.length === 0 || !prim.behaviors) return spine;
+  const anchorBefore = attachedByExit
+    ? spine[spine.length - 1].p3
+    : spine[0].p0;
+
+  let out;
+  try {
+    out = applyNodeBehaviorChain(
+      createNodeBehaviorContext({
+        nodeId: prim.id,
+        seed: `${String(ctx.seed)}|${instancePath}|behaviors`,
+        instanceIndex,
+        spine,
+        lockedSockets: { entry: !attachedByExit, exit: attachedByExit },
+        continuity: { entry: prim.entryContinuity, exit: prim.exitContinuity },
+      }),
+      prim.behaviors,
+    );
+  } catch (err) {
+    ctx.warnings.push(
+      `Behaviours of "${prim.name}" failed at "${instancePath}": ${
+        err instanceof Error ? err.message : String(err)
+      }; the line keeps its shape.`,
+    );
+    return spine;
+  }
+
+  for (const w of out.warnings) {
+    const msg = `${prim.name}: ${w}`;
+    if (!ctx.warnings.includes(msg)) ctx.warnings.push(msg);
+  }
+
+  if (out.spine.length === 0 || !spineIsFinite(out.spine)) {
+    const msg = `Behaviours of "${prim.name}" returned an empty or non-finite line; the line keeps its shape.`;
+    if (!ctx.warnings.includes(msg)) ctx.warnings.push(msg);
+    return spine;
+  }
+
+  const anchorAfter = attachedByExit
+    ? out.spine[out.spine.length - 1].p3
+    : out.spine[0].p0;
+  const dx = anchorBefore.x - anchorAfter.x;
+  const dy = anchorBefore.y - anchorAfter.y;
+  if (Math.abs(dx) < 1e-12 && Math.abs(dy) < 1e-12) return out.spine;
+  const shift = (p: Vec2): Vec2 => ({ x: p.x + dx, y: p.y + dy });
+  return out.spine.map((seg) => ({
+    p0: shift(seg.p0),
+    p1: shift(seg.p1),
+    p2: shift(seg.p2),
+    p3: shift(seg.p3),
+  }));
+}
+
 function evalPrimitiveInstance(
   prim: PrimitiveObjectDef,
   ctx: EvalContext,
@@ -2573,6 +2674,19 @@ function evalPrimitiveInstance(
         placement.matchIndex,
         startLock !== undefined,
         endLock !== undefined,
+      );
+    }
+
+    // 3b. Node behaviours of the line (open `NodeBehaviorRegistry`), in sheet
+    //     coordinates. The attached end never moves: the joint stays where it is.
+    if (prim.behaviors && prim.behaviors.some((b) => b && b.enabled !== false)) {
+      spine = applyLineBehaviors(
+        prim,
+        spine,
+        ctx,
+        instancePath,
+        placement.matchIndex,
+        placement.sourceOpeningRole === 'exit',
       );
     }
 

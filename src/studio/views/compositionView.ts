@@ -23,6 +23,7 @@ import {
   renderSceneToCanvas,
 } from '../../pen/index';
 import {
+  NESTED_CHAIN_DEFAULT_REPEAT_SCALE,
   PRESET_SCENE_CATALOG,
   PRESET_SCENE_IDS,
   type PresetSceneId,
@@ -31,6 +32,7 @@ import {
   buildPresetScene,
   composeMeadow,
   createGamboSModule,
+  nestedChainModuleSizes,
 } from '../../composition/index';
 import type { StudioContext, StudioViewController } from '../app';
 import {
@@ -81,6 +83,8 @@ export function createCompositionView(
   let accentPen: PenStrategyId = 's3-woody-wet';
   let overridePlatePens = false;
   let chainCount = 2;
+  // Rule 7 (#50): repeated modules are 1:1 unless Gio explicitly sets another factor.
+  let chainRepeatScale = NESTED_CHAIN_DEFAULT_REPEAT_SCALE;
   let chainFlowerKind: 'radiale' | 'campana' = 'campana';
   let continuity: Continuity = 'G2';
   let seed = 'erbario-01';
@@ -182,6 +186,14 @@ export function createCompositionView(
                 <span class="slider-value" data-role="chain-count-val">${chainCount}</span>
               </div>
               <input type="range" min="1" max="4" step="1" value="${chainCount}" data-role="chain-count" />
+            </div>
+
+            <div class="slider-row" ${provAttrs('user-explicit', 'Gio (#50): ripetere un oggetto non lo rimpicciolisce. Ogni ripetizione parte in scala 1:1; un fattore diverso si sceglie solo da qui.')}>
+              <div class="slider-head">
+                <span class="slider-label">Scale per Repetition (1.00 = 1:1, no shrinking)</span>
+                <span class="slider-value" data-role="chain-repeat-scale-val">${chainRepeatScale.toFixed(2)}×</span>
+              </div>
+              <input type="range" min="0.60" max="1.40" step="0.02" value="${chainRepeatScale.toFixed(2)}" data-role="chain-repeat-scale" />
             </div>
 
             <div>
@@ -306,6 +318,8 @@ export function createCompositionView(
   const chainControlsBox = container.querySelector<HTMLElement>('[data-role="chain-controls"]')!;
   const chainCountInput = container.querySelector<HTMLInputElement>('[data-role="chain-count"]')!;
   const chainCountVal = container.querySelector<HTMLElement>('[data-role="chain-count-val"]')!;
+  const chainRepeatScaleInput = container.querySelector<HTMLInputElement>('[data-role="chain-repeat-scale"]')!;
+  const chainRepeatScaleVal = container.querySelector<HTMLElement>('[data-role="chain-repeat-scale-val"]')!;
   const flowerKindBtns = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-flower-kind]'));
   const contBtns = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-comp-cont]'));
   const seedInput = container.querySelector<HTMLInputElement>('[data-role="comp-seed"]')!;
@@ -390,13 +404,12 @@ export function createCompositionView(
 
     const origin = createSocket({ x: 40, y: 6 }, { x: 0.12, y: 0.99 }, 'free', continuity, 0);
     const modules = [];
+    const moduleSizes = nestedChainModuleSizes(chainCount, chainRepeatScale);
     for (let i = 0; i < chainCount; i++) {
-      const len = Math.max(22, 42 - i * 5);
-      const sway = (i % 2 === 0 ? 1 : -1) * (9.5 - i * 1.4);
       modules.push(
         createGamboSModule(`Gambo_S_${i + 1}`, {
-          lengthMm: len,
-          swayMm: sway,
+          lengthMm: moduleSizes[i].lengthMm,
+          swayMm: moduleSizes[i].swayMm,
           divisionCount,
           includeLeaves: divisionCount > 0,
           penId: primaryPen,
@@ -504,6 +517,7 @@ export function createCompositionView(
       metadata: {
         presetId: 'nested-chain',
         chainCount,
+        chainRepeatScale,
         divisionCount,
         overlapCount: 0,
       },
@@ -781,6 +795,12 @@ export function createCompositionView(
     evaluateAndRender();
   });
 
+  chainRepeatScaleInput.addEventListener('input', () => {
+    chainRepeatScale = parseFloat(chainRepeatScaleInput.value);
+    chainRepeatScaleVal.textContent = `${chainRepeatScale.toFixed(2)}×`;
+    evaluateAndRender();
+  });
+
   for (const btn of flowerKindBtns) {
     btn.addEventListener('click', () => {
       chainFlowerKind = (btn.dataset.flowerKind as 'radiale' | 'campana') ?? 'campana';
@@ -899,6 +919,7 @@ export function createCompositionView(
         primaryPen,
         accentPen,
         chainCount,
+        chainRepeatScale,
         chainFlowerKind,
         continuity,
         seed,

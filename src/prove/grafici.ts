@@ -12,18 +12,29 @@ import {
   ENVELOPE_CHANNEL_META,
   evaluateObject,
   evaluateParamEnvelope,
+  getNodeBehavior,
+  getNodeBehaviorDefaults,
+  lineBehaviorFields,
+  lineBehaviorProblem,
+  lineBehaviors,
+  lineBehaviorsAvailable,
   lineFamilies,
   lineFamilyFields,
   lineFamilyProblem,
   lineHasEditablePoints,
   linePoints,
   lineSource,
+  moveLineBehavior,
   spineArcLength,
   spineThroughPoints,
   updateLine,
+  withLineBehavior,
+  withLineBehaviorChange,
   withLineFamily,
   withLineFamilyParam,
   withLinePoints,
+  withoutLineBehavior,
+  type CurveParamSchemaField,
   type EnvelopeKnot,
   type KnotContinuity,
   type ObjectLibrary,
@@ -32,7 +43,7 @@ import {
   type SpanInterpMode,
   type Vec2,
 } from '../core';
-import { h, marcaProv, s, type Controllo } from './controlli';
+import { bottone, h, marcaProv, s, type Controllo } from './controlli';
 import { SENZA_VARIAZIONE } from './disegno';
 import { DEFAULT_SIMPLE_PEN, simplePenPathD } from './penna';
 import type { Store } from './stato';
@@ -48,6 +59,118 @@ const NOMI_FAMIGLIE: Record<string, string> = {
   'vector-field-streamline': 'lungo un campo di vettori',
   'pythagorean-hodograph': 'odografo pitagorico',
 };
+
+/** Nomi in italiano dei comportamenti noti; uno nuovo nel registro usa il suo nome. */
+const NOMI_COMPORTAMENTI: Record<string, string> = {
+  'tropism-vector': 'piega verso un lato',
+  'vector-field-warp': 'segue un campo',
+  'curve-transform': 'trasforma la linea',
+};
+
+/** Etichette in italiano dei parametri noti (`comportamento.chiave`); gli altri tengono il nome del registro. */
+const NOMI_PARAMETRI: Record<string, string> = {
+  'tropism-vector.tx': 'Verso destra (−1 sinistra)',
+  'tropism-vector.ty': 'Verso l’alto (−1 giù)',
+  'tropism-vector.strength': 'Forza',
+  'tropism-vector.falloffPower': 'Quanto tardi piega',
+  'tropism-vector.preserveLength': 'Tiene la lunghezza',
+  'tropism-vector.pinExit': 'Tiene ferma anche la fine',
+  'vector-field-warp.preset': 'Campo',
+  'vector-field-warp.strengthMm': 'Spostamento',
+  'vector-field-warp.iterations': 'Passi',
+  'vector-field-warp.normalizeField': 'Campo a forza costante',
+  'vector-field-warp.pinStart': 'Tiene fermo l’inizio',
+  'vector-field-warp.pinEnd': 'Tiene ferma la fine',
+  'vector-field-warp.a': 'Valore a del campo',
+  'vector-field-warp.b': 'Valore b del campo',
+  'vector-field-warp.c': 'Valore c del campo',
+  'curve-transform.uStart': 'Taglia dall’inizio',
+  'curve-transform.uEnd': 'Taglia fino a',
+  'curve-transform.mirrorX': 'Specchia in orizzontale',
+  'curve-transform.mirrorY': 'Specchia in verticale',
+  'curve-transform.reverse': 'Inverte il verso',
+  'curve-transform.rotateDeg': 'Ruota',
+  'curve-transform.scale': 'Scala (1 = uguale)',
+  'curve-transform.pivot': 'Attorno a',
+};
+const NOMI_OPZIONI: Record<string, string> = {
+  'vector-field-warp.preset.wind-gravity': 'vento e peso',
+  'vector-field-warp.preset.curl-flow': 'flusso a riccioli',
+  'vector-field-warp.preset.vortex-spiral': 'vortice',
+  'vector-field-warp.preset.dipole': 'dipolo',
+  'vector-field-warp.preset.radial-attractor': 'attrattore al centro',
+  'vector-field-warp.preset.custom-field': 'formula Vx, Vy',
+  'curve-transform.pivot.entry': 'inizio della linea',
+  'curve-transform.pivot.origin': 'origine del foglio',
+  'curve-transform.pivot.center': 'metà della linea',
+};
+
+/**
+ * Valori con cui un comportamento parte in questa pagina quando quelli del
+ * registro sono troppo forti per un tratto di pochi centimetri. Sono solo il
+ * punto di partenza: ogni valore resta modificabile.
+ */
+const PARTENZE: Record<string, Record<string, unknown>> = {
+  'vector-field-warp': { preset: 'wind-gravity', strengthMm: 5 },
+};
+
+/**
+ * Costruisce i controlli per un elenco di parametri descritti da uno schema
+ * (famiglie di curve e comportamenti usano lo stesso tipo di schema).
+ */
+function campiDaSchema<T>(
+  campi: CurveParamSchemaField[],
+  leggi: (t: T, f: CurveParamSchemaField) => unknown,
+  scrivi: (chiave: string, valore: unknown) => void,
+  prefisso = '',
+): { els: HTMLElement[]; rinfresca: Array<(t: T) => void> } {
+  const rinfresca: Array<(t: T) => void> = [];
+  const els = campi.map((f) => {
+    const etichetta = NOMI_PARAMETRI[`${prefisso}.${f.key}`] ?? f.label;
+    const titolo = f.description ?? f.label;
+    if (f.type === 'select') {
+      const sel = h('select', { class: 'campo-sel', 'aria-label': etichetta },
+        ...(f.options ?? []).map((o) =>
+          h('option', { value: o.value }, NOMI_OPZIONI[`${prefisso}.${f.key}.${o.value}`] ?? o.label)));
+      sel.addEventListener('change', () => scrivi(f.key, sel.value));
+      rinfresca.push((t) => {
+        if (document.activeElement !== sel) sel.value = String(leggi(t, f) ?? f.default);
+      });
+      return h('label', { class: 'campo', title: titolo }, h('span', { class: 'campo-nome' }, etichetta), sel);
+    }
+    if (f.type === 'boolean') {
+      const box = h('input', { type: 'checkbox', 'aria-label': etichetta });
+      box.addEventListener('change', () => scrivi(f.key, box.checked));
+      rinfresca.push((t) => {
+        box.checked = Boolean(leggi(t, f) ?? f.default);
+      });
+      return h('label', { class: 'campo interruttore', title: titolo }, box, h('span', {}, etichetta));
+    }
+    const numero = f.type === 'number' || f.type === 'range';
+    const inp = h('input', {
+      type: numero ? 'number' : 'text',
+      class: `campo-testo ${numero ? 'campo-numero' : 'campo-formula'}`,
+      'aria-label': etichetta,
+      spellcheck: 'false',
+      ...(numero && f.min !== undefined ? { min: f.min } : {}),
+      ...(numero && f.max !== undefined ? { max: f.max } : {}),
+      ...(numero ? { step: f.step ?? 'any' } : {}),
+    });
+    inp.addEventListener('input', () => {
+      if (!numero) return scrivi(f.key, inp.value);
+      const n = Number(inp.value);
+      if (inp.value !== '' && Number.isFinite(n)) scrivi(f.key, n);
+    });
+    rinfresca.push((t) => {
+      if (document.activeElement === inp) return;
+      const v = leggi(t, f) ?? f.default;
+      inp.value = typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v);
+    });
+    return h('label', { class: `campo ${numero ? '' : 'campo-largo'}`, title: titolo },
+      h('span', { class: 'campo-nome' }, f.unit ? `${etichetta} (${f.unit})` : etichetta), inp);
+  });
+  return { els, rinfresca };
+}
 
 function linea(lib: ObjectLibrary, id: string): PrimitiveObjectDef | null {
   const d = lib[id];
@@ -113,7 +236,15 @@ export function formaLinea(store: Store, objectId: string, altezza = 150): Contr
   const parametri = h('div', { class: 'famiglia-parametri' });
   marcaProv(parametri, 'agent-math-infra', 'I parametri di ogni famiglia vengono dal registro delle curve (curveGenerators.ts), con i nomi che hanno lì. Gio ha chiesto più modi di generare curve (#52); quali parametri servono l’ha deciso l’agente.');
   const errore = h('div', { class: 'errore' });
-  const el = h('div', { class: 'forma-box', title: 'La forma della linea.' }, rigaNasce, svg, parametri, errore, nota);
+  // Comportamenti della linea: passaggi presi dal registro aperto, applicati a ogni copia sul foglio.
+  const selAggiungi = h('select', { class: 'campo-sel', 'aria-label': 'Aggiungi un comportamento' });
+  const rigaComportamenti = h('label', { class: 'campo', title: 'Un comportamento è un passaggio sulla linea: la piega, la deforma, la trasforma. Vale per ogni copia dell’oggetto, sul foglio, e l’estremo attaccato non si sposta.' },
+    h('span', { class: 'campo-nome' }, 'Comportamenti'), selAggiungi);
+  marcaProv(rigaComportamenti, 'user-explicit', '#52: "sviluppa un architettura flessibile ti farò aggiungere feature del comportamento nei nodi durante lo svliluppo".');
+  const elencoPassi = h('div', { class: 'passi' });
+  marcaProv(elencoPassi, 'agent-sota-expansion', 'Proposta dell’agente: Gio ha chiesto un’architettura a cui aggiungere comportamenti (#52), non questi tre. Sono esempi presi dal registro (nodeBehaviors.ts) per provare che il posto c’è.');
+  const comportamenti = h('div', { class: 'comportamenti' }, rigaComportamenti, elencoPassi);
+  const el = h('div', { class: 'forma-box', title: 'La forma della linea.' }, rigaNasce, svg, parametri, errore, comportamenti, nota);
   marcaProv(svg, 'user-explicit', '#1, #2: un disegno è fatto di linee; qui si disegna la linea base dell’oggetto.');
   let firmaParametri = '';
   let rinfrescaParametri: Array<(l: PrimitiveObjectDef) => void> = [];
@@ -133,54 +264,84 @@ export function formaLinea(store: Store, objectId: string, altezza = 150): Contr
     const firma = `${lineSource(def)?.generatorId ?? ''}|${campi.map((f) => f.key).join(',')}`;
     if (firma !== firmaParametri) {
       firmaParametri = firma;
-      rinfrescaParametri = [];
-      parametri.replaceChildren(
-        ...campi.map((f) => {
-          const titolo = f.description ?? f.label;
-          if (f.type === 'select') {
-            const sel = h('select', { class: 'campo-sel', 'aria-label': f.label },
-              ...(f.options ?? []).map((o) => h('option', { value: o.value }, o.label)));
-            sel.addEventListener('change', () => scriviParametro(f.key, sel.value));
-            rinfrescaParametri.push((l) => {
-              if (document.activeElement !== sel) sel.value = String(lineSource(l)?.params[f.key] ?? f.default);
-            });
-            return h('label', { class: 'campo', title: titolo }, h('span', { class: 'campo-nome' }, f.label), sel);
-          }
-          if (f.type === 'boolean') {
-            const box = h('input', { type: 'checkbox', 'aria-label': f.label });
-            box.addEventListener('change', () => scriviParametro(f.key, box.checked));
-            rinfrescaParametri.push((l) => {
-              box.checked = Boolean(lineSource(l)?.params[f.key] ?? f.default);
-            });
-            return h('label', { class: 'campo interruttore', title: titolo }, box, h('span', {}, f.label));
-          }
-          const numero = f.type === 'number' || f.type === 'range';
-          const inp = h('input', {
-            type: numero ? 'number' : 'text',
-            class: `campo-testo ${numero ? 'campo-numero' : 'campo-formula'}`,
-            'aria-label': f.label,
-            spellcheck: 'false',
-            ...(numero && f.min !== undefined ? { min: f.min } : {}),
-            ...(numero && f.max !== undefined ? { max: f.max } : {}),
-            ...(numero ? { step: f.step ?? 'any' } : {}),
-          });
-          inp.addEventListener('input', () => {
-            if (!numero) return scriviParametro(f.key, inp.value);
-            const n = Number(inp.value);
-            if (inp.value !== '' && Number.isFinite(n)) scriviParametro(f.key, n);
-          });
-          rinfrescaParametri.push((l) => {
-            if (document.activeElement === inp) return;
-            const v = lineSource(l)?.params[f.key] ?? f.default;
-            inp.value = typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v);
-          });
-          return h('label', { class: `campo ${numero ? '' : 'campo-largo'}`, title: titolo },
-            h('span', { class: 'campo-nome' }, f.unit ? `${f.label} (${f.unit})` : f.label), inp);
-        }),
+      const fatti = campiDaSchema<PrimitiveObjectDef>(
+        campi,
+        (l, f) => lineSource(l)?.params[f.key],
+        scriviParametro,
       );
+      rinfrescaParametri = fatti.rinfresca;
+      parametri.replaceChildren(...fatti.els);
     }
     for (const r of rinfrescaParametri) r(def);
   };
+  selAggiungi.addEventListener('change', () => {
+    const id = selAggiungi.value;
+    selAggiungi.value = '';
+    if (!id) return;
+    store.modifica((lib) =>
+      updateLine(lib, objectId, (l) => {
+        const con = withLineBehavior(l, id);
+        const nuovo = lineBehaviors(con)[lineBehaviors(con).length - 1];
+        return PARTENZE[id] ? withLineBehaviorChange(con, nuovo.id, { params: PARTENZE[id] }) : con;
+      }));
+  });
+
+  let firmaPassi = '';
+  /** I passaggi già visti: uno appena aggiunto si apre da solo, gli altri restano come sono. */
+  let passiVisti: Set<string> | null = null;
+  let rinfrescaPassi: Array<(l: PrimitiveObjectDef) => void> = [];
+
+  /** L'elenco dei passaggi si ricostruisce solo se cambiano i passaggi o i loro parametri visibili. */
+  const disegnaComportamenti = (def: PrimitiveObjectDef) => {
+    const passi = lineBehaviors(def);
+    const firma = passi.map((p) => `${p.id}:${lineBehaviorFields(p).map((f) => f.key).join(',')}`).join('|');
+    if (firma !== firmaPassi) {
+      firmaPassi = firma;
+      rinfrescaPassi = [];
+      const aperti = new Set(
+        Array.from(elencoPassi.querySelectorAll<HTMLDetailsElement>('details[open]')).map((d) => d.dataset.passo ?? ''),
+      );
+      for (const p of passi) if (passiVisti && !passiVisti.has(p.id)) aperti.add(p.id);
+      passiVisti = new Set(passi.map((p) => p.id));
+      elencoPassi.replaceChildren(
+        ...passi.map((passo, i) => {
+          const descr = getNodeBehavior(passo.behaviorId);
+          const trova = (l: PrimitiveObjectDef) => lineBehaviors(l).find((b) => b.id === passo.id);
+          const cambia = (change: (l: PrimitiveObjectDef) => PrimitiveObjectDef, chiave?: string) =>
+            store.modifica((lib) => updateLine(lib, objectId, change), chiave);
+          const acceso = h('input', { type: 'checkbox', 'aria-label': 'Acceso', title: 'Acceso o spento' });
+          acceso.addEventListener('change', () => cambia((l) => withLineBehaviorChange(l, passo.id, { enabled: acceso.checked })));
+          const fatti = campiDaSchema<PrimitiveObjectDef>(
+            lineBehaviorFields(passo),
+            (l, f) => trova(l)?.params[f.key] ?? getNodeBehaviorDefaults(passo.behaviorId)[f.key],
+            (chiave, valore) =>
+              cambia((l) => withLineBehaviorChange(l, passo.id, { params: { [chiave]: valore } }), `${objectId}/passo/${passo.id}/${chiave}`),
+            passo.behaviorId,
+          );
+          const problema = h('div', { class: 'errore' });
+          rinfrescaPassi.push((l) => {
+            const p = trova(l);
+            if (!p) return;
+            acceso.checked = p.enabled !== false;
+            problema.textContent = lineBehaviorProblem(l, p) ?? '';
+          });
+          rinfrescaPassi.push(...fatti.rinfresca);
+          return h('details', { class: 'passo', 'data-passo': passo.id, ...(aperti.has(passo.id) ? { open: '' } : {}) },
+            h('summary', { class: 'passo-testa', title: descr?.description ?? '' },
+              acceso,
+              h('span', { class: 'passo-nome' }, `${i + 1}. ${NOMI_COMPORTAMENTI[passo.behaviorId] ?? descr?.name ?? passo.behaviorId}`),
+              bottone('↑', () => cambia((l) => moveLineBehavior(l, passo.id, -1)), 'btn-mini', 'Applica prima'),
+              bottone('↓', () => cambia((l) => moveLineBehavior(l, passo.id, 1)), 'btn-mini', 'Applica dopo'),
+              bottone('✕', () => cambia((l) => withoutLineBehavior(l, passo.id)), 'btn-mini', 'Togli questo comportamento')),
+            h('div', { class: 'famiglia-parametri' }, ...fatti.els),
+            problema);
+        }),
+      );
+    }
+    passiVisti ??= new Set(passi.map((p) => p.id));
+    for (const r of rinfrescaPassi) r(def);
+  };
+
   let vista = { x: -5, y: -15, w: 50, h: 30 };
   let inTrascinamento = false;
 
@@ -212,17 +373,33 @@ export function formaLinea(store: Store, objectId: string, altezza = 150): Contr
     }
     disegnaParametri(def);
     errore.textContent = lineFamilyProblem(def) ?? '';
+    // Un puntino non ha una forma da piegare: lì i comportamenti non si mostrano.
+    comportamenti.hidden = spineArcLength(def.spine) < 2 && lineBehaviors(def).length === 0;
+    if (document.activeElement !== selAggiungi) {
+      selAggiungi.replaceChildren(
+        h('option', { value: '' }, '＋ aggiungi…'),
+        ...lineBehaviorsAvailable().map((b) => h('option', { value: b.id, title: b.description }, NOMI_COMPORTAMENTI[b.id] ?? b.name)),
+      );
+      selAggiungi.value = '';
+    }
+    disegnaComportamenti(def);
     const modificabile = lineHasEditablePoints(def);
     nota.textContent = modificabile
       ? 'Trascina i punti. Doppio clic sul foglio aggiunge un punto, doppio clic su un punto lo toglie.'
       : 'Questa linea nasce dai valori qui sotto. Per trascinare i punti scegli «punti messi a mano»: la forma resta quella che vedi.';
     const punti = modificabile ? linePoints(def) : [];
-    const ingombro = [...punti, ...spineThroughPoints(def.spine)];
     const res = evaluateObject(lib, objectId, {
       seed: 'forma',
       rootVariationOverride: SENZA_VARIAZIONE,
       includeUnexposedOpenings: true,
     });
+    // Con i comportamenti accesi la linea disegnata non è più quella dei punti: entrano tutte e due nel riquadro.
+    const conPassi = lineBehaviors(def).some((b) => b.enabled !== false);
+    const ingombro = [
+      ...punti,
+      ...spineThroughPoints(def.spine),
+      ...(conPassi ? res.strokes.flatMap((st) => spineThroughPoints(st.spine)) : []),
+    ];
     if (!inTrascinamento) {
       const xs = ingombro.map((p) => p.x);
       const ys = ingombro.map((p) => p.y);
@@ -243,6 +420,12 @@ export function formaLinea(store: Store, objectId: string, altezza = 150): Contr
     const figli: SVGElement[] = [
       s('rect', { x: vista.x, y: vista.y, width: vista.w, height: vista.h, class: 'forma-sfondo' }),
     ];
+    if (conPassi && def.spine.length > 0) {
+      // La linea di partenza, prima dei comportamenti: è quella che i punti muovono.
+      const d = def.spine.map((g, i) =>
+        `${i === 0 ? `M${g.p0.x} ${-g.p0.y}` : ''}C${g.p1.x} ${-g.p1.y} ${g.p2.x} ${-g.p2.y} ${g.p3.x} ${-g.p3.y}`).join('');
+      figli.push(s('path', { d, class: 'forma-base' }, s('title', {}, 'La linea prima dei comportamenti')));
+    }
     for (const st of res.strokes) {
       figli.push(s('path', { d: simplePenPathD(st, { ...DEFAULT_SIMPLE_PEN, widthMm: Math.max(0.3, r * 0.5) }), fill: '#111214' }));
     }

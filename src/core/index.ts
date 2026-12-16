@@ -7,5 +7,7 @@ export * from './socket';
 export * from './graph';
 export * from './stroke';
 export * from './envelopes';
+export * from './curveGenerators';
+export * from './nodeBehaviors';
 export * from './objects';
 export * from './pieces';
