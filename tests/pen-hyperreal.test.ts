@@ -45,6 +45,7 @@ import {
   parseInkColorRgb as reexportedParseRgb,
 } from '../src/pen/strategies/woodyWax';
 import { generateWoodyWetStrategy } from '../src/pen/strategies/woodyWet';
+import { bandMean, wetEdgeProfile } from './helpers/washProbe';
 
 function makeStraightSpine(x0: number, y0: number, x1: number, y1: number): CubicBezier[] {
   return [
@@ -361,10 +362,50 @@ describe('woodyWax & woodyWet upgrades (Rudolf smearing, tilt, continuous water)
     expect(h1).toBeGreaterThan(hMid * 1.25);
   });
 
-  it('bridges woodyWet smoothly from dry Rudolf wax (0.0) to full K-M watercolor backrun (1.0)', () => {
+  it('waxCrispness turns the gray wax veil into flecks with sharp edges without changing how much wax there is', () => {
+    const spine = makeStraightSpine(0, 0, 26, 0);
+    const kin = uniformKin(spine, 0.32, { pressure: 0.5, speed: 1.0 });
+    const pSoft = makeParams({
+      strategy: 's3-woody-dry-side',
+      waxTiltRatio: 1.0,
+      waxSmearAmount: 0.5,
+      waxSoftness: 0.7,
+      waxCrispness: 0,
+      waxToothDetail: 0,
+      grainContrast: 0.85,
+      pressureFill: 0.56,
+    });
+    const measure = (params: PenParams) => {
+      const layer = generateWoodyWaxStrategy(kin, params, '#111214', 'crisp-seed', 14).rasterLayers[0];
+      let covered = 0;
+      let veil = 0;
+      let alphaSum = 0;
+      for (let i = 3; i < layer.rgba.length; i += 4) {
+        const a = layer.rgba[i] / 255;
+        if (a <= 0.02) continue;
+        covered++;
+        alphaSum += a;
+        if (a > 0.2 && a < 0.8) veil++;
+      }
+      return { veilShare: veil / Math.max(1, covered), alphaSum };
+    };
+
+    const soft = measure(pSoft);
+    const crisp = measure({ ...pSoft, waxCrispness: 1.0, waxToothDetail: 0.7 });
+
+    // Soft film: a good share of the mark is half-covered gray. Crisp wax: almost none of it.
+    expect(soft.veilShare).toBeGreaterThan(0.25);
+    expect(crisp.veilShare).toBeLessThan(soft.veilShare * 0.5);
+    // Same crayon, same pressure: the amount of wax on the paper stays in the same range.
+    expect(crisp.alphaSum).toBeGreaterThan(soft.alphaSum * 0.7);
+    expect(crisp.alphaSum).toBeLessThan(soft.alphaSum * 1.3);
+  });
+
+  it('bridges woodyWet from the dry crayon (water 0, identical to the dry Woody) to a full wash (water 1)', () => {
     const spine = makeStraightSpine(0, 0, 26, 0);
     const kin = uniformKin(spine, 0.34, { pressure: 0.54, speed: 1.0 });
 
+    // Wobble off so the wet boundary sits exactly at crayon half-width x (1 + wetSpread x water).
     const pBase = makeParams({
       strategy: 's3-woody-wet',
       baseWidthMm: 4.8,
@@ -374,50 +415,74 @@ describe('woodyWax & woodyWet upgrades (Rudolf smearing, tilt, continuous water)
       edgeDarkening: 0.78,
       grainContrast: 0.72,
       pressureFill: 0.62,
+      wetEdgeWobble: 0,
     });
 
-    const dry = generateWoodyWetStrategy(kin, { ...pBase, wetWaterAmount: 0.0 }, '#1533A8', 'wet-bridge', 14);
-    const damp = generateWoodyWetStrategy(kin, { ...pBase, wetWaterAmount: 0.45 }, '#1533A8', 'wet-bridge', 14);
-    const full = generateWoodyWetStrategy(kin, { ...pBase, wetWaterAmount: 1.0 }, '#1533A8', 'wet-bridge', 14);
+    const dryRes = generateWoodyWetStrategy(kin, { ...pBase, wetWaterAmount: 0.0 }, '#1533A8', 'wet-bridge', 14);
+    const dampRes = generateWoodyWetStrategy(kin, { ...pBase, wetWaterAmount: 0.45 }, '#1533A8', 'wet-bridge', 14);
+    const fullRes = generateWoodyWetStrategy(kin, { ...pBase, wetWaterAmount: 1.0 }, '#1533A8', 'wet-bridge', 14);
+    const dry = dryRes.rasterLayers[0];
+    const damp = dampRes.rasterLayers[0];
+    const full = fullRes.rasterLayers[0];
 
-    expect(dry.rasterLayers[0].blendMode).toBe('multiply');
-    expect(full.rasterLayers[0].blendMode).toBe('multiply');
-    expect(full.rasterLayers[0].boundsMm.height).toBeGreaterThan(dry.rasterLayers[0].boundsMm.height * 1.12);
+    expect(dry.blendMode).toBe('multiply');
+    expect(full.blendMode).toBe('multiply');
 
-    const stDry = layerStats(dry.rasterLayers[0]);
-    const stDamp = layerStats(damp.rasterLayers[0]);
-    const stFull = layerStats(full.rasterLayers[0]);
+    // No water: this pen IS the dry Woody, pixel for pixel.
+    const wax = generateWoodyWaxStrategy(kin, { ...pBase, wetWaterAmount: 0.0 }, '#1533A8', 'wet-bridge', 14)
+      .rasterLayers[0];
+    expect(dry.widthPx).toBe(wax.widthPx);
+    expect(dry.heightPx).toBe(wax.heightPx);
+    expect(Array.from(dry.rgba)).toEqual(Array.from(wax.rgba));
+
+    // More water, wider wash.
+    const mid = Math.floor(kin.length / 2);
+    const rDry = Math.abs(dryRes.leftEdge[mid].y);
+    const rDamp = Math.abs(dampRes.leftEdge[mid].y);
+    const rFull = Math.abs(fullRes.leftEdge[mid].y);
+    expect(rDamp).toBeGreaterThan(rDry * 1.1);
+    expect(rFull).toBeGreaterThan(rDamp * 1.1);
+    expect(full.boundsMm.height).toBeGreaterThan(dry.boundsMm.height * 1.12);
+
+    const stDry = layerStats(dry);
+    const stDamp = layerStats(damp);
+    const stFull = layerStats(full);
     expect(stDry.filledPixels).toBeGreaterThan(400);
     expect(stDamp.filledPixels).toBeGreaterThan(stDry.filledPixels);
     expect(stFull.filledPixels).toBeGreaterThan(stDamp.filledPixels * 1.05);
 
-    // Full water exhibits rim backrun optical darkening > interior optical density
-    const layer = full.rasterLayers[0];
-    const wetHalfW = 2.4 * 1.2;
-    const topMm = layer.boundsMm.y + layer.boundsMm.height;
-    const invPx = 1 / layer.pxPerMm;
-    let cDen = 0;
-    let cN = 0;
-    let rDen = 0;
-    let rN = 0;
-    for (let py = 0; py < layer.heightPx; py++) {
-      const absY = Math.abs(topMm - (py + 0.5) * invPx);
-      for (let px = 0; px < layer.widthPx; px++) {
-        const xMm = layer.boundsMm.x + (px + 0.5) * invPx;
-        if (xMm < 7 || xMm > 19) continue;
-        const idx = (py * layer.widthPx + px) * 4;
-        const a = layer.rgba[idx + 3] / 255;
-        const lum = (0.2126 * layer.rgba[idx] + 0.7152 * layer.rgba[idx + 1] + 0.0722 * layer.rgba[idx + 2]) / 255;
-        if (absY < wetHalfW * 0.3) {
-          cDen += a * (1 - lum);
-          cN++;
-        } else if (absY > wetHalfW * 0.76 && absY < wetHalfW * 0.96) {
-          rDen += a * (1 - lum);
-          rN++;
-        }
-      }
-    }
-    expect(rDen / Math.max(1, rN)).toBeGreaterThan((cDen / Math.max(1, cN)) * 1.2);
+    // The crayon mark stays the darkest part under the wash (the water does not hollow it out).
+    const coreDry = bandMean(dry, 7, 19, 0, 0.8);
+    const coreFull = bandMean(full, 7, 19, 0, 0.8);
+    const washFull = bandMean(full, 7, 19, rFull - 0.75, rFull - 0.4);
+    expect(coreFull.density).toBeGreaterThan(coreDry.density * 0.7);
+    expect(coreFull.density).toBeGreaterThan(washFull.density * 1.3);
+
+    // The pigment in the wash comes out of the crayon: a crayon that does not dissolve
+    // (waxSolubility 0) leaves clear water around it, whatever the amount of water.
+    const insoluble = generateWoodyWetStrategy(
+      kin,
+      { ...pBase, wetWaterAmount: 1.0, waxSolubility: 0 },
+      '#1533A8',
+      'wet-bridge',
+      14,
+    ).rasterLayers[0];
+    expect(bandMean(insoluble, 7, 19, rFull - 0.75, rFull - 0.4).alpha).toBeLessThan(0.01);
+    expect(bandMean(insoluble, 7, 19, 0, 0.8).density).toBeGreaterThan(coreDry.density * 0.95);
+
+    // Where the dry crayon left bare paper, the full wash leaves a translucent film ...
+    const bareDry = bandMean(dry, 7, 19, rFull - 0.75, rFull - 0.4);
+    expect(bareDry.alpha).toBeLessThan(0.01);
+    expect(washFull.alpha).toBeGreaterThan(0.15);
+    expect(washFull.alpha).toBeLessThan(0.45);
+
+    // ... with a thin darker drying line at its boundary and nothing beyond it (no glow).
+    const edgeFull = bandMean(full, 7, 19, rFull - 0.22, rFull - 0.02);
+    const outsideFull = bandMean(full, 7, 19, rFull + 0.3, rFull + 3);
+    expect(edgeFull.count).toBeGreaterThan(400);
+    expect(outsideFull.count).toBeGreaterThan(400);
+    expect(edgeFull.density).toBeGreaterThan(washFull.density * 1.25);
+    expect(outsideFull.alpha).toBeLessThan(0.002);
   });
 });
 
@@ -755,9 +820,10 @@ describe('graphitePencil & charcoalVine (dry media)', () => {
 });
 
 describe('wet-media & physical realism visual-defect regressions', () => {
-  it('woodyWet renders non-hollow rich undulating interior wash (Ultramarine & Monochrome Black) with broken asymmetric drying rim variance', () => {
+  it('woodyWet wash is full (not hollow) with a crisp, hand-made, asymmetric boundary in Ultramarine and in Monochrome Black', () => {
     const spine = makeStraightSpine(0, 0, 34, 0);
     const kin = uniformKin(spine, 0.34, { pressure: 0.56, speed: 0.95 });
+    // Preset defaults for the wash (wobble, spread, granulation, streaks): what Gio sees first.
     const pWet = getPenParams('s3-woody-wet', {
       baseWidthMm: 5.2,
       minWidthMm: 4.8,
@@ -770,118 +836,50 @@ describe('wet-media & physical realism visual-defect regressions', () => {
     const evalInk = (inkColor: string) => {
       const layer = generateWoodyWetStrategy(kin, pWet, inkColor, 'woody-asym-test', 14)
         .rasterLayers[0];
-      const wetHalfW = 2.6 * (1 + 0.2 * pWet.wetWaterAmount);
-      const topMm = layer.boundsMm.y + layer.boundsMm.height;
-      const invPx = 1 / layer.pxPerMm;
-
-      // Partition x in [5, 29] into 16 1.5mm buckets to measure interior undulation & rim asymmetry
-      const nBuckets = 16;
-      const xStart = 5;
-      const xEnd = 29;
-      const bucketSpan = (xEnd - xStart) / nBuckets;
-
-      const centerAlphaSum = new Float64Array(nBuckets);
-      const centerDenSum = new Float64Array(nBuckets);
-      const centerCount = new Int32Array(nBuckets);
-
-      const upperRimDenSum = new Float64Array(nBuckets);
-      const upperRimCount = new Int32Array(nBuckets);
-      const lowerRimDenSum = new Float64Array(nBuckets);
-      const lowerRimCount = new Int32Array(nBuckets);
-
-      for (let py = 0; py < layer.heightPx; py++) {
-        const yMm = topMm - (py + 0.5) * invPx;
-        const absY = Math.abs(yMm);
-        for (let px = 0; px < layer.widthPx; px++) {
-          const xMm = layer.boundsMm.x + (px + 0.5) * invPx;
-          if (xMm < xStart || xMm >= xEnd) continue;
-          const b = Math.min(nBuckets - 1, Math.floor((xMm - xStart) / bucketSpan));
-
-          const idx = (py * layer.widthPx + px) * 4;
-          const a = layer.rgba[idx + 3] / 255;
-          const lum =
-            (0.2126 * layer.rgba[idx] +
-              0.7152 * layer.rgba[idx + 1] +
-              0.0722 * layer.rgba[idx + 2]) /
-            255;
-          const den = a * (1 - lum);
-
-          if (absY <= wetHalfW * 0.35) {
-            centerAlphaSum[b] += a;
-            centerDenSum[b] += den;
-            centerCount[b]++;
-          } else if (absY >= wetHalfW * 0.74 && absY <= wetHalfW * 0.94) {
-            if (yMm > 0) {
-              upperRimDenSum[b] += den;
-              upperRimCount[b]++;
-            } else {
-              lowerRimDenSum[b] += den;
-              lowerRimCount[b]++;
-            }
-          }
-        }
+      // Interior along the stroke, in 16 buckets of 1.5 mm.
+      const bucketAlphas: number[] = [];
+      for (let b = 0; b < 16; b++) {
+        bucketAlphas.push(bandMean(layer, 5 + b * 1.5, 6.5 + b * 1.5, 0, 0.9).alpha);
       }
-
-      const centerAlphas: number[] = [];
-      const centerDens: number[] = [];
-      const rimDens: number[] = [];
-      let bankAsymSum = 0;
-      for (let b = 0; b < nBuckets; b++) {
-        centerAlphas.push(centerAlphaSum[b] / Math.max(1, centerCount[b]));
-        centerDens.push(centerDenSum[b] / Math.max(1, centerCount[b]));
-        const uDen = upperRimDenSum[b] / Math.max(1, upperRimCount[b]);
-        const lDen = lowerRimDenSum[b] / Math.max(1, lowerRimCount[b]);
-        rimDens.push(uDen, lDen);
-        bankAsymSum += Math.abs(uDen - lDen);
-      }
-
-      const mean = (arr: number[]) => arr.reduce((s, v) => s + v, 0) / arr.length;
-      const std = (arr: number[], m: number) =>
-        Math.sqrt(arr.reduce((s, v) => s + (v - m) * (v - m), 0) / arr.length);
-
-      const meanCenterAlpha = mean(centerAlphas);
-      const meanCenterDen = mean(centerDens);
-      const centerAlphaStd = std(centerAlphas, meanCenterAlpha);
-      const meanRimDen = mean(rimDens);
-      const rimDenStd = std(rimDens, meanRimDen);
-      const minRim = Math.min(...rimDens);
-      const maxRim = Math.max(...rimDens);
-
+      const meanA = bucketAlphas.reduce((s, v) => s + v, 0) / bucketAlphas.length;
+      const stdA = Math.sqrt(
+        bucketAlphas.reduce((s, v) => s + (v - meanA) * (v - meanA), 0) / bucketAlphas.length,
+      );
       return {
-        meanCenterAlpha,
-        meanCenterDen,
-        centerAlphaStd,
-        meanRimDen,
-        rimCv: rimDenStd / Math.max(1e-4, meanRimDen),
-        rimMaxMinRatio: maxRim / Math.max(1e-4, minRim),
-        meanBankAsym: bankAsymSum / nBuckets,
+        core: bandMean(layer, 5, 29, 0, 0.9),
+        minBucketAlpha: Math.min(...bucketAlphas),
+        bucketAlphaStd: stdA,
+        edge: wetEdgeProfile(layer, 5, 29),
       };
     };
 
     const blue = evalInk('#1533A8');
     const mono = evalInk('#111214');
 
-    // Non-hollow rich undulating interior wash on BOTH Ultramarine and Monochrome Black
-    expect(blue.meanCenterAlpha).toBeGreaterThan(0.32);
-    expect(blue.meanCenterAlpha).toBeLessThan(0.55);
-    expect(blue.meanCenterDen).toBeGreaterThan(0.24);
-    expect(blue.centerAlphaStd).toBeGreaterThan(0.018);
+    for (const ink of [blue, mono]) {
+      // Not a hollow pipe: the interior is covered everywhere along the stroke, without being
+      // an opaque flat fill, and it is not mechanically even.
+      expect(ink.core.alpha).toBeGreaterThan(0.32);
+      expect(ink.core.alpha).toBeLessThan(0.95);
+      expect(ink.minBucketAlpha).toBeGreaterThan(0.3);
+      expect(ink.bucketAlphaStd).toBeGreaterThan(0.004);
 
-    expect(mono.meanCenterAlpha).toBeGreaterThan(0.32);
-    expect(mono.meanCenterAlpha).toBeLessThan(0.55);
-    expect(mono.meanCenterDen).toBeGreaterThan(0.28);
+      // The wash reaches past the crayon mark (half-width about 2.4 mm here) ...
+      expect(ink.edge.upperMean).toBeGreaterThan(2.7);
+      expect(ink.edge.lowerMean).toBeGreaterThan(2.7);
+      // ... its boundary wanders like a brush led by hand, differently on the two banks
+      // (never a uniform mechanical outline) ...
+      expect(ink.edge.upperStd).toBeGreaterThan(0.12);
+      expect(ink.edge.lowerStd).toBeGreaterThan(0.12);
+      expect(ink.edge.bankAsymmetry).toBeGreaterThan(0.1);
+      // ... and it is crisp: from visible to nothing in well under half a millimetre.
+      // This is the check against the old blurred airbrush glow.
+      expect(ink.edge.falloffP90).toBeLessThan(0.3);
+    }
+    expect(blue.core.density).toBeGreaterThan(0.24);
+    expect(mono.core.density).toBeGreaterThan(0.28);
 
-    // Broken, irregular, asymmetric drying backrun edges (never a uniform mechanical outline!)
-    expect(blue.meanRimDen).toBeGreaterThan(blue.meanCenterDen * 1.2);
-    expect(blue.rimCv).toBeGreaterThan(0.08);
-    expect(blue.rimMaxMinRatio).toBeGreaterThan(1.35);
-    expect(blue.meanBankAsym).toBeGreaterThan(0.035);
-
-    expect(mono.meanRimDen).toBeGreaterThan(mono.meanCenterDen * 1.2);
-    expect(mono.rimCv).toBeGreaterThan(0.08);
-    expect(mono.meanBankAsym).toBeGreaterThan(0.035);
-
-    // Per-sample wetness ramp inside one stroke smoothly transitions dry wax -> wet watercolor
+    // Water rising along one stroke (wetness = u): the start is the bare crayon, the end a wash.
     const rampedKin: KinematicsSample[] = kin.map((k) => ({
       ...k,
       wetness: k.u,
@@ -894,6 +892,11 @@ describe('wet-media & physical realism visual-defect regressions', () => {
       14,
     ).rasterLayers[0];
     expect(layerStats(rampedLayer).filledPixels).toBeGreaterThan(800);
+    const rampStart = wetEdgeProfile(rampedLayer, 3, 7);
+    const rampEnd = wetEdgeProfile(rampedLayer, 27, 31);
+    expect(rampEnd.upperMean + rampEnd.lowerMean).toBeGreaterThan(
+      (rampStart.upperMean + rampStart.lowerMean) * 1.2,
+    );
   });
 
   it('sumiWick renders sharp fibrous angular/spatial anisotropy rather than smooth isotropic Gaussian blur', () => {

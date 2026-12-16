@@ -42,6 +42,7 @@ import {
   sceneToSvg,
   synthesizeKinematics,
 } from '../src/pen';
+import { bandMean } from './helpers/washProbe';
 
 function makeStraightSpine(x0: number, y0: number, x1: number, y1: number): CubicBezier[] {
   return [
@@ -509,81 +510,63 @@ describe('woodyWax strategy', () => {
 });
 
 describe('woodyWet strategy', () => {
-  it('exhibits measurable edge-darkening with higher density/alpha near rim than center', () => {
-    const params = getPenParams('s3-woody-wet', {
+  it('dries with a thin darker line at the edge of the wash, a lighter wash inside it, and nothing outside', () => {
+    // Wobble off so the wet boundary sits exactly where the model says (crayon half-width x
+    // (1 + wetSpread x water)); the hand-made boundary is tested in pen-hyperreal.
+    const base = {
       wetWaterAmount: 0.78,
-      edgeDarkening: 0.8,
       baseWidthMm: 5.0,
       minWidthMm: 4.5,
       maxWidthMm: 5.5,
       pressureSensitivity: 0.2,
-    });
-    const samples = sampleSpineByArcLength(makeStraightSpine(0, 0, 30, 0), 0.35);
-    const kin = synthesizeKinematics(samples, params, 'wet-rim-test').map((k) => ({
-      ...k,
-      pressure: 0.55,
-      speed: 1.0,
-      dwellStart: 0,
-      dwellEnd: 0,
-    }));
+      wetEdgeWobble: 0,
+    };
+    const run = (edgeDarkening: number) => {
+      const params = getPenParams('s3-woody-wet', { ...base, edgeDarkening });
+      const samples = sampleSpineByArcLength(makeStraightSpine(0, 0, 30, 0), 0.35);
+      const kin = synthesizeKinematics(samples, params, 'wet-rim-test').map((k) => ({
+        ...k,
+        pressure: 0.55,
+        speed: 1.0,
+        dwellStart: 0,
+        dwellEnd: 0,
+      }));
+      const res = generateWoodyWetStrategy(kin, params, '#1533A8', 'wet-rim-test', 14);
+      expect(res.rasterLayers.length).toBe(1);
+      const layer = res.rasterLayers[0];
+      expect(layer.kind).toBe('woody-wet');
+      // The returned edges are the wet boundary: its distance from the axis at mid stroke.
+      const wetR = Math.abs(res.leftEdge[Math.floor(kin.length / 2)].y);
+      return {
+        wetR,
+        core: bandMean(layer, 8, 22, 0, 0.8),
+        wash: bandMean(layer, 8, 22, wetR - 0.75, wetR - 0.4),
+        edge: bandMean(layer, 8, 22, wetR - 0.22, wetR - 0.02),
+        outside: bandMean(layer, 8, 22, wetR + 0.3, wetR + 3),
+      };
+    };
 
-    const res = generateWoodyWetStrategy(kin, params, '#1533A8', 'wet-rim-test', 14);
-    expect(res.rasterLayers.length).toBe(1);
-    const layer = res.rasterLayers[0];
-    expect(layer.kind).toBe('woody-wet');
+    const dark = run(0.8);
+    const flat = run(0);
 
-    // Measure along middle segment x in [8, 22] where stroke centerline sits at y = 0
-    const wetHalfW = 2.5 * (1 + 0.18 * params.wetWaterAmount);
-    const topMm = layer.boundsMm.y + layer.boundsMm.height;
-    const invPx = 1 / layer.pxPerMm;
+    expect(dark.wetR).toBeGreaterThan(2.8);
+    expect(dark.wash.count).toBeGreaterThan(500);
+    expect(dark.edge.count).toBeGreaterThan(500);
+    expect(dark.outside.count).toBeGreaterThan(500);
 
-    let centerAlphaSum = 0;
-    let centerDensitySum = 0;
-    let centerCount = 0;
+    // Drying line: darker than the wash just inside it, and it is the edgeDarkening parameter
+    // that makes it (without it the wash simply thins out toward the boundary).
+    expect(dark.edge.density).toBeGreaterThan(dark.wash.density * 1.25);
+    expect(dark.edge.density).toBeGreaterThan(flat.edge.density * 1.3);
+    expect(flat.edge.density).toBeLessThan(flat.wash.density);
 
-    let rimAlphaSum = 0;
-    let rimDensitySum = 0;
-    let rimCount = 0;
+    // The wash is a real, translucent film: neither empty nor as heavy as the crayon core.
+    expect(dark.wash.alpha).toBeGreaterThan(0.15);
+    expect(dark.wash.alpha).toBeLessThan(0.45);
+    expect(dark.core.density).toBeGreaterThan(dark.wash.density * 1.4);
 
-    for (let py = 0; py < layer.heightPx; py++) {
-      const yMm = topMm - (py + 0.5) * invPx;
-      const absY = Math.abs(yMm);
-      for (let px = 0; px < layer.widthPx; px++) {
-        const xMm = layer.boundsMm.x + (px + 0.5) * invPx;
-        if (xMm < 8 || xMm > 22) continue;
-
-        const idx = (py * layer.widthPx + px) * 4;
-        const r = layer.rgba[idx];
-        const g = layer.rgba[idx + 1];
-        const b = layer.rgba[idx + 2];
-        const a = layer.rgba[idx + 3] / 255;
-        const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-        const opticalDensity = a * (1 - lum);
-
-        if (absY <= wetHalfW * 0.32) {
-          centerAlphaSum += a;
-          centerDensitySum += opticalDensity;
-          centerCount++;
-        } else if (absY >= wetHalfW * 0.76 && absY <= wetHalfW * 0.94) {
-          rimAlphaSum += a;
-          rimDensitySum += opticalDensity;
-          rimCount++;
-        }
-      }
-    }
-
-    expect(centerCount).toBeGreaterThan(50);
-    expect(rimCount).toBeGreaterThan(50);
-
-    const centerMeanAlpha = centerAlphaSum / centerCount;
-    const rimMeanAlpha = rimAlphaSum / rimCount;
-    const centerMeanDensity = centerDensitySum / centerCount;
-    const rimMeanDensity = rimDensitySum / rimCount;
-
-    expect(rimMeanAlpha).toBeGreaterThan(centerMeanAlpha * 1.15);
-    expect(rimMeanDensity).toBeGreaterThan(centerMeanDensity * 1.25);
-    // Interior stays genuinely translucent compared to opaque dry wax
-    expect(centerMeanAlpha).toBeLessThan(0.55);
+    // A wash ends where the water ended: no glow past the wet boundary.
+    expect(dark.outside.alpha).toBeLessThan(0.002);
   });
 });
 

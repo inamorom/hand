@@ -226,6 +226,32 @@ export interface PenParams {
   fiberAnisotropy?: number;
   waxSmearAmount?: number;
   waxTiltRatio?: number;
+  /** 0 hard crayon (on/off crest speckle) .. 1 soft core that leaves a thin film on the tooth shoulders. */
+  waxSoftness?: number;
+  /** 0 soft, blurred wax film .. 1 the film breaks on the paper tooth into flecks with crisp edges. */
+  waxCrispness?: number;
+  /** How much the fine paper fibre (finer than the paper bumps) chips the edge of every wax fleck. */
+  waxToothDetail?: number;
+  /** 0 the pigment stays in the wax .. 1 all of it dissolves under the wet brush. */
+  waxSolubility?: number;
+  /** 0 wash dried on dry paper (crisp edge) .. 1 wet-in-wet feathered edge. */
+  wetEdgeSoftness?: number;
+  /** How much wider than the crayon mark the wet brush goes, per unit of water (in half-widths). */
+  wetSpread?: number;
+  /** Irregularity of the hand-made wet boundary (0 = perfect offset of the crayon mark). */
+  wetEdgeWobble?: number;
+  /** How strongly the dissolved pigment settles in the paper valleys while drying. */
+  wetGranulation?: number;
+  /** Brush streaks along the stroke and slow clouds inside the wash. */
+  wetStreaks?: number;
+  /** Tinting strength of the dissolved pigment (optical density per unit of pigment). */
+  wetTint?: number;
+  /** How far the brush mixes the pigment through the water, in wet half-widths per unit of water. */
+  wetMixing?: number;
+  /** Width (mm) of the darker line left where the wash dries. */
+  wetEdgeLineMm?: number;
+  /** How much the wash colour deepens where the pigment is thick (0 flat tint .. 1 strong). */
+  wetDeepening?: number;
   // Two-tone / reservoir / Bic / Gessi / Experimental
   secondaryInkColor?: string;
   inkReservoirMm?: number;
