@@ -79,9 +79,14 @@ export const PRATO: Libreria = {
         cosa: 'Arco doppio',
         volte: 6,
         // Alla cuspide la linea fa la punta e il nuovo arco riparte in piano.
+        // LIMITE SEGNATO: "in piano" oggi è rispetto al foglio; dovrebbe essere rispetto al
+        // festone (logica.md, capitolo 6, punto 20). Vale anche per gli steli del prato.
         come: { continuita: 'spigolo', rispettoA: 'foglio', angolo: { fisso: 0, caso: 4 } },
         ritocchi: {
           // Larghezza dell'arco: stretti a sinistra, sempre più larghi verso destra.
+          // LIMITE SEGNATO: sopra e sotto devono avere la stessa larghezza, e oggi due parti non
+          // possono leggere lo stesso numero a caso. Per questo qui non c'è "più o meno a caso".
+          // Serve un valore dell'oggetto con un nome (logica.md, capitolo 6, punto 19).
           'parte/sopra/passaggi/allunga/di': { posizione: [[0, 0.5], [0.3, 0.7], [1, 3.2]] },
           'parte/sotto/passaggi/allunga/di': { posizione: [[0, 0.5], [0.3, 0.7], [1, 3.2]] },
           'parte/sopra/passaggi/di-lato/di': { fisso: 1, caso: 0.25 },
