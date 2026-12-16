@@ -55,3 +55,6 @@ jobs:
 
       - name: Build single offline file
         run: npm run build:single
+
+      - name: Build trial page (single file)
+        run: npm run build:prove

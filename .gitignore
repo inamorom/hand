@@ -9,4 +9,5 @@ coverage/
 *.png
 *.pdf
 .DS_Store
+dist-prove/
 dist-render/

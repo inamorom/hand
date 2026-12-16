@@ -203,6 +203,12 @@ export interface InstanceVariationParams {
   wobbleNormalMm: VariationSpec;
   /** Multiplicative stroke width scale factor around 1.0. */
   widthScale: VariationSpec;
+  /**
+   * Optional sideways scale across the line's start direction (1.0 = exact identity,
+   * 0 = flattened onto the start direction, negative = mirrored to the other side).
+   * The start tangent is preserved, so the joint continuity is untouched.
+   */
+  sideScale?: VariationSpec;
 }
 
 export interface ResolvedVariationValues {
@@ -212,6 +218,7 @@ export interface ResolvedVariationValues {
   controlPointWobbleMm: number;
   wobbleNormalMm: number;
   widthScale: number;
+  sideScale: number;
 }
 
 export interface ConnectionObjectCandidate {
@@ -364,6 +371,17 @@ export interface PrimitiveObjectDef {
   variation: InstanceVariationParams;
   defaultSelector?: PortSelectorRule;
   headBoundRadiusMm?: number;
+  /**
+   * Optional recipe the spine was generated from (a curve family of the open
+   * `CurveGeneratorRegistry` plus its parameters). Evaluation only reads `spine`;
+   * the recipe is kept so an editor can change the parameters and regenerate.
+   */
+  spineSource?: PrimitiveSpineSource;
+}
+
+export interface PrimitiveSpineSource {
+  generatorId: string;
+  params: Record<string, unknown>;
 }
 
 export interface CompositeObjectDef {
@@ -513,6 +531,16 @@ export const DEFAULT_SCALE_VARIATION: VariationSpec = {
   max: 5.0,
 };
 
+/** Neutral sideways scale: used when an object asks for `sideScale` without giving every field. */
+export const DEFAULT_SIDE_SCALE_VARIATION: VariationSpec = {
+  base: 1.0,
+  mode: 'fixed',
+  range: 0,
+  step: 0,
+  min: -5.0,
+  max: 5.0,
+};
+
 export const DEFAULT_INSTANCE_VARIATION: InstanceVariationParams = {
   scale: { base: 1.0, mode: 'fixed', range: 0, step: 0, min: 0.1, max: 5.0 },
   lengthScale: {
@@ -618,6 +646,9 @@ export function createDefaultVariationParams(
     widthScale: cloneVariationSpec(
       overrides?.widthScale ?? DEFAULT_INSTANCE_VARIATION.widthScale,
     ),
+    ...(overrides?.sideScale
+      ? { sideScale: cloneVariationSpec(overrides.sideScale) }
+      : {}),
   };
 }
 
@@ -658,6 +689,13 @@ function mergeVariationParams(
       override.wobbleNormalMm ?? base.wobbleNormalMm,
     ),
     widthScale: cloneVariationSpec(override.widthScale ?? base.widthScale),
+    ...((override.sideScale ?? base.sideScale)
+      ? {
+          sideScale: cloneVariationSpec(
+            (override.sideScale ?? base.sideScale) as VariationSpec,
+          ),
+        }
+      : {}),
   };
 }
 
@@ -753,6 +791,15 @@ export function resolveInstanceVariation(
         'widthScale',
       ),
     ),
+    sideScale: params.sideScale
+      ? resolveVariationSpec(
+          params.sideScale,
+          seed,
+          instancePath,
+          matchIndex,
+          'sideScale',
+        )
+      : 1,
   };
 }
 
@@ -867,11 +914,35 @@ function applyLocalShapeVariation(
   scaleFactor: number,
   lengthScale: number,
   bendDeg: number,
+  sideScale = 1,
 ): CubicBezier[] {
   if (rawSpine.length === 0) return [];
   let spine = cloneSpine(rawSpine);
 
   const origin = cloneVec(spine[0].p0);
+
+  // 0. Sideways scale across the start direction (1.0 = exact identity, negative = mirror).
+  //    The axis is the start tangent, so the tangent at the joint does not change.
+  if (Math.abs(sideScale - 1) > 1e-12) {
+    const eAlong = incomingTangentOfSeg(spine[0]);
+    const eSide = perpLeft(eAlong);
+    const sidePt = (p: Vec2): Vec2 => {
+      const rel = subVec(p, origin);
+      return addVec(
+        origin,
+        addVec(
+          scaleVec(eAlong, dotVec(rel, eAlong)),
+          scaleVec(eSide, dotVec(rel, eSide) * sideScale),
+        ),
+      );
+    };
+    spine = spine.map((seg) => ({
+      p0: sidePt(seg.p0),
+      p1: sidePt(seg.p1),
+      p2: sidePt(seg.p2),
+      p3: sidePt(seg.p3),
+    }));
+  }
 
   // 1. Uniform scale around local origin (1.0 = exact identity)
   if (Math.abs(scaleFactor - 1) > 1e-12) {
@@ -1285,6 +1356,7 @@ export interface CreatePrimitiveObjectInput {
   variation?: Partial<InstanceVariationParams>;
   defaultSelector?: Partial<PortSelectorRule>;
   headBoundRadiusMm?: number;
+  spineSource?: PrimitiveSpineSource;
 }
 
 export function createPrimitiveObject(
@@ -1396,6 +1468,14 @@ export function createPrimitiveObject(
       : {}),
     ...(input.headBoundRadiusMm !== undefined
       ? { headBoundRadiusMm: Math.max(0, input.headBoundRadiusMm) }
+      : {}),
+    ...(input.spineSource && typeof input.spineSource.generatorId === 'string'
+      ? {
+          spineSource: {
+            generatorId: input.spineSource.generatorId,
+            params: { ...(input.spineSource.params ?? {}) },
+          },
+        }
       : {}),
   };
 }
@@ -2408,6 +2488,7 @@ function evalPrimitiveInstance(
     cumulativeScale,
     resolved.lengthScale,
     resolved.bendDeg,
+    resolved.sideScale,
   );
 
   let extraSpines: CubicBezier[][] = (prim.extraStrokes ?? []).map((es) =>
@@ -2416,6 +2497,7 @@ function evalPrimitiveInstance(
       cumulativeScale,
       resolved.lengthScale,
       resolved.bendDeg,
+      resolved.sideScale,
     ),
   );
 
@@ -4282,6 +4364,14 @@ function validateVariationParams(raw: unknown): InstanceVariationParams {
       raw.widthScale,
       DEFAULT_INSTANCE_VARIATION.widthScale,
     ),
+    ...(isPlainObject(raw.sideScale)
+      ? {
+          sideScale: validateVariationSpec(
+            raw.sideScale,
+            DEFAULT_SIDE_SCALE_VARIATION,
+          ),
+        }
+      : {}),
   };
 }
 

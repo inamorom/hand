@@ -7,3 +7,5 @@ export * from './socket';
 export * from './graph';
 export * from './stroke';
 export * from './envelopes';
+export * from './objects';
+export * from './pieces';

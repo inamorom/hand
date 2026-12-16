@@ -41,7 +41,7 @@ Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric 
 
 6. **Desktop-First + Passive iPad Apple Pencil Support + Keep GitHub Light:**
    - Software targets **desktop/laptop first** (browser / local Vite dev / desktop offline HTML, zero iPad app installs). Preserve passive `PointerEvent` capture (`touch-action: none`, `pressure`, `tiltX`, `tiltY` on iPad Air + magnetic Apple Pencil 2nd Gen or USB-C fallback to Plamondon).
-   - **NEVER commit** binaries (`*.png`, `*.otf`, `*.ttf`, `*.pdf`, `node_modules/`, `dist/`, `dist-single/`, `.venv/`) to GitHub. Keep `.gitignore` strict.
+   - **NEVER commit** binaries (`*.png`, `*.otf`, `*.ttf`, `*.pdf`, `node_modules/`, `dist/`, `dist-single/`, `dist-prove/`, `.venv/`) to GitHub. Keep `.gitignore` strict.
 
 7. **1:1 Default Scale + Parametric/Random Object Choice at Connections:**
    - Repeated or nested objects (`A -> A -> A`) MUST default to exact `1:1` scale (`scale = 1.0`, `mode: 'fixed'`, zero automatic shrinking). Only scale when explicitly configured.
@@ -62,6 +62,7 @@ inamorom/hand/
 ├── PIANO.md                                 # Single living plan (where we are, decisions, open questions)
 ├── README.md                                # Quickstart, scripts, and system overview
 ├── index.html                               # Vite SPA shell (100% offline, 0 external CDNs)
+├── prove.html                               # [S1] Shell of the trial page (dev: /prove.html; `npm run build:prove` -> dist-prove/)
 ├── package.json                             # Vite + Vitest + TypeScript + polygon-clipping
 ├── docs/
 │   ├── handoff/                             # Reserved slot if Gio adds extra local excerpts
@@ -81,9 +82,10 @@ inamorom/hand/
 │   │   ├── objects.ts                       # [Wave 1] Arbitrary nesting, openings, selectors, choice
 │   │   ├── curveGenerators.ts               # [Wave 1] Extensible 8-family registry + compileMathExpr
 │   │   ├── nodeBehaviors.ts                 # [Wave 1] Extensible 8-behavior node plugin registry
+│   │   ├── pieces.ts                        # [S1] Base pieces as pure helpers over objects.ts (line, dot, ring of openings, attach-to-self)
 │   │   ├── prng.ts                          # Deterministic seeded PRNG + 1D/2D fBm
 │   │   ├── stroke.ts                        # PEN_ID_REGISTRY & Segno JSON serialization
-│   │   └── index.ts                         # (Wave 2 PAUSED: objects/curveGenerators/nodeBehaviors not re-exported yet)
+│   │   └── index.ts                         # Re-exports incl. objects + pieces (curveGenerators/nodeBehaviors not re-exported yet)
 │   ├── pen/
 │   │   ├── presets.ts                       # All 30 parametric instrument presets
 │   │   ├── dynamics.ts                      # Landmark-anchored Plamondon Sigma-Lognormal + envelopes + Break bounds
@@ -98,6 +100,8 @@ inamorom/hand/
 │   │                                        # .alta joins after b/o/v/w/r, 4-slot calt rotation
 │   ├── composition/                         # Botanical Gambo_S, Fiore, Strict Non-Overlapping Meadow
 │   │                                        # Solver, and 10 preset scenes (default: abstract-bw-study)
+│   ├── prove/                               # [S1] Trial page (NOT the Studio): Gio's anemone from base pieces in three trial
+│   │                                        # interfaces (direct click, blocks, nodes) sharing one state + one control list (campi.ts)
 │   └── studio/                              # 6-tab offline Atelier Studio UI (`>=12px` typography)
 │       ├── app.ts                           # Header, Global Paper Bar, Monochrome/Slate, __HAND_APP__
 │       ├── camera.ts                        # Macro Microscope Zoom (0.75x–12x), Pan, 48px/mm re-eval
@@ -106,7 +110,7 @@ inamorom/hand/
 │       └── views/                           # trattoLab (with 100% params + Break Mode), envelopeEditor,
 │                                            # experimentMatrix, proposalsView, calligraphyView, compositionView, notesView
 │                                            # (Wave 2 PAUSED: objectsView.ts not created yet)
-├── tests/                                   # Vitest suites (scene-fingerprints + helpers/fingerprint.ts, core, envelopes, object-nesting,
+├── tests/                                   # Vitest suites (scene-fingerprints + helpers/fingerprint.ts, prove-pieces, core, envelopes, object-nesting,
 │                                            # curve-generators, pen-vector, pen-texture, pen-hyperreal,
 │                                            # pen-explorations, calligraphy-composition)
 └── tools/
@@ -154,6 +158,7 @@ npm test                     # Vitest (all suites, incl. scene fingerprints; fon
 npm run test:update          # Re-record fingerprints after an INTENDED drawing change (explain why in the PR)
 npm run build                # Multi-file production build -> dist/
 npm run build:single         # Self-contained offline single HTML -> dist-single/index.html
+npm run build:prove          # S1 trial page as one self-contained HTML -> dist-prove/prove.html
 
 # 3. Optional Python tools (separate venv recommended, never commit binaries)
 python3 tools/font/build_test_font.py --input contours.json --output out.otf
