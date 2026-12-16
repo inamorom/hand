@@ -1,0 +1,18 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`anemone dai pezzi base (foto 23.14) > impronta della geometria (cambia solo se cambia il disegno) 1`] = `
+{
+  "a": {
+    "impronta": "b20f7af90558df09",
+    "tratti": 18,
+  },
+  "b": {
+    "impronta": "6d3d633ab5489578",
+    "tratti": 18,
+  },
+  "c": {
+    "impronta": "132a979e8c11583a",
+    "tratti": 18,
+  },
+}
+`;

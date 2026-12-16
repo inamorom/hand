@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "build:single": "SINGLEFILE=1 vite build --outDir dist-single",
+    "build:prove": "SINGLEFILE=1 ENTRY=prove.html vite build --outDir dist-prove",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:update": "vitest run -u"
