@@ -39,6 +39,8 @@ npm run build:single  # Single offline zero-CDN HTML -> dist-single/index.html
 ## Documentation
 
 - [`CLAUDE.md`](CLAUDE.md) — Permanent working rules, repository map, and PR workflow for Claude & Antigravity.
+- [`INTENTO.md`](INTENTO.md) — Gio's creative intent (Intent vs proposed Spec) and organized verbatim message log.
 - [`PIANO.md`](PIANO.md) — Single living collaboration plan (where we are, decisions & rationale, open questions for Gio, and Drive `HAND` media links).
 - [`docs/references/curve-theory.md`](docs/references/curve-theory.md) — Spline continuity ($G^0/G^1/C^1/G^2$), curvature, John Hobby (1986), and endpoint-pinned wobble theory.
+- [`docs/references/curve-generation-research.md`](docs/references/curve-generation-research.md) — Deep-dive research on 8 mathematical & generative curve families (Italian).
 - [`docs/references/tratto-experiments.md`](docs/references/tratto-experiments.md) — Engine architecture proposals (`A–E`), substrate physics, provenance taxonomy, and Phase 0 calibration protocol.

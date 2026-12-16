@@ -1,8 +1,8 @@
 # CLAUDE.md — Project Guide & Permanent Working Contract (`inamorom/hand`)
 
 > [!IMPORTANT]
-> **COLLABORATION CONTRACT (`PIANO.md` · PR Review · Drive `HAND`):**
-> 1. **Read [`PIANO.md`](PIANO.md) first, update it in place when finished.** It is the single living status/decisions/open-questions file (zero extra or numbered handoff docs!).
+> **COLLABORATION CONTRACT (`INTENTO.md` · `PIANO.md` · PR Review · Drive `HAND`):**
+> 1. **Read [`INTENTO.md`](INTENTO.md) (Gio's literal voice & intent vs specs) and [`PIANO.md`](PIANO.md) first; update `PIANO.md` (and `INTENTO.md` if intent changes) in place.** No extra or numbered handoff docs!
 > 2. **Code work goes through a Pull Request** explaining what changed, verification results, and what remains; the other agent reviews before merge. *(Plan: two tracks in waves, see `PIANO.md` §2.)*
 > 3. **Photos, scans, and renders go in Google Drive [`HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U)** (`1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U`), never in git.
 
@@ -58,6 +58,7 @@ Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric 
 ```text
 inamorom/hand/
 ├── CLAUDE.md                                # Auto-loaded project rules & PR workflow
+├── INTENTO.md                               # Gio's organized creative intent & literal messages (#1..#64)
 ├── PIANO.md                                 # Single living plan (where we are, decisions, open questions)
 ├── README.md                                # Quickstart, scripts, and system overview
 ├── index.html                               # Vite SPA shell (100% offline, 0 external CDNs)
@@ -172,7 +173,7 @@ python3 tools/capture/generate_handwriting_pdfs.py \
   - Vector → Raster Pipeline Explorer (`Stage 0..8` & Proposals `A–E`): <https://inamorom.github.io/hand/pipeline.html>
 - **Shared Media Folder (`Il mio Drive / HAND`) + Gio's 5 Drawing Reference Photos (`15-12-26 alle 23.14–23.15`):**
   - Photos, scans, and visual renders live in Google Drive [`HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U) (`1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U`), never in git.
-  - All 5 deduplicated `.jpg` sketch photos (`23.14.jpg`, `23.14_#2.jpg`, `23.15.jpg`, `23.15_#2.jpg`, `23.15_#3.jpg`) are uploaded in [`HAND / foto_disegni`](https://drive.google.com/drive/folders/1mH-0BpOD9pajOfcgMp_FpifEFlIRy_pb) (`1mH-0BpOD9pajOfcgMp_FpifEFlIRy_pb`); individual file IDs, direct links, and extracted grammars live in [`PIANO.md`](PIANO.md) Section 1.
+  - All 5 deduplicated `.jpg` sketch photos (`23.14.jpg`, `23.14_#2.jpg`, `23.15.jpg`, `23.15_#2.jpg`, `23.15_#3.jpg`) are uploaded in [`HAND / foto_disegni`](https://drive.google.com/drive/folders/1mH-0BpOD9pajOfcgMp_FpifEFlIRy_pb) (`1mH-0BpOD9pajOfcgMp_FpifEFlIRy_pb`); individual file IDs, direct links, and extracted grammars live in [`PIANO.md`](PIANO.md) Section 5.
 - **Google Drive Historical Archives (`Computer -> Il mio laptop / Desktop`, NOT root of `Il mio Drive`, keep read-only):**
   - `Il mio laptop / Desktop / 1RF - 2611 - segno` — ID `16CtBV_2wsVjBZQjdHu83bYTLDZ_1Qttt` — <https://drive.google.com/drive/folders/16CtBV_2wsVjBZQjdHu83bYTLDZ_1Qttt> (`00 - mappa.md`, `00 - condivisi/`, `00 - libri/`, `A1`, `A2`, `B1`, `B2`, `B3`; key CSV mirrored locally at `tools/capture/data/combinazioni_proposte.csv`).
   - `Il mio laptop / Desktop / 1AA - vegetali` — ID `1gDGtRl-BeBxOtCPbSPTAxF_YCZewC1BW` — <https://drive.google.com/drive/folders/1gDGtRl-BeBxOtCPbSPTAxF_YCZewC1BW> (`1_ricerca/`, `2_fonti/`, `3_grasshopper/`, `riepilogo_20-11.png`).
