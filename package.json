@@ -9,7 +9,8 @@
     "build": "vite build",
     "build:single": "SINGLEFILE=1 vite build --outDir dist-single",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:update": "vitest run -u"
   },
   "dependencies": {
     "polygon-clipping": "^0.15.7"

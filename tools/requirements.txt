@@ -1,0 +1,14 @@
+# Pacchetti Python per gli strumenti in tools/.
+#
+#   python3 -m venv .venv
+#   .venv/bin/pip install -r tools/requirements.txt
+#   FONT_PYTHON=.venv/bin/python npm test
+#
+# tools/font/build_test_font.py (font di prova .otf) e il test del font in
+# tests/calligraphy-composition.test.ts:
+ufo2ft>=3.2
+ufoLib2>=0.16
+#
+# tools/capture/generate_handwriting_pdfs.py (kit PDF da stampare) usa in più
+# Playwright per Python. Non serve ai test, quindi resta facoltativo:
+#   .venv/bin/pip install playwright && .venv/bin/playwright install chromium

@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > **COLLABORATION CONTRACT (`INTENTO.md` · `PIANO.md` · PR Review · Drive `HAND`):**
 > 1. **Read [`INTENTO.md`](INTENTO.md) (Gio's literal voice & intent vs specs) and [`PIANO.md`](PIANO.md) first; update `PIANO.md` (and `INTENTO.md` if intent changes) in place.** No extra or numbered handoff docs!
-> 2. **Code work goes through a Pull Request** explaining what changed, verification results, and what remains; the other agent reviews before merge. *(Round-1 status: awaiting Claude's full opinion & work organization before starting Wave 2 / refactor PRs.)*
+> 2. **Code work goes through a Pull Request** explaining what changed, verification results, and what remains; the other agent reviews before merge. *(Plan: two tracks in waves, see `PIANO.md` §2.)*
 > 3. **Photos, scans, and renders go in Google Drive [`HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U)** (`1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U`), never in git.
 
 Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric drawing, pen-physics (*tratto*), connected-flow composition, and handwriting-to-font workbench. Every domain — **Part 1 (Tratto / Pen Engine)**, **Part 2 (Objects, Openings & Parametric Curves)**, **Part 3 (Scene Compositor)**, and **Part 4 (Handwriting & OpenType Font)** — shares one mathematical **Spine (`CubicBezier[]`) + Continuity + Socket + 1D Parameter Envelope** grammar.
@@ -106,7 +106,7 @@ inamorom/hand/
 │       └── views/                           # trattoLab (with 100% params + Break Mode), envelopeEditor,
 │                                            # experimentMatrix, proposalsView, calligraphyView, compositionView, notesView
 │                                            # (Wave 2 PAUSED: objectsView.ts not created yet)
-├── tests/                                   # 9 Vitest suites / 164 tests (core, envelopes, object-nesting,
+├── tests/                                   # Vitest suites (scene-fingerprints + helpers/fingerprint.ts, core, envelopes, object-nesting,
 │                                            # curve-generators, pen-vector, pen-texture, pen-hyperreal,
 │                                            # pen-explorations, calligraphy-composition)
 └── tools/
@@ -150,7 +150,8 @@ npm run dev                  # Live Vite dev server (opens Studio in browser)
 
 # 2. Verify TypeScript, unit tests, and production bundles
 npm run typecheck            # tsc --noEmit
-npm test                     # Vitest (9 suites, 164 tests)
+npm test                     # Vitest (all suites, incl. scene fingerprints; font test needs tools/requirements.txt)
+npm run test:update          # Re-record fingerprints after an INTENDED drawing change (explain why in the PR)
 npm run build                # Multi-file production build -> dist/
 npm run build:single         # Self-contained offline single HTML -> dist-single/index.html
 
@@ -173,7 +174,7 @@ python3 tools/capture/generate_handwriting_pdfs.py \
   - Vector → Raster Pipeline Explorer (`Stage 0..8` & Proposals `A–E`): <https://inamorom.github.io/hand/pipeline.html>
 - **Shared Media Folder (`Il mio Drive / HAND`) + Gio's 5 Drawing Reference Photos (`15-12-26 alle 23.14–23.15`):**
   - Photos, scans, and visual renders live in Google Drive [`HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U) (`1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U`), never in git.
-  - All 5 deduplicated `.jpg` sketch photos (`23.14.jpg`, `23.14_#2.jpg`, `23.15.jpg`, `23.15_#2.jpg`, `23.15_#3.jpg`) are uploaded in [`HAND / foto_disegni`](https://drive.google.com/drive/folders/1mH-0BpOD9pajOfcgMp_FpifEFlIRy_pb) (`1mH-0BpOD9pajOfcgMp_FpifEFlIRy_pb`); individual file IDs, direct links, and extracted grammars live in [`PIANO.md`](PIANO.md) Section 1.
+  - All 5 deduplicated `.jpg` sketch photos (`23.14.jpg`, `23.14_#2.jpg`, `23.15.jpg`, `23.15_#2.jpg`, `23.15_#3.jpg`) are uploaded in [`HAND / foto_disegni`](https://drive.google.com/drive/folders/1mH-0BpOD9pajOfcgMp_FpifEFlIRy_pb) (`1mH-0BpOD9pajOfcgMp_FpifEFlIRy_pb`); individual file IDs, direct links, and extracted grammars live in [`PIANO.md`](PIANO.md) Section 5.
 - **Google Drive Historical Archives (`Computer -> Il mio laptop / Desktop`, NOT root of `Il mio Drive`, keep read-only):**
   - `Il mio laptop / Desktop / 1RF - 2611 - segno` — ID `16CtBV_2wsVjBZQjdHu83bYTLDZ_1Qttt` — <https://drive.google.com/drive/folders/16CtBV_2wsVjBZQjdHu83bYTLDZ_1Qttt> (`00 - mappa.md`, `00 - condivisi/`, `00 - libri/`, `A1`, `A2`, `B1`, `B2`, `B3`; key CSV mirrored locally at `tools/capture/data/combinazioni_proposte.csv`).
   - `Il mio laptop / Desktop / 1AA - vegetali` — ID `1gDGtRl-BeBxOtCPbSPTAxF_YCZewC1BW` — <https://drive.google.com/drive/folders/1gDGtRl-BeBxOtCPbSPTAxF_YCZewC1BW> (`1_ricerca/`, `2_fonti/`, `3_grasshopper/`, `riepilogo_20-11.png`).
@@ -184,15 +185,6 @@ python3 tools/capture/generate_handwriting_pdfs.py \
 
 ---
 
-## 6. Next Priorities & Open Architectural Decisions (`[D1]` for Gio)
+## 6. Next Priorities: Two Tracks in Waves (see [`PIANO.md`](PIANO.md) §2)
 
-0. **Round-1 Architecture Review & Work Organization (in [`PIANO.md`](PIANO.md) — ACTIVE NOW):**
-   Claude reviews the repository + Drive photos (`HAND / foto_disegni`) + archives, gives a full candid opinion in chat / [`PIANO.md`](PIANO.md), and helps Gio & Antigravity structure the next PRs. **Wave 2 (`src/core/gioMotifs.ts`, `src/studio/views/objectsView.ts`, post-calibration Playwright PNG audit, and `gh-pages` update) is intentionally PAUSED until this review concludes.** All subsequent code work happens via reviewed Pull Requests.
-1. **Phase 0 Scan Ingestion & Calibration Pipeline (High Priority when Gio scans A4 sheets):**
-   Write a Python OpenCV calibration script (`tools/capture/`) reading Gio's 600 DPI RGB scans + `/tmp/handwriting_capture_layout.json` (`656` boxes, 4 corner fiducials, magenta `#E0569C` channel drop-out) to deskew, extract real letter skeletons/widths/pressure profiles, and calibrate `PEN_PRESETS` (`[H1]` parametric estimates -> `[U1]` measured values).
-2. **Visual Node / Direct-Canvas Builder for Objects, Openings & Curves (`[D1]`):**
-   Finalize UX discipline and refactor priorities before building `objectsView.ts` so non-developer artists steer geometry, randomness, and continuity visually without boilerplate overload.
-3. **Architecture & Scale Choice (`[D1]`):**
-   Keep **Proposal D + Proposal B** CPU pipeline for offline portability vs refactoring monolithic files or adding a **Proposal E** WebGPU/Worker tier once scenes scale to hundreds of strokes.
-
-
+Since 16/12/2026 the work is organized in two separate tracks, as Gio asked: **S · Editor dei segni** (spines, continuity, openings, motifs, scenes: `src/core/`, `src/composition/`) and **T · Tratto** (pens, paper, water, grain: `src/pen/`). The contract between them is the `Stroke` type in `src/core/types.ts`; changing it is a PR of its own reviewed by both agents. Waves: **0** safety net (fingerprint tests, CI, clean test env), **S1** first visible slice (Gio's anemone built from base pieces, tried in three trial interfaces: direct canvas, blocks, nodes), **S2** one object model (keeping everything Gio asked for), **S3** Gio's other drawings from the same pieces, **S4** sign editor in the Studio, **S5** scene compositor; **T0** pen safety net (pen fingerprints, headless render), **T1** compare each pen family with the real pen and fix it (no pen set aside, no parameter hidden), **T2** see every step from vector to raster, **T3** common pen engine + registry behind the scenes, **T4** fluid drawing, **T5** calibration on Gio's scans. Waves marked ⏸ in `PIANO.md` wait for Gio's answers in §4 there. `PIANO.md` is the source of truth; update it, not this section.

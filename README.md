@@ -14,10 +14,13 @@ Designed for desktop browser drafting (and zero-install offline HTML), defaultin
 npm install
 npm run dev           # Start live local development server
 npm run typecheck     # Strict TypeScript check (tsc --noEmit)
-npm test              # Run all 7 Vitest suites
+npm test              # Run all Vitest suites (incl. scene fingerprints)
+npm run test:update   # Re-record fingerprints after an INTENDED drawing change (say why in the PR)
 npm run build         # Production multi-file build -> dist/
 npm run build:single  # Single offline zero-CDN HTML -> dist-single/index.html
 ```
+
+The font test needs Python with `tools/requirements.txt` (`python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt`, then `FONT_PYTHON=.venv/bin/python npm test`); without it that one test is skipped with a warning. Every PR runs typecheck, tests and build in GitHub Actions (`.github/workflows/ci.yml`).
 
 ---
 
