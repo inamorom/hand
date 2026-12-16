@@ -45,7 +45,8 @@ function avvia(): void {
   const disegno = creaDisegno();
 
   let attiva = INTERFACCE[0];
-  const daUrl = new URLSearchParams(location.search).get('ui');
+  // L'interfaccia di partenza si può scegliere dal link: prove.html#nodi (o ?ui=nodi).
+  const daUrl = location.hash.replace('#', '') || new URLSearchParams(location.search).get('ui');
   attiva = INTERFACCE.find((i) => i.id === daUrl) ?? attiva;
   let montata: InterfacciaMontata | null = null;
 
@@ -105,6 +106,11 @@ function avvia(): void {
       ...INTERFACCE.map((i) => {
         const b = bottone(i.nome, () => {
           attiva = i;
+          try {
+            history.replaceState(null, '', `#${i.id}`);
+          } catch {
+            // Dove il link non si può cambiare (pagina incorniciata) si va avanti lo stesso.
+          }
           monta();
           rinfresca(store.get());
         }, `linguetta${i === attiva ? ' attiva' : ''}`, i.frase);
@@ -141,6 +147,14 @@ function avvia(): void {
   });
 
   monta();
+  // Se cambia il link (#blocchi, #nodi…) cambia anche l'interfaccia, senza ricaricare.
+  window.addEventListener('hashchange', () => {
+    const voluta = INTERFACCE.find((i) => i.id === location.hash.replace('#', ''));
+    if (!voluta || voluta === attiva) return;
+    attiva = voluta;
+    monta();
+    rinfresca(store.get());
+  });
   store.ascolta(rinfresca);
   rinfresca(store.get());
   window.addEventListener('resize', () => rinfresca(store.get()));

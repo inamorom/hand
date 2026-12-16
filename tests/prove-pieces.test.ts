@@ -158,10 +158,10 @@ describe('anemone dai pezzi base (foto 23.14)', () => {
       expect(res.warnings).toEqual([]);
       const viticci = res.strokes.filter((s) => s.meta?.module !== 'puntino');
       expect(res.strokes.length - viticci.length).toBe(1);
-      expect(viticci.length).toBeGreaterThanOrEqual(12);
-      expect(viticci.length).toBeLessThanOrEqual(18);
+      expect(viticci.length).toBeGreaterThanOrEqual(16);
+      expect(viticci.length).toBeLessThanOrEqual(24);
       expect(viticci.every((s) => s.penUpBefore === true)).toBe(true);
-      for (const c of res.connections) expect(c.posGapMm).toBeCloseTo(3, 6);
+      for (const c of res.connections) expect(c.posGapMm).toBeCloseTo(2.2, 6);
       expect(res.instances.every((i) => i.cumulativeScale === 1)).toBe(true);
       const lunghezze = viticci.map((s) => Math.round(spineArcLength(s.spine) * 10));
       expect(new Set(lunghezze).size).toBeGreaterThan(viticci.length / 2);

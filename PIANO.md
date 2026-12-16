@@ -56,6 +56,22 @@ Quindi hand non offre disegni pronti da regolare. Offre pochi pezzi base con cui
 
 *Fatto quando:* Gio apre un link senza usare il terminale, vede l'anemone accanto alla sua foto, lo modifica nelle tre interfacce e dice quale è chiara. Immagini di confronto alla stessa scala della foto su Drive `HAND`: si guardano il gesto, il flusso e gli stacchi di penna (puntino più anello vuoto).
 
+*Stato S1 (16/12): costruita, in attesa dei giudici e della risposta di Gio.*
+- **Dove si apre.** Senza terminale: [pagina di prova](https://claude.ai/artifact/UWdSd4msLcEBHGBRjLj9Rk) (privata di Gio; le tre interfacce sono le tre linguette in alto, oppure `#diretta`, `#blocchi`, `#nodi` in fondo al link). In locale: `npm run dev` e poi `/prove.html`; `npm run build:prove` produce un solo file in `dist-prove/prove.html`.
+- **Dove sta il codice.** I pezzi base sono funzioni pure in `src/core/pieces.ts`, sopra il motore di `objects.ts` (ora esportato da `src/core/index.ts`). L'anemone è una libreria di oggetti in `src/prove/oggetti/anemone.ts`: Puntino con una corona di 24 aperture, Viticcio, Viticcio con ricciolo, e l'oggetto Anemone con una regola ("a ogni apertura della corona attacca a caso un viticcio, ogni tanto un ricciolo, ogni tanto niente, dopo uno stacco di penna"). La pagina di prova è in `src/prove/`: uno stato solo, un foglio solo, un solo elenco di controlli (`campi.ts`) che le tre interfacce dispongono in modo diverso. Per questo in tutte e tre si arriva agli stessi controlli.
+- **Verifiche.** `tests/prove-pieces.test.ts` (20 test: pezzi base, attacco a se stesso in 1:1 con aperture pari e dispari, annidamento, giro senza fine rifiutato con il motivo, anemone riproducibile e con impronta, ogni controllo ha colore e motivo). Il compito fisso riesce nelle tre interfacce, provato nel browser sul file unico: 4 tratti, attacchi alle aperture 2, 4 e 6, scala sempre 1.
+- **Immagini su Drive.** [`HAND / compositore_S1_anemone`](https://drive.google.com/drive/folders/1AIYWQAKjSc__UjX9xUVv0Xt1nvpDRzBX): confronto con la foto `23.14` alla stessa scala (solo il disegno, ritagliato) e le tre interfacce.
+- **Ipotesi dichiarate.** Nella foto non c'è un righello. Dalla larghezza delle dita il foglio sembra un A5 (circa 4 pixel per millimetro): viticci da 1,5 a 5 cm, anello vuoto di circa 2 mm, linea da 0,38 mm. Se è un A4, tutto va moltiplicato per 1,41. Sono valori di partenza, tutti modificabili nella pagina.
+- **Limiti noti.** La penna di prova è solo un contorno vettoriale con le punte assottigliate: non ha inchiostro né carta, quelli sono del filone T. Nella foto i viticci partono più scuri e decisi vicino al centro e ce ne sono più di corti che di lunghi; la variazione di oggi è uniforme e non lo imita ancora. L'altro anemone della foto, con le anse che tornano al centro, è un oggetto diverso e va in S3. Nel motore i numeri delle aperture di una linea contano prima i punti lungo la linea e poi inizio e fine: con 4 punti, "pari" vuol dire 2, 4 e 6. Si vede accendendo "Aperture"; se a Gio non torna, si cambia in S2.
+- **Programmi simili da mostrare a Gio** (`#4`; trovati con una ricerca il 16/12, non aperti uno per uno):
+  - [Cuttle](https://cuttle.xyz): disegno vettoriale dove ogni forma è un componente con parametri, riusabile dentro altri. Il più vicino a "oggetti con nome, annidati".
+  - [Recursive Drawing](http://recursivedrawing.com) (Toby Schachman, 2012): trascini un disegno dentro se stesso. È "un'istanza di A attaccata ad A" fatta solo con il mouse.
+  - [Graphite](https://graphite.art): editor vettoriale dove ogni disegno è anche un grafo di nodi. Mostra clic diretto e nodi insieme.
+  - [NodeBox 3](https://nodebox.github.io/node/): solo nodi, per disegni generativi vettoriali.
+  - [Context Free Art](https://contextfreeart.org): regole scritte a testo con scelta a caso pesata tra varianti. È la "regola" di hand senza interfaccia.
+  - [Illustrator, ripetizione radiale](https://helpx.adobe.com/illustrator/using/repeat-patterns-desktop.html): "ripeti attorno a un centro" senza regole né variazione.
+  - Grasshopper e Scratch, che Gio conosce: i riferimenti per nodi e blocchi.
+
 **S2 · Un solo modello per gli oggetti · Claude**
 - Oggi la stessa idea è scritta tre volte (`graph.ts` con `composition/`, `objects.ts`, `nodeBehaviors.ts`) e l'anti-sovrapposizione delle teste esiste in tre versioni. Diventa un modello solo, quello dichiarativo di `objects.ts`: i generatori di curve sono le sorgenti della linea, i comportamenti sono passaggi che riusano gli stessi tipi.
 - Resta tutto ciò che Gio ha chiesto: annidamento libero con nomi, metadati e regole sulle aperture, scelta parametrica o casuale, variazione tra istanze, continuità ai giunti e agli estremi, continuità dei valori lungo la linea anche tra tratti diversi (`#26`), registri aperti di curve e comportamenti, formule.
@@ -155,6 +171,7 @@ Ordine consigliato: Wave 0 (per il tratto è T0), poi S1 e T1 in parallelo, poi 
 | 16/12/2026 | Uscite: raster, PDF, SVG. Niente Rhino/Grasshopper per ora | Gio | decisa | "niente di troppo complicato per ora"; `#20` |
 | 16/12/2026 | Filone S riscritto sulle parole di `INTENTO.md`: pezzi base invece di ricette, interfaccia diretta e anche a blocchi/nodi con varianti da provare, nessun taglio a ciò che Gio ha chiesto | Claude | in corso | la review del Round 1 contraddiceva `#2`, `#4`, `#26`, `#50`, `#52` |
 | 16/12/2026 | Prima una cosa da vedere (l'anemone dai pezzi base), poi il riordino del motore | Claude | in corso | il riordino segue l'uso vero; Gio chiede spesso "dove posso vedere" (`#28`, `#40`) |
+| 16/12/2026 | Le tre interfacce di prova usano lo stesso stato e lo stesso elenco di controlli; cambia solo come sono disposti | Claude | in corso | così Gio confronta il modo di lavorare e non tre programmi diversi, e nessuna interfaccia ha meno controlli delle altre (`#4`) |
 | 16/12/2026 | Le impronte dei test sono sui dati (`Stroke`), le immagini restano la verifica a vista | Claude | in corso | in Node non c'è una tela; regola 5 |
 | 16/12/2026 | Contratto tra i filoni = tipo `Stroke`; piano a wave della sezione 2 | Claude | proposta | i due filoni avanzano senza aspettarsi |
 | 16/12/2026 | Il filone delle penne si chiama "Tratto" | Gio | decisa | scelta sua tra tre nomi |
@@ -169,7 +186,7 @@ Ordine consigliato: Wave 0 (per il tratto è T0), poi S1 e T1 in parallelo, poi 
 
 Dalla review del Round 1. Ognuna sblocca una wave. Alle domande 3 e 4 rispondono già le parole di Gio.
 
-Il filone S non ha domande che lo bloccano. Ne arriveranno due, senza fretta: alla fine di S1, quale delle tre interfacce di prova è chiara; prima di S5, se i fiori decorativi di oggi (`botanical.ts`) si archiviano o si rifanno come esempi costruiti con i pezzi base.
+Il filone S non ha domande che lo bloccano. Ne ha due aperte, senza fretta: quale delle tre interfacce di prova di S1 è chiara (la pagina è pronta, vedi lo stato di S1); prima di S5, se i fiori decorativi di oggi (`botanical.ts`) si archiviano o si rifanno come esempi costruiti con i pezzi base. Un dettaglio utile ma non urgente: il formato del foglio della foto `23.14` (A5 o A4), per fissare le misure dell'anemone.
 
 1. **Penne (per T1 e T5).** Risposto in parte: i gessi ti piacciono molto e restano tra le principali, nessuna penna viene messa da parte. Restano tre dettagli: la Bic la usi davvero? Quali larghezze del 308 hai? Il Lumocolor è il 318 o il 348? E i gessi li usi su carta bianca, carta colorata o lavagna?
 2. **Font (sblocca Scrittura).** Dal contorno vero scansionato, oppure dalla linea d'asse più una penna simulata?

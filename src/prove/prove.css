@@ -190,7 +190,7 @@ body[data-color-code='on'] .btn[data-prov] { box-shadow: inset 3px 0 0 var(--pro
 .filo-foglio { stroke-dasharray: 6 4; }
 .filo-rosso { stroke: var(--rosso); }
 .filo-in-corso { stroke: #1d4ed8; stroke-dasharray: 4 3; }
-.nodo { position: absolute; width: 318px; background: var(--carta); border: 1px solid var(--inchiostro); border-radius: 10px; box-shadow: 0 2px 8px rgba(17,18,20,0.08); }
+.nodo { position: absolute; width: 304px; background: var(--carta); border: 1px solid var(--inchiostro); border-radius: 10px; box-shadow: 0 2px 8px rgba(17,18,20,0.08); }
 .nodo.scelto { box-shadow: 0 0 0 2px var(--inchiostro); }
 .nodo-testa { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--bordo); cursor: move; touch-action: none; user-select: none; border-radius: 10px 10px 0 0; }
 .nodo-oggetto > .nodo-testa { background: var(--inchiostro); color: #fff; }
@@ -198,7 +198,7 @@ body[data-color-code='on'] .btn[data-prov] { box-shadow: inset 3px 0 0 var(--pro
 .nodo-linea > .nodo-testa { background: #eceef1; }
 .nodo-testa > .campo { flex: 1; min-width: 0; }
 .nodo-corpo { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-.nodo-foglio { width: 190px; }
+.nodo-foglio { width: 172px; }
 .nodo-piede { display: flex; gap: 6px; flex-wrap: wrap; border-top: 1px solid var(--bordo); padding-top: 6px; }
 .nodo-porta-riga { display: flex; align-items: center; gap: 6px; position: relative; border-radius: 6px; padding: 2px 0; }
 .nodo-regola { border: 1px solid var(--bordo); border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 6px; }

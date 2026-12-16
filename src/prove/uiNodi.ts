@@ -353,12 +353,12 @@ export const interfacciaNodi: Interfaccia = (palco, store, disegno) => {
       colonne.set(p, [...(colonne.get(p) ?? []), id]);
     }
     colonne.set(maxProf + 1, [FOGLIO]);
-    const LARG = 318;
+    const LARG = 304;
     for (const [col, lista] of colonne) {
       let y = 12;
       for (const id of lista) {
         const el = nodi.get(id)!;
-        if (!posizioni.has(id)) posizioni.set(id, { x: 12 + col * (LARG + 46), y });
+        if (!posizioni.has(id)) posizioni.set(id, { x: 12 + col * (LARG + 36), y });
         y = Math.max(y, posizioni.get(id)!.y) + el.offsetHeight + 16;
       }
     }

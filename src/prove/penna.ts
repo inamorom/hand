@@ -34,8 +34,8 @@ export interface SimplePenParams {
 
 export const DEFAULT_SIMPLE_PEN: SimplePenParams = {
   widthMm: 0.38,
-  taperInMm: 1.2,
-  taperOutMm: 7,
+  taperInMm: 0.9,
+  taperOutMm: 5,
   tipRatio: 0.22,
 };
 

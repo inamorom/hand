@@ -14,8 +14,10 @@
  * Ogni numero qui sotto è un valore di partenza che le interfacce di prova
  * lasciano cambiare. Nessuno è nascosto nel motore.
  *
- * Le misure sono un'ipotesi: nella foto non c'è un righello, e sono stimate
- * supponendo un foglio A4 (viticci da 2 a 7 cm, anello vuoto di circa 3 mm).
+ * Le misure sono un'ipotesi: nella foto non c'è un righello. Sono stimate
+ * dalla larghezza delle dita che tengono il foglio, che fa pensare a un foglio
+ * A5 (circa 4 pixel per millimetro nella foto): viticci da 1,5 a 5 cm, anello
+ * vuoto di circa 2 mm. Se il foglio è un A4, tutto va moltiplicato per 1,41.
  */
 
 import {
@@ -44,7 +46,7 @@ export function buildAnemoneLibrary(): ObjectLibrary {
     includeEntryOpening: false,
     includeExitOpening: false,
     customOpenings: ringOpenings({
-      count: 18,
+      count: 24,
       tag: ANEMONE_RING_TAG,
       startDeg: 8,
       sweepDeg: 360,
@@ -60,9 +62,9 @@ export function buildAnemoneLibrary(): ObjectLibrary {
     description: 'Una linea sinuosa che parte dal centro e si assottiglia in punta.',
     spine: lineThroughPoints([
       { x: 0, y: 0 },
-      { x: 13, y: 2.2 },
-      { x: 29, y: -2.0 },
-      { x: 45, y: 2.4 },
+      { x: 9.2, y: 1.6 },
+      { x: 20.6, y: -1.4 },
+      { x: 32, y: 1.7 },
     ]),
     penId: DEFAULT_PIECE_PEN,
     inkColor: DEFAULT_PIECE_INK,
@@ -70,24 +72,24 @@ export function buildAnemoneLibrary(): ObjectLibrary {
     stationSidePattern: 'center',
     variation: {
       lengthScale: { base: 1, mode: 'random', range: 0.5, min: 0.2, max: 3 },
-      bendDeg: { base: 0, mode: 'random', range: 55, min: -180, max: 180 },
-      controlPointWobbleMm: { base: 2.2, mode: 'random', range: 1.8, min: 0, max: 25 },
+      bendDeg: { base: 0, mode: 'random', range: 42, min: -180, max: 180 },
+      controlPointWobbleMm: { base: 1.6, mode: 'random', range: 1.3, min: 0, max: 25 },
     },
   });
 
   const ricciolo = createPrimitiveObject({
     id: 'viticcio-ricciolo',
     name: 'Viticcio con ricciolo',
-    description: 'Come il viticcio, ma la punta si arrotola.',
+    description: 'Come il viticcio, ma la punta gira in un uncino aperto.',
     spine: lineThroughPoints([
       { x: 0, y: 0 },
-      { x: 14, y: 2.4 },
-      { x: 30, y: -1.6 },
-      { x: 42, y: 0.8 },
-      { x: 48, y: -3 },
-      { x: 45.2, y: -7.4 },
-      { x: 41.2, y: -4.6 },
-      { x: 44, y: -2.6 },
+      { x: 10, y: 1.7 },
+      { x: 21, y: -1.2 },
+      { x: 31, y: 0.8 },
+      { x: 36.5, y: -1.8 },
+      { x: 36.5, y: -7 },
+      { x: 32, y: -8.4 },
+      { x: 29.8, y: -5.4 },
     ]),
     penId: DEFAULT_PIECE_PEN,
     inkColor: DEFAULT_PIECE_INK,
@@ -95,8 +97,8 @@ export function buildAnemoneLibrary(): ObjectLibrary {
     stationSidePattern: 'center',
     variation: {
       lengthScale: { base: 1, mode: 'random', range: 0.25, min: 0.2, max: 3 },
-      bendDeg: { base: 0, mode: 'random', range: 35, min: -180, max: 180 },
-      controlPointWobbleMm: { base: 1.0, mode: 'random', range: 0.8, min: 0, max: 25 },
+      bendDeg: { base: 0, mode: 'random', range: 20, min: -180, max: 180 },
+      controlPointWobbleMm: { base: 0.7, mode: 'random', range: 0.6, min: 0, max: 25 },
     },
   });
 
@@ -121,13 +123,13 @@ export function buildAnemoneLibrary(): ObjectLibrary {
           mode: 'weighted-random',
           candidates: [
             { objectId: 'viticcio', weight: 8 },
-            { objectId: 'viticcio-ricciolo', weight: 1.2 },
-            { objectId: null, weight: 0.8 },
+            { objectId: 'viticcio-ricciolo', weight: 0.6 },
+            { objectId: null, weight: 1 },
           ],
         },
         continuity: 'G1',
         penUp: true,
-        gapMm: 3,
+        gapMm: 2.2,
       },
     ],
   });

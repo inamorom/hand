@@ -87,6 +87,7 @@ export const interfacciaDiretta: Interfaccia = (palco, store, disegno) => {
   let ultimaRadiceStriscia = '';
 
   const scheda = h('aside', { class: 'scheda', hidden: true });
+  let postoScelto: { x: number; y: number } | null = null;
   const strumenti = h('div', { class: 'strumenti' });
   const suggerimento = h('div', { class: 'suggerimento' });
   const striscia = h('div', { class: 'striscia' });
@@ -357,13 +358,20 @@ export const interfacciaDiretta: Interfaccia = (palco, store, disegno) => {
     scheda.hidden = false;
     rin.esegui(lib);
 
-    // Posizione: accanto al punto cliccato, senza uscire dall'area.
+    // Posizione: sul bordo dell'area, dal lato opposto al punto cliccato, così il
+    // disegno resta scoperto. Se Gio l'ha spostata, resta dove l'ha messa.
     const r = area.getBoundingClientRect();
     const larg = 340;
-    let x = ancora ? ancora.x + 24 : r.width - larg - 16;
-    if (x + larg > r.width - 8) x = Math.max(8, (ancora?.x ?? r.width) - larg - 24);
-    scheda.style.left = `${Math.max(8, x)}px`;
-    scheda.style.top = '8px';
+    if (postoScelto) {
+      scheda.style.left = `${Math.min(Math.max(8, postoScelto.x), Math.max(8, r.width - 60))}px`;
+      scheda.style.top = `${Math.min(Math.max(0, postoScelto.y), Math.max(0, r.height - 60))}px`;
+    } else {
+      const aDestra = !ancora || ancora.x < r.width * 0.5;
+      scheda.style.left = `${aDestra ? Math.max(8, r.width - larg - 12) : 12}px`;
+      scheda.style.top = `${aDestra ? 8 : 48}px`;
+    }
+    // Mai più alta dello spazio che ha sotto di sé.
+    scheda.style.maxHeight = `calc(100% - ${scheda.offsetTop + 8}px)`;
 
     // La scheda si sposta trascinando la testa.
     testa.addEventListener('pointerdown', (ev) => {
@@ -372,8 +380,10 @@ export const interfacciaDiretta: Interfaccia = (palco, store, disegno) => {
       const y0 = ev.clientY - scheda.offsetTop;
       testa.setPointerCapture(ev.pointerId);
       const muovi = (e: PointerEvent) => {
-        scheda.style.left = `${e.clientX - x0}px`;
-        scheda.style.top = `${Math.max(0, e.clientY - y0)}px`;
+        postoScelto = { x: e.clientX - x0, y: Math.max(0, e.clientY - y0) };
+        scheda.style.left = `${postoScelto.x}px`;
+        scheda.style.top = `${postoScelto.y}px`;
+        scheda.style.maxHeight = `calc(100% - ${postoScelto.y + 8}px)`;
       };
       const su = () => {
         testa.removeEventListener('pointermove', muovi);
