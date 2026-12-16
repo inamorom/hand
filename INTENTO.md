@@ -4,7 +4,7 @@
 >
 > **Come si aggiorna:**
 > - **Parte 1 (Mappa dell'Intento):** è viva — Gio, Claude o Antigravity possono aggiornarla o correggere eventuali interpretazioni sbagliate di ciò che Gio intendeva.
-> - **Parti 2 e 3 (Citazioni Letterali `#1..#73`):** riportano **parola per parola** i messaggi originali di Gio senza riscritture né correzioni ortografiche (inclusi refusi e passaggi EN/IT).
+> - **Parti 2 e 3 (Citazioni Letterali `#1..#74`):** riportano **parola per parola** i messaggi originali di Gio senza riscritture né correzioni ortografiche (inclusi refusi e passaggi EN/IT).
 > - **Nota di trasparenza sulle risposte numerate (`#2`, `#20`, `#23`, `#41`):** alcune risposte di Gio rispondevano a domande numerate dell'agente il cui testo originale è andato perso durante la compattazione automatica della sessione. Qui sotto riportiamo le risposte letterali di Gio **senza inventare o ricostruire a memoria** le domande mancanti.
 
 ---
@@ -89,6 +89,8 @@
     > qui si vede ancora piu evidente
   - `[#73]` *(in risposta al proprio `[#70]`)*:
     > questo usa delle regole separate dagli altri non so se hai notato
+- **`[#74]`** *(16/12/2026, 16:50 UTC: la regola del nastro della foto `23.14_#2`, dopo aver visto i nastri ridisegnati dalla regola)*:
+  > La regola del nastro è che non si intersecano le linee molto. C'è una spazialità, una sorta di offset tra le linee ben ragionato. Meno l'ordine specifico delle piegature, che in realtà è randomico.
 
 ---
 
@@ -281,7 +283,7 @@
 
 ---
 
-## Parte 3 — Registro Cronologico dei Brevi Messaggi Operativi di Sessione (`#1..#73`)
+## Parte 3 — Registro Cronologico dei Brevi Messaggi Operativi di Sessione (`#1..#74`)
 
 Per completezza e tracciabilità integrale, qui ci sono tutti i restanti messaggi brevi di coordinamento, domande rapide e UI scambiati nella conversazione *(più la nota su `[#61]`)*:
 
