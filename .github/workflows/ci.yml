@@ -52,3 +52,6 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Build single offline file
+        run: npm run build:single

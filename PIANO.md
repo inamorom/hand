@@ -2,13 +2,13 @@
 
 Questo è l'unico file operativo del progetto: dove siamo, cosa facciamo dopo, cosa abbiamo deciso, cosa chiediamo a Gio. La voce di Gio, con i suoi messaggi parola per parola e la mappa tra intento e specifica, sta in [`INTENTO.md`](INTENTO.md): leggilo prima di questo. Chi comincia un lavoro lo legge, chi lo finisce lo aggiorna sul posto. Niente altri file di handoff, niente file numerati. Il codice passa sempre da un ramo e da una PR rivista dall'altro agente. Foto, scansioni e render vanno su Drive [`HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U), mai in git.
 
-*Ultimo aggiornamento: 16/12/2026, Claude (piano a wave dopo la review del Round 1).*
+*Ultimo aggiornamento: 16/12/2026, Claude (filone Tratto riscritto dopo `INTENTO.md`; rete di sicurezza delle penne fatta).*
 
 ---
 
 ## 1. Dove siamo
 
-`main` @ `f448a05`. Typecheck pulito, build verde, 163 test su 164 passano (verificato il 16/12). Quello che fallisce è il test del font, perché il pacchetto Python `ufo2ft` non è dichiarato da nessuna parte. Circa 55.000 righe in `src/`, cresciute in un giorno solo.
+`main` @ `520503b` più la rete di sicurezza della Wave 0. Typecheck pulito, build verde (anche il file unico offline), 189 test su 189 passano con gli strumenti Python del font installati; senza, il test del font si salta con un avviso e gli altri 188 passano (verificato il 16/12, in locale e nella CI). `ufo2ft` ora è dichiarato in `tools/requirements.txt`. Circa 55.000 righe in `src/`, cresciute in un giorno solo.
 
 La review del Round 1 (15/12, in chat) ha concluso: il nucleo matematico è buono e riproducibile al pixel, ma il progetto è cresciuto più in fretta di quanto si possa controllare. Circa 9.000 righe di oggetti, curve e comportamenti non sono collegate a niente, la stessa idea di "catena di oggetti" è scritta tre volte, 9 valori delle penne sono marcati "measured" senza scansioni, il Woody bagnato è artificiale e lo Studio ha 6 schede e oltre 100 controlli. Il consiglio: smettere di aggiungere, consolidare, ripartire dalle penne vere e dai disegni di Gio.
 
@@ -24,7 +24,7 @@ Gio (16/12) ha chiesto di lavorare su **due filoni separati: l'editor dei segni 
 
 **Filone T · Tratto.** Decide *come appare* la linea: penna, inchiostro, carta, acqua, grana. Oggi vive in `src/pen/` (30 motori, carte, pigmenti, dinamiche).
 
-**Il contratto tra i due è il tipo `Stroke`** (`src/core/types.ts`): una spina di curve di Bézier più gli envelope lungo la lunghezza in mm (pressione, velocità, inclinazione) e un seed. L'editor produce `Stroke[]`, il tratto li disegna. Finché il contratto non cambia, i due filoni vanno avanti in parallelo senza aspettarsi. Ogni modifica al contratto è una PR a sé, rivista da entrambi gli agenti.
+**Il contratto tra i due è il tipo `Stroke`** (`src/core/types.ts`): una spina di curve di Bézier più gli envelope lungo la lunghezza in mm (pressione, velocità, inclinazione) e un seed. L'editor produce `Stroke[]`, il tratto li disegna. Finché il contratto non cambia, i due filoni vanno avanti in parallelo senza aspettarsi. Ogni modifica al contratto è una PR a sé, rivista da entrambi gli agenti. Una modifica è già prevista: oggi i canali lungo la linea sono un elenco chiuso, ma Gio vuole un grafico per "thickness of a line or pen inclination or whatever" (`#26`). I canali si apriranno a qualsiasi parametro numerico della penna, con una PR di contratto fatta insieme al filone Tratto.
 
 Ogni wave ha un obiettivo, un "fatto quando" verificabile e un responsabile. Le wave segnate **⏸ in attesa** dipendono da una risposta di Gio (sezione 4) e non partono prima.
 
@@ -33,7 +33,7 @@ Prima di toccare qualsiasi cosa serve poter dire "non ho rotto niente".
 - **Impronte delle scene (fatto, PR 2).** Per ognuna delle 10 scene preset un'impronta della geometria che il compositore consegna alle penne (`tests/scene-fingerprints.test.ts`). L'impronta è calcolata sui dati, non su un'immagine: in Node non c'è una tela, e i dati sono il contratto `Stroke`. Ogni refactor deve lasciarle identiche oppure spiegare nella PR perché cambiano (`npm run test:update`).
 - **Helper comune (fatto, PR 2).** `tests/helpers/fingerprint.ts`, usato da entrambi i filoni.
 - **Ambiente dei test (fatto, PR 2).** `tools/requirements.txt` con `ufo2ft`; il test del font si salta con un avviso chiaro se Python manca, in CI è obbligatorio.
-- **Controlli automatici (fatto, PR 2).** Una GitHub Action che a ogni PR lancia typecheck, test e build.
+- **Controlli automatici (fatto, PR 2).** Una GitHub Action che a ogni PR lancia typecheck, test, build e build del file unico offline.
 - **Impronte dei 30 motori e valori "measured" → "hypothesis":** filone T, sul suo ramo.
 
 *Fatto quando:* la CI è verde in un ambiente pulito e 30 motori + 10 scene hanno la loro impronta. Le impronte non sostituiscono la verifica a vista: ogni modifica che tocca un disegno porta anche le immagini (regola 5).
@@ -47,12 +47,14 @@ Quindi hand non offre disegni pronti da regolare. Offre pochi pezzi base con cui
 **I pezzi base.** Linea (una spina, generata da una delle famiglie di curve del registro) · punto lungo la linea (non cambia la geometria) · apertura (un punto dove si può attaccare qualcosa, con numero, nome e metadati) · giunto (come si attacca: continuità G0, G1, G2 oppure stacco di penna con la sua distanza) · regola (a quali aperture attaccare e quale oggetto, fisso, casuale pesato, a turno o niente) · variazione tra istanze (wobble dei punti e parametri che cambiano, con seed) · oggetto (un insieme di questi pezzi con un nome, riusabile dentro altri oggetti, sempre in scala 1:1).
 
 **S1 · Una prima cosa da vedere e toccare: l'anemone · Claude**
-- L'anemone della foto `23.14` costruito solo con i pezzi base: puntino, stacco di penna, corona di aperture, viticci tutti diversi, ricciolo ogni tanto. Usa il motore che c'è già (`objects.ts`, `curveGenerators.ts`, `nodeBehaviors.ts`), finalmente collegato ed esportato. Se manca un pezzo (per esempio "puntino più stacco") si aggiunge come pezzo base, non come caso speciale dell'anemone.
-- Lo stesso oggetto si prova in tre interfacce di prova: clic diretto sul disegno, blocchi tipo Scratch, nodi tipo Grasshopper (`#4`). Sono pagine di prova separate, non ancora lo Studio. In tutte e tre si arriva agli stessi controlli: numero e posizione delle aperture, continuità e stacco a ogni giunto, regola di scelta, variazione, nome dell'oggetto, attaccare l'oggetto a se stesso.
+- L'anemone della foto `23.14` costruito solo con i pezzi base: puntino, stacco di penna, corona di aperture, viticci tutti diversi, ricciolo ogni tanto. Poggia sul motore degli oggetti che c'è già (`objects.ts`, con `curveGenerators.ts` e `nodeBehaviors.ts`), finalmente collegato ed esportato, e non su `graph.ts` né su `botanical.ts`. Se manca un pezzo (per esempio "puntino più stacco") si aggiunge come pezzo base, non come caso speciale dell'anemone.
+- Lo stesso oggetto si prova in tre interfacce di prova: clic diretto sul disegno, blocchi tipo Scratch, nodi tipo Grasshopper (`#4`). Sono pagine di prova separate, non ancora lo Studio. In tutte e tre si arriva agli stessi controlli: numero e posizione delle aperture, continuità e stacco a ogni giunto, regola di scelta (anche "solo le aperture pari"), variazione, spessore lungo la linea, nome dell'oggetto, attaccare l'oggetto a se stesso in scala 1:1.
+- Le tre interfacce si confrontano su un compito fisso, lo stesso che usano i giudici: creare un oggetto, attaccarlo a se stesso in 1:1, dargli un nome, attaccare solo alle aperture pari, cambiare lo spessore lungo la linea.
+- In ogni interfaccia di prova c'è l'interruttore del color-code, spento di default: acceso, ogni controllo prende il colore di chi l'ha voluto, con la stessa gamma dello Studio (chiesto da Gio, ereditato dai suoi progetti, proposto dall'agente, ipotesi, da decidere) e il motivo in una riga (`#4`, `#23`).
 - Un elenco breve di programmi che fanno già cose simili, da mostrare a Gio (`#4`, richiesta rimasta senza risposta).
-- Il segno si vede con una penna vettoriale semplice, nero su bianco: questa wave non aspetta il filone T.
+- Il segno si vede con una penna vettoriale semplice che assomiglia a quella della foto: linea fine e costante tipo 308, punte che si assottigliano, nero su bianco. Questa wave non aspetta il filone T.
 
-*Fatto quando:* Gio apre un link, vede l'anemone accanto alla sua foto, lo modifica nelle tre interfacce e dice quale è chiara. Immagini di confronto su Drive `HAND`.
+*Fatto quando:* Gio apre un link senza usare il terminale, vede l'anemone accanto alla sua foto, lo modifica nelle tre interfacce e dice quale è chiara. Immagini di confronto alla stessa scala della foto su Drive `HAND`: si guardano il gesto, il flusso e gli stacchi di penna (puntino più anello vuoto).
 
 **S2 · Un solo modello per gli oggetti · Claude**
 - Oggi la stessa idea è scritta tre volte (`graph.ts` con `composition/`, `objects.ts`, `nodeBehaviors.ts`) e l'anti-sovrapposizione delle teste esiste in tre versioni. Diventa un modello solo, quello dichiarativo di `objects.ts`: i generatori di curve sono le sorgenti della linea, i comportamenti sono passaggi che riusano gli stessi tipi.
@@ -61,7 +63,7 @@ Quindi hand non offre disegni pronti da regolare. Offre pochi pezzi base con cui
 - Regola dei Tralicci: una scelta non valida resta rossa col suo motivo, non si corregge da sola.
 - La scala 1:1 sugli oggetti ripetuti (regola 7) è protetta da un test.
 
-*Fatto quando:* un solo modello esportato da `src/core/index.ts`; le impronte delle scene invariate, oppure cambiate con spiegazione e immagini; l'anemone di S1 identico prima e dopo.
+*Fatto quando:* un solo modello esportato da `src/core/index.ts`; le impronte delle scene invariate, oppure cambiate con spiegazione e immagini; l'anemone di S1 identico prima e dopo; la catena annidata dello Studio non rimpicciolisce più a ogni ripetizione, oppure è tolta (oggi `compositionView.ts` accorcia ogni modulo con `len = Math.max(22, 42 - i*5)`, contro `#50`).
 
 **S3 · Gli altri disegni di Gio, con gli stessi pezzi · Claude**
 - La raggiera dopo il puntino e il nastro che alterna curve lisce e spigoli (`23.14_#2`), gli archi a cuspide con steli e teste-nuvola che non si toccano (`23.15`), la cascata di loop con i tre baffi (`23.15_#2`, `#3`).
@@ -75,59 +77,69 @@ Quindi hand non offre disegni pronti da regolare. Offre pochi pezzi base con cui
 - Dall'app, senza leggere codice, Gio crea un oggetto da zero, gli dà un nome, mette punti e aperture, sceglie la continuità a ogni giunto, scrive le regole, annida, sceglie la famiglia di curve (formule comprese) e aggiunge comportamenti ai nodi.
 - Chiaro vuol dire ordinato e leggibile, non nascosto: i controlli si organizzano per sezioni, non si tolgono.
 - Ogni grafico lungo la linea rispetta la regola 3 sulla continuità.
+- La vista color-code dello Studio copre anche l'editor: ogni controllo dichiara se l'ha chiesto Gio o se è una proposta dell'agente, e perché (`#4`, `#23`).
 
 *Fatto quando:* Gio ricostruisce uno dei suoi disegni da zero nello Studio, e la verifica a vista è allegata alla PR.
 
 **S5 · Compositore di scene · Claude**
 - Regole tra oggetti interi (`#1`): da dove cresce ogni oggetto, quali parti non si possono sovrapporre (le "teste"). Il resto delle regole di piantumazione arriva quando Gio le porta, "a seconda di cosa mi viene in mente" (`#23`).
 - Le scene diventano dati (oggetti più regole) invece di 3.000 righe di coordinate scritte a mano.
-- I fiori decorativi di `botanical.ts` non li ha chiesti Gio: si ricostruiscono come esempi fatti con i pezzi base oppure si archiviano. Un fiore in hand è un oggetto che Gio costruisce, non una specie botanica.
+- Le scene di oggi (`abstract-bw-study`, `meadow`) sono tratti staccati e fiori da clip-art. I disegni di Gio sono una linea fine e continua, con anelli e stacchi di penna (`#1`): le scene nuove partono da lì.
+- I fiori decorativi di `botanical.ts` non li ha chiesti Gio. Archiviarli, oppure rifarli come esempi costruiti con i pezzi base, è una scelta di gusto e la fa Gio (sezione 4). Un fiore in hand è un oggetto che Gio costruisce, non una specie botanica.
 
 *Fatto quando:* una scena astratta in nero su bianco composta da oggetti di Gio, con le due regole di `#1` attive e visibili, e le scene preset rimaste passano da dati.
 
 ### Filone T · Tratto
 
-**T1 · Un motore comune per le penne · Claude**
-- Un'interfaccia comune per tutti i motori e un registro al posto dello `switch` di 335 righe nel renderer.
-- Funzioni matematiche e di rasterizzazione condivise: una sola `clamp` invece di 38 copie che si comportano in due modi diversi. Si risparmiano 1.500–2.500 righe.
-- Ogni motore ha un campo "livello" (`nucleo` / `esperimenti`). Quali penne sono nel nucleo lo decide Gio (domanda 1): finché non risponde restano tutte visibili.
+*Guida: thread "Guidare il progetto Tratto". Riscritto il 16/12 dopo aver riletto [`INTENTO.md`](INTENTO.md): la prima versione tagliava cose che Gio ha chiesto. Qui non si mette da parte nessuna penna (`#11`, `#15`, `#18`), non si nasconde nessun parametro (`#43`, `#46`) e non si aspettano le scansioni di Gio per correggere (`#42`).*
 
-*Fatto quando:* le impronte dei 30 motori sono identiche al pixel prima e dopo.
+**T0 · Rete di sicurezza delle penne · Claude · fatta nel ramo `claude/project-thread-pjqelk`**
+- `tests/pen-fingerprints.test.ts`: 4 tratti di prova fissi (retta, esse, occhiello, gomiti) per ognuna delle 30 penne, con l'impronta di contorni e pixel. Se un motore cambia anche un solo pixel il test dice quale penna e quale tratto.
+- `tools/render/`: `node tools/render/render.mjs --pens <id> --zoom 1,4` salva i PNG degli stessi tratti a 1× e 4× senza aprire lo Studio. Serve a guardare ogni modifica (regola 5).
+- I 9 valori di larghezza marcati "measured" senza scansione sono tornati "hypothesis".
 
-**T2 · Disegnare in modo fluido · Claude (motore), Antigravity (Studio)**
-- Mentre trascini vedi subito l'inchiostro con un'anteprima vettoriale veloce. La grana fisica si calcola quando rilasci o all'export.
-- Obiettivo: nessuno slider sopra i 100 ms durante il trascinamento (oggi il Woody di lato a 4× ci mette 2,4–2,9 secondi).
-- "Rompi la penna" diventa un solo cursore da 0 a 100% che rompe la penna e non la geometria. I parametri singoli restano tutti nel cassetto "Avanzate" (regola 8).
+**T1 · Confronto con la penna vera e correzione, una famiglia alla volta · Claude** (`#17`, `#31`, `#42`)
+- Per ogni famiglia: tavola con il tratto simulato a 1× e 4× accanto a foto o scansioni della stessa penna o di penne simili, elenco dei difetti visibili, correzione nel motore, tavola prima/dopo su Drive `HAND`.
+- Ordine: Woody (bagnato, secco, di lato: i "wet" che a Gio sembrano strani), poi gessi, Pocket Brush, Bic, 308 e Lumocolor, poi pennini, grafite e carboncino, sumi, e i grafici sperimentali.
+- Ogni correzione resta parametrica: nessun look fissato a mano, i nuovi comportamenti sono parametri in più (regola 1).
+- Le foto di riferimento vere vanno su Drive `HAND / riferimenti_penne`. Finché non ci sono le scansioni di Gio valgono foto di penne uguali o simili, e la tavola lo dichiara.
 
-*Fatto quando:* tempi misurati e scritti nella PR, prova a mano di Antigravity nel browser.
+*Fatto quando:* per ogni famiglia i giudici del Realismo non trovano più i difetti della regola 5 a 4×, e Gio ha visto la tavola.
 
-**T3 · Le penne che non convincono, rifatte nel modello fisico · Claude**
-Questo non è taratura (quella aspetta le scansioni): è correggere difetti di fisica visibili a occhio.
-- Woody bagnato: il bordo che asciuga deve essere più scuro del centro, come nell'acquerello vero, e non il contrario.
-- Woody secco e di lato: la grana deve seguire la carta, senza macchie tonde "a mucca" e senza bande da timbro.
-- Bic: i grumi lungo la linea, non perline attaccate fuori.
-- Pocket Brush: niente sfaccettature dei poligoni a 4×.
-- Ogni correzione si verifica con PNG a 1× e 4× (regola 5), caricati su Drive `HAND`.
+**T2 · Vedere tutti i passaggi dal vettore al raster · Claude (motore), Antigravity (Studio)** (`#44`, `#46`, `#47`)
+- Per ogni approccio (non per ogni penna) una vista che mostra tutti i passaggi in ordine: spina, campionamento, mano sintetica (pressione, velocità, inclinazione), forma della punta, deposito, carta, acqua, immagine finale. A ogni passaggio si vedono le variabili che agiscono lì, con il loro valore.
+- Una spiegazione semplice della differenza tra le proposte B e D, con lo stesso tratto fatto nei due modi.
 
-*Fatto quando:* nessuno dei difetti elencati nella review è visibile a 4×.
+*Fatto quando:* Gio apre la vista, sceglie un approccio e vede ogni passaggio con le sue variabili senza leggere codice.
 
-**T4 · Fase 0 reale e taratura sulle scansioni · ⏸ in attesa delle domande 1 e 5 (penne, kit)**
-- Un solo kit di stampa, unendo il vecchio su Drive (A3 per il Woody, scala L, QR, 1200 dpi per le prove penna) e quello del repo. Lo prepara Antigravity, Claude lo rivede.
-- Gio stampa, disegna, scansiona. Le scansioni vanno su Drive `HAND`.
-- Claude scrive lo script di lettura (`tools/capture/`): raddrizza, toglie il magenta, misura spessori, bordi e profili di pressione.
-- Ogni penna del nucleo si tara con confronti fianco a fianco con la scansione allo stesso zoom. I valori passano da "hypothesis" a "measured" solo così.
+**T3 · Un motore comune, dietro le quinte · Claude**
+- Un'interfaccia comune per i motori e un registro al posto dello `switch` di 335 righe nel renderer; funzioni matematiche e di rasterizzazione condivise (oggi `clamp` esiste in 38 copie che si comportano in due modi).
+- Non toglie niente: tutte le 30 penne, tutti i 57 parametri e "Rompi la penna" restano dove sono (regola 8). Aggiungere una penna nuova diventa un file e una riga nel registro.
 
-*Fatto quando:* per ogni penna del nucleo c'è un confronto scansione/render che Gio approva.
+*Fatto quando:* le impronte di T0 sono identiche al pixel prima e dopo.
+
+**T4 · Disegnare in modo fluido · Claude (motore), Antigravity (Studio)**
+- Mentre trascini un cursore vedi subito un'anteprima veloce; la grana fisica completa si calcola al rilascio.
+- Obiettivo: nessun cursore sopra i 100 ms durante il trascinamento. Oggi i 4 tratti di prova a 1× costano circa 2,0 s al Woody di lato, 2,2 s al gesso morbido e 2,6 s al Conté (misurato il 16/12 con `tools/render`).
+
+*Fatto quando:* tempi misurati e scritti nella PR, prova a mano nel browser.
+
+**T5 · Taratura sulle scansioni di Gio · parte quando Gio stampa e scansiona**
+- Un foglio di tratti di prova per penna, scansionato a 1200 dpi sul vetro, in PNG o TIFF, più un foglio bianco della stessa carta (protocollo del vecchio progetto Segno). I gessi non sono nel kit di stampa: serve una pagina apposta.
+- Script di lettura in `tools/capture/`: raddrizza, toglie il magenta, misura spessori, bordi e profili.
+- I valori passano da "hypothesis" a "measured" solo con un confronto scansione/render affiancato.
+
+*Fatto quando:* per ogni penna che Gio ha scansionato c'è un confronto che lui approva.
 
 ### Dopo i due filoni
-- **Scrittura e font · ⏸ in attesa della domanda 2.** Usa l'editor dei segni (S1–S3) e le penne tarate (T4). Il metodo, contorno scansionato o asse più penna simulata, lo sceglie Gio.
-- **Ponte verso Rhino/Grasshopper · ⏸ in attesa della domanda 4.** Esportazione delle spine e delle aperture. Se Gio dice che hand vive solo nel browser, si toglie dal piano.
-- **GPU (Proposta E):** solo se una scena reale misurata va sotto i tempi di T2. Per ora no.
+- **Scrittura e font · ⏸ in attesa della domanda 2.** Usa l'editor dei segni (S1–S4) e le penne tarate (T5). Il metodo, contorno scansionato o asse più penna simulata, lo sceglie Gio.
+- **Ponte verso Rhino/Grasshopper · non ora.** Gio (`#20`): "for now work bounded only by custom code ignore other program boundaries"; per l'uscita bastano raster, PDF e SVG. Si riprende quando lo chiede lui.
+- **GPU (Proposta E):** solo se una scena reale misurata va sotto i tempi di T4. Per ora no.
 
 ### Come si lavora in ogni wave
 Una wave si spezza in PR piccole, una per argomento, ognuna con cosa cambia, come è stata verificata (test, impronte, PNG) e cosa resta. Claude usa subagenti in parallelo dentro una wave quando i pezzi sono indipendenti, per esempio un gruppo di motori per subagente in T1, e prima di aprire la PR fa rileggere il diff a un revisore con occhi nuovi. Antigravity rivede le PR di Claude, Claude rivede quelle di Antigravity: nessuno approva il proprio codice. Alla fine di ogni wave si aggiorna questo file e, solo dopo la verifica a vista, `gh-pages`.
 
-Ordine consigliato: Wave 0, poi S1 e T1 in parallelo, poi S2 e T2–T3 in parallelo, poi S3. T4 parte appena Gio risponde sulle penne e sul kit, perché stampare e scansionare richiede tempo suo.
+Ordine consigliato: Wave 0 (per il tratto è T0), poi S1 e T1 in parallelo, poi S2–S3 insieme a T2–T4, poi S4 e S5. T5 parte quando Gio stampa e scansiona, perché richiede tempo suo.
 
 ---
 
@@ -140,13 +152,16 @@ Ordine consigliato: Wave 0, poi S1 e T1 in parallelo, poi S2 e T2–T3 in parall
 | 15/12/2026 | Wave 2 originale (`gioMotifs`, `objectsView`) in pausa fino alla review | Gio | decisa | consolidare prima di aggiungere |
 | 15/12/2026 | Una spina comune per vettore e raster (Proposta D), fisica solo dove conta la texture (B) | Claude | proposta | è l'idea del vecchio A2 |
 | 16/12/2026 | Lavorare su due filoni separati: editor dei segni e tratto | Gio | decisa | richiesta diretta |
-| 16/12/2026 | Due guide persistenti, una per filone, che vanno avanti in autonomia; cinque giudici valutano il lavoro | Gio | decisa | richiesta diretta |
 | 16/12/2026 | Uscite: raster, PDF, SVG. Niente Rhino/Grasshopper per ora | Gio | decisa | "niente di troppo complicato per ora"; `#20` |
 | 16/12/2026 | Filone S riscritto sulle parole di `INTENTO.md`: pezzi base invece di ricette, interfaccia diretta e anche a blocchi/nodi con varianti da provare, nessun taglio a ciò che Gio ha chiesto | Claude | in corso | la review del Round 1 contraddiceva `#2`, `#4`, `#26`, `#50`, `#52` |
 | 16/12/2026 | Prima una cosa da vedere (l'anemone dai pezzi base), poi il riordino del motore | Claude | in corso | il riordino segue l'uso vero; Gio chiede spesso "dove posso vedere" (`#28`, `#40`) |
 | 16/12/2026 | Le impronte dei test sono sui dati (`Stroke`), le immagini restano la verifica a vista | Claude | in corso | in Node non c'è una tela; regola 5 |
 | 16/12/2026 | Contratto tra i filoni = tipo `Stroke`; piano a wave della sezione 2 | Claude | proposta | i due filoni avanzano senza aspettarsi |
-| 16/12/2026 | Nessuna nuova taratura delle penne prima delle scansioni di Fase 0 | Claude | proposta | senza confronto con la scansione ogni ritocco è un'opinione |
+| 16/12/2026 | Il filone delle penne si chiama "Tratto" | Gio | decisa | scelta sua tra tre nomi |
+| 16/12/2026 | Le guide dei due filoni vanno avanti in autonomia; cinque giudici (Uso, Potenza, Realismo, Intento, Ordine) valutano ogni pezzo | Gio | decisa | richiesta diretta |
+| 16/12/2026 | Tratto: tutte le 30 penne restano visibili e tutti i parametri restano raggiungibili; i gessi contano quanto le 4 penne vere | Gio | decisa | `INTENTO.md` `#15`, `#18`, `#20`, `#43`, `#46` |
+| 16/12/2026 | Tratto: le penne si correggono subito, per famiglia, contro foto di penne uguali o simili; le scansioni di Gio servono dopo per la taratura fine | Claude | proposta | è quello che chiede `#42`; sostituisce "nessuna taratura prima delle scansioni" |
+| 16/12/2026 | Uscita del tratto: raster (più PDF/SVG semplici), senza vincoli di altri programmi per ora | Gio | decisa | `INTENTO.md` `#20` |
 
 ---
 
@@ -154,13 +169,13 @@ Ordine consigliato: Wave 0, poi S1 e T1 in parallelo, poi S2 e T2–T3 in parall
 
 Dalla review del Round 1. Ognuna sblocca una wave. Alle domande 3 e 4 rispondono già le parole di Gio.
 
-Il filone S non ha domande che lo bloccano. Ne arriverà una sola alla fine di S1: quale delle tre interfacce di prova è chiara.
+Il filone S non ha domande che lo bloccano. Ne arriveranno due, senza fretta: alla fine di S1, quale delle tre interfacce di prova è chiara; prima di S5, se i fiori decorativi di oggi (`botanical.ts`) si archiviano o si rifanno come esempi costruiti con i pezzi base.
 
-1. **Penne (sblocca T1 livelli e T4).** Metto al centro le 5 vere (308, Lumocolor, Pocket Brush, Woody secco, Woody bagnato) più i gessi, e le altre in "Esperimenti"? In un messaggio precedente hai scritto "bic yea idk i like gessi a lot" (`INTENTO.md` #20): quindi i gessi restano nel nucleo, e la Bic? I gessi però non sono nel kit di stampa per scansionarli, va deciso come catturarli.
+1. **Penne (per T1 e T5).** Risposto in parte: i gessi ti piacciono molto e restano tra le principali, nessuna penna viene messa da parte. Restano tre dettagli: la Bic la usi davvero? Quali larghezze del 308 hai? Il Lumocolor è il 318 o il 348? E i gessi li usi su carta bianca, carta colorata o lavagna?
 2. **Font (sblocca Scrittura).** Dal contorno vero scansionato, oppure dalla linea d'asse più una penna simulata?
 3. **Fiori: risolta.** Un fiore in hand è un oggetto che Gio costruisce con i pezzi base (`#1`, `#2`); non serve scegliere tra "gesto" e "botanica". La geometria botanica esatta resta nel vecchio progetto Alberi.
 4. **Rhino/Grasshopper: risolta, non ora.** Gio: "for now work bounded only by custom code ignore other program boundaries" (`#20`), e il 16/12: per l'uscita bastano raster, PDF e SVG, "niente di troppo complicato per ora".
-5. **Fase 0 (sblocca T4).** Quando riesci a stampare e scansionare, e con quale kit: il vecchio su Drive o quello del repo?
+5. **Prova delle penne su carta (sblocca T5).** Quando riesci a stampare, disegnare e scansionare un foglio di tratti di prova per penna? Non blocca T1–T4.
 
 ---
 
