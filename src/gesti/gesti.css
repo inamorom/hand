@@ -15,7 +15,7 @@ html, body { margin: 0; height: 100%; background: var(--carta); overflow: hidden
 .g-inchiostro { fill: none; stroke: var(--inchiostro); stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .g-scelto { stroke: var(--guida); }
 .g-costruzione { fill: none; stroke: var(--grigio); stroke-dasharray: 3 4; stroke-width: 1; pointer-events: none; }
-.g-presa { fill: none; stroke: transparent; stroke-width: 14; cursor: grab; pointer-events: stroke; }
+.g-presa { fill: none; stroke: transparent; stroke-width: 20; cursor: grab; pointer-events: stroke; }
 .g-presa:hover { stroke: var(--guida-chiara); }
 .g-nuvola { fill: none; stroke: var(--inchiostro); opacity: 0.13; stroke-linecap: round; pointer-events: none; }
 .g-anteprima { fill: none; stroke: var(--inchiostro); stroke-linecap: round; stroke-linejoin: round; opacity: 0.55; pointer-events: none; }
@@ -91,3 +91,9 @@ html, body { margin: 0; height: 100%; background: var(--carta); overflow: hidden
 .g-respira { animation: g-respira 2.4s ease-in-out infinite; }
 @keyframes g-respira { 50% { box-shadow: 0 0 0 6px var(--guida-chiara), 0 2px 14px rgba(0,0,0,.07); } }
 @media (prefers-reduced-motion: reduce) { .g-respira, .g-invito .g-apertura circle { animation: none; } }
+.g-specchio { cursor: pointer; }
+.g-specchio rect { fill: var(--carta); stroke: var(--guida); stroke-width: 1.4; }
+.g-specchio path { fill: var(--carta); stroke: var(--guida); stroke-width: 1.3; stroke-linejoin: round; }
+.g-specchio path.g-pieno { fill: var(--guida); }
+.g-specchio path.g-mezzo { fill: var(--guida-chiara); }
+.g-specchio line { stroke: var(--guida); stroke-width: 1; stroke-dasharray: 2 2; }

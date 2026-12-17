@@ -329,6 +329,7 @@ interface Presa {
   pila: Punto | null;
   ventaglio: Punto | null;
   pettine: Punto | null;
+  specchio: Punto | null;
   /** Direction of the line at its end, on screen (unit vector). */
   verso: Punto;
 }
@@ -381,6 +382,8 @@ function prese(s: Sel): Presa | null {
     pila: regola ? { x: b.x - uy * 34, y: b.y + ux * 34 } : null,
     ventaglio: regola ? { x: b.x + ux * 36, y: b.y + uy * 36 } : null,
     pettine,
+    // Only where it changes something: a single line (not a whole drawing, which opens instead).
+    specchio: tt.length ? { x: a.x - ux * 0 + uy * 0 - 30, y: a.y + 0 } : null,
     verso: { x: ux, y: uy },
   };
 }
@@ -427,6 +430,14 @@ function maniglie(s: Sel): string {
         h += `<line x1="${x.toFixed(1)}" y1="4" x2="${x.toFixed(1)}" y2="-4"/>`;
       }
       h += '</g>';
+    }
+    if (p.specchio) {
+      // The mirror: left half full = as drawn, right half full = mirrored, both half = they alternate.
+      const v = ritocchiDi(s)['oggetto/specchiato'];
+      const modo = v === undefined ? 0 : v === true ? 1 : 2;
+      const sx = modo === 0 ? 'g-pieno' : modo === 1 ? '' : 'g-mezzo';
+      const dx = modo === 1 ? 'g-pieno' : modo === 0 ? '' : 'g-mezzo';
+      h += `<g class="g-specchio" data-maniglia="specchio" transform="translate(${p.specchio.x} ${p.specchio.y})"><rect x="-13" y="-11" width="26" height="22" rx="5"/><path d="M-2 -7 L-10 6 L-2 6 Z" class="${sx}"/><path d="M2 -7 L10 6 L2 6 Z" class="${dx}"/><line x1="0" y1="-9" x2="0" y2="9"/></g>`;
     }
     if (p.dado) h += `<circle class="g-punta" data-maniglia="punta" cx="${p.fine.x}" cy="${p.fine.y}" r="8"/>`;
   }
@@ -490,6 +501,14 @@ function posaSciolta(cosa: string, dove: Punto, angolo = 0): Sel {
   return { tipo: 'parte', id };
 }
 
+/**
+ * The number a rule uses to pick this opening: its place among the openings with the same
+ * owner and label (copies of a fan all number their own openings from 1, the rule does not).
+ */
+function numeroVero(a: (typeof ris.aperture)[number]): number {
+  return ris.aperture.filter((x) => x.parte === a.parte && x.etichetta === a.etichetta).indexOf(a) + 1;
+}
+
 function posaSuApertura(cosa: string, i: number, come?: Regola['come']): Sel | null {
   const a = ris.aperture[i];
   const chi = padrone(a.percorso + '/x');
@@ -497,7 +516,7 @@ function posaSuApertura(cosa: string, i: number, come?: Regola['come']): Sel | n
   const nome = nuovoNome('r');
   stato.foglio.regole.push({
     nome,
-    dove: { parte: a.parte, etichetta: a.etichetta, quali: [a.numero] },
+    dove: { parte: a.parte, etichetta: a.etichetta, quali: [numeroVero(a)] },
     cosa,
     ...(come ? { come } : {}),
   });
@@ -576,7 +595,7 @@ type Gesto =
   | { tipo: 'gira'; sel: Sel; perno: Punto; a0: number; ang0: number; mosso: boolean }
   | { tipo: 'punta'; sel: Sel; da: Punto; verso: Punto; di: ValoreNum; gradi: ValoreNum; ora: [number, number] }
   | { tipo: 'dado'; sel: Sel; da: Punto; di: ValoreNum; gradi: ValoreNum; mosso: boolean }
-  | { tipo: 'pila'; sel: Sel; da: Punto; volte: number; mosso: boolean }
+  | { tipo: 'pila'; sel: Sel; da: Punto; asse: Punto; volte: number; mosso: boolean }
   | { tipo: 'nodo'; sel: Sel; i: number; da: Punto; mosso: boolean }
   | { tipo: 'pettine'; sel: Sel; da: Punto; quante: number; mosso: boolean }
   | { tipo: 'ventaglio'; sel: Sel }
@@ -635,7 +654,15 @@ svg.addEventListener('pointerdown', (e) => {
     } else if (man === 'pila') {
       prima();
       const r = regolaDi(s)!;
-      gesto = { tipo: 'pila', sel: s, da: q, volte: typeof r.volte === 'number' ? r.volte : 1, mosso: false };
+      const pp = prese(s)!;
+      const lx = pp.pila!.x - pp.fine.x;
+      const ly = pp.pila!.y - pp.fine.y;
+      const ll = Math.hypot(lx, ly) || 1;
+      gesto = { tipo: 'pila', sel: s, da: q, asse: { x: lx / ll, y: ly / ll }, volte: typeof r.volte === 'number' ? r.volte : 1, mosso: false };
+    } else if (man === 'specchio') {
+      specchia(s);
+      disegna();
+      gesto = { tipo: 'nessuno' };
     } else if (man === 'ventaglio') {
       prima();
       gesto = { tipo: 'ventaglio', sel: s };
@@ -799,7 +826,9 @@ svg.addEventListener('pointermove', (e) => {
       const d = Math.hypot(q.x - gesto.da.x, q.y - gesto.da.y);
       if (d > 3) gesto.mosso = true;
       const r = regolaDi(gesto.sel)!;
-      const volte = Math.max(1, Math.min(24, gesto.volte + Math.round(d / 28) * (q.y > gesto.da.y && q.x < gesto.da.x ? -1 : 1)));
+      // Along its axis: away from the line = more copies, back towards it = fewer.
+      const lungo = (q.x - gesto.da.x) * gesto.asse.x + (q.y - gesto.da.y) * gesto.asse.y;
+      const volte = Math.max(1, Math.min(24, gesto.volte + Math.round(lungo / 24)));
       if (volte !== r.volte) {
         r.volte = volte;
         rivaluta();
@@ -890,6 +919,7 @@ svg.addEventListener('pointerup', (e) => {
     const r = regolaDi(g.sel)!;
     const tutte = r.dove.quali === undefined || r.dove.quali === 'tutte';
     const n = ris.giunti.find((x) => x.regola === r.nome)?.apertura ?? 1;
+    // (giunto.apertura is already counted the evaluator's way)
     r.dove = { ...r.dove, quali: tutte ? [n] : 'tutte' };
     rivaluta();
     assicuraVisibile();
@@ -1043,6 +1073,9 @@ app.querySelector('.g-barra')!.addEventListener('click', (e) => {
   if (az === 'vuoto') {
     prima();
     stato = { ...vuoto(), conta: stato.conta };
+    vista.cx = 0;
+    vista.cy = 0;
+    vista.z = 6;
     selezione = null;
     rivaluta();
     disegna();
