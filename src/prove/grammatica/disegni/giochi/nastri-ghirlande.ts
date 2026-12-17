@@ -58,7 +58,7 @@ const germoglio = (nome: string, cima: Omit<Regola, 'dove'>[], gambo = 'Gambetto
     {
       id: 'stelo',
       oggetto: gambo,
-      ritocchi: { 'passaggi/allunga/di': { fisso: 3.2, caso: 0.8 }, 'oggetto/specchiato': A_CASO },
+      ritocchi: { 'passaggi/allunga/di': { fisso: 3.8, caso: 0.8 }, 'oggetto/specchiato': A_CASO },
     },
   ],
   regole: cima.map((r) => ({ ...r, dove: { parte: 'stelo', etichetta: 'fine' } }) as Regola),
@@ -203,7 +203,8 @@ export const GHIRLANDE: Libreria = {
 
   // --- I germogli: gambetto lungo + testa.
   'Germoglio a rosetta': germoglio('Germoglio a rosetta', [
-    { nome: 'testa', cosa: 'Testa rosetta', come: { stacco: true, distanza: 0 }, ritocchi: { 'oggetto/grandezza': { fisso: 1, caso: 0.22 } } },
+    // Giro 3: la rosetta sta alla pari con i giri del nastro (prima era un grano).
+    { nome: 'testa', cosa: 'Testa rosetta', come: { stacco: true, distanza: 0 }, ritocchi: { 'oggetto/grandezza': { fisso: 2.3, caso: 0.3 } } },
   ]),
   // In cima, un nodo fatto con le pieghe del nastro, piccolissime.
   'Germoglio a nodo': germoglio('Germoglio a nodo', [
@@ -276,14 +277,25 @@ export const GHIRLANDE: Libreria = {
   'Ghirlanda appesa': nastro('Ghirlanda appesa', {
     strada: 'Strada ad arco',
     verso: -58,
-    pieghe: 11,
-    grandezza: { fisso: 0.6, caso: 0.08 },
+    pieghe: 10,
+    grandezza: { fisso: 0.55, caso: 0.07 },
     quali: MORBIDE,
     entroMm: 8,
     margineMm: 4,
     poi: [
-      // Giù, rispetto al foglio, con un po' di gioco: pendono.
-      fiori(conNiente(GERMOGLI, 4), { continuita: 'spigolo', rispettoA: 'foglio', angolo: { fisso: -90, caso: 30 } }),
+      // Il fiore principale: a metà arco, più grande, su un gambo più lungo.
+      {
+        nome: 'fiore grande',
+        dove: { parte: 'continua', etichetta: 'gemma', quali: [5, 6] },
+        cosa: { caso: [['Germoglio a rosetta', 1], [null, 1]] },
+        come: { continuita: 'spigolo', rispettoA: 'foglio', angolo: { fisso: -90, caso: 20 } },
+        ritocchi: { 'oggetto/grandezza': 1.35 },
+      },
+      // Altri due o tre, giù, rispetto al foglio, con un po' di gioco: pendono.
+      fiori(conNiente(GERMOGLI, 1.5), { continuita: 'spigolo', rispettoA: 'foglio', angolo: { fisso: -90, caso: 30 } }, {
+        ogni: 4,
+        da: 2,
+      }),
     ],
     tentativi: 30,
   }),
@@ -300,7 +312,7 @@ export const GHIRLANDE: Libreria = {
     aperture: [
       {
         etichetta: 'petalo',
-        quante: { fisso: 3.5, caso: 0.6, intero: true },
+        quante: { fisso: 3.6, caso: 0.5, intero: true },
         da: 100,
         a: 100,
         direzione: { posizione: [[0, -110], [1, 110]], caso: 10 },
@@ -322,7 +334,7 @@ export const GHIRLANDE: Libreria = {
         nome: 'collo',
         dove: { parte: 'continua', etichetta: 'fine', quali: 'ultima' },
         cosa: 'Collo',
-        ritocchi: { 'passaggi/allunga/di': { fisso: 1.8, caso: 0.4 }, 'oggetto/specchiato': A_CASO },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 2.4, caso: 0.4 }, 'oggetto/specchiato': A_CASO },
       },
       { nome: 'cuore', dove: { parte: 'collo', etichetta: 'fine' }, cosa: 'Cuore' },
       {
@@ -330,13 +342,14 @@ export const GHIRLANDE: Libreria = {
         dove: { parte: 'cuore', etichetta: 'petalo' },
         // Solo gli occhielli: giri che tornano vicino a dove sono partiti, come i giri di un fiocco.
         cosa: A_CASO_TRA(OCCHIELLI),
-        come: { continuita: 'spigolo', stacco: true, distanza: { fisso: 3, caso: 0.6 }, angolo: { fisso: 0, caso: 16 } },
-        ritocchi: { 'oggetto/grandezza': { fisso: 0.48, caso: 0.08 }, 'oggetto/specchiato': A_CASO },
+        come: { continuita: 'spigolo', stacco: true, distanza: { fisso: 3.4, caso: 0.6 }, angolo: { fisso: 0, caso: 16 } },
+        ritocchi: { 'oggetto/grandezza': { fisso: 0.6, caso: 0.08 }, 'oggetto/specchiato': A_CASO },
       },
+      // La testa è il fiore: di lato al massimo una rosetta, e non sempre.
       {
         nome: 'fiori',
-        dove: { parte: 'continua', etichetta: 'gemma', quali: { ogni: 3, da: 2 } },
-        cosa: conNiente([['Germoglio a rosetta', 1]], 1.2),
+        dove: { parte: 'continua', etichetta: 'gemma', quali: [3] },
+        cosa: conNiente([['Germoglio a rosetta', 1]], 1.5),
         come: { continuita: 'spigolo', angolo: { fisso: 0, caso: 120 } },
         ritocchi: { 'oggetto/grandezza': 0.85 },
       },
@@ -355,7 +368,7 @@ export const GHIRLANDE: Libreria = {
     margineMm: 4,
     poi: [
       // Una gemma ogni quattro, e non sempre: al massimo tre o quattro fiori.
-      fiori(conNiente(GERMOGLI, 1), { continuita: 'spigolo', angolo: { fisso: 90, caso: 150 } }, { ogni: 4, da: 2 }),
+      fiori(conNiente(GERMOGLI, 1), { continuita: 'spigolo', angolo: { fisso: 90, caso: 150 } }, { ogni: 5, da: 3 }),
     ],
     tentativi: 30,
   }),
@@ -405,13 +418,13 @@ export const GHIRLANDE: Libreria = {
     strada: 'Strada a giro',
     verso: 0,
     pieghe: 18,
-    grandezza: { fisso: 0.42, caso: 0.05 },
+    grandezza: { fisso: 0.4, caso: 0.04 },
     quali: MORBIDE,
     entroMm: 6,
-    margineMm: 3.2,
+    margineMm: 3.6,
     poi: [
       // La gemma guarda di lato rispetto al nastro; sul giro che gira a sinistra, "fuori" è a destra.
-      fiori(conNiente(GERMOGLI, 1), { continuita: 'spigolo', angolo: { fisso: -90, caso: 60 } }, { ogni: 3, da: 2 }, {
+      fiori(conNiente(GERMOGLI, 1), { continuita: 'spigolo', angolo: { fisso: -90, caso: 60 } }, { ogni: 6, da: 3 }, {
         'oggetto/grandezza': 0.9,
       }),
     ],

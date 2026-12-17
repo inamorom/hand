@@ -25,7 +25,7 @@
  * strade, fatte qui con un generatore fisso, e il seme ne sceglie una.
  */
 
-import { mulberry32 } from '../../../../core';
+import { hashSeed, mulberry32 } from '../../../../core';
 import type { Libreria, Linea, Parte, Regola } from '../../tipi';
 import { NASTRO } from '../nastro';
 import { PEZZI, fasce, lineaPiegata } from '../pezzi';
@@ -66,13 +66,6 @@ const onda = (L: number, amp: number, periodi: number, fase: number, n = 40): P[
     return { x, y: amp * Math.sin((2 * Math.PI * periodi * i) / n + fase) - amp * Math.sin(fase) };
   });
 
-/** Arco di cerchio di raggio R, da a0 ad a1 gradi, attorno all'origine. */
-const arco = (R: number, a0: number, a1: number, n = 48): P[] =>
-  Array.from({ length: n + 1 }, (_, i) => {
-    const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180;
-    return { x: R * Math.cos(a), y: R * Math.sin(a) };
-  });
-
 /** Sposta e gira una lista di punti (le strade sono messe sul foglio già al loro posto). */
 const posa = (p: P[], dx: number, dy: number, gradi = 0): P[] => {
   const c = Math.cos((gradi * Math.PI) / 180);
@@ -94,6 +87,10 @@ interface Corsia {
   pieghe?: (t: number, j: number) => Array<[string, number]>;
   /** Coda alla fine. */
   coda?: boolean;
+  /** Fino a qui (t da 0 a 1) il nastro corre solo disteso: vicino al centro di un fiore. */
+  calmoFino?: number;
+  /** Da qui (t da 0 a 1) in poi torna a correre solo disteso. */
+  calmoDa?: number;
 }
 
 interface Fascio {
@@ -117,6 +114,11 @@ interface Fascio {
    * "non si toccano" preferirebbe sempre il tratto disteso, che non disturba nessuno.
    */
   ritmo?: number;
+  /**
+   * Quanto cambiano le pieghe da una all'altra (± frazione della grandezza), deciso
+   * insieme alle tappe: anelli di misure diverse, come nel nastro di Gio, e non "e-e-e-e".
+   */
+  vari?: number;
   /** Schiaccia le pieghe di traverso (1 = come sono): pieghe più lunghe che alte. */
   schiaccia?: number;
   /** Un puntino da solo in questo punto (il "nodo" del mazzo): attorno resta il vuoto. */
@@ -126,17 +128,33 @@ interface Fascio {
 /** Scrive le linee-strada e l'oggetto con una regola per ogni passo di ogni nastro. */
 function fascio(nome: string, f: Fascio): Libreria {
   const lib: Libreria = {};
-  // Le tappe di ogni strada: un passo lungo quanto le pieghe che ci vanno.
-  const tappe = f.corsie.map((c) => {
+  // Le tappe di ogni strada: un passo lungo quanto la piega che ci va. Ogni piega ha la sua
+  // grandezza (più o meno `vari`) e ogni passo decide se piegare o correre disteso: il ritmo
+  // è irregolare (mai più di due distesi di fila), così le pieghe non tornano a passo fisso.
+  const tappe: number[][] = [];
+  const grandezze: number[][] = [];
+  const piega: boolean[][] = [];
+  f.corsie.forEach((c, i) => {
+    const caso = mulberry32(hashSeed(`${nome}/${i}`));
     const L = lunghezza(c.punti);
     const u: number[] = [];
+    const gs: number[] = [];
+    const ps: boolean[] = [];
     let s = 0;
+    let distesi = 0;
     for (;;) {
-      s += f.passo * c.grandezza(s / L);
+      const g = c.grandezza(s / L) * (1 + (f.vari ?? 0) * (2 * caso() - 1));
+      s += f.passo * g;
       if (s > L + f.passo * c.grandezza(1) * 0.4) break;
       u.push(Math.min(1, s / L));
+      gs.push(g);
+      const p = distesi >= 2 || caso() < 1 / (f.ritmo ?? 2);
+      distesi = p ? 0 : distesi + 1;
+      ps.push(p);
     }
-    return u;
+    tappe.push(u);
+    grandezze.push(gs);
+    piega.push(ps);
   });
   const parti: Parte[] = f.corsie.map((c, i) => {
     const s = `${nome} · strada ${i + 1}`;
@@ -151,10 +169,8 @@ function fascio(nome: string, f: Fascio): Libreria {
       const n = tappe[i].length;
       if (j > n) return;
       const t = tappe[i][j - 1];
-      const g = c.grandezza(t);
-      const ritmo = f.ritmo ?? 2;
-      const sfasato = (j + i) % ritmo === 0;
-      const pieghe = (c.pieghe ?? (() => (sfasato ? PIEGATE : LISCIO)))(t, j).map(([n, w]): [string, number] => [f.etichetta && PIEGHE.includes(n) ? `${n} ·${f.etichetta}` : n, w]);
+      const g = grandezze[i][j - 1];
+      const pieghe = (c.pieghe ?? (() => (piega[i][j - 1] && t >= (c.calmoFino ?? 0) && t <= (c.calmoDa ?? 1) ? PIEGATE : LISCIO)))(t, j).map(([n, w]): [string, number] => [f.etichetta && PIEGHE.includes(n) ? `${n} ·${f.etichetta}` : n, w]);
       regole.push({
         nome: `n${i + 1}.${j}`,
         dove: j === 1 ? { parte: `strada${i + 1}`, etichetta: 'inizio' } : { parte: `n${i + 1}.${j - 1}`, etichetta: 'fine' },
@@ -251,6 +267,19 @@ function offset(p: P[], d: number, chiusa = false): P[] {
   });
 }
 
+/** Il modo di piegare delle Righe (le migliori al giro 2): una piega ogni tre passi circa. */
+const RIGHE = {
+  schiaccia: 0.7,
+  ritmo: 2.6,
+  vari: 0.4,
+  margineMm: 2.4,
+  tentativi: 20,
+  entroMm: 7,
+  passo: 30,
+  spigolo: 0.8,
+  casoGrandezza: 0.15,
+};
+
 // --- Le composizioni ------------------------------------------------------------------
 
 export const INTRECCI: Libreria = {
@@ -264,59 +293,9 @@ export const INTRECCI: Libreria = {
   'Distesa curva': lineaPiegata('Distesa curva', 2.6, 75),
   'Distesa a S': lineaPiegata('Distesa a S', 2.6, 30, fasce([1, 0.6, -0.6, -1])),
 
-  // 1 · Tre corsie: tre nastri sulla stessa onda, spostata in su: un'eco. La distanza tra le
-  // strade (36–40 mm) è quella che tiene i nastri separati; le pieghe di ognuno sono a caso.
-  ...versioni('Tre corsie', (caso) => {
-    const L = tra(caso, 170, 210);
-    const amp = tra(caso, 6, 14);
-    const per = tra(caso, 0.5, 1.1);
-    const fase = tra(caso, 0, 6.28);
-    const passo = tra(caso, 38, 42);
-    return {
-      corsie: [0, 1, 2].map((i) => ({ punti: posa(onda(L, amp, per, fase), 0, i * passo), grandezza: () => (i === 1 ? 0.45 : 0.55) })),
-      margineMm: 3,
-      tentativi: 24,
-      entroMm: 7,
-      passo: 34,
-      spigolo: 0.4,
-    };
-  }),
-
-  // 2 · Mazzo di nastri: cinque nastri partono attorno a un puntino, lasciando un vuoto di
-  // 12 mm, e si aprono a ventaglio verso l'alto. In basso corrono distesi; salendo piegano.
-  ...versioni('Mazzo di nastri', (caso) => {
-    const n = 5;
-    const apertura = tra(caso, 100, 140);
-    const piega = tra(caso, -25, 25);
-    return {
-      corsie: Array.from({ length: n }, (_, i) => {
-        const a = 90 - apertura / 2 + (apertura * i) / (n - 1);
-        const L = tra(caso, 110, 150) * (1 - 0.25 * Math.abs(i / (n - 1) - 0.5));
-        const punti = Array.from({ length: 21 }, (_, k) => {
-          const u = k / 20;
-          const ang = (a * Math.PI) / 180 + (piega * u * u * Math.PI) / 180;
-          const r = 12 + L * u;
-          return { x: r * Math.cos(ang), y: r * Math.sin(ang) };
-        });
-        return {
-          punti,
-          grandezza: (t: number) => 0.3 + 0.35 * t,
-          pieghe: (t: number, j: number) => (t < 0.3 || j % 2 ? LISCIO : PIEGATE),
-          coda: caso() < 0.5,
-        };
-      }),
-      puntino: { x: 0, y: 0 },
-      margineMm: 3,
-      tentativi: 20,
-      entroMm: 8,
-      passo: 34,
-      spigolo: 0.3,
-    };
-  }),
-
-  // 3 · Righe: nastri orizzontali impilati come righe di scrittura (asemica). Interlinea
-  // larga (28 mm); le pieghe sono schiacciate, più lunghe che alte, come lettere.
-  // L'ultima riga è più corta, come un paragrafo che finisce.
+  // 1 · Righe: nastri orizzontali impilati come righe di scrittura (asemica). Interlinea
+  // larga (27–30 mm); le pieghe sono un po' schiacciate, più lunghe che alte, come lettere,
+  // e di misure diverse. L'ultima riga è più corta, come un paragrafo che finisce.
   ...versioni('Righe', (caso) => {
     const n = Math.round(tra(caso, 4, 5));
     const L = tra(caso, 150, 180);
@@ -326,67 +305,109 @@ export const INTRECCI: Libreria = {
         const lung = i === n - 1 ? L * tra(caso, 0.35, 0.6) : L * tra(caso, 0.85, 1);
         const rientro = i === 0 ? tra(caso, 10, 22) : 0;
         const p = onda(lung - rientro, tra(caso, 0.5, 1.5), tra(caso, 0.5, 1.5), tra(caso, 0, 6), 20);
-        return { punti: posa(p, rientro, -i * interlinea, tra(caso, -1.2, 1.2)), grandezza: () => 0.36 };
+        return { punti: posa(p, rientro, -i * interlinea, tra(caso, -1.2, 1.2)), grandezza: () => 0.32 };
       }),
-      schiaccia: 0.5,
-      ritmo: 3,
-      margineMm: 2.4,
-      tentativi: 20,
-      entroMm: 7,
-      passo: 30,
-      spigolo: 0.8,
-      casoGrandezza: 0.25,
+      ...RIGHE,
+      vari: 0.3,
     };
   }),
 
-  // 4 · Anelli: tre nastri su tre cerchi uno dentro l'altro (32 mm tra un cerchio e
-  // l'altro), aperti ognuno in un punto diverso. I giri hanno l'etichetta: oltre alle linee,
-  // non si toccano neanche gli ingombri dei giri di anelli diversi.
-  ...versioni('Anelli', (caso) => {
-    const r0 = tra(caso, 30, 34);
+  // 2 · Tre corsie: tre nastri sulla stessa onda, spostata in su: un'eco. La distanza tra le
+  // strade (44–48 mm) tiene i nastri separati. Ogni corsia ha la sua misura di pieghe:
+  // piccola, media, grande.
+  ...versioni('Tre corsie', (caso) => {
+    const L = tra(caso, 170, 210);
+    const amp = tra(caso, 6, 14);
+    const per = tra(caso, 0.5, 1.1);
+    const fase = tra(caso, 0, 6.28);
+    const passo = tra(caso, 44, 48);
+    const misure = [0.35, 0.5, 0.65].sort(() => caso() - 0.5);
     return {
-      corsie: [0, 1, 2].map((i) => {
-        const a0 = tra(caso, 0, 360);
-        return { punti: arco(r0 + i * 32, a0, a0 + tra(caso, 260, 320)), grandezza: () => 0.45 + 0.06 * i };
-      }),
+      corsie: [0, 1, 2].map((i) => ({ punti: posa(onda(L, amp, per, fase), 0, i * passo), grandezza: () => misure[i] })),
       margineMm: 3,
-      tentativi: 20,
+      tentativi: 24,
       entroMm: 7,
       passo: 34,
-      spigolo: 0.3,
-      etichetta: 'giro',
+      spigolo: 0.8,
+      vari: 0.35,
     };
   }),
 
-  // 5 · Fasci a petalo: cinque fasci da tre nastri paralleli (offset di 7 mm), che escono da
-  // un cuore vuoto e ci rientrano, a goccia. Vicino al cuore corrono lisci e vicini; piegano
-  // solo in punta. 20° di vuoto tra un fascio e l'altro.
-  ...versioni('Fasci a petalo', (caso) => {
-    const fasci = 5;
-    const cuore = tra(caso, 12, 16);
+  // 3 · Mazzo di nastri: cinque nastri partono attorno a un puntino, lasciando un vuoto di
+  // 18 mm, e si aprono a ventaglio verso l'alto. In basso corrono distesi; salendo piegano.
+  ...versioni('Mazzo di nastri', (caso) => {
+    const n = 5;
+    const apertura = tra(caso, 100, 140);
+    const curva = tra(caso, -25, 25);
+    return {
+      corsie: Array.from({ length: n }, (_, i) => {
+        const a = 90 - apertura / 2 + (apertura * i) / (n - 1);
+        const L = tra(caso, 110, 150) * (1 - 0.25 * Math.abs(i / (n - 1) - 0.5));
+        const punti = Array.from({ length: 21 }, (_, k) => {
+          const u = k / 20;
+          const ang = (a * Math.PI) / 180 + (curva * u * u * Math.PI) / 180;
+          const r = 18 + L * u;
+          return { x: r * Math.cos(ang), y: r * Math.sin(ang) };
+        });
+        return { punti, grandezza: (t: number) => 0.3 + 0.35 * t, calmoFino: 0.25, coda: caso() < 0.5 };
+      }),
+      puntino: { x: 0, y: 0 },
+      margineMm: 3,
+      tentativi: 20,
+      entroMm: 8,
+      passo: 34,
+      spigolo: 0.6,
+      vari: 0.35,
+    };
+  }),
+
+  // 4 · Asterisco di righe: le righe girate attorno a un centro vuoto. Sette raggi a 360/7°,
+  // partono a 20 mm dal centro, lunghi a turno 60 e 90 mm; uno dei raggi piega più degli altri.
+  ...versioni('Asterisco di righe', (caso) => {
+    const raggi = 7;
+    const a0 = tra(caso, 0, 360);
+    const diverso = Math.floor(tra(caso, 0, raggi));
+    return {
+      corsie: Array.from({ length: raggi }, (_, i) => {
+        const L = i % 2 ? 60 : 90;
+        const p = onda(L, tra(caso, 0.5, 2), tra(caso, 0.4, 1), tra(caso, 0, 6), 16);
+        const a = a0 + (360 * i) / raggi;
+        const r = 20;
+        return {
+          punti: posa(p, r * Math.cos((a * Math.PI) / 180), r * Math.sin((a * Math.PI) / 180), a),
+          grandezza: () => (i === diverso ? 0.5 : 0.33),
+          pieghe: i === diverso ? () => PIEGATE : undefined,
+        };
+      }),
+      ...RIGHE,
+      margineMm: 2.6,
+    };
+  }),
+
+  // 5 · Petali a offset larghi: quattro gocce che escono da un cuore vuoto, 30° di vuoto tra
+  // una e l'altra. Ogni goccia ha due nastri: quello dentro (offset di 12 mm) corre disteso,
+  // quello fuori piega col ritmo delle righe, con anelli di misure diverse.
+  ...versioni('Petali a offset', (caso) => {
+    const gocce = 4;
+    const cuore = tra(caso, 14, 18);
+    const L0 = tra(caso, 70, 85);
+    const a0 = tra(caso, 0, 90);
     const corsie: Corsia[] = [];
-    const L0 = tra(caso, 55, 75);
-    for (let f = 0; f < fasci; f++) {
-      const phi = (360 * f) / fasci + tra(caso, -4, 4) + 90;
-      const w = (360 / fasci - 20) / 2;
+    for (let k = 0; k < gocce; k++) {
+      const phi = a0 + (360 * k) / gocce;
+      const w = (360 / gocce - 30) / 2;
       const L = L0 * tra(caso, 0.85, 1.15);
       // La goccia: dal bordo del cuore esce, gira in punta e rientra. Va in senso antiorario.
-      const goccia: P[] = Array.from({ length: 61 }, (_, k) => {
-        const u = k / 60;
+      const goccia: P[] = Array.from({ length: 61 }, (_, q) => {
+        const u = q / 60;
         const th = ((phi - w + 2 * w * u) * Math.PI) / 180;
-        const r = cuore + L * Math.pow(Math.sin(Math.PI * u), 0.6);
+        const r = cuore + L * Math.pow(Math.sin(Math.PI * u), 0.7);
         return { x: r * Math.cos(th), y: r * Math.sin(th) };
       });
-      for (let i = 0; i < 3; i++) {
-        corsie.push({
-          // Offset verso dentro la goccia (a sinistra, d > 0), così i tre nastri restano annidati.
-          punti: offset(goccia, i * 7).slice(i * 2, 61 - i * 2),
-          grandezza: (t) => 0.3 + 0.12 * Math.sin(Math.PI * t),
-          // Lisci vicino al cuore, pieghe solo in punta (t attorno a 0,5).
-          pieghe: (t, j) => (i === 0 && Math.abs(t - 0.5) < 0.2 && j % 2 === 0 ? PIEGATE : LISCIO),
-        });
-      }
+      corsie.push({ punti: goccia, grandezza: () => 0.3, calmoFino: 0.25, calmoDa: 0.75 });
+      // Offset verso dentro la goccia (a sinistra): resta annidato e non piega.
+      corsie.push({ punti: offset(goccia, 12).slice(5, 56), grandezza: () => 0.3, pieghe: () => LISCIO });
     }
-    return { corsie, margineMm: 2.2, tentativi: 20, entroMm: 6, passo: 28, spigolo: 0 };
+    return { corsie, ...RIGHE, vari: 0.33, margineMm: 3 };
   }),
 };

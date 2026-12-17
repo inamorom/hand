@@ -21,7 +21,8 @@
  * mezzo resta un vuoto.
  */
 
-import type { Libreria, Num, Oggetto, Ritocchi, Scelta } from '../../tipi';
+import type { Libreria, Linea, Num, Oggetto, Punto, PuntoForma, Ritocchi, Scelta } from '../../tipi';
+import { valuta } from '../../valuta';
 import { NASTRO } from '../nastro';
 import { PEZZI, fasce, lineaPiegata } from '../pezzi';
 
@@ -54,7 +55,8 @@ const petali = (
   ritocchi,
 });
 
-export const CALEIDO: Libreria = {
+/** I pezzi di partenza: il nastro di Gio e il mezzo nastro. */
+const BASE: Libreria = {
   ...PEZZI,
   ...NASTRO,
 
@@ -92,152 +94,229 @@ export const CALEIDO: Libreria = {
     ],
     nonSiToccano: { linee: true, margineMm: 4, tentativi: 12 },
   },
+};
 
-  // --- 1 · Caleidoscopio: 3, 5 o 7 nastri interi girati attorno a un vuoto. Ogni nastro
-  // ha le sue pieghe (a caso, la regola di Gio): da lontano è una stella, da vicino no.
-  Caleidoscopio: {
-    tipo: 'oggetto',
-    nome: 'Caleidoscopio',
-    parti: [centro({ fisso: 5, caso: 2.2, intero: true }, giro(90, 4))],
-    regole: [
-      petali('nastri', 'Nastro', { fisso: 16, caso: 2 }, {
-        'oggetto/grandezza': { fisso: 0.42, caso: 0.04 },
-        'oggetto/specchiato': A_CASO,
-      }),
-    ],
-    nonSiToccano: { linee: true, margineMm: 3, tentativi: 10 },
-  },
+// --- Nastri fermi (giri 2 e 3) -----------------------------------------------
+// Due copie del Nastro a caso non escono mai uguali (il caso dipende da dove sta
+// la copia). Allora lo si disegna una volta con un seme, si prende la linea che ne
+// esce e la si tiene come una linea fatta a mano: due copie hanno le STESSE pieghe.
+// Giro 3: si provano 160 semi e si tengono i 12 che si incrociano meno (#74); i
+// nastri a fasci li moltiplicano per nove, ogni incrocio, quindi servono quasi puliti.
 
-  // --- 2 · Caleidoscopio vero: da quattro a sei copie dello stesso nastro ricalcato, tutte uguali.
-  // L'unica cosa a caso è di quanto gira ogni copia: tra i tentativi resta quella che incrocia meno.
-  'Caleidoscopio ricalcato': {
-    tipo: 'oggetto',
-    nome: 'Caleidoscopio ricalcato',
-    parti: [centro({ fisso: 5, caso: 1.4, intero: true }, giro(90))],
-    regole: [
-      petali('nastri', 'Nastro ricalcato', 16, { 'oggetto/grandezza': 0.42 }, { fisso: 0, caso: 14 }),
-    ],
-    nonSiToccano: { linee: true, margineMm: 2.5, tentativi: 16 },
-  },
+/** Quante volte una linea spezzata incrocia se stessa (segmenti non vicini). */
+const incrociDi = (p: Punto[]): number => {
+  const o = (a: Punto, b: Punto, c: Punto): number => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  let n = 0;
+  for (let i = 0; i + 1 < p.length; i++)
+    for (let j = i + 3; j + 1 < p.length; j++)
+      if (o(p[i], p[i + 1], p[j]) * o(p[i], p[i + 1], p[j + 1]) < 0 && o(p[j], p[j + 1], p[i]) * o(p[j], p[j + 1], p[i + 1]) < 0) n++;
+  return n;
+};
 
-  // --- 3 · Farfalla: quattro nastri specchiati due a due attorno all'asse verticale.
-  // Sopra due nastri interi, sotto due mezzi nastri: ali grandi e ali piccole.
-  Farfalla: {
-    tipo: 'oggetto',
-    nome: 'Farfalla',
-    parti: [centro(4, { turno: [28, 152, -30, -150], caso: 6 })],
-    regole: [
-      petali('ali', { turno: ['Nastro', 'Nastro', 'Mezzo nastro', 'Mezzo nastro'] }, 6, {
-        'oggetto/grandezza': { turno: [0.5, 0.5, 0.42, 0.42] },
-        // Le due di sinistra sono lo specchio di quelle di destra.
-        'oggetto/specchiato': { turno: [false, true, true, false] },
-      }, 0),
-    ],
-    nonSiToccano: { linee: true, margineMm: 4, tentativi: 10 },
-  },
+/** La linea intera di un nastro, un punto ogni ~1,5 mm; spigolo dove gira di colpo. */
+const congela = (radice: string, seme: string): PuntoForma[] => {
+  const tutti = valuta(BASE, radice, seme).tratti.flatMap((t) => t.punti);
+  const radi: Punto[] = [tutti[0]];
+  for (const q of tutti) if (Math.hypot(q.x - radi.at(-1)!.x, q.y - radi.at(-1)!.y) >= 1.5) radi.push(q);
+  radi.push(tutti.at(-1)!);
+  return radi.map((q, i) => {
+    if (i === 0 || i === radi.length - 1) return { x: q.x, y: q.y };
+    const a = Math.atan2(q.y - radi[i - 1].y, q.x - radi[i - 1].x);
+    const b = Math.atan2(radi[i + 1].y - q.y, radi[i + 1].x - q.x);
+    const giro = Math.abs(((b - a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+    return giro > 1.2 ? { x: q.x, y: q.y, spigolo: true } : { x: q.x, y: q.y };
+  });
+};
 
-  // --- 4 · Cuore: due mezzi nastri che partono dallo stesso punto in basso, uno lo
-  // specchio dell'altro, e salgono aprendosi. In mezzo, piccolo, un terzo che va dritto su.
-  Cuore: {
-    tipo: 'oggetto',
-    nome: 'Cuore',
-    parti: [centro(3, { turno: [72, 108, 90], caso: 5 })],
-    regole: [
-      petali('lati', 'Mezzo nastro', 2, {
-        'oggetto/grandezza': { turno: [0.55, 0.55, 0.3] },
-        'oggetto/specchiato': { turno: [true, false, false] },
-      }, 0),
-    ],
-    nonSiToccano: { linee: true, margineMm: 4, tentativi: 10 },
-  },
+/** I `quanti` semi migliori (meno incroci propri) tra `tra`. */
+const migliori = (radice: string, quanti: number, tra: number): Array<{ p: PuntoForma[]; n: number }> =>
+  Array.from({ length: tra }, (_, i) => congela(radice, `c${i}`))
+    .map((p) => ({ p, n: incrociDi(p) }))
+    .sort((a, b) => a.n - b.n)
+    .slice(0, quanti);
 
-  // --- 5 · Rosone: due anelli uno dentro l'altro. Fuori sei nastri grandi, dentro sei
-  // piccoli, girati di mezzo passo: i piccoli stanno nei vuoti tra i grandi.
-  Rosone: {
+/**
+ * Filo parallelo: la stessa linea spostata di lato di `d` (unità del nastro).
+ * Dove il nastro gira più stretto di `d` il filo farebbe un cappio: quei punti si saltano.
+ */
+const parallelo = (p: PuntoForma[], d: number): { punti: PuntoForma[]; x: number; y: number } => {
+  const fuori: PuntoForma[] = [];
+  for (let i = 0; i < p.length; i++) {
+    const a = p[Math.max(0, i - 1)];
+    const b = p[Math.min(p.length - 1, i + 1)];
+    const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const q = { x: p[i].x - ((b.y - a.y) / l) * d, y: p[i].y + ((b.x - a.x) / l) * d };
+    // Troppo vicino a un altro punto del nastro: qui il filo si annoderebbe.
+    if (p.some((r) => Math.hypot(r.x - q.x, r.y - q.y) < Math.abs(d) * 0.85)) continue;
+    fuori.push(q);
+  }
+  return { punti: fuori, x: fuori[0].x - p[0].x, y: fuori[0].y - p[0].y };
+};
+
+const INTERI = migliori('Nastro', 12, 160);
+const MEZZI = migliori('Mezzo nastro', 12, 160);
+const K = Array.from({ length: 12 }, (_, i) => i + 1);
+const linea = (nome: string, punti: PuntoForma[]): Linea => ({ tipo: 'linea', nome, punti });
+const unoDei = (prefisso: string, quali = K): { caso: Array<[string, number]> } => ({
+  caso: quali.map((k): [string, number] => [`${prefisso} ${k}`, 1]),
+});
+/** I nastri fermi quasi puliti: al massimo 3 incroci propri (se sono meno di 4, i 4 migliori). */
+const puliti = (lista: Array<{ n: number }>): number[] => {
+  const k = K.filter((k) => lista[k - 1].n <= 3);
+  return k.length >= 4 ? k : K.slice(0, 4);
+};
+const INTERI_PULITI = puliti(INTERI);
+const MEZZI_PULITI = puliti(MEZZI);
+
+/** Grandezza dei petali a fasci: pieghe più ampie, così i fili ci stanno dentro. */
+const G_FASCIO = 1.2;
+/** Distanza tra i fili, in mm sul foglio. */
+const FILO_MM = 3.5;
+
+/** Un nastro a fasci: il nastro fermo più i suoi fili paralleli (`lati`: multipli di FILO_MM). */
+const fascio = (nome: string, base: string, punti: PuntoForma[], lati: number[], grandezza: number): Libreria => {
+  const fuori: Libreria = {};
+  const fili = lati.map((m) => parallelo(punti, (m * FILO_MM) / grandezza));
+  fili.forEach((f, j) => (fuori[`${nome} filo ${j}`] = linea(`${nome} filo ${j}`, f.punti)));
+  fuori[nome] = {
     tipo: 'oggetto',
-    nome: 'Rosone',
-    parti: [
-      centro(6, giro(90, 3)),
-      { id: 'fuori', oggetto: 'Puntino', ritocchi: { 'aperture/corona/quante': 6, 'aperture/corona/direzione': giro(120, 3) } },
-    ],
+    nome,
+    parti: [{ id: 'mezzo', oggetto: base }, ...fili.map((f, j) => ({ id: `filo${j}`, oggetto: `${nome} filo ${j}`, x: f.x, y: f.y }))],
+    regole: [],
+  };
+  return fuori;
+};
+
+const CONGELATI: Libreria = {};
+K.forEach((k, i) => {
+  CONGELATI[`Nastro fermo ${k}`] = linea(`Nastro fermo ${k}`, INTERI[i].p);
+  CONGELATI[`Mezzo fermo ${k}`] = linea(`Mezzo fermo ${k}`, MEZZI[i].p);
+
+  // Farfalla allo specchio: le ali di destra e di sinistra hanno le stesse pieghe.
+  CONGELATI[`Ali ${k}`] = {
+    tipo: 'oggetto',
+    nome: `Ali ${k}`,
+    parti: [centro(4, { turno: [24, 156, -32, -148] })],
     regole: [
-      petali('piccoli', 'Mezzo nastro', 6, { 'oggetto/grandezza': { fisso: 0.34, caso: 0.03 }, 'oggetto/specchiato': A_CASO }),
       {
-        ...petali('grandi', 'Nastro', { fisso: 26, caso: 2 }, { 'oggetto/grandezza': { fisso: 0.42, caso: 0.03 }, 'oggetto/specchiato': A_CASO }),
-        dove: { parte: 'fuori', etichetta: 'corona', soloLibere: false },
+        ...petali('ali', { turno: [`Nastro fermo ${k}`, `Nastro fermo ${k}`, `Mezzo fermo ${k}`, `Mezzo fermo ${k}`] }, 7, {
+          'oggetto/grandezza': { turno: [0.62, 0.62, 0.6, 0.6] },
+          'oggetto/specchiato': { turno: [false, true, true, false] },
+        }, 0),
+        come: { stacco: true, continuita: 'spigolo', distanza: 7, angolo: 0 },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 3, tentativi: 10 },
-  },
+  };
 
-  // --- 6 · Pila: tre nastri uno sopra l'altro, grande, medio, piccolo, tutti verso destra.
-  // Partono da una linea obliqua senza inchiostro, così i tre stanno centrati come una pagoda.
-  'Scala di partenza': {
+  // Fasci: tre fili (uno per lato) o due fili (il secondo da una parte sola).
+  Object.assign(CONGELATI, fascio(`Fascio a tre ${k}`, `Mezzo fermo ${k}`, MEZZI[i].p, [-1, 1], G_FASCIO));
+  Object.assign(CONGELATI, fascio(`Fascio a due ${k}`, `Mezzo fermo ${k}`, MEZZI[i].p, [1], G_FASCIO));
+  Object.assign(CONGELATI, fascio(`Largo ${k}`, `Nastro fermo ${k}`, INTERI[i].p, [-1, 1], 1));
+
+  // Eco: lo stesso nastro tre volte, a 0,8 / 0,64 / 0,51, uno sopra l'altro.
+  const avvita = { stacco: true, continuita: 'spigolo' as const, distanza: 0, angolo: 0 };
+  CONGELATI[`Eco ${k}`] = {
+    tipo: 'oggetto',
+    nome: `Eco ${k}`,
+    parti: [{ id: 'scala', oggetto: 'Scala alta' }],
+    regole: [
+      {
+        nome: 'echi',
+        dove: { parte: 'scala', etichetta: 'gradino' },
+        cosa: `Nastro fermo ${k}`,
+        come: { ...avvita, rispettoA: 'foglio' },
+        ritocchi: { 'oggetto/grandezza': { turno: [0.8, 0.64, 0.51] } },
+      },
+    ],
+  };
+  // Eco in giro: le stesse tre copie, ma attorno a un vuoto, una ogni 120°.
+  CONGELATI[`Eco in giro ${k}`] = {
+    tipo: 'oggetto',
+    nome: `Eco in giro ${k}`,
+    parti: [centro(3, giro(90))],
+    regole: [
+      {
+        ...petali('echi', `Nastro fermo ${k}`, 12, { 'oggetto/grandezza': { turno: [0.8, 0.64, 0.51] } }, 0),
+        come: { ...avvita, distanza: 12 },
+      },
+    ],
+  };
+});
+
+/** Un fiore di petali a fasci, attorno a un vuoto. Ogni seme prende un nastro fermo pulito per tutti i petali. */
+const fioreAFasci = (nome: string, quanti: number, prefisso: string): Libreria => {
+  const fuori: Libreria = {};
+  for (const k of MEZZI_PULITI) {
+    fuori[`${nome} ${k}`] = {
+      tipo: 'oggetto',
+      nome: `${nome} ${k}`,
+      parti: [centro(quanti, giro(90, 6))],
+      regole: [
+        {
+          ...petali('petali', `${prefisso} ${k}`, 0, { 'oggetto/grandezza': G_FASCIO, 'oggetto/specchiato': A_CASO }),
+          come: { stacco: true, continuita: 'spigolo', distanza: { fisso: 14, caso: 2 }, angolo: { fisso: 0, caso: 6 } },
+        },
+      ],
+      nonSiToccano: { linee: true, margineMm: 5, tentativi: 20 },
+    };
+  }
+  fuori[nome] = { tipo: 'oggetto', nome, parti: [centro(1, 0)], regole: [{ ...petali('fiore', unoDei(nome, MEZZI_PULITI), 0, {}, 0), come: { stacco: true, continuita: 'spigolo', distanza: 0, angolo: 0 } }] };
+  return fuori;
+};
+
+/** Sceglie per seme uno degli oggetti `prefisso k` (tutti i pezzi dentro restano uguali tra loro). */
+const unoPerSeme = (nome: string, prefisso: string, quali = K): Oggetto => ({
+  tipo: 'oggetto',
+  nome,
+  parti: [centro(1, 0)],
+  regole: [{ ...petali('uno', unoDei(prefisso, quali), 0, {}, 0), come: { stacco: true, continuita: 'spigolo', distanza: 0, angolo: 0 } }],
+});
+
+export const CALEIDO: Libreria = {
+  ...BASE,
+  ...CONGELATI,
+  'Scala alta': {
     tipo: 'linea',
-    nome: 'Scala di partenza',
+    nome: 'Scala alta',
     punti: [
       { x: 0, y: 0 },
-      { x: 50, y: 100 },
+      { x: 28, y: 120 },
     ],
     penna: 'nessuna',
     inizio: false,
     fine: false,
     aperture: [{ etichetta: 'gradino', quante: 3, da: 0, a: 100 }],
   },
-  Pila: {
-    tipo: 'oggetto',
-    nome: 'Pila',
-    parti: [{ id: 'scala', oggetto: 'Scala di partenza' }],
-    regole: [
-      {
-        nome: 'nastri',
-        dove: { parte: 'scala', etichetta: 'gradino' },
-        cosa: 'Nastro',
-        come: { stacco: true, distanza: 0.5, rispettoA: 'foglio', angolo: { fisso: 0, caso: 6 } },
-        ritocchi: {
-          'oggetto/grandezza': { turno: [0.9, 0.6, 0.38] },
-          'oggetto/specchiato': A_CASO,
-        },
-      },
-    ],
-    nonSiToccano: { linee: true, margineMm: 5, tentativi: 14 },
-  },
 
-  // --- 7 · Gambo: un nastro intero sale (fa da gambo, le sue pieghe sono le foglie);
-  // in cima, staccato, un caleidoscopio di nastri piccoli.
-  'Caleido piccolo': {
-    tipo: 'oggetto',
-    nome: 'Caleido piccolo',
-    parti: [centro({ fisso: 5, caso: 1.4, intero: true }, giro(0, 6))],
-    regole: [petali('nastri', 'Mezzo nastro', 5, { 'oggetto/grandezza': { fisso: 0.34, caso: 0.03 }, 'oggetto/specchiato': A_CASO })],
-    nonSiToccano: { linee: true, margineMm: 2.5, tentativi: 10 },
-  },
-  'Nastro con caleido': {
-    tipo: 'oggetto',
-    nome: 'Nastro con caleido',
-    parti: [{ id: 'gambo', oggetto: 'Nastro', angolo: 80, ritocchi: { 'oggetto/grandezza': 0.6 } }],
-    regole: [
-      {
-        nome: 'cima',
-        dove: { parte: 'gambo', etichetta: 'fine', quali: 'ultima' },
-        cosa: 'Caleido piccolo',
-        come: { stacco: true, distanza: 22, rispettoA: 'foglio', angolo: { fisso: 90, caso: 15 } },
-      },
-    ],
-    nonSiToccano: { linee: true, margineMm: 4, tentativi: 8 },
-  },
+  // --- 1 · Fiori a fasci: ogni petalo è un mezzo nastro fermo, quasi senza incroci, con i
+  // suoi fili paralleli a 3,5 mm: un nastro LARGO, con i bordi. Tre o cinque petali, tre o due fili.
+  ...fioreAFasci('Fascio da 3', 3, 'Fascio a tre'),
+  ...fioreAFasci('Fascio da 5', 5, 'Fascio a tre'),
+  ...fioreAFasci('Fascio da 3 a due fili', 3, 'Fascio a due'),
+  ...fioreAFasci('Fascio da 5 a due fili', 5, 'Fascio a due'),
 
-  // --- 8 · Mazzo: tre nastri dallo stesso punto, a ventaglio verso l'alto, grandezze diverse.
-  Mazzo: {
+  // --- 2 · Nastro largo: un solo nastro intero a fasci, senza fiore. Il nastro di Gio come nastro vero.
+  'Nastro largo': unoPerSeme('Nastro largo', 'Largo', INTERI_PULITI),
+
+  // --- 3 · Eco: lo stesso nastro fermo tre volte, uno sopra l'altro, sempre più piccolo.
+  // Qui bastano i dodici nastri fermi (4–6 incroci propri): l'eco non li moltiplica, e i semi variano di più.
+  Eco: unoPerSeme('Eco', 'Eco'),
+  // --- 4 · Eco in giro: le tre copie attorno a un vuoto, a 120°: un fiore a eco.
+  'Eco in giro': unoPerSeme('Eco in giro', 'Eco in giro'),
+
+  // --- 5 · Farfalla allo specchio: dodici nastri fermi, le ali di sinistra sono lo specchio
+  // esatto di quelle di destra (sopra intero, sotto mezzo).
+  Farfalla: unoPerSeme('Farfalla', 'Ali'),
+
+  // --- 6 · Cuore: due mezzi nastri a caso che partono dallo stesso punto, specchiati, verso l'alto.
+  Cuore: {
     tipo: 'oggetto',
-    nome: 'Mazzo',
-    parti: [centro(3, { turno: [40, 90, 140], caso: 8 })],
-    regole: [
-      petali('nastri', 'Nastro', 1.5, {
-        'oggetto/grandezza': { turno: [0.5, 0.62, 0.44], caso: 0.05 },
-        'oggetto/specchiato': { turno: [true, false, false] },
-      }, 0),
-    ],
-    nonSiToccano: { linee: true, margineMm: 5, tentativi: 14 },
+    nome: 'Cuore',
+    parti: [centro(2, { turno: [72, 108], caso: 5 })],
+    regole: [petali('lati', 'Mezzo nastro', 2, { 'oggetto/grandezza': 0.55, 'oggetto/specchiato': { turno: [true, false] } }, 0)],
+    nonSiToccano: { linee: true, margineMm: 4, tentativi: 10 },
   },
 };
+
+/** Per il resoconto: quanti incroci propri hanno i nastri fermi. */
+export const INCROCI_FERMI = { interi: INTERI.map((x) => x.n), mezzi: MEZZI.map((x) => x.n) };
