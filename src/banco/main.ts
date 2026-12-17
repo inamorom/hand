@@ -11,6 +11,7 @@
 import './banco.css';
 import { evaluateScene, renderSceneToCanvas } from '../pen/renderer';
 import { PEN_PRESETS } from '../pen/presets';
+import { GRUPPI_PENNA } from './nomiPenna';
 import type { PenParams } from '../core/types';
 import type { CompositionScene } from '../core/types';
 import { leggiGrafico, type Grafico, type Libreria, type Risultato } from '../core/grammatica';
@@ -584,17 +585,21 @@ function lavagnaPenna(): string {
   const id = PENNE[stato.penna ?? 0].id;
   const base = PEN_PRESETS[id] as unknown as Record<string, unknown>;
   const rit = stato.ritocchiPenna ?? {};
-  const righe = Object.entries(base)
-    // Solo i numeri che questa penna usa (diversi da zero); col martello tutti.
-    .filter(([k, v]) => typeof v === 'number' && (stato.rompi || v !== 0 || k in rit))
-    .map(([k, v0]) => {
-      const v = rit[k] ?? (v0 as number);
-      const tetto = Math.max(1, Math.abs(v0 as number) * 3) * (stato.rompi ? 10 : 1);
-      const pct = Math.max(0, Math.min(100, (v / tetto) * 100));
-      const mosso = k in rit;
-      return `<div class="riga-penna ${mosso ? 'mossa' : ''}" data-scrub="penna/${k}" data-testid="penna-${k}" title="${k}"><span class="nome-penna">${k}</span><span class="barra"><span style="width:${pct}%"></span><i style="left:${Math.min(100, ((v0 as number) / tetto) * 100)}%"></i></span><span class="val">${+v.toFixed(3)}</span></div>`;
-    })
-    .join('');
+  const riga = (k: string, v0: number, nome: string): string => {
+    const v = rit[k] ?? v0;
+    const tetto = Math.max(1, Math.abs(v0) * 3) * (stato.rompi ? 10 : 1);
+    const pct = Math.max(0, Math.min(100, (v / tetto) * 100));
+    return `<div class="riga-penna ${k in rit ? 'mossa' : ''}" data-scrub="penna/${k}" data-testid="penna-${k}" title="${k}"><span class="nome-penna">${nome}</span><span class="barra"><span style="width:${pct}%"></span><i style="left:${Math.min(100, (v0 / tetto) * 100)}%"></i></span><span class="val">${+v.toFixed(3)}</span></div>`;
+  };
+  // Solo i numeri che questa penna usa (diversi da zero); col martello tutti.
+  const usa = (k: string) => typeof base[k] === 'number' && (stato.rompi || base[k] !== 0 || k in rit);
+  const visti = new Set<string>();
+  let righe = GRUPPI_PENNA.map(({ gruppo, numeri }) => {
+    const r = Object.entries(numeri).filter(([k]) => usa(k)).map(([k, nome]) => { visti.add(k); return riga(k, base[k] as number, nome); }).join('');
+    return r ? `<div class="gruppo-penna"><div class="titolo-gruppo">${gruppo}</div>${r}</div>` : '';
+  }).join('');
+  const altri = Object.keys(base).filter((k) => usa(k) && !visti.has(k));
+  if (altri.length) righe += `<div class="gruppo-penna"><div class="titolo-gruppo">altro</div>${altri.map((k) => riga(k, base[k] as number, k)).join('')}</div>`;
   return `<div class="penna-testa"><span class="penna-icona" style="--d:${4 + PENNE[stato.penna ?? 0].mm * 7}px"></span>
     <button class="tasto ${stato.rompi ? 'scelta' : ''}" data-rompi="1" data-testid="rompi-penna" title="rompi la penna"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 20l9-9M11 5l5-2 5 5-2 5-3 1-5-5z" stroke="currentColor" stroke-width="1.8" fill="none"/></svg></button>
     <button class="tasto" data-azzera-penna="1" title="come prima">${I.togli}</button></div><div class="righe-penna">${righe}</div>`;

@@ -165,3 +165,8 @@ body[data-preso] .casella:not(.attende), body[data-preso] .riga.nuova:not(:has(.
 .casella.al-limite svg circle { stroke: #b91c1c; }
 
 #prova-penna { display: block; margin-bottom: 8px; border-radius: 6px; }
+
+.righe-penna { display: block; columns: 2 260px; column-gap: 18px; }
+.gruppo-penna { break-inside: avoid; margin-bottom: 8px; }
+.titolo-gruppo { font-size: 12px; font-weight: 700; color: var(--inchiostro); margin: 4px 0 2px; }
+.riga-penna { grid-template-columns: 128px 1fr 46px; }
