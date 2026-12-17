@@ -400,4 +400,98 @@ export const FIORI_DI_NASTRO: Libreria = {
     fine: false,
     aperture: [{ etichetta: 'tappa', quante: 30, da: 3, a: 100, irregolarita: 12 }],
   },
+
+  // --- 8 · Fontana sciolta: la Fontana senza stelo. Da un punto che non si vede partono tre
+  // nastri corti a ventaglio, ognuno di tre pieghe che rimpiccioliscono, e finiscono con la coda
+  // di Gio. Si tengono a distanza tra loro.
+  'Fontana sciolta': {
+    tipo: 'oggetto',
+    nome: 'Fontana sciolta',
+    parti: [
+      {
+        id: 'centro',
+        oggetto: 'Centro vuoto',
+        ritocchi: {
+          'aperture/corona/quante': 3,
+          'aperture/corona/direzione': { posizione: [[0, 15], [1, 165]], caso: 12 },
+        },
+      },
+    ],
+    regole: [
+      {
+        nome: 'getti',
+        dove: { parte: 'centro', etichetta: 'corona' },
+        cosa: UNA_PIEGA,
+        // I tre nastri partono un po' lontano dal centro, così il ventaglio si apre subito.
+        come: { stacco: true, distanza: { fisso: 9, caso: 2 } },
+        ritocchi: { 'oggetto/grandezza': { fisso: 0.5, caso: 0.05 }, 'oggetto/specchiato': DI_RADO },
+      },
+      {
+        nome: 'seguiti',
+        dove: { parte: 'getti', etichetta: 'fine' },
+        cosa: UNA_PIEGA,
+        volte: { fisso: 2, caso: 0.6, intero: true },
+        ritocchi: { 'oggetto/grandezza': { posizione: [[0, 0.48], [1, 0.36]], caso: 0.05 }, 'oggetto/specchiato': DI_RADO },
+      },
+      {
+        // Le aperture di fine ancora libere sono quelle in fondo a ogni nastro.
+        nome: 'code',
+        dove: { parte: 'seguiti', etichetta: 'fine' },
+        cosa: 'Coda (ricalco)',
+        ritocchi: { 'passaggi/piega/gradi': { fisso: 27, caso: 60 }, 'oggetto/grandezza': 0.45, 'oggetto/specchiato': A_CASO },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 6, tentativi: 80 },
+  },
+
+  // --- 9 · Alone: un nodo di nastro grande (pieghe a 0,8) che gira attorno a un centro, e
+  // attorno, staccate, pieghe piccole al posto dei trattini del soffione. L'alone non è un
+  // cerchio: distanze e direzioni a caso, e dove una piega toccherebbe il nodo non c'è.
+  'Anello del nodo': {
+    ...lineaPiegata('Anello del nodo', 12, 330),
+    penna: 'nessuna',
+    inizio: false,
+    fine: false,
+    aperture: [{ etichetta: 'tappa', quante: 6, da: 15, a: 100, irregolarita: 15 }],
+  },
+  'Piega piccola': {
+    tipo: 'oggetto',
+    nome: 'Piega piccola',
+    parti: [{ id: 'piega', oggetto: 'Piega a caso', ritocchi: { 'regole/piega/cosa/oggetto/grandezza': { fisso: 0.22, caso: 0.05 } } }],
+    regole: [],
+  },
+  Alone: {
+    tipo: 'oggetto',
+    nome: 'Alone',
+    parti: [
+      { id: 'avvio', oggetto: 'Seme', y: -21 },
+      { id: 'anello', oggetto: 'Anello del nodo', y: -21 },
+      {
+        id: 'centro',
+        oggetto: 'Centro vuoto',
+        ritocchi: {
+          'aperture/corona/quante': { fisso: 15, caso: 3, intero: true },
+          'aperture/corona/direzione': { posizione: [[0, 0], [1, 360]], anello: true, caso: 10 },
+        },
+      },
+    ],
+    regole: [
+      {
+        nome: 'nodo',
+        dove: { parte: 'avvio', etichetta: 'fine' },
+        arrivaA: { parte: 'anello', etichetta: 'tappa', entroMm: 8 },
+        cosa: UNA_PIEGA,
+        volte: 6,
+        ritocchi: { 'oggetto/grandezza': { fisso: 0.8, caso: 0.08 }, 'oggetto/specchiato': DI_RADO },
+      },
+      {
+        nome: 'alone',
+        dove: { parte: 'centro', etichetta: 'corona' },
+        cosa: { caso: [['Piega piccola', 3], [null, 1]] },
+        come: { stacco: true, distanza: { fisso: 46, caso: 9 } },
+        ritocchi: { 'oggetto/specchiato': A_CASO },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 4, tentativi: 40 },
+  },
 };
