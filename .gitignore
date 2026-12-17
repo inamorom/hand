@@ -10,4 +10,5 @@ coverage/
 *.pdf
 .DS_Store
 dist-prove/
+dist-nodi/
 dist-render/

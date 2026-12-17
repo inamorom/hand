@@ -11,7 +11,8 @@
     "build:prove": "SINGLEFILE=1 ENTRY=prove.html vite build --outDir dist-prove",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:update": "vitest run -u"
+    "test:update": "vitest run -u",
+    "build:nodi": "SINGLEFILE=1 ENTRY=nodi.html vite build --outDir dist-nodi"
   },
   "dependencies": {
     "polygon-clipping": "^0.15.7"
