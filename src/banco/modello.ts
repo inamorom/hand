@@ -69,7 +69,8 @@ export interface Presa {
 }
 
 export interface Stato {
-  base: PezzoLinea;
+  /** Il pezzo di partenza: una linea, o un oggetto già fatto (si attacca alle fini delle sue linee). */
+  base: PezzoLinea | PezzoOggetto;
   prese: Presa[];
   seme: number;
   /** Indice in PENNE. */
@@ -259,6 +260,10 @@ function montaLinea(lib: Libreria, c: PezzoLinea, via: string, prefisso: string)
 export function libreriaDi(s: Stato, radice: string, prefisso: string, salvati: Libreria): Libreria {
   const lib: Libreria = { ...OGGETTI_DI_GIO, ...salvati };
   const { gruppi, regole } = montaPrese(lib, s.prese, '', 'base', prefisso);
+  if (s.base.k === 'oggetto') {
+    lib[radice] = { tipo: 'oggetto', nome: radice, parti: [{ id: 'base', oggetto: s.base.nome }], regole };
+    return lib;
+  }
   const capo = s.prese.some((p) => p.aperture === 'capo');
   lib[`${prefisso}base`] = lineaDi(`${prefisso}base`, s.base, gruppi, capo || s.base.forma !== 'puntino');
   lib[radice] = { tipo: 'oggetto', nome: radice, parti: [{ id: 'base', oggetto: `${prefisso}base` }], regole };

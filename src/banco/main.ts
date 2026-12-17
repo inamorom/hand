@@ -333,9 +333,15 @@ function rigaPresa(p: Presa, i: string): string {
 
 function disegnaBanco(): void {
   const el = document.querySelector<HTMLElement>('#montaggio')!;
-  el.innerHTML = `<div class="base">${casellaLinea(stato.base, 'base', 'linea adesivo')}</div>
+  const b = stato.base;
+  const base = b.k === 'oggetto'
+    ? `<div class="casella sagoma-oggetto piena" data-accetta="linea oggetto" data-dove="base" data-testid="casella-base"><div class="vivo">${miniPezzo(b, 96, 64, stato.seme)}</div></div>`
+    : casellaLinea(b, 'base', 'linea oggetto adesivo');
+  // Su un oggetto già fatto si attacca solo alle fini delle sue linee: la casella nuova prende solo il capo.
+  const solo = b.k === 'oggetto' ? 'data-solo="capo"' : '';
+  el.innerHTML = `<div class="base">${base}</div>
     <div class="prese">${stato.prese.map((p, i) => rigaPresa(p, `${i}`)).join('')}
-    <div class="riga nuova" data-testid="riga-nuova"><span class="aggancio"></span>${casellaVuota('aperture', 'nuova')}</div></div>`;
+    <div class="riga nuova" data-testid="riga-nuova"><span class="aggancio"></span>${casellaVuota('aperture', 'nuova').replace('data-accetta=', `${solo} data-accetta=`)}</div></div>`;
 }
 
 let ultimo: Risultato | null = null;
@@ -437,7 +443,7 @@ const separa = (dove: string): [string, string] => {
 const segDi = (k: string): string | null => (k === 'cosa' ? 'c' : /^altra\d+$/.test(k) ? `a${k.slice(5)}` : null);
 
 function pezzoLineaA(dove: string): PezzoLinea | null {
-  if (dove === 'base') return stato.base;
+  if (dove === 'base') return stato.base.k === 'linea' ? stato.base : null;
   const [via, k] = separa(dove);
   const seg = segDi(k);
   const c = seg ? cosaDi(presaA(via), seg) : null;
@@ -458,6 +464,7 @@ function incastra(tipo: Tipo, valore: string, dove: string): void {
       // Lasciato sul disegno: un'apertura apre una presa nuova; una linea o un oggetto
       // va nella prima presa vuota, o in una presa nuova (corona sul puntino, in fondo sulle altre linee).
       if (tipo === 'aperture') {
+        if (stato.base.k === 'oggetto' && valore !== 'capo') return;
         stato.prese.push(nuovaPresa(valore as TipoAperture));
         evidenzia = `${stato.prese.length - 1}`;
         return;
@@ -466,7 +473,7 @@ function incastra(tipo: Tipo, valore: string, dove: string): void {
       const cosa: Cosa = tipo === 'linea' ? nuovaLinea(valore as FormaPezzo) : valore === '∅' ? { k: 'niente' } : { k: 'oggetto', nome: valore };
       let p = stato.prese.find((x) => !x.cosa);
       if (!p) {
-        p = nuovaPresa(stato.base.forma === 'puntino' ? 'corona' : 'capo');
+        p = nuovaPresa(stato.base.k === 'linea' && stato.base.forma === 'puntino' ? 'corona' : 'capo');
         stato.prese.push(p);
       }
       p.cosa = cosa;
@@ -475,6 +482,11 @@ function incastra(tipo: Tipo, valore: string, dove: string): void {
     }
     if (dove === 'base') {
       if (tipo === 'linea') stato.base = nuovaLinea(valore as FormaPezzo);
+      if (tipo === 'oggetto' && valore !== '∅') {
+        stato.base = { k: 'oggetto', nome: valore };
+        // Le prese a corona o a fila non hanno dove stare su un oggetto: restano solo quelle al capo.
+        stato.prese = stato.prese.filter((p) => p.aperture === 'capo');
+      }
       return;
     }
     if (dove === 'nuova') {
@@ -658,12 +670,14 @@ let fantasma: HTMLElement | null = null;
 let preso: { tipo: Tipo; valore: string } | null = null;
 
 function caselleCheAccettano(tipo: Tipo): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>('[data-accetta]')].filter((c) => c.dataset.accetta!.split(' ').includes(tipo));
+  return [...document.querySelectorAll<HTMLElement>('[data-accetta]')].filter(
+    (c) => c.dataset.accetta!.split(' ').includes(tipo) && (!c.dataset.solo || !preso || c.dataset.solo.split(' ').includes(preso.valore)),
+  );
 }
 
 function casellaSotto(x: number, y: number): HTMLElement | null {
   const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-accetta]');
-  return el && preso && el.dataset.accetta!.split(' ').includes(preso.tipo) ? el : null;
+  return el && preso && el.dataset.accetta!.split(' ').includes(preso.tipo) && (!el.dataset.solo || el.dataset.solo.split(' ').includes(preso.valore)) ? el : null;
 }
 
 function iniziaPresa(e: PointerEvent, pezzo: HTMLElement): void {
