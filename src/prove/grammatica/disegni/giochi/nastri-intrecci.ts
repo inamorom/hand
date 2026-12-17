@@ -66,6 +66,13 @@ const onda = (L: number, amp: number, periodi: number, fase: number, n = 40): P[
     return { x, y: amp * Math.sin((2 * Math.PI * periodi * i) / n + fase) - amp * Math.sin(fase) };
   });
 
+/** Arco di cerchio di raggio R, da a0 ad a1 gradi, attorno all'origine. */
+const arco = (R: number, a0: number, a1: number, n = 48): P[] =>
+  Array.from({ length: n + 1 }, (_, i) => {
+    const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180;
+    return { x: R * Math.cos(a), y: R * Math.sin(a) };
+  });
+
 /** Sposta e gira una lista di punti (le strade sono messe sul foglio già al loro posto). */
 const posa = (p: P[], dx: number, dy: number, gradi = 0): P[] => {
   const c = Math.cos((gradi * Math.PI) / 180);
@@ -91,6 +98,8 @@ interface Corsia {
   calmoFino?: number;
   /** Da qui (t da 0 a 1) in poi torna a correre solo disteso. */
   calmoDa?: number;
+  /** Al massimo quante pieghe (anse) in tutto il nastro; le altre tappe si fanno distese. */
+  maxPieghe?: number;
 }
 
 interface Fascio {
@@ -148,7 +157,8 @@ function fascio(nome: string, f: Fascio): Libreria {
       if (s > L + f.passo * c.grandezza(1) * 0.4) break;
       u.push(Math.min(1, s / L));
       gs.push(g);
-      const p = distesi >= 2 || caso() < 1 / (f.ritmo ?? 2);
+      const fatte = ps.filter(Boolean).length;
+      const p = fatte < (c.maxPieghe ?? Infinity) && (distesi >= 2 || caso() < 1 / (f.ritmo ?? 2));
       distesi = p ? 0 : distesi + 1;
       ps.push(p);
     }
@@ -257,17 +267,7 @@ const lunghezza = (p: P[]): number => p.reduce((s, q, i) => (i ? s + Math.hypot(
 
 const tra = (caso: () => number, a: number, b: number): number => a + (b - a) * caso();
 
-/** Offset vero di una linea: ogni punto si sposta di `d` mm sulla sua normale (sinistra se d > 0). */
-function offset(p: P[], d: number, chiusa = false): P[] {
-  return p.map((q, i) => {
-    const a = p[i > 0 ? i - 1 : chiusa ? p.length - 2 : 0];
-    const b = p[i < p.length - 1 ? i + 1 : chiusa ? 1 : p.length - 1];
-    const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    return { x: q.x - ((b.y - a.y) / l) * d, y: q.y + ((b.x - a.x) / l) * d };
-  });
-}
-
-/** Il modo di piegare delle Righe (le migliori al giro 2): una piega ogni tre passi circa. */
+/** Il modo di piegare delle Righe: circa una piega ogni tre passi, di misure diverse. */
 const RIGHE = {
   schiaccia: 0.7,
   ritmo: 2.6,
@@ -299,16 +299,20 @@ export const INTRECCI: Libreria = {
   ...versioni('Righe', (caso) => {
     const n = Math.round(tra(caso, 4, 5));
     const L = tra(caso, 150, 180);
-    const interlinea = tra(caso, 27, 30);
+    const interlinea = tra(caso, 30, 33);
     return {
       corsie: Array.from({ length: n }, (_, i) => {
         const lung = i === n - 1 ? L * tra(caso, 0.35, 0.6) : L * tra(caso, 0.85, 1);
         const rientro = i === 0 ? tra(caso, 10, 22) : 0;
         const p = onda(lung - rientro, tra(caso, 0.5, 1.5), tra(caso, 0.5, 1.5), tra(caso, 0, 6), 20);
-        return { punti: posa(p, rientro, -i * interlinea, tra(caso, -1.2, 1.2)), grandezza: () => 0.32 };
+        return { punti: posa(p, rientro, -i * interlinea, tra(caso, -1.2, 1.2)), grandezza: () => 0.3 };
       }),
       ...RIGHE,
-      vari: 0.3,
+      // Perché nessuna riga salti sulla vicina: pieghe meno diverse, meno ritorni, più distanza.
+      vari: 0.25,
+      spigolo: 0.4,
+      margineMm: 3.4,
+      tentativi: 28,
     };
   }),
 
@@ -333,81 +337,75 @@ export const INTRECCI: Libreria = {
     };
   }),
 
-  // 3 · Mazzo di nastri: cinque nastri partono attorno a un puntino, lasciando un vuoto di
-  // 18 mm, e si aprono a ventaglio verso l'alto. In basso corrono distesi; salendo piegano.
+  // 3 · Mazzo di nastri: cinque nastri partono a 10 mm da un centro (senza segno) e si aprono
+  // a ventaglio verso l'alto. Nastri ampi, molta aria: in basso corrono distesi, salendo
+  // fanno poche pieghe grandi.
   ...versioni('Mazzo di nastri', (caso) => {
     const n = 5;
-    const apertura = tra(caso, 100, 140);
+    const apertura = tra(caso, 105, 130);
     const curva = tra(caso, -25, 25);
     return {
       corsie: Array.from({ length: n }, (_, i) => {
         const a = 90 - apertura / 2 + (apertura * i) / (n - 1);
-        const L = tra(caso, 110, 150) * (1 - 0.25 * Math.abs(i / (n - 1) - 0.5));
+        const L = tra(caso, 120, 160) * (1 - 0.2 * Math.abs(i / (n - 1) - 0.5));
         const punti = Array.from({ length: 21 }, (_, k) => {
           const u = k / 20;
           const ang = (a * Math.PI) / 180 + (curva * u * u * Math.PI) / 180;
-          const r = 18 + L * u;
+          const r = 10 + L * u;
           return { x: r * Math.cos(ang), y: r * Math.sin(ang) };
         });
-        return { punti, grandezza: (t: number) => 0.3 + 0.35 * t, calmoFino: 0.25, coda: caso() < 0.5 };
+        return { punti, grandezza: (t: number) => 0.38 + 0.4 * t, calmoFino: 0.22, maxPieghe: 4, coda: caso() < 0.5 };
       }),
-      puntino: { x: 0, y: 0 },
-      margineMm: 3,
-      tentativi: 20,
+      margineMm: 4,
+      tentativi: 24,
       entroMm: 8,
       passo: 34,
       spigolo: 0.6,
       vari: 0.35,
+      ritmo: 2.2,
     };
   }),
 
-  // 4 · Asterisco di righe: le righe girate attorno a un centro vuoto. Sette raggi a 360/7°,
-  // partono a 20 mm dal centro, lunghi a turno 60 e 90 mm; uno dei raggi piega più degli altri.
+  // 4 · Asterisco di righe: le righe girate attorno a un centro vuoto. Cinque raggi, partono
+  // a 25 mm dal centro, ognuno con al massimo quattro anse, lunghi e diversi tra loro. Uno è il protagonista: più lungo, piega
+  // sempre, con pieghe grandi; gli altri scrivono piano.
   ...versioni('Asterisco di righe', (caso) => {
-    const raggi = 7;
+    const raggi = 5;
     const a0 = tra(caso, 0, 360);
-    const diverso = Math.floor(tra(caso, 0, raggi));
+    const protagonista = Math.floor(tra(caso, 0, raggi));
     return {
       corsie: Array.from({ length: raggi }, (_, i) => {
-        const L = i % 2 ? 60 : 90;
+        const capo = i === protagonista;
+        const L = capo ? tra(caso, 120, 140) : tra(caso, 65, 110);
         const p = onda(L, tra(caso, 0.5, 2), tra(caso, 0.4, 1), tra(caso, 0, 6), 16);
-        const a = a0 + (360 * i) / raggi;
-        const r = 20;
+        const a = a0 + (360 * i) / raggi + tra(caso, -8, 8);
         return {
-          punti: posa(p, r * Math.cos((a * Math.PI) / 180), r * Math.sin((a * Math.PI) / 180), a),
-          grandezza: () => (i === diverso ? 0.5 : 0.33),
-          pieghe: i === diverso ? () => PIEGATE : undefined,
+          punti: posa(p, 25 * Math.cos((a * Math.PI) / 180), 25 * Math.sin((a * Math.PI) / 180), a),
+          grandezza: () => (capo ? 0.62 : 0.3),
+          // Il protagonista piega a ogni passo, finché non ha fatto le sue quattro anse.
+          pieghe: capo ? (_t: number, j: number) => (j <= 4 ? PIEGATE : LISCIO) : undefined,
+          calmoFino: capo ? 0 : 0.15,
+          maxPieghe: 4,
         };
       }),
       ...RIGHE,
-      margineMm: 2.6,
+      margineMm: 3,
     };
   }),
 
-  // 5 · Petali a offset larghi: quattro gocce che escono da un cuore vuoto, 30° di vuoto tra
-  // una e l'altra. Ogni goccia ha due nastri: quello dentro (offset di 12 mm) corre disteso,
-  // quello fuori piega col ritmo delle righe, con anelli di misure diverse.
-  ...versioni('Petali a offset', (caso) => {
-    const gocce = 4;
-    const cuore = tra(caso, 14, 18);
-    const L0 = tra(caso, 70, 85);
-    const a0 = tra(caso, 0, 90);
-    const corsie: Corsia[] = [];
-    for (let k = 0; k < gocce; k++) {
-      const phi = a0 + (360 * k) / gocce;
-      const w = (360 / gocce - 30) / 2;
-      const L = L0 * tra(caso, 0.85, 1.15);
-      // La goccia: dal bordo del cuore esce, gira in punta e rientra. Va in senso antiorario.
-      const goccia: P[] = Array.from({ length: 61 }, (_, q) => {
-        const u = q / 60;
-        const th = ((phi - w + 2 * w * u) * Math.PI) / 180;
-        const r = cuore + L * Math.pow(Math.sin(Math.PI * u), 0.7);
-        return { x: r * Math.cos(th), y: r * Math.sin(th) };
-      });
-      corsie.push({ punti: goccia, grandezza: () => 0.3, calmoFino: 0.25, calmoDa: 0.75 });
-      // Offset verso dentro la goccia (a sinistra): resta annidato e non piega.
-      corsie.push({ punti: offset(goccia, 12).slice(5, 56), grandezza: () => 0.3, pieghe: () => LISCIO });
-    }
-    return { corsie, ...RIGHE, vari: 0.33, margineMm: 3 };
+  // 5 · Fiore di righe: le righe girano. Due archi aperti, uno dentro l'altro a ~28 mm,
+  // attorno a un vuoto; ogni arco si apre in un punto diverso. È una scrittura che gira.
+  ...versioni('Fiore di righe', (caso) => {
+    const quanti = 2;
+    const r0 = tra(caso, 28, 32);
+    return {
+      corsie: Array.from({ length: quanti }, (_, i) => {
+        const a0 = tra(caso, 0, 360);
+        return { punti: arco(r0 + i * 28, a0, a0 + tra(caso, 220, 300), 60), grandezza: () => 0.36 };
+      }),
+      ...RIGHE,
+      vari: 0.3,
+      margineMm: 3,
+    };
   }),
 };

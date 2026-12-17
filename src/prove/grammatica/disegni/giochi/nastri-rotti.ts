@@ -435,18 +435,21 @@ export const ROTTI: Libreria = {
         oggetto: 'Puntino',
         ritocchi: {
           'aperture/corona/quante': 6,
-          // Sei orecchie attorno, lasciando libero il basso per lo stelo.
-          'aperture/corona/direzione': { posizione: [[0, -25], [1, 205]], caso: 6 },
+          // Sei orecchie attorno, lasciando libero il basso per lo stelo. Le orecchie girano
+          // verso sinistra: quella in basso a sinistra sta più in alto, se no cade sullo stelo.
+          'aperture/corona/direzione': { posizione: [[0, -30], [1, 178]], caso: 5 },
         },
       },
-      { id: 'stelo', oggetto: 'Stelo spezzato', x: 0, y: -5, angolo: -90 },
+      // Lo stelo parte un po' più giù del nodo: il vuoto sotto la corolla.
+      { id: 'stelo', oggetto: 'Stelo spezzato', x: 0, y: -13, angolo: -90 },
     ],
     regole: [
       {
         nome: 'orecchie',
         dove: { parte: 'nodo', etichetta: 'corona' },
         cosa: 'Ansa',
-        come: { stacco: true, distanza: { fisso: 4, caso: 1 }, angolo: { fisso: -20, caso: 8 } },
+        // Ogni tentativo può girare un po' l'orecchio: così trova il posto lontano dallo stelo.
+        come: { stacco: true, distanza: { fisso: 4, caso: 1 }, angolo: { fisso: -20, caso: 14 } },
         ritocchi: {
           'oggetto/grandezza': { fisso: 1.3, caso: 0.3 },
           'passaggi/piega/gradi': { fisso: 230, caso: 30 },
@@ -454,6 +457,267 @@ export const ROTTI: Libreria = {
         },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 3, tentativi: 24 },
+    nonSiToccano: { linee: true, margineMm: 4, tentativi: 40 },
+  },
+
+  // --- 10 · Corolla che cresce: otto orecchie in giro, dalla più piccola alla più grande
+  // e sempre più staccate dal nodo, come il nastro che cresce: una spirale di anse.
+  'Corolla che cresce': {
+    tipo: 'oggetto',
+    nome: 'Corolla che cresce',
+    parti: [
+      {
+        id: 'nodo',
+        oggetto: 'Puntino',
+        ritocchi: {
+          'aperture/corona/quante': 8,
+          'aperture/corona/direzione': { posizione: [[0, 0], [1, 320]], caso: 5 },
+        },
+      },
+    ],
+    regole: [
+      {
+        nome: 'orecchie',
+        dove: { parte: 'nodo', etichetta: 'corona' },
+        cosa: 'Ansa',
+        come: { stacco: true, distanza: { posizione: [[0, 1.5], [1, 9]], caso: 0.5 }, angolo: { fisso: -20, caso: 10 } },
+        ritocchi: {
+          'oggetto/grandezza': { posizione: [[0, 0.45], [1, 1.8]], caso: 0.06 },
+          'passaggi/piega/gradi': { fisso: 230, caso: 25 },
+          'oggetto/specchiato': false,
+        },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 3.5, tentativi: 40 },
+  },
+
+  // --- 12 · Varianti della Corolla che cresce.
+
+  // a · Cinque orecchie sole, e crescono molto di più: dalla minuscola alla gigante.
+  'Corolla a cinque': {
+    tipo: 'oggetto',
+    nome: 'Corolla a cinque',
+    parti: [
+      {
+        id: 'nodo',
+        oggetto: 'Puntino',
+        ritocchi: {
+          'aperture/corona/quante': 5,
+          'aperture/corona/direzione': { posizione: [[0, 0], [1, 288]], caso: 5 },
+        },
+      },
+    ],
+    regole: [
+      {
+        nome: 'orecchie',
+        dove: { parte: 'nodo', etichetta: 'corona' },
+        cosa: 'Ansa',
+        come: { stacco: true, distanza: { posizione: [[0, 1], [1, 10]], caso: 0.5 }, angolo: { fisso: -20, caso: 12 } },
+        ritocchi: {
+          'oggetto/grandezza': { posizione: [[0, 0.3], [1, 2.3]], caso: 0.05 },
+          'passaggi/piega/gradi': { fisso: 230, caso: 25 },
+          'oggetto/specchiato': false,
+        },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 3.5, tentativi: 40 },
+  },
+
+  // b · Quattordici orecchie su due giri: la spirale continua oltre il primo giro. Quelle del
+  // secondo giro partono più lontano dal nodo, così stanno fuori dalle prime senza toccarle.
+  'Corolla a due giri': {
+    tipo: 'oggetto',
+    nome: 'Corolla a due giri',
+    parti: [
+      {
+        id: 'nodo',
+        oggetto: 'Puntino',
+        ritocchi: {
+          'aperture/corona/quante': 14,
+          'aperture/corona/direzione': { posizione: [[0, 0], [1, 680]], caso: 5 },
+        },
+      },
+    ],
+    regole: [
+      {
+        nome: 'orecchie',
+        dove: { parte: 'nodo', etichetta: 'corona' },
+        cosa: 'Ansa',
+        come: { stacco: true, distanza: { posizione: [[0, 1.5], [0.5, 12], [1, 30]], caso: 0.5 }, angolo: { fisso: -20, caso: 12 } },
+        ritocchi: {
+          'oggetto/grandezza': { posizione: [[0, 0.3], [0.5, 0.75], [1, 1.1]], caso: 0.05 },
+          'passaggi/piega/gradi': { fisso: 230, caso: 25 },
+          'oggetto/specchiato': false,
+        },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 3, tentativi: 40 },
+  },
+
+  // c · La crescita al contrario: le orecchie grandi stanno vicine al nodo, poi si fanno
+  // minuscole e si allontanano, come satelliti.
+  'Corolla al contrario': {
+    tipo: 'oggetto',
+    nome: 'Corolla al contrario',
+    parti: [
+      {
+        id: 'nodo',
+        oggetto: 'Puntino',
+        ritocchi: {
+          'aperture/corona/quante': 8,
+          'aperture/corona/direzione': { posizione: [[0, 0], [1, 320]], caso: 5 },
+        },
+      },
+    ],
+    regole: [
+      {
+        nome: 'orecchie',
+        dove: { parte: 'nodo', etichetta: 'corona' },
+        cosa: 'Ansa',
+        come: { stacco: true, distanza: { posizione: [[0, 1.5], [1, 24]], caso: 0.5 }, angolo: { fisso: -20, caso: 12 } },
+        ritocchi: {
+          'oggetto/grandezza': { posizione: [[0, 1.8], [1, 0.25]], caso: 0.05 },
+          'passaggi/piega/gradi': { fisso: 230, caso: 25 },
+          'oggetto/specchiato': false,
+        },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 3.5, tentativi: 40 },
+  },
+
+  // --- 14 · Petali di nastro (giro 6). Il giudice: le orecchie a goccia non sono più nastro.
+  // Ogni petalo diventa un tratto corto di nastro che va e torna: segue una strada a goccia
+  // (la stessa forma dell'Ansa, senza inchiostro) e lungo la strada fa da una a tre pieghe
+  // di Gio, a caso. Il resto (crescita delle misure, base aperta, sbilanciamento) resta.
+  'Strada a goccia': {
+    ...lineaPiegata('Strada a goccia', 5, 230, fasce([-0.3, 0.1, 0.5, 1.0, 2.2, 2.4, 1.1, 0.5, 0.3, 0.1])),
+    penna: 'nessuna',
+    inizio: false,
+    fine: false,
+    aperture: [22, 45, 70, 100].map((u) => ({ etichetta: 'tappa', quante: 1, da: u, a: u })),
+  },
+  // Un passo senza piega: quando la catena lo sceglie, il petalo ha una piega in meno.
+  Passo: lineaPiegata('Passo', 6, 35),
+  'Petalo di nastro': {
+    tipo: 'oggetto',
+    nome: 'Petalo di nastro',
+    parti: [
+      { id: 'ingresso', oggetto: 'Arco', ritocchi: { 'passaggi/allunga/di': 0.3 } },
+      { id: 'strada', oggetto: 'Strada a goccia', x: 3, y: 0.3 },
+    ],
+    regole: [
+      {
+        nome: 'pieghe',
+        dove: { parte: 'ingresso', etichetta: 'fine' },
+        arrivaA: { parte: 'strada', etichetta: 'tappa', entroMm: 3 },
+        // Più gomiti che occhielli: i gomiti non incrociano se stessi (al massimo un incrocio per petalo).
+        cosa: { caso: [...pesi(OCCHIELLI, 0.5), ...pesi(GOMITI, 2), ['Passo', 2]] },
+        volte: 4,
+        come: { continuita: 'liscio' },
+        ritocchi: { 'oggetto/grandezza': { fisso: 0.26, caso: 0.04 }, 'oggetto/specchiato': A_CASO },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 2, tentativi: 30 },
+  },
+  // Il nodo senza inchiostro: niente puntino al centro, solo le aperture.
+  'Nodo vuoto': { ...(INVENTATI.Puntino as Linea), nome: 'Nodo vuoto', penna: 'nessuna' },
+
+  // Al contrario, di nastro: i petali grandi, vicini al nodo, sono nastro; gli ultimi tre,
+  // minuscoli e lontani, restano gocce (fanno scala).
+  'Corolla al contrario di nastro': {
+    tipo: 'oggetto',
+    nome: 'Corolla al contrario di nastro',
+    parti: [
+      {
+        id: 'nodo',
+        oggetto: 'Nodo vuoto',
+        ritocchi: { 'aperture/corona/quante': 8, 'aperture/corona/direzione': { posizione: [[0, 0], [1, 320]], caso: 5 } },
+      },
+    ],
+    regole: [
+      {
+        nome: 'petali',
+        dove: { parte: 'nodo', etichetta: 'corona' },
+        cosa: { posizione: [[0.6, 'Petalo di nastro'], [1, 'Ansa']] },
+        come: { stacco: true, distanza: { posizione: [[0, 2], [1, 24]], caso: 0.5 }, angolo: { fisso: -20, caso: 12 } },
+        ritocchi: {
+          'oggetto/grandezza': { posizione: [[0, 1.8], [1, 0.25]], caso: 0.05 },
+          'passaggi/piega/gradi': { fisso: 230, caso: 25 },
+          'oggetto/specchiato': false,
+        },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 3, tentativi: 40 },
+  },
+  // Quattro petali di nastro, dal piccolo al grande (1:3).
+  'Corolla a quattro di nastro': {
+    tipo: 'oggetto',
+    nome: 'Corolla a quattro di nastro',
+    parti: [
+      {
+        id: 'nodo',
+        oggetto: 'Nodo vuoto',
+        ritocchi: { 'aperture/corona/quante': 4, 'aperture/corona/direzione': { posizione: [[0, 0], [1, 270]], caso: 6 } },
+      },
+    ],
+    regole: [
+      {
+        nome: 'petali',
+        dove: { parte: 'nodo', etichetta: 'corona' },
+        cosa: 'Petalo di nastro',
+        come: { stacco: true, distanza: { posizione: [[0, 1.5], [1, 8]], caso: 0.5 }, angolo: { fisso: -20, caso: 12 } },
+        ritocchi: { 'oggetto/grandezza': { posizione: [[0, 0.75], [1, 2.25]], caso: 0.05 }, 'oggetto/specchiato': false },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 3, tentativi: 40 },
+  },
+  // Variante: petali alternati, uno goccia e uno nastro, che crescono in giro.
+  'Corolla alternata': {
+    tipo: 'oggetto',
+    nome: 'Corolla alternata',
+    parti: [
+      {
+        id: 'nodo',
+        oggetto: 'Nodo vuoto',
+        ritocchi: { 'aperture/corona/quante': 6, 'aperture/corona/direzione': { posizione: [[0, 0], [1, 300]], caso: 5 } },
+      },
+    ],
+    regole: [
+      {
+        nome: 'petali',
+        dove: { parte: 'nodo', etichetta: 'corona' },
+        cosa: { turno: ['Ansa', 'Petalo di nastro'] },
+        come: { stacco: true, distanza: { posizione: [[0, 1.5], [1, 8]], caso: 0.5 }, angolo: { fisso: -20, caso: 12 } },
+        ritocchi: {
+          'oggetto/grandezza': { posizione: [[0, 0.6], [1, 1.8]], caso: 0.05 },
+          'passaggi/piega/gradi': { fisso: 230, caso: 25 },
+          'oggetto/specchiato': false,
+        },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 3, tentativi: 40 },
+  },
+  // Tre corolle sparse, senza gambi: un nodo vuoto le lancia in tre direzioni, ognuna diversa
+  // e di un'altra grandezza; essendo attaccate da una regola, si tengono a distanza.
+  'Tre corolle': {
+    tipo: 'oggetto',
+    nome: 'Tre corolle',
+    parti: [
+      {
+        id: 'centro',
+        oggetto: 'Nodo vuoto',
+        ritocchi: { 'aperture/corona/quante': 3, 'aperture/corona/direzione': { turno: [100, 215, 330], caso: 15 } },
+      },
+    ],
+    regole: [
+      {
+        nome: 'corolle',
+        dove: { parte: 'centro', etichetta: 'corona' },
+        cosa: { turno: ['Corolla al contrario di nastro', 'Corolla a quattro di nastro', 'Corolla alternata'] },
+        come: { stacco: true, distanza: { turno: [40, 34, 30], caso: 4 } },
+        ritocchi: { 'oggetto/grandezza': { turno: [1, 0.7, 0.55], caso: 0.05 } },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 4, tentativi: 16 },
   },
 };

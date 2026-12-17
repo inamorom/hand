@@ -94,6 +94,14 @@ const BASE: Libreria = {
     ],
     nonSiToccano: { linee: true, margineMm: 4, tentativi: 12 },
   },
+
+  // Giro 4: il Nastro di Gio con le linee più lontane tra loro (9 mm invece di 4) e più
+  // tentativi. Serve al nastro largo: i suoi fili moltiplicano per nove ogni incrocio.
+  'Nastro arioso': {
+    ...(NASTRO.Nastro as Oggetto),
+    nome: 'Nastro arioso',
+    nonSiToccano: { linee: true, margineMm: 9, tentativi: 30 },
+  },
 };
 
 // --- Nastri fermi (giri 2 e 3) -----------------------------------------------
@@ -139,9 +147,11 @@ const migliori = (radice: string, quanti: number, tra: number): Array<{ p: Punto
  * Filo parallelo: la stessa linea spostata di lato di `d` (unità del nastro).
  * Dove il nastro gira più stretto di `d` il filo farebbe un cappio: quei punti si saltano.
  */
-const parallelo = (p: PuntoForma[], d: number): { punti: PuntoForma[]; x: number; y: number } => {
+const parallelo = (p: PuntoForma[], d0: number, d1 = d0): { punti: PuntoForma[]; x: number; y: number } => {
   const fuori: PuntoForma[] = [];
   for (let i = 0; i < p.length; i++) {
+    // La distanza può cambiare lungo il nastro: da d0 all'inizio a d1 alla fine (il nastro si apre).
+    const d = d0 + ((d1 - d0) * i) / Math.max(1, p.length - 1);
     const a = p[Math.max(0, i - 1)];
     const b = p[Math.min(p.length - 1, i + 1)];
     const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
@@ -153,7 +163,55 @@ const parallelo = (p: PuntoForma[], d: number): { punti: PuntoForma[]; x: number
   return { punti: fuori, x: fuori[0].x - p[0].x, y: fuori[0].y - p[0].y };
 };
 
+/**
+ * Filo parallelo accorto (giro 5): dove il nastro piega stretto, o passa vicino a un altro
+ * suo tratto, il filo si avvicina da solo (al massimo il 70% del raggio della piega, al
+ * massimo il 45% dello spazio libero), così non fa pizzichi. La distanza poi si liscia lungo
+ * il nastro, perché il nastro si stringe e si allarga piano, non a scatti.
+ */
+const paralleloAccorto = (p: PuntoForma[], d0: number, d1 = d0): { punti: PuntoForma[]; x: number; y: number } => {
+  const n = p.length;
+  const s = [0];
+  for (let i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y));
+  const tetto: number[] = [];
+  const normali: Punto[] = [];
+  for (let i = 0; i < n; i++) {
+    const d = d0 + ((d1 - d0) * i) / Math.max(1, n - 1);
+    const a = p[Math.max(0, i - 2)];
+    const c = p[Math.min(n - 1, i + 2)];
+    const b = p[i];
+    const l = Math.hypot(c.x - a.x, c.y - a.y) || 1;
+    normali.push({ x: -(c.y - a.y) / l, y: (c.x - a.x) / l });
+    // Raggio della piega (cerchio per tre punti) e da che parte gira (+ = sinistra).
+    const giro = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    const ab = Math.hypot(b.x - a.x, b.y - a.y);
+    const bc = Math.hypot(c.x - b.x, c.y - b.y);
+    const raggio = Math.abs(giro) > 1e-9 ? (ab * bc * l) / (2 * Math.abs(giro)) : Infinity;
+    const dentro = Math.sign(giro) === Math.sign(d);
+    let m = Math.abs(d);
+    if (dentro) m = Math.min(m, 0.7 * raggio);
+    // Spazio libero: il punto più vicino del nastro lontano lungo la linea.
+    let libero = Infinity;
+    for (let j = 0; j < n; j++) if (Math.abs(s[j] - s[i]) > 4 * Math.abs(d)) libero = Math.min(libero, Math.hypot(p[j].x - b.x, p[j].y - b.y));
+    // Mai sotto metà larghezza: dove il nastro si incrocia davvero, il nastro largo passa sopra
+    // se stesso intero (stringersi a zero faceva una macchia nera).
+    m = Math.min(m, Math.max(0.45 * libero, 0.5 * Math.abs(d)));
+    tetto.push(Math.sign(d) * m);
+  }
+  // Liscia: prima il minimo vicino (non allargarsi prima di una stretta), poi la media.
+  const finestra = (v: number[], r: number, f: (w: number[]) => number): number[] =>
+    v.map((_, i) => f(v.slice(Math.max(0, i - r), Math.min(v.length, i + r + 1))));
+  const minimo = finestra(tetto.map(Math.abs), 4, (w) => Math.min(...w));
+  const liscio = finestra(minimo, 3, (w) => w.reduce((x, y) => x + y, 0) / w.length);
+  const fuori: PuntoForma[] = p.map((q, i) => {
+    const d = Math.sign(d0 || d1) * liscio[i];
+    return { x: q.x + normali[i].x * d, y: q.y + normali[i].y * d };
+  });
+  return { punti: fuori, x: fuori[0].x - p[0].x, y: fuori[0].y - p[0].y };
+};
+
 const INTERI = migliori('Nastro', 12, 160);
+const ARIOSI = migliori('Nastro arioso', 12, 240);
 const MEZZI = migliori('Mezzo nastro', 12, 160);
 const K = Array.from({ length: 12 }, (_, i) => i + 1);
 const linea = (nome: string, punti: PuntoForma[]): Linea => ({ tipo: 'linea', nome, punti });
@@ -173,10 +231,20 @@ const G_FASCIO = 1.2;
 /** Distanza tra i fili, in mm sul foglio. */
 const FILO_MM = 3.5;
 
-/** Un nastro a fasci: il nastro fermo più i suoi fili paralleli (`lati`: multipli di FILO_MM). */
-const fascio = (nome: string, base: string, punti: PuntoForma[], lati: number[], grandezza: number): Libreria => {
+/**
+ * Un nastro a fasci: il nastro fermo più i suoi fili paralleli. Ogni filo è [mm all'inizio,
+ * mm alla fine] sul foglio (negativo = dall'altra parte); se i due numeri sono diversi il nastro si apre.
+ */
+const fascio = (
+  nome: string,
+  base: string,
+  punti: PuntoForma[],
+  lati: Array<[number, number]>,
+  grandezza: number,
+  stringe = false,
+): Libreria => {
   const fuori: Libreria = {};
-  const fili = lati.map((m) => parallelo(punti, (m * FILO_MM) / grandezza));
+  const fili = lati.map(([a, b]) => (stringe ? paralleloAccorto : parallelo)(punti, a / grandezza, b / grandezza));
   fili.forEach((f, j) => (fuori[`${nome} filo ${j}`] = linea(`${nome} filo ${j}`, f.punti)));
   fuori[nome] = {
     tipo: 'oggetto',
@@ -186,6 +254,7 @@ const fascio = (nome: string, base: string, punti: PuntoForma[], lati: number[],
   };
   return fuori;
 };
+const TRE: Array<[number, number]> = [[-FILO_MM, -FILO_MM], [FILO_MM, FILO_MM]];
 
 const CONGELATI: Libreria = {};
 K.forEach((k, i) => {
@@ -209,9 +278,9 @@ K.forEach((k, i) => {
   };
 
   // Fasci: tre fili (uno per lato) o due fili (il secondo da una parte sola).
-  Object.assign(CONGELATI, fascio(`Fascio a tre ${k}`, `Mezzo fermo ${k}`, MEZZI[i].p, [-1, 1], G_FASCIO));
-  Object.assign(CONGELATI, fascio(`Fascio a due ${k}`, `Mezzo fermo ${k}`, MEZZI[i].p, [1], G_FASCIO));
-  Object.assign(CONGELATI, fascio(`Largo ${k}`, `Nastro fermo ${k}`, INTERI[i].p, [-1, 1], 1));
+  Object.assign(CONGELATI, fascio(`Fascio a tre ${k}`, `Mezzo fermo ${k}`, MEZZI[i].p, TRE, G_FASCIO));
+  Object.assign(CONGELATI, fascio(`Fascio a due ${k}`, `Mezzo fermo ${k}`, MEZZI[i].p, [[FILO_MM, FILO_MM]], G_FASCIO));
+  Object.assign(CONGELATI, fascio(`Largo ${k}`, `Nastro fermo ${k}`, INTERI[i].p, TRE, 1));
 
   // Eco: lo stesso nastro tre volte, a 0,8 / 0,64 / 0,51, uno sopra l'altro.
   const avvita = { stacco: true, continuita: 'spigolo' as const, distanza: 0, angolo: 0 };
@@ -243,26 +312,49 @@ K.forEach((k, i) => {
   };
 });
 
-/** Un fiore di petali a fasci, attorno a un vuoto. Ogni seme prende un nastro fermo pulito per tutti i petali. */
-const fioreAFasci = (nome: string, quanti: number, prefisso: string): Libreria => {
+/** Un fiore di petali a fasci, attorno a un vuoto. Ogni seme prende un nastro fermo per tutti i petali. */
+const fioreAFasci = (nome: string, quanti: number, prefisso: string, quali = MEZZI_PULITI, grandezza = G_FASCIO, vuoto = 14): Libreria => {
   const fuori: Libreria = {};
-  for (const k of MEZZI_PULITI) {
+  for (const k of quali) {
     fuori[`${nome} ${k}`] = {
       tipo: 'oggetto',
       nome: `${nome} ${k}`,
       parti: [centro(quanti, giro(90, 6))],
       regole: [
         {
-          ...petali('petali', `${prefisso} ${k}`, 0, { 'oggetto/grandezza': G_FASCIO, 'oggetto/specchiato': A_CASO }),
-          come: { stacco: true, continuita: 'spigolo', distanza: { fisso: 14, caso: 2 }, angolo: { fisso: 0, caso: 6 } },
+          ...petali('petali', `${prefisso} ${k}`, 0, { 'oggetto/grandezza': grandezza, 'oggetto/specchiato': A_CASO }),
+          come: { stacco: true, continuita: 'spigolo', distanza: { fisso: vuoto, caso: 2 }, angolo: { fisso: 0, caso: 6 } },
         },
       ],
       nonSiToccano: { linee: true, margineMm: 5, tentativi: 20 },
     };
   }
-  fuori[nome] = { tipo: 'oggetto', nome, parti: [centro(1, 0)], regole: [{ ...petali('fiore', unoDei(nome, MEZZI_PULITI), 0, {}, 0), come: { stacco: true, continuita: 'spigolo', distanza: 0, angolo: 0 } }] };
+  fuori[nome] = { tipo: 'oggetto', nome, parti: [centro(1, 0)], regole: [{ ...petali('fiore', unoDei(nome, quali), 0, {}, 0), come: { stacco: true, continuita: 'spigolo', distanza: 0, angolo: 0 } }] };
   return fuori;
 };
+
+// --- Giro 4: nastri ariosi fermi (0–2 incroci propri), a fasci.
+/** Solo i nastri ariosi con al massimo 2 incroci propri. */
+const ARIOSI_PULITI = K.filter((k) => ARIOSI[k - 1].n <= 2);
+/** I più puliti di tutti (0–1 incroci propri): li usano il nastro largo e i fiori a fasci. */
+const ARIOSI_PULITISSIMI = K.filter((k) => ARIOSI[k - 1].n <= 1);
+/** Grandezza dei nastri interi nei fiori a fasci: 0,75 (un nastro a 1 è lungo 17 cm). */
+const G_INTERO = 0.75;
+const ARIOSI_FASCI: Libreria = {};
+for (const k of ARIOSI_PULITI) {
+  const p = ARIOSI[k - 1].p;
+  ARIOSI_FASCI[`Arioso fermo ${k}`] = linea(`Arioso fermo ${k}`, p);
+  // Da solo, a grandezza 1: tre fili a 3,5 mm.
+  Object.assign(ARIOSI_FASCI, fascio(`Largo pulito ${k}`, `Arioso fermo ${k}`, p, TRE, 1));
+  // Petalo: tre fili a 2,8 mm, a grandezza 0,75 (a 3,5 mm le pieghe strette facevano nodi).
+  Object.assign(ARIOSI_FASCI, fascio(`Petalo largo ${k}`, `Arioso fermo ${k}`, p, [[-2.8, -2.8], [2.8, 2.8]], G_INTERO));
+  // Petalo che si apre: i fili partono a 1 mm e finiscono a 4,5 mm.
+  Object.assign(ARIOSI_FASCI, fascio(`Petalo che si apre ${k}`, `Arioso fermo ${k}`, p, [[-1, -4.5], [1, 4.5]], G_INTERO));
+  // Giro 5: il nastro che si apre da solo (fili da 1 a 5,5 mm), e i fasci con i fili accorti.
+  Object.assign(ARIOSI_FASCI, fascio(`Largo che si apre ${k}`, `Arioso fermo ${k}`, p, [[-1, -5.5], [1, 5.5]], 1, true));
+  Object.assign(ARIOSI_FASCI, fascio(`Largo accorto ${k}`, `Arioso fermo ${k}`, p, TRE, 1, true));
+  Object.assign(ARIOSI_FASCI, fascio(`Petalo accorto ${k}`, `Arioso fermo ${k}`, p, [[-1, -2.8], [1, 2.8]], G_INTERO, true));
+}
 
 /** Sceglie per seme uno degli oggetti `prefisso k` (tutti i pezzi dentro restano uguali tra loro). */
 const unoPerSeme = (nome: string, prefisso: string, quali = K): Oggetto => ({
@@ -275,6 +367,43 @@ const unoPerSeme = (nome: string, prefisso: string, quali = K): Oggetto => ({
 export const CALEIDO: Libreria = {
   ...BASE,
   ...CONGELATI,
+  ...ARIOSI_FASCI,
+
+  // --- Giro 5 · Nastro largo che si apre: un solo nastro arioso intero; i fili partono a 1 mm
+  // e arrivano a 5,5 mm in fondo, ma dove piega stretto si avvicinano da soli. Il nastro sboccia.
+  'Nastro largo che si apre': unoPerSeme('Nastro largo che si apre', 'Largo che si apre', ARIOSI_PULITISSIMI),
+  // --- Giro 5 · Nastro largo accorto: tre fili a 3,5 mm che si stringono nelle pieghe strette.
+  'Nastro largo accorto': unoPerSeme('Nastro largo accorto', 'Largo accorto', ARIOSI_PULITISSIMI),
+  // --- Giro 5 · Due nastri larghi: partono dallo stesso punto e si aprono in direzioni diverse,
+  // uno lo specchio del verso dell'altro. Ognuno sceglie il suo nastro; tra i tentativi resta la
+  // coppia che passa più lontana (#74: l'offset tra due nastri larghi).
+  'Due nastri larghi': {
+    tipo: 'oggetto',
+    nome: 'Due nastri larghi',
+    parti: [centro(2, { turno: [195, -15], caso: 25 })],
+    regole: [
+      {
+        ...petali('nastri', unoDei('Largo accorto', ARIOSI_PULITISSIMI), 0, {
+          'oggetto/grandezza': 0.8,
+          'oggetto/specchiato': { turno: [true, false] },
+        }),
+        come: { stacco: true, continuita: 'spigolo', distanza: { fisso: 5, caso: 2 }, angolo: { fisso: 0, caso: 25 } },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 7, tentativi: 30 },
+  },
+  // --- Giro 5 · Fascio accorto: tre petali, nastri da 0–1 incroci, fili da 1 a 2,8 mm che si
+  // stringono da soli nelle pieghe strette.
+  ...fioreAFasci('Fascio accorto', 3, 'Petalo accorto', ARIOSI_PULITISSIMI, G_INTERO, 16),
+
+  // --- Giro 4 · Nastro largo pulito: un solo nastro arioso (0–2 incroci propri) a tre fili.
+  // Solo i più puliti (0–1 incroci propri).
+  'Nastro largo pulito': unoPerSeme('Nastro largo pulito', 'Largo pulito', ARIOSI_PULITISSIMI),
+  // --- Giro 4 · Fascio pulito: tre nastri ariosi interi a tre fili attorno a un vuoto.
+  ...fioreAFasci('Fascio pulito', 3, 'Petalo largo', ARIOSI_PULITISSIMI, G_INTERO, 16),
+  // --- Giro 4 · Fascio che si apre: come sopra, ma i fili si allargano verso la punta.
+  ...fioreAFasci('Fascio che si apre', 3, 'Petalo che si apre', ARIOSI_PULITISSIMI, G_INTERO, 16),
+
   'Scala alta': {
     tipo: 'linea',
     nome: 'Scala alta',
@@ -319,4 +448,4 @@ export const CALEIDO: Libreria = {
 };
 
 /** Per il resoconto: quanti incroci propri hanno i nastri fermi. */
-export const INCROCI_FERMI = { interi: INTERI.map((x) => x.n), mezzi: MEZZI.map((x) => x.n) };
+export const INCROCI_FERMI = { interi: INTERI.map((x) => x.n), mezzi: MEZZI.map((x) => x.n), ariosi: ARIOSI.map((x) => x.n) };
