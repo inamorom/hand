@@ -279,7 +279,7 @@ const tacche = (v: number, min: number, max: number): string =>
   `<span class="tacche"><span style="width:${Math.round(((v - min) / (max - min)) * 100)}%"></span></span>`;
 
 function casellaLinea(p: PezzoLinea, dove: string, accetta: string): string {
-  const scrub = p.forma === 'puntino' ? '' : `data-scrub="${dove}"`;
+  const scrub = p.forma === 'puntino' ? '' : `data-scrub="${dove}" data-assi="xy"`;
   return `<div class="casella sagoma-linea piena" data-accetta="${accetta}" data-dove="${dove}" ${scrub} data-testid="casella-${dove}">
     <div class="vivo">${miniPezzo(p, 96, 56, stato.seme)}</div>
     <div class="adesivi">${p.tremolio ? `<button class="adesivo-su" data-stacca="${dove}/tremolio" data-testid="adesivo-${dove}-tremolio">${I.adesivo('tremolio', p.tremolio)}</button>` : ''}${p.spessore ? `<button class="adesivo-su" data-stacca="${dove}/spessore" data-testid="adesivo-${dove}-spessore">${I.adesivo(p.spessore)}</button>` : ''}${p.cresce ? `<button class="adesivo-su" data-stacca="${dove}/cresce" data-testid="adesivo-${dove}-cresce">${I.adesivo(p.cresce > 0 ? 'cresce' : 'cala')}</button>` : ''}</div>
@@ -295,13 +295,13 @@ function casellaVuota(accetta: string, dove: string): string {
 }
 
 function rigaPresa(p: Presa, i: string): string {
-  const ap = `<div class="casella sagoma-aperture piena" data-accetta="aperture" data-dove="${i}/aperture" ${p.aperture === 'capo' ? '' : `data-scrub="${i}/aperture"`} data-testid="casella-${i}/aperture">
+  const ap = `<div class="casella sagoma-aperture piena" data-accetta="aperture" data-dove="${i}/aperture" ${p.aperture === 'capo' ? '' : `data-scrub="${i}/aperture" data-assi="xy"`} data-testid="casella-${i}/aperture">
     ${p.aperture === 'capo' ? I.aperture('capo') : I.apertureVive(p)}${p.aperture === 'capo' ? '' : `<span class="num">${p.quante}</span>${tacche(p.quante, 1, 48)}
     <span class="maniglia sx" data-scrub="${i}/da" data-testid="da-${i}"></span><span class="maniglia dx" data-scrub="${i}/a" data-testid="a-${i}"></span>`}</div>`;
-  const q = p.aperture === 'capo' ? `<div class="casella sagoma-quali piena" data-scrub="${i}/volte" data-testid="casella-${i}/volte">${I.catena(p.volte)}<span class="num basso">×${p.volte}</span>${tacche(p.volte, 1, 24)}</div>`
+  const q = p.aperture === 'capo' ? `<div class="casella sagoma-quali piena" data-scrub="${i}/volte" data-assi="x" data-testid="casella-${i}/volte">${I.catena(p.volte)}<span class="num basso">×${p.volte}</span>${tacche(p.volte, 1, 24)}</div>`
     : `<div class="casella sagoma-quali piena" data-accetta="quali" data-dove="${i}/quali" data-testid="casella-${i}/quali">${I.quali(p.quali)}</div>`;
   const giuntoNum = p.giunto === 'stacco' ? `<span class="num">${p.distanza.toFixed(1)} mm</span>${tacche(p.distanza, 0, 12)}` : p.giunto === 'spigolo' ? `<span class="num">${Math.round(p.angolo)}°</span>${tacche(p.angolo, -90, 90)}` : '';
-  const g = `<div class="casella sagoma-giunto piena" data-accetta="giunto" data-dove="${i}/giunto" ${p.giunto === 'liscio' || p.giunto === 'curvatura' ? '' : `data-scrub="${i}/giunto"`} data-testid="casella-${i}/giunto">${I.giunto(p.giunto)}${giuntoNum}</div>`;
+  const g = `<div class="casella sagoma-giunto piena" data-accetta="giunto" data-dove="${i}/giunto" ${p.giunto === 'liscio' || p.giunto === 'curvatura' ? '' : `data-scrub="${i}/giunto" data-assi="xy"`} data-testid="casella-${i}/giunto">${I.giunto(p.giunto)}${giuntoNum}</div>`;
   const casellaCosa = (x: Cosa, dove: string): string =>
     x.k === 'linea'
       ? casellaLinea(x, dove, 'linea oggetto adesivo aperture')

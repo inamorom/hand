@@ -135,3 +135,10 @@ body[data-preso] .casella:not(.attende), body[data-preso] .riga.nuova:not(:has(.
 .mini.azzera { right: -22px; top: 50%; transform: translateY(-50%); color: #a8a29e; }
 .mini.chiudi { right: 8px; top: 8px; color: #57534e; }
 .num { white-space: nowrap; }
+
+/* Gli assi del trascinamento: frecce, non parole. Si vedono passando sopra e mentre si trascina. */
+.casella[data-assi]::before, .casella[data-assi]::after { position: absolute; color: var(--attesa); font-size: 15px; line-height: 1; pointer-events: none; opacity: 0; transition: opacity 0.15s; }
+.casella[data-assi]::before { content: '\2194'; left: 50%; top: -17px; transform: translateX(-50%); }
+.casella[data-assi='xy']::after { content: '\2195'; left: -14px; top: 50%; transform: translateY(-50%); }
+.casella[data-assi]:hover::before, .casella[data-assi]:hover::after, body[data-regola] .casella[data-assi]:hover::before { opacity: 0.9; }
+.casella.sagoma-giunto[data-assi] { overflow: visible; }
