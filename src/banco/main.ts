@@ -112,6 +112,7 @@ const I = {
     const a = '<circle cx="12" cy="24" r="3" fill="var(--presa)"/>';
     if (g === 'stacco') return `<svg viewBox="0 0 64 40" width="64" height="40"><path d="M2 24H12" stroke="#111214" stroke-width="2.2"/>${a}<path d="M26 24H62" stroke="#111214" stroke-width="2.2" stroke-linecap="round"/><path d="M15 31h8" stroke="#999" stroke-width="1" stroke-dasharray="2 2"/></svg>`;
     if (g === 'spigolo') return `<svg viewBox="0 0 64 40" width="64" height="40"><path d="M2 24H12L40 4" stroke="#111214" stroke-width="2.2" fill="none" stroke-linejoin="miter"/>${a}</svg>`;
+    if (g === 'curvatura') return `<svg viewBox="0 0 64 40" width="64" height="40"><path d="M2 24H12C30 24 34 22 40 16S50 6 60 4" stroke="#111214" stroke-width="2.2" fill="none"/>${a}<circle cx="12" cy="24" r="5.5" fill="none" stroke="var(--presa)" stroke-width="1"/></svg>`;
     return `<svg viewBox="0 0 64 40" width="64" height="40"><path d="M2 24H12C26 24 32 18 44 6" stroke="#111214" stroke-width="2.2" fill="none"/>${a}</svg>`;
   },
   aperture(t: TipoAperture): string {
@@ -222,7 +223,7 @@ interface Pezzo {
 const LINEE: FormaPezzo[] = ['dritta', 'arco', 'onda', 'occhiello', 'ricciolo', 'puntino'];
 const APERTURE: TipoAperture[] = ['corona', 'fila', 'capo'];
 const QUALI_TUTTI: QualiPezzo[] = ['tutte', 'pari', 'dispari', 'ogni3', 'prima', 'ultima'];
-const GIUNTI: GiuntoPezzo[] = ['stacco', 'spigolo', 'liscio'];
+const GIUNTI: GiuntoPezzo[] = ['stacco', 'spigolo', 'liscio', 'curvatura'];
 
 const miniPezzo = (c: Cosa, w: number, h: number, seme = 1): string => {
   try {
@@ -294,7 +295,7 @@ function rigaPresa(p: Presa, i: string): string {
   const q = p.aperture === 'capo' ? `<div class="casella sagoma-quali piena" data-scrub="${i}/volte" data-testid="casella-${i}/volte">${I.catena(p.volte)}<span class="num basso">×${p.volte}</span>${tacche(p.volte, 1, 24)}</div>`
     : `<div class="casella sagoma-quali piena" data-accetta="quali" data-dove="${i}/quali" data-testid="casella-${i}/quali">${I.quali(p.quali)}</div>`;
   const giuntoNum = p.giunto === 'stacco' ? `<span class="num">${p.distanza.toFixed(1)}</span>${tacche(p.distanza, 0, 12)}` : p.giunto === 'spigolo' ? `<span class="num">${Math.round(p.angolo)}°</span>${tacche(p.angolo, -90, 90)}` : '';
-  const g = `<div class="casella sagoma-giunto piena" data-accetta="giunto" data-dove="${i}/giunto" ${p.giunto === 'liscio' ? '' : `data-scrub="${i}/giunto"`} data-testid="casella-${i}/giunto">${I.giunto(p.giunto)}${giuntoNum}</div>`;
+  const g = `<div class="casella sagoma-giunto piena" data-accetta="giunto" data-dove="${i}/giunto" ${p.giunto === 'liscio' || p.giunto === 'curvatura' ? '' : `data-scrub="${i}/giunto"`} data-testid="casella-${i}/giunto">${I.giunto(p.giunto)}${giuntoNum}</div>`;
   const casellaCosa = (x: Cosa, dove: string): string =>
     x.k === 'linea'
       ? casellaLinea(x, dove, 'linea oggetto adesivo aperture')

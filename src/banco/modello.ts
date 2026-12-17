@@ -10,7 +10,7 @@ import { CORONE, FIORI, NASTRO } from '../composition/disegni';
 export type FormaPezzo = 'dritta' | 'arco' | 'occhiello' | 'onda' | 'ricciolo' | 'puntino';
 export type TipoAperture = 'corona' | 'fila' | 'capo';
 export type QualiPezzo = 'tutte' | 'pari' | 'dispari' | 'ogni3' | 'prima' | 'ultima';
-export type GiuntoPezzo = 'stacco' | 'spigolo' | 'liscio';
+export type GiuntoPezzo = 'stacco' | 'spigolo' | 'liscio' | 'curvatura';
 /** 0 sempre uguale, 1 specchiato, 2 a turno, 3 a caso. */
 export type Specchio = 0 | 1 | 2 | 3;
 
@@ -193,6 +193,7 @@ function gruppoDi(p: Presa, etichetta: string): Gruppo | null {
 function giuntoDi(p: Presa): Partial<Giunto> {
   if (p.giunto === 'stacco') return { stacco: true, distanza: p.distanza, continuita: 'spigolo', angolo: p.angolo };
   if (p.giunto === 'spigolo') return { stacco: false, distanza: 0, continuita: 'spigolo', angolo: p.angolo };
+  if (p.giunto === 'curvatura') return { stacco: false, distanza: 0, continuita: 'liscio-in-curvatura', angolo: 0 };
   return { stacco: false, distanza: 0, continuita: 'liscio', angolo: 0 };
 }
 
