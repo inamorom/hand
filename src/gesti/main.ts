@@ -195,6 +195,8 @@ function cosaDi(s: Sel): string | null {
   if (typeof r.cosa === 'string') return r.cosa;
   // A choice among pieces: the handles act on all of them, read from the first.
   if (r.cosa && typeof r.cosa === 'object' && 'turno' in r.cosa) return (r.cosa.turno[0] as string) ?? null;
+  if (r.cosa && typeof r.cosa === 'object' && 'ordine' in r.cosa) return (r.cosa.ordine[0]?.[1] as string) ?? null;
+  if (r.cosa && typeof r.cosa === 'object' && 'caso' in r.cosa) return (r.cosa.caso[0]?.[0] as string) ?? null;
   return null;
 }
 
@@ -912,7 +914,49 @@ svg.addEventListener('contextmenu', (e) => e.preventDefault());
 // Double click on a piece: it turns the other way; again, the copies alternate; again, back.
 // (Counted by hand: the drawing is redrawn on every press, so the browser's own dblclick never fires.)
 let ultimoClic: { chi: Sel; t: number } | null = null;
+/**
+ * Double click on a whole drawing: it opens. Its parts and rules become the sheet's own,
+ * one level down (an object inside it opens with another double click).
+ */
+function apri(chi: Sel): boolean {
+  const p = parteDi(chi);
+  const def = p ? libreria()[p.oggetto] : undefined;
+  if (!p || !def || def.tipo !== 'oggetto') return false;
+  prima();
+  const nomi = new Map<string, string>();
+  for (const q of def.parti) nomi.set(q.id, nuovoNome('p'));
+  for (const r of def.regole) nomi.set(r.nome, nuovoNome('r'));
+  const a = (p.angolo ?? 0) * (Math.PI / 180);
+  const c = Math.cos(a);
+  const si = Math.sin(a);
+  stato.foglio.parti = stato.foglio.parti.filter((x) => x !== p);
+  for (const q of def.parti) {
+    const x = q.x ?? 0;
+    const y = q.y ?? 0;
+    stato.foglio.parti.push({
+      ...structuredClone(q),
+      id: nomi.get(q.id)!,
+      x: (p.x ?? 0) + x * c - y * si,
+      y: (p.y ?? 0) + x * si + y * c,
+      angolo: (q.angolo ?? 0) + (p.angolo ?? 0),
+    });
+  }
+  for (const r of def.regole) {
+    const copia = structuredClone(r);
+    copia.nome = nomi.get(r.nome)!;
+    if (copia.dove.parte) copia.dove.parte = nomi.get(copia.dove.parte) ?? copia.dove.parte;
+    stato.foglio.regole.push(copia);
+  }
+  // Whatever pointed at the closed drawing now points at its first part.
+  for (const r of stato.foglio.regole) if (r.dove.parte === p.id) r.dove.parte = nomi.get(def.parti[0]?.id) ?? r.dove.parte;
+  selezione = null;
+  rivaluta();
+  assicuraVisibile();
+  return true;
+}
+
 function specchia(chi: Sel): void {
+  if (apri(chi)) return;
   prima();
   const rit = ritocchiDi(chi);
   const ora = rit['oggetto/specchiato'];
