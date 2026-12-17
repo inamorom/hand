@@ -163,3 +163,5 @@ body[data-preso] .casella:not(.attende), body[data-preso] .riga.nuova:not(:has(.
 #conto { display: inline-flex; gap: 4px; align-items: center; margin-left: 14px; font-size: 13px; color: #57534e; font-variant-numeric: tabular-nums; }
 #conto.tanti { color: #b91c1c; font-weight: 600; }
 .casella.al-limite svg circle { stroke: #b91c1c; }
+
+#prova-penna { display: block; margin-bottom: 8px; border-radius: 6px; }

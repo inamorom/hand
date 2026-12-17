@@ -600,11 +600,34 @@ function lavagnaPenna(): string {
     <button class="tasto" data-azzera-penna="1" title="come prima">${I.togli}</button></div><div class="righe-penna">${righe}</div>`;
 }
 
+// Un tratto di prova con la penna e i suoi numeri: si vede subito che cosa cambia mentre si trascina.
+let attesaProva = 0;
+function tratteggiaProva(c: HTMLCanvasElement): void {
+  const w = 534, h = 90, dpr = window.devicePixelRatio || 1;
+  c.width = w * dpr; c.height = h * dpr; c.style.width = `${w}px`; c.style.height = `${h}px`;
+  clearTimeout(attesaProva);
+  attesaProva = window.setTimeout(() => {
+    const prova = nuovaLinea('onda');
+    prova.lung = 7;
+    const r = valutaBanco({ base: prova, prese: [], seme: stato.seme, penna: stato.penna }, salvati);
+    const pt = r.tratti.flatMap((t) => t.punti);
+    const xs = pt.map((q) => q.x), ys = pt.map((q) => q.y);
+    const x0 = Math.min(...xs) - 6, y0 = Math.min(...ys) - 6;
+    const scene: CompositionScene = { id: 'prova', title: '', subtitle: '', boundsMm: { x: x0, y: y0, width: Math.max(...xs) + 6 - x0, height: Math.max(...ys) + 6 - y0 }, strokes: r.strokes };
+    const c2d = c.getContext('2d');
+    if (!c2d) return;
+    try {
+      renderSceneToCanvas(c2d, scene, evaluateScene(scene, undefined, stato.ritocchiPenna as Partial<PenParams> | undefined), { widthPx: w, heightPx: h, dpr, sheetTone: 'white', paddingMm: 1 });
+    } catch (e) { console.error(e); }
+  }, regola ? 120 : 0);
+}
+
 function disegnaLavagna(): void {
   const el = document.querySelector<HTMLElement>('#lavagna')!;
   if (lavagna === 'penna') {
     el.hidden = false;
-    el.innerHTML = `<div>${lavagnaPenna()}</div><button class="mini chiudi" data-testid="chiudi-lavagna">${I.togli}</button>`;
+    el.innerHTML = `<div><canvas id="prova-penna" data-testid="prova-penna"></canvas>${lavagnaPenna()}</div><button class="mini chiudi" data-testid="chiudi-lavagna">${I.togli}</button>`;
+    tratteggiaProva(el.querySelector<HTMLCanvasElement>('#prova-penna')!);
     return;
   }
   const l = lavagna ? pezzoLineaA(lavagna) : null;
