@@ -17,8 +17,7 @@
  * più volte (altezza dello stelo, inclinazione, verso) e resta quello che
  * disturba meno.
  *
- * Scala: 1:1 (regola 7 di Gio). Solo la scena "Grandi e piccoli" rimpicciolisce
- * di proposito i piccoli a 0,6: è la scelta della scena, scritta lì.
+ * Scala: 1:1 (regola 7 di Gio), nessuna eccezione nelle scene rimaste (Mazzo, Pagina).
  */
 
 import type { Libreria } from '../../tipi';
@@ -60,7 +59,7 @@ const A_CASO: { caso: Array<[boolean, number]> } = { caso: [[true, 1], [false, 1
  * stelo al centro del fiore, misurati sui fiori (metà altezza + aria).
  * Il fiore prova più volte per non toccare il suo stelo (margine 4 mm).
  */
-const suStelo = (nome: string, fiore: string, su: number, dx = 0) => ({
+const suStelo = (nome: string, fiore: string, su: number, dx = 0, prove = 16) => ({
   tipo: 'oggetto' as const,
   nome,
   parti: [
@@ -79,7 +78,9 @@ const suStelo = (nome: string, fiore: string, su: number, dx = 0) => ({
       ritocchi: { 'parte/f/x': dx },
     },
   ],
-  nonSiToccano: { linee: true, margineMm: 4, tentativi: 16 },
+  // Giro 3: con i fiori grandi (1 s l'uno) i tentativi annidati costano troppo; `prove = 0` li spegne
+  // e il fiore sta abbastanza in alto (`su`) da non toccare lo stelo da solo.
+  nonSiToccano: prove ? { linee: true, margineMm: 4, tentativi: prove } : undefined,
 });
 
 /** Il fiore girato di −90°: attaccato verso l'alto, torna dritto. */
@@ -146,84 +147,65 @@ export const SCENE: Libreria = {
   'Gambo da terra': { tipo: 'oggetto', nome: 'Gambo da terra', parti: [{ id: 'f', oggetto: 'ghirlande/Gambo che sboccia', angolo: -90 }], regole: [] },
   'Nastro da terra': { tipo: 'oggetto', nome: 'Nastro da terra', parti: [{ id: 'f', oggetto: 'rotti/Nastro che cresce', angolo: -47 }], regole: [] },
 
-  // --- 1 · Prato di nastri: cinque fiori diversi in fila, steli di altezze diverse.
-  // Il terreno non si vede; ogni fiore cerca il suo posto lontano dagli altri (6 mm).
-  'Prato di nastri': {
-    tipo: 'oggetto',
-    nome: 'Prato di nastri',
-    parti: [{ id: 'terra', oggetto: 'Terreno' }],
-    regole: [
-      {
-        nome: 'fiori',
-        dove: { parte: 'terra', etichetta: 'piede' },
-        cosa: { turno: ['Orecchie da terra', 'Fiocco su stelo', 'Nastro da terra', 'Corolla su stelo', 'Anello su stelo'] },
-        come: { stacco: true, distanza: 0, rispettoA: 'foglio', angolo: { fisso: 90, caso: 10 } },
-        ritocchi: {
-          // Altezze: basso, alto, medio... a caso ma con un'onda lungo la fila.
-          'parte/stelo/passaggi/allunga/di': { posizione: [[0, 4], [0.5, 10], [1, 6]], caso: 3 },
-        },
-      },
-    ],
-    nonSiToccano: { linee: true, margineMm: 6, tentativi: 24 },
+  // --- Giro 3 (17/12, parere del coordinatore): giri 1–2 troppo fitti (37–80 incroci), troppi
+  // fiori piccoli e annodati. Restano il Mazzo e la Pagina, con pochi fiori GRANDI e ariosi
+  // presi dai pezzi nuovi di "rotti" e "caleido". Tutto 1:1.
+  'rotti/Corolla alternata a cinque dritto': dritto('rotti/Corolla alternata a cinque'),
+  'rotti/Corolla al contrario di nastro dritto': dritto('rotti/Corolla al contrario di nastro'),
+  'rotti/Corolla aperta dritto': dritto('rotti/Corolla aperta'),
+  // `su` = parte bassa del fiore (misurata: −52, −30, −63 mm) + 5 mm d'aria: il fiore non tocca lo stelo.
+  'Alternata su stelo': suStelo('Alternata su stelo', 'rotti/Corolla alternata a cinque', 57, 0, 0),
+  'Al contrario su stelo': suStelo('Al contrario su stelo', 'rotti/Corolla al contrario di nastro', 36, 0, 0),
+  'Aperta su stelo': suStelo('Aperta su stelo', 'rotti/Corolla aperta', 68, 0, 0),
+
+  // Tre aperture a ventaglio larghe (150°, 90°, 30°): steli lunghi e aperti, così i fiori stanno lontani.
+  'Punto a tre': {
+    tipo: 'linea',
+    nome: 'Punto a tre',
+    punti: [{ x: 0, y: 0 }, { x: 0.1, y: 0 }],
+    penna: 'nessuna',
+    inizio: false,
+    fine: false,
+    aperture: [{ etichetta: 'ventaglio', quante: 3, da: 50, a: 50, direzione: { turno: [148, 92, 32], caso: 6 } }],
   },
 
-  // --- 2 · Mazzo: cinque steli che partono da un punto in basso a ventaglio; ogni fiore
-  // in cima resta dritto. Gli steli si aprono, i fiori tengono 7 mm tra loro.
+  // --- 1 · Mazzo: tre steli a ventaglio da un punto, tre fiori grandi. In mezzo il Nastro che
+  // cresce fa da stelo e da fiore insieme; ai lati due corolle dritte. Distanze 8 mm.
   Mazzo: {
     tipo: 'oggetto',
     nome: 'Mazzo',
-    parti: [{ id: 'punto', oggetto: 'Punto del mazzo' }],
+    parti: [{ id: 'punto', oggetto: 'Punto a tre' }],
     regole: [
       {
         nome: 'steli',
         dove: { parte: 'punto', etichetta: 'ventaglio' },
-        cosa: { turno: ['Cascata su stelo', 'Corolla su stelo', 'Gambo da terra', 'Fiocco su stelo', 'Anello su stelo'] },
+        cosa: { turno: ['Alternata su stelo', 'Nastro da terra', 'Aperta su stelo'] },
         come: { stacco: true, distanza: { fisso: 5, caso: 1.5 }, angolo: 0 },
-        ritocchi: { 'parte/stelo/passaggi/allunga/di': { posizione: [[0, 7], [0.5, 12], [1, 8]], caso: 2.5 } },
+        ritocchi: { 'parte/stelo/passaggi/allunga/di': { fisso: 10, caso: 2.5 } },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 7, tentativi: 30 },
+    nonSiToccano: { linee: true, margineMm: 8, tentativi: 6 },
   },
 
-  // --- 3 · Pagina: una riga di Righe fa da terreno; sopra, quattro fiori in fila.
+  // --- 2 · Pagina: una riga sola di terreno, il "Nastro largo che si apre" di caleido steso
+  // orizzontale in basso; sopra, due fiori grandi su steli. Distanze 8 mm.
   Pagina: {
     tipo: 'oggetto',
     nome: 'Pagina',
     parti: [
-      // Due Righe una accanto all'altra: una riga lunga come terreno (sempre 1:1).
-      { id: 'righe', oggetto: 'intrecci/Righe', x: 0, y: -30 },
-      { id: 'righe2', oggetto: 'intrecci/Righe', x: 125, y: -30 },
-      { id: 'terra', oggetto: 'Terreno', x: 10, y: 0, ritocchi: { 'aperture/piede/quante': 4, 'passaggi/allunga/di': 24 } },
+      // La riga è alta fino a +57 mm sopra il suo capo: a −72 resta 15 mm sotto i piedi dei fiori.
+      { id: 'riga', oggetto: 'caleido/Nastro largo che si apre', x: 0, y: -72 },
+      { id: 'terra', oggetto: 'Terreno', x: 30, y: 0, ritocchi: { 'aperture/piede/quante': 2, 'aperture/piede/irregolarita': 10, 'passaggi/allunga/di': 11 } },
     ],
     regole: [
       {
         nome: 'fiori',
         dove: { parte: 'terra', etichetta: 'piede' },
-        cosa: { caso: [['Fiocco su stelo', 1], ['Corolla su stelo', 1], ['Anello su stelo', 1], ['Nastro da terra', 1], ['Cascata su stelo', 1]] },
-        come: { stacco: true, distanza: 0, rispettoA: 'foglio', angolo: { fisso: 90, caso: 12 } },
-        ritocchi: { 'parte/stelo/passaggi/allunga/di': { fisso: 6, caso: 3 } },
+        cosa: { turno: ['Al contrario su stelo', 'Alternata su stelo'] },
+        come: { stacco: true, distanza: 0, rispettoA: 'foglio', angolo: { fisso: 90, caso: 10 } },
+        ritocchi: { 'parte/stelo/passaggi/allunga/di': { fisso: 7, caso: 2 } },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 6, tentativi: 30 },
-  },
-
-  // --- 4 · Grandi e piccoli: sei fiori attorno a un vuoto, uno grande e uno piccolo a turno.
-  // SCELTA DI SCALA (esplicita): i piccoli sono a 0,6, i grandi a 1:1. Il vuoto in mezzo è il disegno.
-  'Grandi e piccoli': {
-    tipo: 'oggetto',
-    nome: 'Grandi e piccoli',
-    parti: [{ id: 'anello', oggetto: 'Anello vuoto' }],
-    regole: [
-      {
-        nome: 'fiori',
-        dove: { parte: 'anello', etichetta: 'posto' },
-        // Giro 2: la farfalla (200 mm) a 1:1 schiacciava tutto: ora sta tra i piccoli.
-        cosa: { turno: ['rotti/Fiocco', 'caleido/Farfalla', 'rose/Anello aperto', 'rose/Corolla', 'rotti/Fiocco', 'caleido/Farfalla'] },
-        // Rispetto al foglio, angolo 0: ogni fiore resta dritto, comunque giri l'anello.
-        come: { stacco: true, distanza: 0, rispettoA: 'foglio', angolo: { fisso: 0, caso: 14 } },
-        ritocchi: { 'oggetto/grandezza': { turno: [1, 0.6], caso: 0.06 }, 'oggetto/specchiato': A_CASO },
-      },
-    ],
-    nonSiToccano: { linee: true, margineMm: 8, tentativi: 30 },
+    nonSiToccano: { linee: true, margineMm: 8, tentativi: 6 },
   },
 };

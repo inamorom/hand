@@ -697,27 +697,133 @@ export const ROTTI: Libreria = {
     ],
     nonSiToccano: { linee: true, margineMm: 3, tentativi: 40 },
   },
-  // Tre corolle sparse, senza gambi: un nodo vuoto le lancia in tre direzioni, ognuna diversa
-  // e di un'altra grandezza; essendo attaccate da una regola, si tengono a distanza.
-  'Tre corolle': {
+
+  // --- 15 · Giro 7. Il petalo con due pieghe fisse: tre regole in fila, ognuna con la sua
+  // tappa (t1, t2, t3) sulla strada a goccia: una piega di Gio a caso, un passo, un'altra
+  // piega a caso. Sempre due pieghe, così il petalo si legge. Resta aperto: è un gesto.
+  'Strada a goccia (tre tappe)': {
+    ...lineaPiegata('Strada a goccia (tre tappe)', 5, 230, fasce([-0.3, 0.1, 0.5, 1.0, 2.2, 2.4, 1.1, 0.5, 0.3, 0.1])),
+    penna: 'nessuna',
+    inizio: false,
+    fine: false,
+    aperture: [
+      { etichetta: 't1', quante: 1, da: 30, a: 30 },
+      { etichetta: 't2', quante: 1, da: 60, a: 60 },
+      { etichetta: 't3', quante: 1, da: 92, a: 92 },
+    ],
+  },
+  'Petalo a due pieghe': {
     tipo: 'oggetto',
-    nome: 'Tre corolle',
+    nome: 'Petalo a due pieghe',
+    parti: [
+      { id: 'ingresso', oggetto: 'Arco', ritocchi: { 'passaggi/allunga/di': 0.3 } },
+      { id: 'strada', oggetto: 'Strada a goccia (tre tappe)', x: 3, y: 0.3 },
+    ],
+    regole: [
+      {
+        nome: 'prima',
+        dove: { parte: 'ingresso', etichetta: 'fine' },
+        arrivaA: { parte: 'strada', etichetta: 't1', entroMm: 3 },
+        cosa: { caso: [...pesi(OCCHIELLI, 1), ...pesi(GOMITI, 2)] },
+        ritocchi: { 'oggetto/grandezza': { fisso: 0.27, caso: 0.04 }, 'oggetto/specchiato': A_CASO },
+      },
+      {
+        nome: 'passo',
+        dove: { parte: 'prima', etichetta: 'fine', quali: 'ultima' },
+        arrivaA: { parte: 'strada', etichetta: 't2', entroMm: 3 },
+        cosa: 'Passo',
+        ritocchi: { 'oggetto/grandezza': { fisso: 0.27, caso: 0.06 }, 'oggetto/specchiato': A_CASO },
+      },
+      {
+        nome: 'seconda',
+        dove: { parte: 'passo', etichetta: 'fine', quali: 'ultima' },
+        arrivaA: { parte: 'strada', etichetta: 't3', entroMm: 3 },
+        cosa: { caso: [...pesi(OCCHIELLI, 1), ...pesi(GOMITI, 2)] },
+        ritocchi: { 'oggetto/grandezza': { fisso: 0.27, caso: 0.04 }, 'oggetto/specchiato': A_CASO },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 2, tentativi: 30 },
+  },
+
+  // Alternata a cinque: goccia e nastro a turno, la misura cresce 1:4.
+  'Corolla alternata a cinque': {
+    tipo: 'oggetto',
+    nome: 'Corolla alternata a cinque',
     parti: [
       {
-        id: 'centro',
+        id: 'nodo',
         oggetto: 'Nodo vuoto',
-        ritocchi: { 'aperture/corona/quante': 3, 'aperture/corona/direzione': { turno: [100, 215, 330], caso: 15 } },
+        ritocchi: { 'aperture/corona/quante': 5, 'aperture/corona/direzione': { posizione: [[0, 0], [1, 288]], caso: 5 } },
       },
     ],
     regole: [
       {
-        nome: 'corolle',
-        dove: { parte: 'centro', etichetta: 'corona' },
-        cosa: { turno: ['Corolla al contrario di nastro', 'Corolla a quattro di nastro', 'Corolla alternata'] },
-        come: { stacco: true, distanza: { turno: [40, 34, 30], caso: 4 } },
-        ritocchi: { 'oggetto/grandezza': { turno: [1, 0.7, 0.55], caso: 0.05 } },
+        nome: 'petali',
+        dove: { parte: 'nodo', etichetta: 'corona' },
+        cosa: { turno: ['Ansa', 'Petalo a due pieghe'] },
+        come: { stacco: true, distanza: { posizione: [[0, 1.5], [1, 8]], caso: 0.5 }, angolo: { fisso: -20, caso: 12 } },
+        ritocchi: {
+          'oggetto/grandezza': { posizione: [[0, 0.5], [1, 2]], caso: 0.05 },
+          'passaggi/piega/gradi': { fisso: 230, caso: 25 },
+          'oggetto/specchiato': false,
+        },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 4, tentativi: 16 },
+    nonSiToccano: { linee: true, margineMm: 3, tentativi: 40 },
+  },
+
+  // Alternata a sette: lo stesso, con sette petali.
+  'Corolla alternata a sette': {
+    tipo: 'oggetto',
+    nome: 'Corolla alternata a sette',
+    parti: [
+      {
+        id: 'nodo',
+        oggetto: 'Nodo vuoto',
+        ritocchi: { 'aperture/corona/quante': 7, 'aperture/corona/direzione': { posizione: [[0, 0], [1, 309]], caso: 5 } },
+      },
+    ],
+    regole: [
+      {
+        nome: 'petali',
+        dove: { parte: 'nodo', etichetta: 'corona' },
+        cosa: { turno: ['Ansa', 'Petalo a due pieghe'] },
+        come: { stacco: true, distanza: { posizione: [[0, 2], [1, 12]], caso: 0.5 }, angolo: { fisso: -20, caso: 12 } },
+        ritocchi: {
+          'oggetto/grandezza': { posizione: [[0, 0.45], [1, 1.8]], caso: 0.05 },
+          'passaggi/piega/gradi': { fisso: 230, caso: 25 },
+          'oggetto/specchiato': false,
+        },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 3, tentativi: 40 },
+  },
+
+  // Corolla aperta: sei petali di nastro aperti, come bracci piegati in punta, che crescono in giro
+  // e si allontanano dal nodo (così i bracci grandi non coprono i piccoli).
+  'Corolla aperta': {
+    tipo: 'oggetto',
+    nome: 'Corolla aperta',
+    parti: [
+      {
+        id: 'nodo',
+        oggetto: 'Nodo vuoto',
+        ritocchi: { 'aperture/corona/quante': 6, 'aperture/corona/direzione': { posizione: [[0, 0], [1, 300]], caso: 5 } },
+      },
+    ],
+    regole: [
+      {
+        nome: 'petali',
+        dove: { parte: 'nodo', etichetta: 'corona' },
+        cosa: 'Petalo a due pieghe',
+        come: { stacco: true, distanza: { posizione: [[0, 2], [1, 13]], caso: 0.5 }, angolo: { fisso: -20, caso: 12 } },
+        ritocchi: {
+          'oggetto/grandezza': { posizione: [[0, 0.5], [1, 1.7]], caso: 0.05 },
+          'passaggi/piega/gradi': { fisso: 230, caso: 25 },
+          'oggetto/specchiato': false,
+        },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 3.5, tentativi: 50 },
   },
 };
