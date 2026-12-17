@@ -142,3 +142,6 @@ body[data-preso] .casella:not(.attende), body[data-preso] .riga.nuova:not(:has(.
 .casella[data-assi='xy']::after { content: '\2195'; left: -14px; top: 50%; transform: translateY(-50%); }
 .casella[data-assi]:hover::before, .casella[data-assi]:hover::after, body[data-regola] .casella[data-assi]:hover::before { opacity: 0.9; }
 .casella.sagoma-giunto[data-assi] { overflow: visible; }
+
+#inchiostro.scelta { background: var(--inchiostro); color: var(--carta); }
+#foglio canvas { display: block; }

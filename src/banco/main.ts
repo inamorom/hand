@@ -9,6 +9,8 @@
  */
 
 import './banco.css';
+import { evaluateScene, renderSceneToCanvas } from '../pen/renderer';
+import type { CompositionScene } from '../core/types';
 import { leggiGrafico, type Grafico, type Libreria, type Risultato } from '../core/grammatica';
 import {
   FORME,
@@ -337,6 +339,37 @@ function disegnaBanco(): void {
 }
 
 let ultimo: Risultato | null = null;
+/** Inchiostro vero: il foglio passa dal motore delle penne (Tratto) invece che dal disegno a fil di ferro. */
+let inchiostro = false;
+let attesaInchiostro = 0;
+
+function disegnaInchiostro(el: HTMLElement, r: Risultato): void {
+  const strokes = r.strokes;
+  if (!strokes.length) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const t of r.tratti) for (const p of t.punti) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  const scene: CompositionScene = {
+    id: 'banco', title: 'banco', subtitle: '',
+    boundsMm: { x: x0, y: y0, width: Math.max(20, x1 - x0), height: Math.max(20, y1 - y0) },
+    strokes,
+  };
+  const box = el.getBoundingClientRect();
+  const canvas = document.createElement('canvas');
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(box.width * dpr);
+  canvas.height = Math.round(box.height * dpr);
+  canvas.style.width = `${box.width}px`;
+  canvas.style.height = `${box.height}px`;
+  const c2d = canvas.getContext('2d');
+  if (!c2d) return;
+  try {
+    renderSceneToCanvas(c2d, scene, evaluateScene(scene), { widthPx: box.width, heightPx: box.height, dpr, sheetTone: 'white', paddingMm: 6 });
+    el.innerHTML = '';
+    el.appendChild(canvas);
+  } catch (e) {
+    console.error(e);
+  }
+}
 // Sul foglio solo le aperture dove si può ancora attaccare qualcosa dal banco:
 // quelle del pezzo di base e la fine di una catena. Le altre farebbero rumore.
 function apertureUtili(a: Risultato['aperture'][number]): boolean {
@@ -351,6 +384,12 @@ function disegnaFoglio(): void {
   const r = el.getBoundingClientRect();
   try {
     ultimo = valutaBanco(stato, salvati);
+    if (inchiostro) {
+      const r0 = ultimo;
+      clearTimeout(attesaInchiostro);
+      attesaInchiostro = window.setTimeout(() => disegnaInchiostro(el, r0), regola || nodoPreso ? 400 : 30);
+      if (el.querySelector('canvas')) return;
+    }
     el.innerHTML = svgDi(ultimo, { w: Math.max(200, r.width), h: Math.max(200, r.height), aperture: true, evidenzia, margine: 0.1, mostra: apertureUtili, spessore: PENNE[stato.penna ?? 0].mm, minimo: 60 });
     const prob = ultimo.problemi.length;
     document.querySelector<HTMLElement>('#problemi')!.innerHTML = prob ? `<span title="${ultimo.problemi.map((p) => p.testo).join('\n').replace(/"/g, '&quot;')}">⚠ ${prob}</span>` : '';
@@ -707,6 +746,7 @@ function avvia(): void {
       <button id="nelcassetto" class="tasto" data-testid="metti-nel-cassetto" title="metti nel cassetto">${I.scatola}</button>
       <button id="svuota" class="tasto" data-testid="svuota" title="ricomincia">${I.vuota}</button>
       <span class="penne">${PENNE.map((p, i) => `<button class="tasto penna" data-penna="${i}" data-testid="penna-${i}" title="${p.id}"><span style="width:${4 + p.mm * 7}px;height:${4 + p.mm * 7}px"></span></button>`).join('')}</span>
+      <button class="tasto" id="inchiostro" data-testid="inchiostro" title="inchiostro vero"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3C9 8 6 11 6 15a6 6 0 0012 0c0-4-3-7-6-12z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
       <span id="problemi"></span>
     </header>
     <aside id="cassetto"></aside>
@@ -792,6 +832,13 @@ function avvia(): void {
   document.querySelector('header')!.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-penna]');
     if (b) cambia(() => { stato.penna = +b.dataset.penna!; });
+  });
+  document.querySelector('#inchiostro')!.addEventListener('click', (e) => {
+    inchiostro = !inchiostro;
+    (e.currentTarget as HTMLElement).classList.toggle('scelta', inchiostro);
+    const f = document.querySelector<HTMLElement>('#foglio')!;
+    f.innerHTML = '';
+    disegnaFoglio();
   });
   document.querySelector('#seme')!.addEventListener('click', () => cambia(() => { stato.seme += 1; }));
   document.querySelector('#svuota')!.addEventListener('click', () => cambia(() => { stato = { base: nuovaLinea('puntino'), prese: [], seme: stato.seme }; }));
