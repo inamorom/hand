@@ -148,3 +148,14 @@ body[data-preso] .casella:not(.attende), body[data-preso] .riga.nuova:not(:has(.
 
 #lavagna .colonna { display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .forma-pad { cursor: crosshair; }
+
+.penna-testa { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.penna-icona { width: var(--d); height: var(--d); border-radius: 50%; background: var(--inchiostro); display: inline-block; }
+.righe-penna { display: grid; grid-template-columns: repeat(2, 260px); gap: 2px 14px; max-height: 70vh; overflow: auto; }
+.riga-penna { display: grid; grid-template-columns: 112px 1fr 46px; align-items: center; gap: 6px; cursor: ew-resize; font-size: 12px; color: #57534e; padding: 2px 0; }
+.riga-penna.mossa { color: var(--inchiostro); font-weight: 600; }
+.nome-penna { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barra { position: relative; height: 6px; background: #e7e5e4; border-radius: 3px; }
+.barra span { display: block; height: 100%; background: var(--inchiostro); border-radius: 3px; }
+.barra i { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--presa); }
+.val { text-align: right; font-variant-numeric: tabular-nums; }

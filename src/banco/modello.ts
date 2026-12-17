@@ -77,6 +77,9 @@ export interface Stato {
   seme: number;
   /** Indice in PENNE. */
   penna?: number;
+  /** Ritocchi della penna (tutti i numeri di PenParams), e "rompi la penna": i limiti si allargano. */
+  ritocchiPenna?: Record<string, number>;
+  rompi?: boolean;
 }
 
 export const FORME: Record<FormaPezzo, { lung: number; piega: number; lungo?: Grafico }> = {

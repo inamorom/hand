@@ -10,6 +10,8 @@
 
 import './banco.css';
 import { evaluateScene, renderSceneToCanvas } from '../pen/renderer';
+import { PEN_PRESETS } from '../pen/presets';
+import type { PenParams } from '../core/types';
 import type { CompositionScene } from '../core/types';
 import { leggiGrafico, type Grafico, type Libreria, type Risultato } from '../core/grammatica';
 import {
@@ -370,7 +372,7 @@ function disegnaInchiostro(el: HTMLElement, r: Risultato): void {
   const c2d = canvas.getContext('2d');
   if (!c2d) return;
   try {
-    renderSceneToCanvas(c2d, scene, evaluateScene(scene), { widthPx: box.width, heightPx: box.height, dpr, sheetTone: 'white', paddingMm: 6 });
+    renderSceneToCanvas(c2d, scene, evaluateScene(scene, undefined, stato.ritocchiPenna as Partial<PenParams> | undefined), { widthPx: box.width, heightPx: box.height, dpr, sheetTone: 'white', paddingMm: 6 });
     el.innerHTML = '';
     el.appendChild(canvas);
   } catch (e) {
@@ -397,7 +399,7 @@ function disegnaFoglio(): void {
       attesaInchiostro = window.setTimeout(() => disegnaInchiostro(el, r0), regola || nodoPreso ? 400 : 30);
       if (el.querySelector('canvas')) return;
     }
-    el.innerHTML = svgDi(ultimo, { w: Math.max(200, r.width), h: Math.max(200, r.height), aperture: true, evidenzia, margine: 0.1, mostra: apertureUtili, spessore: PENNE[stato.penna ?? 0].mm, minimo: 60 });
+    el.innerHTML = svgDi(ultimo, { w: Math.max(200, r.width), h: Math.max(200, r.height), aperture: true, evidenzia, margine: 0.1, mostra: apertureUtili, spessore: stato.ritocchiPenna?.baseWidthMm ?? PENNE[stato.penna ?? 0].mm, minimo: 60 });
     const prob = ultimo.problemi.length;
     document.querySelector<HTMLElement>('#problemi')!.innerHTML = prob ? `<span title="${ultimo.problemi.map((p) => p.testo).join('\n').replace(/"/g, '&quot;')}">⚠ ${prob}</span>` : '';
   } catch (e) {
@@ -570,8 +572,34 @@ function striscia(l: PezzoLinea, k: 'gira' | 'larg'): string {
     <button class="mini azzera" data-azzera="${k}" title="come prima">${I.togli}</button></div>`;
 }
 
+// La lavagnetta della penna: ogni numero della penna è una barra da trascinare.
+// Il martello ("rompi la penna") allarga tutti i limiti di dieci volte.
+function lavagnaPenna(): string {
+  const id = PENNE[stato.penna ?? 0].id;
+  const base = PEN_PRESETS[id] as unknown as Record<string, unknown>;
+  const rit = stato.ritocchiPenna ?? {};
+  const righe = Object.entries(base)
+    .filter(([, v]) => typeof v === 'number')
+    .map(([k, v0]) => {
+      const v = rit[k] ?? (v0 as number);
+      const tetto = Math.max(1, Math.abs(v0 as number) * 3) * (stato.rompi ? 10 : 1);
+      const pct = Math.max(0, Math.min(100, (v / tetto) * 100));
+      const mosso = k in rit;
+      return `<div class="riga-penna ${mosso ? 'mossa' : ''}" data-scrub="penna/${k}" data-testid="penna-${k}" title="${k}"><span class="nome-penna">${k}</span><span class="barra"><span style="width:${pct}%"></span><i style="left:${Math.min(100, ((v0 as number) / tetto) * 100)}%"></i></span><span class="val">${+v.toFixed(3)}</span></div>`;
+    })
+    .join('');
+  return `<div class="penna-testa"><span class="penna-icona" style="--d:${4 + PENNE[stato.penna ?? 0].mm * 7}px"></span>
+    <button class="tasto ${stato.rompi ? 'scelta' : ''}" data-rompi="1" data-testid="rompi-penna" title="rompi la penna"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 20l9-9M11 5l5-2 5 5-2 5-3 1-5-5z" stroke="currentColor" stroke-width="1.8" fill="none"/></svg></button>
+    <button class="tasto" data-azzera-penna="1" title="come prima">${I.togli}</button></div><div class="righe-penna">${righe}</div>`;
+}
+
 function disegnaLavagna(): void {
   const el = document.querySelector<HTMLElement>('#lavagna')!;
+  if (lavagna === 'penna') {
+    el.hidden = false;
+    el.innerHTML = `<div>${lavagnaPenna()}</div><button class="mini chiudi" data-testid="chiudi-lavagna">${I.togli}</button>`;
+    return;
+  }
   const l = lavagna ? pezzoLineaA(lavagna) : null;
   if (!l) { el.hidden = true; lavagna = null; return; }
   el.hidden = false;
@@ -742,6 +770,8 @@ function avviaLavagna(): void {
     const az = t.closest<HTMLElement>('[data-azzera]');
     if (az && lavagna) cambia(() => { const l = pezzoLineaA(lavagna!)!; delete l[az.dataset.azzera as 'gira' | 'larg' | 'punti']; });
     if (t.closest('.chiudi')) { lavagna = null; disegnaLavagna(); }
+    if (t.closest('[data-rompi]')) cambia(() => { stato.rompi = !stato.rompi; });
+    if (t.closest('[data-azzera-penna]')) cambia(() => { stato.ritocchiPenna = undefined; });
   });
   el.addEventListener('dblclick', (e) => {
     const t = e.target as Element;
@@ -820,6 +850,14 @@ let regola: { dove: string; x: number; y: number; prima: string; mosso: boolean 
 function applicaScrub(dove: string, dx: number, dy: number, base: Stato): void {
   stato = JSON.parse(JSON.stringify(base)) as Stato;
   const [via, k] = separa(dove);
+  if (via === 'penna') {
+    const v0 = (PEN_PRESETS[PENNE[stato.penna ?? 0].id] as unknown as Record<string, number>)[k];
+    const tetto = Math.max(1, Math.abs(v0) * 3) * (stato.rompi ? 10 : 1);
+    const prima = stato.ritocchiPenna?.[k] ?? v0;
+    const v = Math.max(0, Math.min(tetto, prima + (dx / 260) * tetto));
+    stato.ritocchiPenna = { ...(stato.ritocchiPenna ?? {}), [k]: Number.isInteger(v0) && Math.abs(v0) >= 2 ? Math.round(v) : +v.toFixed(4) };
+    return;
+  }
   const lin = pezzoLineaA(dove);
   if (lin) {
     lin.lung = Math.max(0.3, Math.min(8, +(lin.lung * Math.exp(dx / 160)).toFixed(2)));
@@ -948,7 +986,10 @@ function avvia(): void {
   });
   document.querySelector('header')!.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-penna]');
-    if (b) cambia(() => { stato.penna = +b.dataset.penna!; });
+    if (!b) return;
+    // Un clic su un'altra penna la sceglie; un clic sulla penna già scelta apre i suoi numeri.
+    if (+b.dataset.penna! === (stato.penna ?? 0)) { lavagna = lavagna === 'penna' ? null : 'penna'; disegnaLavagna(); return; }
+    cambia(() => { stato.penna = +b.dataset.penna!; stato.ritocchiPenna = undefined; });
   });
   document.querySelector('#inchiostro')!.addEventListener('click', (e) => {
     inchiostro = !inchiostro;
