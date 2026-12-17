@@ -1,5 +1,5 @@
 /**
- * Pagine, giro 2 (17/12): composizioni a scala di foglio (circa 180–260 mm) dove i nastri,
+ * Pagine, giro 3 (17/12): composizioni a scala di foglio (circa 180–260 mm) dove i nastri,
  * i fiori di nastro e i gesti liberi degli altri tre artisti stanno insieme in una sola
  * composizione casuale. Gio: "try the ribbon out and then compose the flowers themselves,
  * have fun". Non fiori letterali: un mazzo, una ghirlanda, un gesto con le sue briciole.
@@ -11,6 +11,9 @@
  * più piccola, una sola testa grande. Nel mazzo il grande è grande davvero (1,1) e i piccoli
  * piccoli (0,75). La ghirlanda gira a caso e ha una guida a tre lobi in più. Il gesto delle
  * briciole è a 0,85 e le briciole stanno più lontane.
+ * Giro 3: in cima a «Sopra il nastro» solo gesti (girandola, stella) e al massimo una testa
+ * piccola; ghirlanda con pieghe 0,48/0,3 e 9 mm; nel mazzo 1 grande + 3 piccoli che non
+ * entrano nella corona del grande (ingombro); il gesto delle briciole tiene 6–9 mm dentro di sé.
  *
  * Grandezze: le pieghe della ghirlanda sono a 0,5/0,32 della foto (scelta voluta, regola 7:
  * a 1:1 il giro sarebbe largo mezzo metro); il gesto delle briciole è a 0,85.
@@ -20,7 +23,7 @@
  * Vento non si usa); «Cascata» è quella dei nastri.
  */
 
-import type { Libreria, Linea, Regola, Scelta } from '../../tipi';
+import type { Libreria, Linea, Oggetto, Regola, Scelta } from '../../tipi';
 import { NASTRO } from '../nastro';
 import { fasce, lineaPiegata } from '../pezzi';
 import { FIORI_DI_NASTRO } from './fiorinastro';
@@ -61,7 +64,7 @@ const giroDiNastro = (nome: string, guida: string): Regola[] => [
     cosa: PIEGHE_A_CASO,
     volte: 34,
     come: { continuita: { caso: [['liscio', 8], ['spigolo', 1]] }, angolo: { turno: [143, -143], caso: 20 } },
-    ritocchi: { 'oggetto/grandezza': { turno: [0.5, 0.32], caso: 0.05 }, 'oggetto/specchiato': DI_RADO },
+    ritocchi: { 'oggetto/grandezza': { turno: [0.48, 0.3], caso: 0.04 }, 'oggetto/specchiato': DI_RADO },
   },
   {
     nome: `${nome} coda`,
@@ -72,6 +75,30 @@ const giroDiNastro = (nome: string, guida: string): Regola[] => [
   },
 ];
 
+/** Un involucro con l'etichetta «testa»: dentro, una scelta a caso, specchiata a caso. */
+const testa = (nome: string, cosa: Scelta<string | null>): Oggetto => ({
+  tipo: 'oggetto',
+  nome,
+  etichette: ['testa'],
+  parti: [{ id: 'perno', oggetto: 'Perno' }],
+  regole: [
+    {
+      nome: 'testa',
+      dove: { parte: 'perno', etichetta: 'fine' },
+      cosa,
+      come: { stacco: true, distanza: 0, angolo: 0 },
+      ritocchi: { 'oggetto/specchiato': A_CASO },
+    },
+  ],
+});
+
+/** Un nastro degli altri con le linee più distanti e più tentativi dentro. */
+const largo = (nome: string, margineMm: number): Oggetto => ({
+  ...(NASTRI[nome] as Oggetto),
+  nome: `${nome} largo`,
+  nonSiToccano: { linee: true, margineMm, tentativi: 48 },
+});
+
 export const PAGINE: Libreria = {
   ...LIBERI,
   ...NASTRI,
@@ -79,8 +106,8 @@ export const PAGINE: Libreria = {
 
   // ================================================================================
   // 1 · Sopra il nastro: un nastro piccolo (0,75) fa da terra, girato a caso. Sopra, staccate,
-  // galleggiano le teste-gesto: una grande (corolla, petali e raggi o girandola, a 1,6) e 2–3
-  // piccole (corolla, petali, stella, girandola, a 0,65). Niente steli, niente soffione: la terra è un gesto,
+  // galleggiano le teste-gesto: una grande (una girandola, a 1,6) e al massimo una piccola
+  // (corolla, petali, stella, girandola, a 0,65). Niente steli, niente soffione: la terra è un gesto,
   // le teste sono gesti, quello che li lega è la distanza.
   'Sopra il nastro': {
     tipo: 'oggetto',
@@ -98,13 +125,15 @@ export const PAGINE: Libreria = {
         nome: 'testa grande',
         // Una sola, sul quinto nodo: il protagonista della pagina.
         dove: { parte: 'terra', etichetta: 'fine', quali: [5], soloLibere: false },
-        cosa: { caso: [['Corolla di pieghe', 1], ['Petali e raggi', 1], ['Girandola a viticci', 1]] },
+        // Solo gesti (tre girandole diverse): le teste di pieghe in grande sembravano margherite.
+        cosa: { caso: [['Girandola a trattini', 1], ['Girandola a bracci', 1], ['Girandola a viticci', 1]] },
         come: { stacco: true, distanza: { fisso: 72, caso: 10 }, rispettoA: 'foglio', angolo: { fisso: 90, caso: 25 } },
         ritocchi: { 'oggetto/grandezza': { fisso: 1.6, caso: 0.15 }, 'oggetto/specchiato': A_CASO },
       },
       {
         nome: 'teste piccole',
-        dove: { parte: 'terra', etichetta: 'fine', quali: { ogni: 5, da: 1 }, soloLibere: false },
+        // Al massimo una testa piccola, accanto alla grande.
+        dove: { parte: 'terra', etichetta: 'fine', quali: [8], soloLibere: false },
         cosa: {
           caso: [
             ['Corolla di pieghe', 2],
@@ -152,14 +181,14 @@ export const PAGINE: Libreria = {
       {
         nome: 'stelle',
         // Le tappe della guida girano in senso antiorario: a +90° si guarda verso il centro.
-        dove: { parte: 'guida', etichetta: 'tappa', quali: [8, 22] },
+        dove: { parte: 'guida', etichetta: 'tappa', quali: [11, 26] },
         // Niente puntini (a questa scala sembravano polvere): una o due stelle grandi, o una girandola.
-        cosa: { caso: [['Stella grande', 2], ['Vortice', 1], [null, 1]] },
+        cosa: { caso: [['Stella grande', 2], ['Vortice', 1], [null, 2]] },
         come: { stacco: true, distanza: { fisso: 32, caso: 8 }, angolo: { fisso: 90, caso: 20 } },
         ritocchi: { 'oggetto/grandezza': { fisso: 1.05, caso: 0.12 }, 'oggetto/specchiato': A_CASO },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 7, tentativi: 40 },
+    nonSiToccano: { linee: true, margineMm: 9, tentativi: 40 },
   },
   Ghirlanda: {
     tipo: 'oggetto',
@@ -179,7 +208,10 @@ export const PAGINE: Libreria = {
   // 3 · Mazzo: su un arco stretto senza inchiostro, un fiore di nastro grande (Nastro in fiore o
   // Due giri, a 1,1) e 3–4 teste piccole (rosetta, corolla, petali e raggi, a 0,75) che gli si
   // stringono attorno tenendo le distanze. Un mazzo astratto: nessuno stelo, teste di nastro e aria.
-  'Arco del mazzo': luogo('Arco del mazzo', 20, 150, 'posto', 4, 1.2, 30),
+  // Le teste del mazzo dentro un involucro con l'etichetta «testa»: così si misura anche il loro ingombro.
+  'Grande del mazzo': testa('Grande del mazzo', { caso: [['Nastro in fiore', 2], ['Due giri', 1]] }),
+  'Piccolo del mazzo': testa('Piccolo del mazzo', { caso: [['Rosetta', 1], ['Corolla di pieghe', 2], ['Petali e raggi', 2]] }),
+  'Arco del mazzo': luogo('Arco del mazzo', 20, 150, 'posto', 4, 0, 30),
   Mazzo: {
     tipo: 'oggetto',
     nome: 'Mazzo',
@@ -195,25 +227,30 @@ export const PAGINE: Libreria = {
       {
         nome: 'grande',
         dove: { parte: 'arco', etichetta: 'posto', quali: [2] },
-        cosa: { caso: [['Nastro in fiore', 2], ['Due giri', 1]] },
+        cosa: 'Grande del mazzo',
         come: { stacco: true, distanza: { fisso: 6, caso: 6 }, rispettoA: 'foglio', angolo: { fisso: 0, caso: 180 } },
         ritocchi: { 'oggetto/grandezza': { fisso: 1.1, caso: 0.06 } },
       },
       {
         nome: 'piccoli',
         dove: { parte: 'arco', etichetta: 'posto' },
-        cosa: { caso: [['Rosetta', 1], ['Corolla di pieghe', 2], ['Petali e raggi', 2]] },
-        come: { stacco: true, distanza: { fisso: 18, caso: 14 }, rispettoA: 'foglio', angolo: { fisso: 0, caso: 180 } },
-        ritocchi: { 'oggetto/grandezza': { fisso: 0.75, caso: 0.12 }, 'oggetto/specchiato': A_CASO },
+        cosa: 'Piccolo del mazzo',
+        come: { stacco: true, distanza: { fisso: 10, caso: 10 }, rispettoA: 'foglio', angolo: { fisso: 0, caso: 180 } },
+        ritocchi: { 'oggetto/grandezza': { fisso: 0.75, caso: 0.1 } },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 8, tentativi: 20 },
+    // Le teste tengono le distanze due volte: le linee (8 mm) e l'ingombro (un piccolo non cade dentro la corona del grande).
+    nonSiToccano: { etichetta: 'testa', linee: true, margineMm: 8, tentativi: 28 },
   },
 
   // ================================================================================
   // 4 · Gesto e briciole: un nastro grande (Arco, Cascata o Chiocciola, a 0,85 perché le sue
   // pieghe non si accavallino) domina il foglio; dai suoi nodi 1–3 cose piccole (stella grande,
   // girandola, petali e raggi) si staccano a 35–55 mm, da qualunque parte.
+  // Il gesto con le distanze interne più larghe: 8–9 mm e più tentativi, così gli occhielli non si accavallano.
+  'Arco largo': largo('Arco', 9),
+  'Cascata larga': largo('Cascata', 8),
+  'Chiocciola larga': largo('Chiocciola', 6),
   'Gesto e briciole': {
     tipo: 'oggetto',
     nome: 'Gesto e briciole',
@@ -222,7 +259,7 @@ export const PAGINE: Libreria = {
       {
         nome: 'gesto',
         dove: { parte: 'perno', etichetta: 'fine' },
-        cosa: { caso: [['Arco', 2], ['Cascata', 1], ['Chiocciola', 1]] },
+        cosa: { caso: [['Arco largo', 2], ['Cascata larga', 1], ['Chiocciola larga', 1]] },
         come: { stacco: true, distanza: 0, rispettoA: 'foglio', angolo: { fisso: 0, caso: 12 } },
         ritocchi: { 'oggetto/grandezza': 0.85, 'oggetto/specchiato': A_CASO },
       },
@@ -230,7 +267,7 @@ export const PAGINE: Libreria = {
         nome: 'briciole',
         dove: { parte: 'gesto', etichetta: 'fine', quali: [3, 7, 10], soloLibere: false },
         cosa: { caso: [['Stella grande', 3], ['Vortice', 2], ['Petali e raggi', 1], [null, 1]] },
-        come: { stacco: true, distanza: { fisso: 45, caso: 10 }, rispettoA: 'foglio', angolo: { fisso: 0, caso: 180 } },
+        come: { stacco: true, distanza: { fisso: 35, caso: 20 }, rispettoA: 'foglio', angolo: { fisso: 0, caso: 180 } },
         ritocchi: { 'oggetto/grandezza': { fisso: 0.85, caso: 0.2 }, 'oggetto/specchiato': A_CASO },
       },
     ],
@@ -239,6 +276,6 @@ export const PAGINE: Libreria = {
 };
 
 // Le radici che questa pagina usa devono esistere dopo lo spread (nomi uguali: vince l'ultimo).
-for (const n of ['Perno', 'Respiro', 'Nastro pulito', 'Punte', 'Arco', 'Cascata', 'Chiocciola', 'Stella grande', 'Vortice', 'Girandola a viticci', 'Corolla di pieghe', 'Petali e raggi', 'Rosetta', 'Nastro in fiore', 'Due giri', 'Guida anello', 'Guida a cuore', 'Guida a lobi', 'Seme'] as const) {
+for (const n of ['Perno', 'Respiro', 'Nastro pulito', 'Punte', 'Arco', 'Cascata', 'Chiocciola', 'Arco largo', 'Grande del mazzo', 'Stella grande', 'Vortice', 'Girandola a viticci', 'Corolla di pieghe', 'Petali e raggi', 'Rosetta', 'Nastro in fiore', 'Due giri', 'Guida anello', 'Guida a cuore', 'Guida a lobi', 'Seme'] as const) {
   if (!PAGINE[n]) throw new Error(`Pagine: manca «${n}»`);
 }
