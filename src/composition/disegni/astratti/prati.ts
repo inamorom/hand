@@ -9,7 +9,7 @@
  * nel commento.
  */
 
-import { fasce, grafico, type Libreria, type Linea } from '../../../core/grammatica';
+import { fasce, grafico, type Libreria, type Linea, type Oggetto } from '../../../core/grammatica';
 import { PEZZI, lineaPiegata } from '../pezzi';
 
 /** Una linea di terra senza inchiostro, lunga `mm`, con `quante` aperture irregolari che guardano in su. */
@@ -35,6 +35,20 @@ const terra = (nome: string, mm: number, quante: number, casoQuante: number, irr
       direzione: { fisso: 90, caso: 9 },
     },
   ],
+});
+
+/** Il prato di gesti con l'altezza degli steli presa da un grafico per ordine (il crinale). */
+const crinale = (nome: string, punti: Array<[number, number]>): Oggetto => ({
+  tipo: 'oggetto',
+  nome,
+  parti: [
+    {
+      id: 'prato',
+      oggetto: 'Prato di gesti (base)',
+      ritocchi: { 'regole/steli/cosa/parte/fusto/passaggi/allunga/di': { ordine: grafico(punti), caso: 1.2 } },
+    },
+  ],
+  regole: [],
 });
 
 const testa = <T extends object>(x: T): T & { etichette: string[] } => ({ ...x, etichette: ['testa'] });
@@ -82,19 +96,33 @@ export const PRATI: Libreria = {
     ],
   }),
 
-  // Trattini staccati: due o quattro trattini di 4–6 mm in fila, staccati, che vanno in su.
-  'Trattini staccati': testa({
+  // Scintille: dalla punta dello stelo, staccati e di lato, due–quattro trattini di 4–6 mm.
+  // Il punto da cui escono non lascia segno; nessuno continua lo stelo (non sembrano uno stelo rotto).
+  'Punto vuoto': {
+    tipo: 'linea',
+    nome: 'Punto vuoto',
+    penna: { penna: 'nessuna' },
+    forma: {
+      punti: [
+        { x: 0, y: 0 },
+        { x: 0.3, y: 0 },
+      ],
+    },
+    inizio: false,
+    fine: false,
+    aperture: [{ etichetta: 'scintille', quante: 4, da: 50, a: 50, direzione: { turno: [-75, 75, -125, 125], caso: 12 } }],
+  },
+  Scintille: testa({
     tipo: 'oggetto',
-    nome: 'Trattini staccati',
-    parti: [{ id: 'primo', oggetto: 'Tacca', ritocchi: { 'passaggi/allunga/di': { fisso: 0.5, caso: 0.1 } } }],
+    nome: 'Scintille',
+    parti: [{ id: 'punto', oggetto: 'Punto vuoto', ritocchi: { 'aperture/scintille/quante': { fisso: 3, caso: 1.4, intero: true } } }],
     regole: [
       {
-        nome: 'su',
-        dove: { parte: 'primo', etichetta: 'fine' },
+        nome: 'scintille',
+        dove: { parte: 'punto', etichetta: 'scintille' },
         cosa: 'Tacca',
-        volte: { fisso: 2, caso: 1.4, intero: true },
-        come: { stacco: true, distanza: { fisso: 1.8, caso: 0.5 }, angolo: { fisso: 0, caso: 22 } },
-        ritocchi: { 'passaggi/allunga/di': { fisso: 0.5, caso: 0.12 } },
+        come: { stacco: true, distanza: { fisso: 2.6, caso: 0.6 } },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 0.5, caso: 0.1 }, 'passaggi/piega/gradi': { fisso: 0, caso: 25 } },
       },
     ],
   }),
@@ -154,7 +182,7 @@ export const PRATI: Libreria = {
           caso: [
             ['Coroncina', 4],
             ['Occhietto', 4],
-            ['Trattini staccati', 3],
+            ['Scintille', 3],
             ['Spirale a spigolo', 3],
             ['Riccio', 2],
             ['Ciuffo', 2],
@@ -171,9 +199,9 @@ export const PRATI: Libreria = {
   // --- Composizioni ----------------------------------------------------------
   'Terra di gesti': terra('Terra di gesti', 140, 20, 5),
   // 1 · Prato di gesti: una terra invisibile, steli da quasi niente a molto alti, sei gesti in cima.
-  'Prato di gesti': {
+  'Prato di gesti (base)': {
     tipo: 'oggetto',
-    nome: 'Prato di gesti',
+    nome: 'Prato di gesti (base)',
     parti: [{ id: 'terra', oggetto: 'Terra di gesti' }],
     regole: [
       {
@@ -189,6 +217,33 @@ export const PRATI: Libreria = {
       },
     ],
     passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 1.5, tentativi: 20 } }],
+  },
+
+  // Il crinale: l'altezza degli steli segue un grafico per ordine, estratto a caso tra cinque.
+  'Crinale a valle': crinale('Crinale a valle', [[0, 6], [0.5, 1.5], [1, 7]]),
+  'Crinale a cupola': crinale('Crinale a cupola', [[0, 1.5], [0.5, 7], [1, 1.5]]),
+  'Crinale in salita': crinale('Crinale in salita', [[0, 1], [1, 8]]),
+  'Crinale in discesa': crinale('Crinale in discesa', [[0, 8], [1, 1]]),
+  'Crinale a due picchi': crinale('Crinale a due picchi', [[0, 1.5], [0.25, 6.5], [0.5, 2], [0.75, 7.5], [1, 1.5]]),
+  'Prato di gesti': {
+    tipo: 'oggetto',
+    nome: 'Prato di gesti',
+    parti: [{ id: 'punto', oggetto: 'Punto del vento' }],
+    regole: [
+      {
+        nome: 'crinale',
+        dove: { parte: 'punto', etichetta: 'qui' },
+        cosa: {
+          caso: [
+            ['Crinale a valle', 1],
+            ['Crinale a cupola', 1],
+            ['Crinale in salita', 1],
+            ['Crinale in discesa', 1],
+            ['Crinale a due picchi', 1],
+          ],
+        },
+      },
+    ],
   },
 
   // 2 · Prato a file: tre terre una dietro l'altra, ognuna ondeggia a caso (tremolio della terra
@@ -230,7 +285,7 @@ export const PRATI: Libreria = {
           'parte/fusto/passaggi/allunga/di': { fisso: 1.8, caso: 1.2, tendenza: -0.3 },
           // La fila dietro pende a sinistra.
           'parte/fusto/passaggi/piega/gradi': { fisso: 22, caso: 14 },
-          'regole/testa/scelta': { caso: [['Trattini staccati', 3], ['Ciuffo', 3], ['Spirale a spigolo', 1]] },
+          'regole/testa/scelta': { caso: [['Scintille', 3], ['Ciuffo', 3], ['Spirale a spigolo', 1]] },
           'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
         },
       },
@@ -265,7 +320,7 @@ export const PRATI: Libreria = {
   // ordine che sale, cala e risale) li piega di più in un punto. Il verso del vento è a caso
   // (tutto il prato specchiato o no) e la terra invisibile si incurva a caso.
   'Terra al vento': {
-    ...terra('Terra al vento', 10, 22, 4, 60),
+    ...terra('Terra al vento', 10, 15, 3, 60),
     passaggi: [
       { tipo: 'allunga', valori: { di: 14 } },
       { tipo: 'piega', valori: { gradi: 0 }, grafici: { lungo: fasce([1, 0.4, -0.6, -1, 0.3, 1]) } },
@@ -297,14 +352,14 @@ export const PRATI: Libreria = {
             ordine: grafico([[0, -12], [0.3, -30], [0.5, -85], [0.7, -30], [1, -60]]),
             caso: 10,
           },
-          'regole/testa/scelta': { caso: [['Riccio', 3], ['Occhietto', 3], ['Ciuffo', 2], ['Trattini staccati', 2]] },
+          'regole/testa/scelta': { caso: [['Riccio', 3], ['Occhietto', 3], ['Ciuffo', 2], ['Scintille', 2]] },
           // Tutte le teste girano dalla parte del vento.
           'regole/testa/cosa/oggetto/specchiato': true,
           'regole/testa/come/angolo': { fisso: -20, caso: 10 },
         },
       },
     ],
-    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 2, tentativi: 24 } }],
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 3.5, tentativi: 24 } }],
   },
   // Lo stesso prato girato di mezzo giro e specchiato: il vento soffia a sinistra.
   'Vento a sinistra': {
@@ -439,15 +494,15 @@ export const PRATI: Libreria = {
     tipo: 'oggetto',
     nome: 'Collinetta',
     fuori: ['valle'],
+    // Un numero solo per la lunghezza della gobba (×10 mm) e per quanti steli ha: uno ogni ~10 mm.
+    valori: {
+      gobba: { valore: { fisso: 9.5, caso: 2 }, a: ['parte/gobba/passaggi/allunga/di', 'parte/gobba/aperture/cespo/quante'] },
+    },
     parti: [
       {
         id: 'gobba',
         oggetto: 'Gobba',
-        ritocchi: {
-          'passaggi/allunga/di': { fisso: 9.5, caso: 2.5 },
-          'passaggi/piega/gradi': { fisso: -80, caso: 25 },
-          'aperture/cespo/quante': { fisso: 9, caso: 2, intero: true },
-        },
+        ritocchi: { 'passaggi/piega/gradi': { fisso: -80, caso: 20 } },
       },
     ],
     regole: [
@@ -459,7 +514,7 @@ export const PRATI: Libreria = {
           'parte/fusto/passaggi/allunga/di': { ordine: grafico([[0, 0.8], [0.5, 4.2], [1, 0.8]]), caso: 0.8 },
           'parte/fusto/passaggi/piega/gradi': { fisso: 0, caso: 55 },
           'regole/testa/scelta': {
-            caso: [['Coroncina', 3], ['Occhietto', 2], ['Trattini staccati', 1], ['Spirale a spigolo', 2], ['Riccio', 2]],
+            caso: [['Coroncina', 3], ['Occhietto', 2], ['Scintille', 1], ['Spirale a spigolo', 2], ['Riccio', 2]],
           },
           'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
         },
@@ -475,10 +530,11 @@ export const PRATI: Libreria = {
       {
         nome: 'altre',
         dove: { parte: 'prima', etichetta: 'valle' },
-        cosa: { caso: [['Collinetta', 3], [null, 1]] },
-        volte: { fisso: 1.5, caso: 1, intero: true },
+        cosa: 'Collinetta',
+        // Sempre due gobbe in tutto: la larghezza resta attorno ai 200 mm.
+        volte: 1,
         // La valle è un angolo della terra: non lascia segno.
-        come: { continuita: 'spigolo', angolo: { fisso: 80, caso: 15 } },
+        come: { continuita: 'spigolo', angolo: { fisso: 80, caso: 10 } },
       },
     ],
   },
@@ -491,7 +547,7 @@ export const PRATI: Libreria = {
     parti: [
       {
         id: 'prato',
-        oggetto: 'Prato di gesti',
+        oggetto: 'Prato di gesti (base)',
         angolo: 180,
         ritocchi: {
           'regole/steli/cosa/parte/fusto/passaggi/allunga/di': { ordine: grafico([[0, 1.5], [0.25, 6], [0.5, 2], [0.75, 7.5], [1, 1.5]]), caso: 1.5 },

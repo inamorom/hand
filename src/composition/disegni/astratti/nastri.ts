@@ -1,5 +1,5 @@
 /**
- * Fiori fatti col nastro, e campi di fiori-nastro (composizioni astratte, giro 2).
+ * Fiori fatti col nastro, e campi di fiori-nastro (composizioni astratte, giro 3).
  *
  * Il materiale è il nastro di Gio (foto 23.14_#2): le pieghe ricalcate pezzo per
  * pezzo in `nastro.ts` (occhielli e gomiti, coi loro grafici "dove gira"),
@@ -39,14 +39,10 @@ const APERTE: Array<[string, number]> = [
   ['Gomito 7 (ricalco)', 2],
   ['Gomito 8 (ricalco)', 2],
 ];
-// Per la testa di nastro: gli occhielli che girano di più, quelli che fanno il tondo.
-// (L'occhiello tondo della regola del nastro: entra ed esce dritto, e così gli occhielli
-// di fila si mettono in tondo; l'occhiello lungo e quelli ricalcati facevano un nodo.)
-const OCCHIELLI_TONDI: Array<[string, number]> = [['Occhiello tondo', 1]];
 const petalo = (vuote = 0): Scelta<string | null> => ({ caso: [...APERTE, ...(vuote ? ([[null, vuote]] as Array<[null, number]>) : [])] });
 
 // Il verso del giro: metà a sinistra, metà a destra.
-const VERSO = { caso: [[true, 1], [false, 1]] };
+const VERSO: Scelta<boolean> = { caso: [[true, 1], [false, 1]] };
 // Un giro tutto intorno, come la corona del puntino.
 const ATTORNO = (caso: number) => ({ ordine: grafico([[0, 0], [1, 360]]), anello: true, caso });
 
@@ -116,25 +112,56 @@ export const NASTRI: Libreria = {
   },
 
   // --- La testa di nastro -------------------------------------------------------------
-  // Niente puntino: la testa è il nastro stesso che fa 4–6 occhielli di fila, senza staccare
-  // la penna. Ogni occhiello gira un giro e un quinto circa, così il successivo parte girato
-  // e gli occhielli si dispongono in tondo: una corona fatta da una linea sola.
+  // Niente puntino: la testa è il nastro stesso che fa 3–5 occhielli di fila, senza staccare la
+  // penna. Giro 3: ogni occhiello è una delle 9 pieghe ricalcate di Gio, scelta a caso, che gira
+  // 430° ± 60° e, una volta su cinque, dall'altra parte. Così la testa viene ora rosetta, ora
+  // spirale, ora corona aperta: non si chiude per forza.
+  Collo: lineaPiegata('Collo', 0.8, 0),
   'Testa di nastro': {
     tipo: 'oggetto',
     nome: 'Testa di nastro',
     etichette: ['testa'],
+    specchiato: VERSO,
     valori: {
-      // Quanto gira ogni occhiello: un numero per ogni testa, uguale per tutti i suoi occhielli.
-      giro: { valore: { fisso: 432, caso: 8 }, a: ['parte/primo/passaggi/piega/gradi', 'regole/occhielli/cosa/passaggi/piega/gradi'] },
-      misura: { valore: { fisso: 6, caso: 0.8 }, a: ['parte/primo/passaggi/allunga/di', 'regole/occhielli/cosa/passaggi/allunga/di'] },
+      // Quanto sono grandi gli occhielli: un numero per ogni testa.
+      misura: { valore: { fisso: 5, caso: 1 }, a: ['regole/occhielli/cosa/passaggi/allunga/di'] },
     },
-    parti: [{ id: 'primo', oggetto: 'Occhiello tondo' }],
+    parti: [{ id: 'collo', oggetto: 'Collo' }],
     regole: [
       {
         nome: 'occhielli',
-        dove: { parte: 'primo', etichetta: 'fine' },
-        cosa: { caso: OCCHIELLI_TONDI },
-        volte: { fisso: 3.5, caso: 1.4, intero: true },
+        dove: { parte: 'collo', etichetta: 'fine' },
+        cosa: { caso: PIEGHE },
+        volte: { fisso: 3, caso: 1.4, intero: true },
+        ritocchi: {
+          'passaggi/piega/gradi': { fisso: 430, caso: 60 },
+          'oggetto/specchiato': { caso: [[false, 4], [true, 1]] },
+        },
+      },
+    ],
+  },
+  // Ciuffo: un ventaglio di pieghe aperte in cima allo stelo.
+  Ciuffo: {
+    tipo: 'oggetto',
+    nome: 'Ciuffo',
+    etichette: ['testa'],
+    parti: [
+      {
+        id: 'puntino',
+        oggetto: 'Puntino',
+        ritocchi: {
+          'aperture/corona/quante': { fisso: 4, caso: 1.4, intero: true },
+          'aperture/corona/direzione': { ordine: grafico([[0, -75], [1, 75]]), caso: 10 },
+        },
+      },
+    ],
+    regole: [
+      {
+        nome: 'pieghe',
+        dove: { parte: 'puntino', etichetta: 'corona' },
+        cosa: petalo(1),
+        come: { stacco: true, distanza: 2 },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 3, caso: 0.8 }, 'oggetto/specchiato': VERSO },
       },
     ],
   },
@@ -183,7 +210,7 @@ export const NASTRI: Libreria = {
         oggetto: 'Puntino',
         ritocchi: {
           'aperture/corona/quante': { fisso: 3, caso: 1.4, intero: true },
-          'aperture/corona/direzione': { ordine: grafico([[0, -55], [1, 55]]), caso: 8 },
+          'aperture/corona/direzione': { ordine: grafico([[0, -70], [1, 70]]), caso: 8 },
         },
       },
     ],
@@ -192,13 +219,13 @@ export const NASTRI: Libreria = {
         nome: 'viticci',
         dove: { parte: 'puntino', etichetta: 'corona' },
         cosa: petalo(),
-        come: { stacco: true, distanza: 1.8 },
-        ritocchi: { 'passaggi/allunga/di': { fisso: 1.5, caso: 0.3 }, 'oggetto/specchiato': VERSO },
+        come: { stacco: true, distanza: 2.4 },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 2.6, caso: 0.5 }, 'oggetto/specchiato': VERSO },
       },
       {
         nome: 'semi',
         dove: { parte: 'viticci', etichetta: 'fine' },
-        cosa: { caso: [['Puntolino', 1], [null, 1]] },
+        cosa: { caso: [['Puntolino', 1], [null, 2]] },
         come: { stacco: true, distanza: 1.4 },
       },
     ],
@@ -210,7 +237,7 @@ export const NASTRI: Libreria = {
       {
         id: 'braccio',
         oggetto: 'Braccio',
-        ritocchi: { 'passaggi/allunga/di': { fisso: 1.9, caso: 0.6 }, 'passaggi/piega/gradi': { fisso: 0, caso: 40 } },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 4.6, caso: 1.2 }, 'passaggi/piega/gradi': { fisso: 0, caso: 50 } },
       },
     ],
     regole: [
@@ -218,13 +245,13 @@ export const NASTRI: Libreria = {
         nome: 'piega',
         dove: { parte: 'braccio', etichetta: 'fine' },
         cosa: { caso: [...APERTE.map(([n, p]) => [`${n} · nastro`, p] as [string, number]), [null, 2]] },
-        ritocchi: { 'passaggi/allunga/di': { fisso: 2, caso: 0.4 }, 'oggetto/specchiato': VERSO },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 3.4, caso: 0.6 }, 'oggetto/specchiato': VERSO },
       },
       {
         nome: 'scoppietto',
         dove: { parte: 'piega', etichetta: 'fine' },
         cosa: { caso: [['Scoppietto', 4], ['Puntolino', 1]] },
-        come: { stacco: true, distanza: 2.2, rispettoA: 'oggetto', angolo: { fisso: 0, caso: 25 } },
+        come: { stacco: true, distanza: 3, rispettoA: 'oggetto', angolo: { fisso: 0, caso: 25 } },
       },
       {
         nome: 'scoppietto senza piega',
@@ -244,6 +271,7 @@ export const NASTRI: Libreria = {
         ritocchi: {
           'aperture/corona/quante': { fisso: 7, caso: 1.5, intero: true },
           'aperture/corona/direzione': ATTORNO(14),
+          // (giro 3: bracci più lunghi, tutto lo scoppio supera i 120 mm)
         },
       },
     ],
@@ -259,7 +287,7 @@ export const NASTRI: Libreria = {
         },
       },
     ],
-    passaggi: DISTANZA(2, 2),
+    passaggi: DISTANZA(3, 4),
   },
 
   // --- 3 · Campo di nastri --------------------------------------------------------------
@@ -273,7 +301,7 @@ export const NASTRI: Libreria = {
     forma: { punti: [{ x: 0, y: 0 }, { x: 210, y: 0 }] },
     inizio: false,
     fine: false,
-    aperture: [{ etichetta: 'qui', quante: { fisso: 5, caso: 1.4, intero: true }, irregolarita: 30, direzione: { fisso: 90, caso: 12 } }],
+    aperture: [{ etichetta: 'qui', quante: { fisso: 6, caso: 1.4, intero: true }, irregolarita: 70, direzione: { fisso: 90, caso: 15 } }],
   },
   'Fiore del campo': {
     tipo: 'oggetto',
@@ -298,21 +326,24 @@ export const NASTRI: Libreria = {
         dove: { parte: 'campo', etichetta: 'qui' },
         cosa: 'Fiore del campo',
         ritocchi: {
-          'parte/f/regole/pieghe/volte': { ordine: grafico([[0, 4], [1, 1]]), caso: 0.6, intero: true },
-          'parte/f/regole/testa/cosa/regole/occhielli/volte': { ordine: grafico([[0, 2], [1, 6]]), intero: true },
-          'parte/f/regole/testa/cosa/valori/giro': { ordine: grafico([[0, 470], [1, 420]]), caso: 5 },
-          'parte/f/regole/testa/cosa/valori/misura': { ordine: grafico([[0, 7], [1, 4.5]]), caso: 0.4 },
+          // Altezza a caso (quanti passi di nastro), teste miste e grandi a caso.
+          'parte/f/regole/pieghe/volte': { fisso: 2.5, caso: 2, intero: true },
+          'parte/f/regole/testa/scelta': { caso: [['Testa di nastro', 3], ['Ciuffo', 2], ['Scoppietto tondo', 2], [null, 1]] },
+          'parte/f/regole/testa/cosa/valori/misura': { fisso: 5, caso: 1.8 },
           'oggetto/specchiato': VERSO,
         },
       },
     ],
-    passaggi: DISTANZA(4, 5),
+    passaggi: [
+      { tipo: 'non-si-toccano', nome: 'pieghe distanti', valori: { etichetta: 'piega', margine: 3, tentativi: 16 } },
+      { tipo: 'non-si-toccano', nome: 'teste distanti', valori: { etichetta: 'testa', margine: 4, tentativi: 16 } },
+    ],
   },
 
   // --- 4 · Ghirlanda --------------------------------------------------------------
   // Il nastro va da sinistra a destra con passi sempre più piccoli; a metà di qualche piega
   // una gemma: da lì, su un gambo che non si vede, un fiore, a turno sopra e sotto il nastro,
-  // tenuto fuori dal tracciato (i fiori contano come pieghe per "non si toccano").
+  // sfalsato rispetto al tracciato; i fiori sono «teste» e non si toccano tra loro.
   'Fiore sfalsato': {
     tipo: 'oggetto',
     nome: 'Fiore sfalsato',
@@ -320,7 +351,7 @@ export const NASTRI: Libreria = {
       {
         id: 'gambo',
         oggetto: 'Gambo nascosto',
-        ritocchi: { 'passaggi/allunga/di': { fisso: 3.4, caso: 1.2 }, 'passaggi/piega/gradi': { fisso: 0, caso: 30 } },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 2.6, caso: 1 }, 'passaggi/piega/gradi': { fisso: 0, caso: 30 } },
       },
     ],
     regole: [
@@ -334,14 +365,15 @@ export const NASTRI: Libreria = {
   'Testa sfalsata': {
     tipo: 'oggetto',
     nome: 'Testa sfalsata',
-    etichette: ['piega'],
+    // Giro 3: «testa», non «piega»: resta vicina al nastro invece di essere spinta via.
+    etichette: ['testa'],
     parti: [{ id: 't', oggetto: 'Testa di nastro', ritocchi: { 'valori/misura': { fisso: 4, caso: 0.6 } } }],
     regole: [],
   },
   'Scoppietto tondo': {
     tipo: 'oggetto',
     nome: 'Scoppietto tondo',
-    etichette: ['piega'],
+    etichette: ['testa'],
     parti: [
       {
         id: 's',

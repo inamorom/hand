@@ -57,12 +57,15 @@ export const CASCATE: Libreria = {
     nome: 'Filo',
     // Il verso delle anse è del filo: tutte dalla stessa parte, come una molla che scende.
     specchiato: { caso: [[true, 1], [false, 1]] },
+    etichette: ['filo'],
+    // Il posto che il filo occupa per «non si toccano»: un cerchio attorno al suo centro.
+    ingombro: 9,
     parti: [
       {
         id: 'testa',
         oggetto: 'Serpe',
         ritocchi: {
-          'passaggi/allunga/di': { fisso: 3, caso: 2 },
+          'passaggi/allunga/di': { fisso: 3, caso: 1 },
           'passaggi/piega/gradi': { fisso: 40, caso: 30 },
           'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
         },
@@ -98,12 +101,19 @@ export const CASCATE: Libreria = {
     tipo: 'oggetto',
     nome: 'Pioggia di anse',
     parti: [{ id: 'trave', oggetto: 'Architrave' }],
+    // Due fili vicini non si toccano: un filo che tocca il vicino viene rimescolato.
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'filo', margine: 0, tentativi: 10 } }],
     regole: [
       {
         nome: 'fili',
         dove: { parte: 'trave', etichetta: 'ganci' },
         cosa: { caso: [['Filo', 7], [null, 1]] },
         come: { stacco: true, ...GIU(6) },
+        ritocchi: {
+          // Lungo la trave i fili si allungano verso il centro (per ordine): l'orlo fa una V.
+          'parte/testa/passaggi/allunga/di': { ordine: grafico([[0, 1.5], [0.5, 5], [1, 1.5]]), caso: 0.8 },
+          'regole/anse/volte': { ordine: grafico([[0, 2], [0.5, 5], [1, 2]]), caso: 0.8, intero: true },
+        },
       },
     ],
   },
@@ -122,9 +132,8 @@ export const CASCATE: Libreria = {
       { etichetta: 'bordo', quante: 1, da: 100, a: 100, direzione: { fisso: 0, caso: 50 } },
     ],
   },
-  Goccia: {
-    ...lineaPiegata('Goccia', 1, 0, fasce([0.3, -0.5, 0.6, -0.4, 0.2])),
-  },
+  // Goccia: un filo che cade ondeggiando.
+  Goccia: lineaPiegata('Goccia', 1, 50, fasce([0.6, 1, 0.2, -0.8, -1, -0.2, 0.7, 0.9, 0.1, -0.6])),
   Coroncina: {
     tipo: 'oggetto',
     nome: 'Coroncina',
@@ -175,7 +184,10 @@ export const CASCATE: Libreria = {
           // Il raggio del raccordo: la penna non si stacca, il motore curva il tratto tra i due capi.
           distanza: { fisso: 3, caso: 2.6 },
           // Dove riparte: una volta di qua e una di là, ma di quanto lo decide il caso.
-          angolo: { turno: [100, -100], caso: 30 },
+          // Ogni salto riparte verso lo stesso lato dell'oggetto, sempre più inclinato in giù
+          // (deriva laterale per ordine): la cascata scende in diagonale e non torna sopra di sé.
+          rispettoA: 'oggetto',
+          angolo: { ordine: grafico([[0, -20], [1, -60]]), caso: 12 },
         },
         ritocchi: {
           'passaggi/allunga/di': { fisso: 3, caso: 1.3 },
@@ -190,8 +202,9 @@ export const CASCATE: Libreria = {
         come: { stacco: true, distanza: 1.4, ...GIU(4) },
         ritocchi: {
           // Lunghezza a caso, più spesso corte.
-          'passaggi/allunga/di': { fisso: 1.2, caso: 1, tendenza: -0.5 },
-          'passaggi/piega/gradi': { fisso: 0, caso: 10 },
+          'passaggi/allunga/di': { fisso: 1.5, caso: 1.1, tendenza: -0.3 },
+          'passaggi/piega/gradi': { fisso: 50, caso: 30 },
+          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
         },
       },
       {
@@ -204,8 +217,9 @@ export const CASCATE: Libreria = {
     ],
   },
 
-  // --- 3 · Grappoli dall'arco ----------------------------------------------------------
-  // L'arco non lascia segno: c'è solo nel modo in cui i grappoli pendono.
+  // --- 3 · Anse dall'arco (rifatta) -------------------------------------------------
+  // Un arco disegnato, tremolante e mai uguale (curva, lunghezza e inclinazione a caso);
+  // ne pendono pochi gesti grandi: anse che scendono, riccioli, piccoli scoppi.
   Perno: {
     tipo: 'linea',
     nome: 'Perno',
@@ -213,64 +227,21 @@ export const CASCATE: Libreria = {
     forma: { punti: [{ x: 0, y: 0 }, { x: 0.5, y: 0 }] },
     inizio: false,
     // Inclinazione dell'arco: a caso.
-    fine: { direzione: { fisso: 75, caso: 22 } },
+    fine: { direzione: { fisso: 70, caso: 22 } },
   },
   Arco: {
-    ...lineaPiegata('Arco', 11, -150, fasce([0.6, 1, 1.2, 1.2, 1, 0.6])),
-    penna: { penna: 'nessuna' },
+    ...lineaPiegata('Arco', 11, -130, fasce([0.5, 1, 1.4, 1.1, 0.8, 0.6])),
     inizio: false,
     fine: false,
-    aperture: [{ etichetta: 'pendenti', quante: { fisso: 9, caso: 2, intero: true }, da: 4, a: 96, irregolarita: 40, direzione: -90 }],
+    aperture: [{ etichetta: 'pendenti', quante: { fisso: 5, caso: 1.4, intero: true }, da: 12, a: 88, irregolarita: 45, direzione: -90 }],
   },
   Peduncolo: lineaPiegata('Peduncolo', 2, 0, fasce([0.4, 1, 0.4])),
-  // Il ciuffo in fondo al peduncolo: un nodo e due-tre anelli piccoli. Non tocca gli altri ciuffi.
-  Ciuffo: {
+  // Un peduncolo e due-tre anse grandi, tutte dalla stessa parte, sempre più piccole.
+  'Anse pendenti': {
     tipo: 'oggetto',
-    nome: 'Ciuffo',
-    etichette: ['ciuffo'],
-    parti: [
-      {
-        id: 'nodo',
-        oggetto: 'Puntino',
-        ritocchi: {
-          'aperture/corona/quante': { fisso: 3, caso: 1.4, intero: true },
-          'aperture/corona/direzione': { ordine: grafico([[0, -65], [1, 65]]), caso: 8 },
-        },
-      },
-    ],
-    regole: [
-      {
-        nome: 'bacche',
-        dove: { parte: 'nodo', etichetta: 'corona' },
-        cosa: { caso: [['Bacca', 3], ['Ricciolino', 1], [null, 1]] },
-        come: { stacco: true, distanza: 1.6 },
-        ritocchi: {
-          'passaggi/allunga/di': { fisso: 1.4, caso: 0.4 },
-          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
-        },
-      },
-    ],
-  },
-  Grappolo: {
-    tipo: 'oggetto',
-    nome: 'Grappolo',
-    parti: [
-      {
-        id: 'peduncolo',
-        oggetto: 'Peduncolo',
-        ritocchi: {
-          'passaggi/allunga/di': { fisso: 2, caso: 1.4, tendenza: 0.3 },
-          'passaggi/piega/gradi': { fisso: 0, caso: 18 },
-        },
-      },
-    ],
-    regole: [{ nome: 'ciuffo', dove: { parte: 'peduncolo', etichetta: 'fine' }, cosa: 'Ciuffo', come: { stacco: true, distanza: 1.2 } }],
-  },
-  // Un filo che finisce in due-tre anse strette.
-  Pendaglio: {
-    tipo: 'oggetto',
-    nome: 'Pendaglio',
-    parti: [{ id: 'peduncolo', oggetto: 'Peduncolo', ritocchi: { 'passaggi/allunga/di': { fisso: 3, caso: 1.5 } } }],
+    nome: 'Anse pendenti',
+    specchiato: { caso: [[true, 1], [false, 1]] },
+    parti: [{ id: 'peduncolo', oggetto: 'Peduncolo' }],
     regole: [
       {
         nome: 'anse',
@@ -278,38 +249,82 @@ export const CASCATE: Libreria = {
         cosa: 'Ansa',
         volte: { fisso: 2, caso: 1.4, intero: true },
         ritocchi: {
-          'passaggi/allunga/di': { passi: { da: 2.4, passo: -0.5, min: 1.4 } },
-          'oggetto/specchiato': { turno: [false, true] },
+          'passaggi/allunga/di': { passi: { da: 4, passo: -1.2, min: 2 }, caso: 0.5 },
+          'passaggi/piega/gradi': { fisso: 360, caso: 15 },
         },
       },
     ],
   },
-  "Grappoli dall'arco": {
+  // Un peduncolo che finisce in un ricciolo grande.
+  'Ricciolo pendente': {
     tipo: 'oggetto',
-    nome: "Grappoli dall'arco",
+    nome: 'Ricciolo pendente',
+    specchiato: { caso: [[true, 1], [false, 1]] },
+    parti: [{ id: 'peduncolo', oggetto: 'Peduncolo' }],
+    regole: [
+      {
+        nome: 'ricciolo',
+        dove: { parte: 'peduncolo', etichetta: 'fine' },
+        cosa: 'Ricciolo',
+        ritocchi: { 'passaggi/allunga/di': { fisso: 3.2, caso: 0.8 }, 'passaggi/piega/gradi': { fisso: 520, caso: 60 } },
+      },
+    ],
+  },
+  // Un peduncolo, un nodo, e un piccolo scoppio di raggi lunghi che si piegano.
+  'Scoppio pendente': {
+    tipo: 'oggetto',
+    nome: 'Scoppio pendente',
+    parti: [{ id: 'peduncolo', oggetto: 'Peduncolo' }],
+    regole: [
+      {
+        nome: 'nodo',
+        dove: { parte: 'peduncolo', etichetta: 'fine' },
+        cosa: 'Puntino',
+        come: { stacco: true, distanza: 1.5 },
+        ritocchi: {
+          'aperture/corona/quante': { fisso: 6, caso: 1.5, intero: true },
+          'aperture/corona/direzione': { ordine: grafico([[0, -80], [1, 80]]), caso: 8 },
+        },
+      },
+      {
+        nome: 'raggi',
+        dove: { parte: 'nodo', etichetta: 'corona' },
+        cosa: 'Ciglio',
+        come: { stacco: true, distanza: 2 },
+        ritocchi: {
+          // I raggi di mezzo più lunghi (per ordine), ognuno piegato un po' a caso.
+          'passaggi/allunga/di': { ordine: grafico([[0, 0.7], [0.5, 1.4], [1, 0.7]]), caso: 0.25 },
+          'passaggi/piega/gradi': { fisso: 0, caso: 70 },
+        },
+      },
+    ],
+  },
+  "Anse dall'arco": {
+    tipo: 'oggetto',
+    nome: "Anse dall'arco",
     parti: [{ id: 'perno', oggetto: 'Perno' }],
-    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'ciuffo', margine: 0.6, tentativi: 16 } }],
     regole: [
       {
         nome: 'arco',
         dove: { parte: 'perno', etichetta: 'fine' },
         cosa: 'Arco',
         ritocchi: {
-          // Curva e tremolio dell'arco a caso.
-          'passaggi/piega/gradi': { fisso: -150, caso: 45 },
-          'passaggi/allunga/di': { fisso: 11, caso: 2.5 },
-          'passaggi/tremolio/mm': { fisso: 2.5, caso: 1.5 },
-          'passaggi/tremolio/onda': { fisso: 30, caso: 10 },
+          // Curva, lunghezza e tremolio dell'arco a caso: mai una parabola perfetta.
+          'passaggi/piega/gradi': { fisso: -130, caso: 45 },
+          'passaggi/allunga/di': { fisso: 12, caso: 3 },
+          'passaggi/tremolio/mm': { fisso: 2.2, caso: 1.2 },
+          'passaggi/tremolio/onda': { fisso: 28, caso: 10 },
         },
       },
       {
-        nome: 'grappoli',
+        nome: 'pendenti',
         dove: { parte: 'arco', etichetta: 'pendenti' },
-        cosa: { caso: [['Grappolo', 5], ['Pendaglio', 2], [null, 2]] },
-        come: { stacco: true, distanza: 1.5, ...GIU(6) },
-        // Al centro dell'arco pendono più lunghi: l'orlo fa una U.
+        cosa: { caso: [['Anse pendenti', 4], ['Ricciolo pendente', 2], ['Scoppio pendente', 2], [null, 1]] },
+        come: { stacco: true, distanza: 1.5, ...GIU(8) },
         ritocchi: {
-          'parte/peduncolo/passaggi/allunga/di': { ordine: grafico([[0, 0.8], [0.5, 2.8], [1, 0.8]]), caso: 0.6 },
+          // Al centro dell'arco pendono più lunghi.
+          'parte/peduncolo/passaggi/allunga/di': { ordine: grafico([[0, 1], [0.5, 3.2], [1, 1]]), caso: 0.8 },
+          'parte/peduncolo/passaggi/piega/gradi': { fisso: 0, caso: 20 },
         },
       },
     ],
@@ -431,9 +446,9 @@ export const CASCATE: Libreria = {
       {
         nome: 'gocce',
         dove: { parte: 'g4', etichetta: 'rami' },
-        cosa: { caso: [['Ricciolo', 3], ['Bacca', 2], [null, 2]] },
+        cosa: { caso: [['Ricciolo', 3], ['Ansa piccola', 2], [null, 2]] },
         ritocchi: {
-          'passaggi/allunga/di': { fisso: 0.6, caso: 0.25 },
+          'passaggi/allunga/di': { fisso: 1.5, caso: 0.4 },
           'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
         },
       },

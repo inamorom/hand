@@ -225,6 +225,56 @@ export const MAZZI: Libreria = {
   'Stelo corto': lineaPiegata('Stelo corto', 1.3, 0, fasce([0.5, 1, 1.5])),
   'Stelo cortissimo': lineaPiegata('Stelo cortissimo', 0.7, 0, fasce([0.5, 1, 1.5])),
   'Ricciolo piccolo': lineaPiegata('Ricciolo piccolo', 1.2, 560, grafico([[0, 0.1], [0.35, 0.6], [1, 3.2]])),
+  // Scoppi più piccoli, ognuno con i suoi numeri (così la scelta a caso non porta ritocchi che non servono).
+  'Raggio cortissimo': lineaPiegata('Raggio cortissimo', 0.2, 0),
+  'Scoppio piccolo': {
+    tipo: 'oggetto',
+    nome: 'Scoppio piccolo',
+    parti: [
+      {
+        id: 'punto',
+        oggetto: 'Puntino',
+        x: 2.4,
+        ritocchi: {
+          'aperture/corona/quante': { fisso: 7, caso: 2, intero: true },
+          'aperture/corona/direzione': { ordine: grafico([[0, 0], [1, 360]]), anello: true, caso: 8 },
+        },
+      },
+    ],
+    regole: [
+      {
+        nome: 'raggi',
+        dove: { parte: 'punto', etichetta: 'corona' },
+        cosa: 'Raggio cortissimo',
+        come: { stacco: true, distanza: { fisso: 1.2, caso: 0.3 } },
+        ritocchi: { 'passaggi/allunga/di': { turno: [0.22, 0.14], caso: 0.05 } },
+      },
+    ],
+  },
+  Scoppietto: {
+    tipo: 'oggetto',
+    nome: 'Scoppietto',
+    parti: [
+      {
+        id: 'punto',
+        oggetto: 'Puntino',
+        x: 2,
+        ritocchi: {
+          'aperture/corona/quante': { fisso: 5, caso: 1.5, intero: true },
+          'aperture/corona/direzione': { ordine: grafico([[0, 0], [1, 360]]), anello: true, caso: 10 },
+        },
+      },
+    ],
+    regole: [
+      {
+        nome: 'raggi',
+        dove: { parte: 'punto', etichetta: 'corona' },
+        cosa: 'Raggio cortissimo',
+        come: { stacco: true, distanza: { fisso: 1, caso: 0.2 } },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 0.16, caso: 0.05 } },
+      },
+    ],
+  },
   // Il mazzetto: il mazzo più piccolo, steli di 7 mm, in cima puntini con pochi raggi o niente.
   Mazzetto: {
     tipo: 'oggetto',
@@ -243,12 +293,7 @@ export const MAZZI: Libreria = {
       {
         nome: 'teste',
         dove: { parte: 'steli', etichetta: 'fine' },
-        cosa: { caso: [['Scoppio', 2], ['Bottone', 3], [null, 2]] },
-        ritocchi: {
-          'parte/punto/aperture/corona/quante': { fisso: 5, caso: 1.5, intero: true },
-          'regole/raggi/come/distanza': { fisso: 1, caso: 0.2 },
-          'regole/raggi/cosa/passaggi/allunga/di': { fisso: 0.16, caso: 0.05 },
-        },
+        cosa: { caso: [['Scoppietto', 2], ['Bottone', 3], [null, 2]] },
       },
     ],
   },
@@ -269,17 +314,12 @@ export const MAZZI: Libreria = {
       {
         nome: 'teste',
         dove: { parte: 'steli', etichetta: 'fine' },
-        cosa: { caso: [['Mazzetto', 2], ['Ricciolo piccolo', 3], ['Bottone', 2], ['Scoppio', 1], [null, 2]] },
-        ritocchi: {
-          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
-          'parte/punto/aperture/corona/quante': { fisso: 7, caso: 2, intero: true },
-          'regole/raggi/come/distanza': { fisso: 1.2, caso: 0.3 },
-          'regole/raggi/cosa/passaggi/allunga/di': { turno: [0.22, 0.14], caso: 0.05 },
-        },
+        cosa: { caso: [['Mazzetto', 3], ['Ricciolo piccolo', 3], ['Bottone', 2], ['Scoppio piccolo', 1], [null, 2]] },
+        ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
       },
     ],
   },
-  'Nodo largo': nodo('Nodo largo', { fisso: 4, caso: 1, intero: true }, -40, 40, 8),
+  'Nodo largo': nodo('Nodo largo', { fisso: 4.6, caso: 1, intero: true }, -42, 42, 8),
   'Mazzo annidato': {
     tipo: 'oggetto',
     nome: 'Mazzo annidato',
@@ -299,7 +339,7 @@ export const MAZZI: Libreria = {
       {
         nome: 'mazzolini',
         dove: { parte: 'steli', etichetta: 'fine' },
-        cosa: { caso: [['Mazzolino', 6], ['Ricciolo', 2], ['Viticcio a tre onde', 1], [null, 1]] },
+        cosa: { caso: [['Mazzolino', 9], ['Ricciolo', 2], ['Viticcio a tre onde', 1]] },
         ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
       },
     ],
@@ -359,8 +399,15 @@ export const MAZZI: Libreria = {
       { tipo: 'tremolio', valori: { mm: 0.3, onda: 18 } },
     ],
   },
-  Molla: { tipo: 'linea', nome: 'Molla', forma: { punti: legatura(2.2, 5.5, 2.2, 2.4, 0.8) } },
-  Anello: { tipo: 'linea', nome: 'Anello', forma: { punti: legatura(1.15, 6, 2.6, 1.2, 0.5) } },
+  // Ogni legatura è un po' più larga o più stretta, più alta o più bassa (i numeri sono suoi).
+  Molla: { tipo: 'linea', nome: 'Molla', forma: { punti: legatura(1.6, 5.5, 3, 3, 0.5) }, passaggi: [
+      { tipo: 'allunga', valori: { di: { fisso: 1, caso: 0.12 } } },
+      { tipo: 'di-lato', valori: { di: { fisso: 1, caso: 0.3 } } },
+    ], },
+  Anello: { tipo: 'linea', nome: 'Anello', forma: { punti: legatura(1.1, 5.8, 3.4, 1.4, 0.3) }, passaggi: [
+      { tipo: 'allunga', valori: { di: { fisso: 1, caso: 0.12 } } },
+      { tipo: 'di-lato', valori: { di: { fisso: 1, caso: 0.3 } } },
+    ], },
   Otto: {
     tipo: 'linea',
     nome: 'Otto',
@@ -378,10 +425,16 @@ export const MAZZI: Libreria = {
         { x: 2.5, y: -0.6 },
       ],
     },
+    passaggi: [
+      { tipo: 'allunga', valori: { di: { fisso: 1, caso: 0.12 } } },
+      { tipo: 'di-lato', valori: { di: { fisso: 1, caso: 0.3 } } },
+    ],
   },
-  'Mazzo legato': {
+  // Ciò che sta dentro: il mazzo dritto. Fuori, "Mazzo legato" lo attacca a un punto di terra
+  // con un'apertura girata a caso, così tutto il mazzo pende un po' da una parte.
+  'Mazzo legato dritto': {
     tipo: 'oggetto',
-    nome: 'Mazzo legato',
+    nome: 'Mazzo legato dritto',
     valori: {
       vita: { valore: { fisso: 2.6, caso: 1 }, a: ['regole/sotto/cosa/passaggi/allunga/di'] },
     },
@@ -389,6 +442,8 @@ export const MAZZI: Libreria = {
       {
         id: 'vita',
         oggetto: 'Vita',
+        // Il mazzo arriva girato verso l'alto: la vita torna orizzontale.
+        angolo: -90,
         ritocchi: {
           'aperture/sopra/passaggi/tira-verso-un-lato/verso': { fisso: 90, caso: 90 },
           'aperture/sopra/passaggi/tira-verso-un-lato/forza': { fisso: 0.2, caso: 0.2 },
@@ -400,17 +455,16 @@ export const MAZZI: Libreria = {
       {
         nome: 'legatura',
         dove: { parte: 'vita', etichetta: 'legatura' },
-        cosa: { caso: [['Molla', 2], ['Anello', 2], ['Otto', 2]] },
-        come: { rispettoA: 'foglio', angolo: { fisso: 0, caso: 12 }, distanza: 0 },
-        ritocchi: {
-          'passaggi/allunga/di': { fisso: 1, caso: 0.25 },
-          'passaggi/di-lato/di': { fisso: 1, caso: 0.35 },
-        },
+        // Spesso niente: la vita resta un vuoto tra i gambi e gli steli.
+        cosa: { caso: [[null, 4], ['Anello', 2], ['Otto', 1], ['Molla', 1]] },
+        come: { rispettoA: 'apertura', angolo: { fisso: 0, caso: 6 }, distanza: 0 },
       },
       {
         nome: 'sotto',
         dove: { parte: 'vita', etichetta: 'sotto' },
         cosa: 'Gambo',
+        // La vita vuota: gambi e steli partono a 2–4 mm dal centro.
+        come: { stacco: true, distanza: { fisso: 3, caso: 1 } },
         ritocchi: {
           'passaggi/varia/di': { fisso: 1, caso: 0.35 },
           'passaggi/piega/gradi': { fisso: 0, caso: 45 },
@@ -420,6 +474,7 @@ export const MAZZI: Libreria = {
         nome: 'steli',
         dove: { parte: 'vita', etichetta: 'sopra' },
         cosa: 'Stelo',
+        come: { stacco: true, distanza: { fisso: 3, caso: 1 } },
         ritocchi: {
           'passaggi/allunga/di': { ordine: grafico([[0, 3.4], [0.5, 5.6], [1, 3.4]]), caso: 1 },
           'passaggi/piega/gradi': { ordine: grafico([[0, -40], [1, 40]]), caso: 12 },
@@ -432,6 +487,34 @@ export const MAZZI: Libreria = {
         dove: { parte: 'steli', etichetta: 'fine' },
         cosa: { caso: [['Ricciolo', 4], ['Goccia', 3], ['Pastorale', 2], ['Bottone', 2], ['Scoppio', 1], [null, 2]] },
         ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
+      },
+    ],
+  },
+
+  'Terra storta': {
+    tipo: 'linea',
+    nome: 'Terra storta',
+    penna: { penna: 'nessuna' },
+    forma: {
+      punti: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+      ],
+    },
+    inizio: false,
+    fine: false,
+    aperture: [{ etichetta: 'attacco', quante: 1, da: 0, a: 0, direzione: { fisso: 90, caso: 16 } }],
+  },
+  'Mazzo legato': {
+    tipo: 'oggetto',
+    nome: 'Mazzo legato',
+    parti: [{ id: 'terra', oggetto: 'Terra storta' }],
+    regole: [
+      {
+        nome: 'mazzo',
+        dove: { parte: 'terra', etichetta: 'attacco' },
+        cosa: 'Mazzo legato dritto',
+        come: { stacco: true, distanza: 0 },
       },
     ],
   },
@@ -465,10 +548,14 @@ export const MAZZI: Libreria = {
       {
         nome: 'perle',
         dove: { etichetta: 'fine' },
-        cosa: { caso: [['Goccia piccola', 4], ['Ricciolo piccolo', 2], ['Bottone', 1]] },
-        volte: { fisso: 3, caso: 1.4, intero: true },
+        // Gocce larghe (circa 7 mm), mai grappolini di puntini.
+        cosa: 'Goccia',
+        volte: { fisso: 1.6, caso: 0.6, intero: true },
         come: { stacco: true, rispettoA: 'foglio', angolo: { fisso: -90, caso: 15 }, distanza: { fisso: 1.4, caso: 0.4 } },
-        ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
+        ritocchi: {
+          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
+          'passaggi/allunga/di': { fisso: 2.3, caso: 0.3 },
+        },
       },
     ],
   },
@@ -513,7 +600,7 @@ export const MAZZI: Libreria = {
       {
         nome: 'teste',
         dove: { parte: 'steli', etichetta: 'fine' },
-        cosa: { caso: [['Pendaglio', 4], ['Goccia', 2], ['Scoppio', 2], ['Pastorale', 2], ['Ricciolo', 2], ['Bottone', 1]] },
+        cosa: { caso: [['Pendaglio', 2], ['Goccia', 2], ['Scoppio', 1], ['Pastorale', 2], ['Ricciolo', 3], [null, 1]] },
         ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 2]] } },
       },
     ],
@@ -543,7 +630,7 @@ export const MAZZI: Libreria = {
     parti: [{ id: 'stelo', oggetto: 'Stelo del ramo' }],
     regole: [{ nome: 'nodo', dove: { parte: 'stelo', etichetta: 'fine' }, cosa: 'Nodo a due' }],
   },
-  'Nodo a tre': nodo('Nodo a tre', { fisso: 3, caso: 1, intero: true }, -35, 35, 6),
+  'Nodo a tre': nodo('Nodo a tre', { fisso: 2.6, caso: 0.6, intero: true }, -35, 35, 6),
   'Mazzo che si divide': {
     tipo: 'oggetto',
     nome: 'Mazzo che si divide',
@@ -553,14 +640,14 @@ export const MAZZI: Libreria = {
         nome: 'rami',
         dove: { etichetta: 'ventaglio' },
         cosa: { caso: [['Ramo', 12], [null, 1]] },
-        volte: { fisso: 3.6, caso: 0.5, intero: true },
+        volte: { fisso: 3.4, caso: 0.5, intero: true },
         ritocchi: {
           'parte/stelo/passaggi/allunga/di': { ordine: grafico([[0, 3.2], [1, 1.2]]), caso: 0.35 },
           // Rami curvi: ognuno gira fino a 38° da una parte o dall'altra.
           'parte/stelo/passaggi/piega/gradi': { fisso: 0, caso: 38 },
           'parte/stelo/passaggi/tremolio/mm': { fisso: 0.3, caso: 0.2 },
-          // Quanti rami in cima: 2–3 all'inizio della catena, 1–2 alla fine (dividersi diventa raro).
-          'regole/nodo/cosa/aperture/ventaglio/quante': { ordine: grafico([[0, 2.4], [1, 1.2]]), caso: 0.55, intero: true },
+          // Quanti rami in cima: 2–3 all'inizio della catena, 1 alla fine (dividersi diventa raro).
+          'regole/nodo/cosa/aperture/ventaglio/quante': { ordine: grafico([[0, 2.2], [1, 1.0]]), caso: 0.5, intero: true },
         },
       },
       {
