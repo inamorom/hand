@@ -1,0 +1,282 @@
+/* FOGLIO: il disegno a tutta finestra. Ogni regola sta dentro .foglio. */
+.foglio {
+  --carta: #ffffff;
+  --inchiostro: #111214;
+  --grigio: #5b616b;
+  --grigio-chiaro: #9aa1ad;
+  --bordo: #dfe2e6;
+  --linea: #111214;
+  --gruppo: #0e8f83;
+  --giunto: #d6336c;
+  --regola: #e8590c;
+  --oggetto: #3b5bdb;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #fff;
+  color: var(--inchiostro);
+  font: 14px/1.35 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  user-select: none;
+}
+.foglio * { box-sizing: border-box; }
+.foglio [hidden] { display: none !important; }
+.foglio h1, .foglio h2, .foglio h3, .foglio p { margin: 0; }
+.foglio button, .foglio input, .foglio select { font: inherit; color: inherit; }
+.foglio .spazio { flex: 1; }
+
+/* ---- Il foglio ---- */
+.foglio-area { position: absolute; inset: 0; }
+.foglio-sfondo { position: absolute; inset: 0; background: #fff; }
+.foglio-inchiostro { position: absolute; left: 0; top: 0; pointer-events: none; }
+.foglio-svg { position: absolute; left: 0; top: 0; display: block; touch-action: none; cursor: default; }
+.foglio-segno { transition: opacity 0.15s; }
+.foglio-segno.da-parte { opacity: 0.26; }
+.foglio-inchiostro-vettore.sotto-il-vero { opacity: 0; }
+.foglio-inchiostro-vettore.con-fantasma { opacity: 0.45; }
+.foglio-costruzione { fill: none; stroke: #8b929c; }
+.foglio-alone { fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0.16; pointer-events: none; }
+.foglio-alone.toccata { opacity: 0.3; }
+.foglio-alone.accesa { opacity: 0.5; }
+.foglio-presa { fill: none; stroke: transparent; stroke-linecap: round; cursor: pointer; pointer-events: stroke; }
+.foglio-presa:hover { stroke: rgba(59, 91, 219, 0.08); }
+.foglio-fantasma path { fill: none; stroke-linecap: round; opacity: 0.85; pointer-events: none; }
+
+/* Aperture e giunti */
+.foglio-apertura { cursor: pointer; }
+.foglio-apertura circle { fill: #fff; stroke: var(--gruppo); }
+.foglio-apertura .foglio-apertura-presa { fill: transparent; stroke: none; }
+.foglio-apertura.piena circle:not(.foglio-apertura-presa) { fill: var(--gruppo); opacity: 0.5; }
+.foglio-apertura.mia circle:not(.foglio-apertura-presa) { fill: var(--gruppo); opacity: 1; }
+.foglio-apertura.mia text { fill: #fff; }
+.foglio-apertura text { fill: var(--gruppo); font-weight: 650; pointer-events: none; }
+.foglio-apertura.accesa circle:not(.foglio-apertura-presa) { stroke: #ffd43b; stroke-width: 3px; vector-effect: non-scaling-stroke; }
+.foglio-apertura.da-parte { opacity: 0.35; }
+.foglio-apertura:hover circle:not(.foglio-apertura-presa) { fill: var(--gruppo); }
+.foglio-apertura-filo { stroke: var(--gruppo); opacity: 0.6; }
+.foglio-giunto { cursor: pointer; }
+.foglio-giunto path { fill: #fff; stroke: var(--giunto); }
+.foglio-giunto .foglio-giunto-presa { fill: transparent; }
+.foglio-giunto.stacco path { fill: #fff; stroke-dasharray: 1.2 0.6; }
+.foglio-giunto.mia path, .foglio-giunto.scelto path, .foglio-giunto:hover path { fill: var(--giunto); }
+.foglio-giunto.accesa path { stroke: #ffd43b; stroke-width: 3px; vector-effect: non-scaling-stroke; }
+.foglio-giunto.da-parte { opacity: 0.3; }
+
+/* Banda dello spessore */
+.foglio-banda { fill: rgba(17, 18, 20, 0.08); stroke: rgba(17, 18, 20, 0.25); stroke-width: 1px; vector-effect: non-scaling-stroke; cursor: copy; }
+.foglio-banda.accesa { fill: rgba(255, 212, 59, 0.35); }
+.foglio-nodo-banda { cursor: grab; }
+.foglio-nodo-banda circle { fill: #fff; stroke: var(--inchiostro); }
+.foglio-nodo-banda text { fill: var(--inchiostro); pointer-events: none; }
+.foglio-nodo-banda.fantasma circle { stroke: #8b929c; }
+.foglio-nodo-banda:hover circle, .foglio-nodo-banda.accesa circle { fill: #ffe08a; }
+
+/* Maniglie */
+.foglio-maniglia { cursor: grab; }
+.foglio-maniglia:active { cursor: grabbing; }
+.foglio-maniglia > circle, .foglio-maniglia > rect, .foglio-maniglia > path { fill: #fff; stroke: var(--inchiostro); filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.25)); }
+.foglio-maniglia > text { fill: var(--inchiostro); pointer-events: none; font-weight: 600; }
+.foglio-maniglia.sopra > circle, .foglio-maniglia.sopra > rect, .foglio-maniglia.sopra > path,
+.foglio-maniglia.accesa > circle, .foglio-maniglia.accesa > rect, .foglio-maniglia.accesa > path { fill: #ffe08a; }
+.foglio-maniglia.ferma { cursor: not-allowed; opacity: 0.55; }
+.foglio-maniglia.piu > circle, .foglio-maniglia.meno > circle { fill: var(--gruppo); stroke: #fff; }
+.foglio-maniglia.piu > text, .foglio-maniglia.meno > text { fill: #fff; }
+.foglio-maniglia.quadro > rect, .foglio-maniglia.rombo > path { stroke: var(--oggetto); }
+.foglio-cartellino { pointer-events: none; }
+.foglio-cartellino rect { fill: rgba(17, 18, 20, 0.9); stroke: none; }
+.foglio-cartellino text { fill: #fff; font-weight: 500; }
+.foglio-cartellino text.piccolo { fill: #c9ced6; }
+
+/* ---- Testa: il nome e la cosa in mano ---- */
+.foglio-testa { position: absolute; left: 72px; top: 16px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.foglio-titolo { font: 600 26px/1.1 Georgia, 'Times New Roman', serif; letter-spacing: 0.01em; pointer-events: auto; cursor: text; }
+.foglio-in-mano-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 6px; border-radius: 14px; background: #fff; border: 1.5px solid var(--cosa); font-size: 13px; color: var(--grigio); pointer-events: auto; }
+.foglio-in-mano-chip strong { color: var(--inchiostro); }
+.foglio-segno-cosa { display: inline-flex; flex: none; }
+
+/* ---- Barra sul bordo ---- */
+.foglio-barra { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; background: rgba(255, 255, 255, 0.94); border: 1px solid var(--bordo); border-radius: 14px; box-shadow: 0 2px 12px rgba(17, 18, 20, 0.06); z-index: 5; }
+.foglio-tasto { all: unset; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; cursor: pointer; color: var(--inchiostro); }
+.foglio-tasto:hover { background: #f1f3f5; }
+.foglio-tasto.attivo { background: var(--inchiostro); color: #fff; }
+.foglio-tasto:disabled { opacity: 0.3; cursor: default; background: none; }
+.foglio-tasto:focus-visible { outline: 2px solid var(--oggetto); }
+.foglio-barra-spazio { height: 8px; width: 24px; border-bottom: 1px solid var(--bordo); margin-bottom: 6px; }
+.foglio-zoom { font-size: 12px; color: var(--grigio); font-variant-numeric: tabular-nums; padding: 1px 0; }
+
+/* ---- Pannelli della barra ---- */
+.foglio-pannello { position: absolute; left: 64px; top: 50%; transform: translateY(-50%); width: 340px; max-height: calc(100% - 40px); overflow: auto; background: #fff; border: 1px solid var(--bordo); border-radius: 14px; box-shadow: 0 8px 32px rgba(17, 18, 20, 0.12); padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; z-index: 6; user-select: none; }
+.foglio-pannello.largo { width: 560px; }
+.foglio-pannello h2 { font: 600 18px Georgia, serif; }
+.foglio-pannello h3 { font-size: 12px; font-weight: 650; color: var(--grigio); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 4px; }
+.foglio-voci { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.foglio-pannello[data-pannello='disegni'] { width: 420px; }
+.foglio-voce { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; border-radius: 10px; border: 1px solid transparent; text-align: center; }
+.foglio-voce:hover { border-color: var(--bordo); background: #fafbfc; }
+.foglio-voce.scelta { border-color: var(--inchiostro); }
+.foglio-voce strong { font-size: 13px; }
+.foglio-voce span { font-size: 12px; color: var(--grigio); }
+.foglio-mini { width: 104px; height: 104px; display: grid; place-items: center; background: #fff; border-radius: 8px; border: 1px solid #eef0f2; }
+.foglio-mini.piu { font-size: 40px; color: var(--grigio-chiaro); }
+.foglio-penne { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.foglio-penna { all: unset; min-width: 0; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 8px; border: 1px solid transparent; }
+.foglio-penna canvas { width: 100%; height: auto; aspect-ratio: 220 / 60; background: #fff; border-radius: 5px; border: 1px solid #eef0f2; }
+.foglio-penna span { font-size: 12px; color: var(--grigio); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.foglio-penna:hover { background: #fafbfc; border-color: var(--bordo); }
+.foglio-penna.scelta { border-color: var(--inchiostro); }
+.foglio-penna.scelta span { color: var(--inchiostro); font-weight: 600; }
+.foglio-carte { display: flex; gap: 6px; flex-wrap: wrap; }
+.foglio-chip, .foglio-tono { all: unset; cursor: pointer; padding: 4px 10px; border-radius: 14px; border: 1px solid var(--bordo); font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+.foglio-chip.scelta, .foglio-tono.scelta { border-color: var(--inchiostro); background: var(--inchiostro); color: #fff; }
+.foglio-tono span { width: 14px; height: 14px; border-radius: 50%; background: var(--tono); border: 1px solid #c9ced6; }
+.foglio-interruttore, .foglio-lente { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border-radius: 18px; border: 1px solid var(--bordo); background: #fff; font-size: 13.5px; }
+.foglio-interruttore .pallino, .foglio-lente .pallino { width: 26px; height: 16px; border-radius: 8px; background: #d5d9de; position: relative; }
+.foglio-interruttore .pallino::after, .foglio-lente .pallino::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: left 0.15s; }
+.foglio-interruttore.acceso .pallino, .foglio-lente.acceso .pallino { background: var(--inchiostro); }
+.foglio-interruttore.acceso .pallino::after, .foglio-lente.acceso .pallino::after { left: 12px; }
+.foglio-fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.foglio-etichetta { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--grigio); }
+.foglio-campo { border: 1px solid var(--bordo); border-radius: 6px; padding: 4px 8px; width: 110px; }
+.foglio-cursore { width: 140px; accent-color: var(--inchiostro); }
+.foglio-n { font-variant-numeric: tabular-nums; font-size: 13px; }
+.foglio-spunta { display: flex; align-items: center; gap: 6px; font-size: 13.5px; cursor: pointer; }
+
+/* ---- Piede: la lente dell'inchiostro ---- */
+.foglio-piede { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 22px; background: rgba(255, 255, 255, 0.94); border: 1px solid var(--bordo); box-shadow: 0 2px 12px rgba(17, 18, 20, 0.06); z-index: 4; }
+.foglio-lente { border: none; }
+.foglio-lente-penna { all: unset; cursor: pointer; font-size: 12.5px; color: var(--grigio); padding: 4px 10px; border-left: 1px solid var(--bordo); }
+.foglio-lente-penna:hover { color: var(--inchiostro); }
+.foglio-spia { font-size: 12px; color: var(--regola); padding-right: 8px; }
+.foglio-spia:empty { display: none; }
+.foglio-problemi { position: absolute; right: 16px; bottom: 16px; max-width: 360px; background: #fff5f5; border: 1px solid #f1aeb5; color: #b42318; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; z-index: 4; }
+.foglio-problemi:empty { display: none; }
+.foglio-problemi ul { margin: 4px 0 0; padding-left: 16px; }
+
+/* ---- Bottoni ---- */
+.foglio-btn { background: #fff; border: 1px solid var(--bordo); border-radius: 7px; padding: 4px 10px; cursor: pointer; font-size: 13px; }
+.foglio-btn:hover { border-color: var(--inchiostro); }
+.foglio-btn.piccolo { padding: 2px 8px; font-size: 12.5px; }
+.foglio-btn.grande { padding: 9px 12px; text-align: left; font-size: 14px; }
+.foglio-btn.tondo { width: 26px; height: 26px; padding: 0; border-radius: 50%; font-size: 16px; line-height: 1; }
+.foglio-btn.link { border: none; background: none; padding: 0; color: var(--oggetto); text-decoration: underline; font-size: 12.5px; text-align: left; }
+.foglio-btn.blocco { border: none; background: none; padding: 0; font-weight: 650; font-size: 13px; text-align: left; color: var(--inchiostro); }
+.foglio-btn.blocco:hover { text-decoration: underline; }
+.foglio .campo-sel, .foglio .campo-testo, .foglio .campo-n { background: #fff; border: 1px solid var(--bordo); border-radius: 6px; padding: 3px 6px; min-height: 26px; font-size: 13px; }
+.foglio .campo-sel { max-width: 100%; }
+.foglio .campo-n { width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
+.foglio .campo-testo { width: 100%; min-width: 80px; }
+.foglio .campo-sel.azione { border-style: dashed; max-width: 220px; font-size: 12.5px; }
+.foglio .mini { font-size: 12.5px; color: var(--grigio); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.foglio .cursore { width: 120px; accent-color: var(--inchiostro); }
+.foglio .cursore.corto { width: 56px; }
+.foglio .unita { color: var(--grigio); font-size: 12.5px; }
+.foglio .nota { color: var(--grigio); font-size: 12.5px; }
+.foglio .btn { background: #fff; border: 1px solid var(--bordo); border-radius: 6px; padding: 2px 8px; cursor: pointer; font-size: 12.5px; }
+.foglio .btn:hover { border-color: var(--inchiostro); }
+
+/* I controlli condivisi (valoreUi, graficoUi) dentro la schedina */
+.foglio .valore { display: flex; flex-direction: column; gap: 4px; }
+.foglio .valore-riga { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.foglio .valore-fisso, .foglio .valore-turno, .foglio .valore-passi { display: inline-flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.foglio .valore-turno .campo-testo { width: 130px; }
+.foglio .valore.alla-partenza .campo-n, .foglio .valore-riga.alla-partenza .campo-sel { color: #7a808a; }
+.foglio .scelta-lista { display: flex; flex-direction: column; gap: 3px; }
+.foglio .scelta-voce { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.foglio .piu-tra { gap: 10px; }
+.foglio .grafico-box { display: flex; flex-direction: column; gap: 4px; }
+.foglio .grafico { width: 100%; height: auto; border: 1px solid var(--bordo); border-radius: 6px; background: #fff; touch-action: none; }
+.foglio .grafico-sfondo { fill: #fafbfc; }
+.foglio .grafico-tacca { stroke: #e3e6ea; stroke-width: 1; }
+.foglio .grafico-zero { stroke: #9aa1ad; stroke-width: 1; }
+.foglio .grafico-testo { font-size: 12px; fill: var(--grigio); }
+.foglio .grafico-curva { fill: none; stroke: var(--inchiostro); stroke-width: 1.8; }
+.foglio .grafico-curva.vuoto { stroke-dasharray: 4 4; stroke: #9aa1ad; }
+.foglio .grafico-nodo { cursor: grab; }
+.foglio .grafico-presa { fill: #fff; stroke: var(--inchiostro); stroke-width: 1.4; }
+.foglio .grafico-nodo.scelto .grafico-presa { fill: #ffe08a; }
+.foglio .grafico-segno { font-size: 12px; pointer-events: none; }
+.foglio .grafico-riga, .foglio .grafico-azioni { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* ---- La schedina ---- */
+.foglio-carta { position: absolute; width: 360px; max-height: calc(100% - 140px); display: flex; flex-direction: column; background: #fff; border: 1px solid var(--bordo); border-radius: 14px; box-shadow: 0 10px 36px rgba(17, 18, 20, 0.14); z-index: 3; user-select: text; }
+.foglio-carta-testa { padding: 10px 12px 8px 14px; border-bottom: 1px solid #eef0f2; border-top: 4px solid var(--cosa); border-radius: 14px 14px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.foglio-carta-riga1 { display: flex; align-items: center; gap: 6px; }
+.foglio-carta-presa { display: inline-flex; align-items: center; gap: 6px; cursor: move; user-select: none; }
+.foglio-carta-tipo { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--grigio); font-weight: 650; }
+.foglio-carta-testa h2 { font: 600 19px/1.2 Georgia, serif; }
+.foglio-quante { font-size: 12.5px; color: var(--regola); }
+.foglio-quante:empty { display: none; }
+.foglio-briciole { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.foglio-briciola { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px 1px 4px; border-radius: 10px; font-size: 12.5px; color: var(--grigio); border: 1px solid transparent; }
+.foglio-briciola:hover { border-color: var(--bordo); color: var(--inchiostro); }
+.foglio-briciola.ora { color: var(--inchiostro); font-weight: 600; background: #f3f4f6; }
+.foglio-briciola.regola { color: var(--regola); }
+.foglio-sep { color: var(--grigio-chiaro); font-size: 12px; }
+.foglio-carta-corpo { overflow: auto; padding: 6px 12px 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.foglio-riga { display: grid; grid-template-columns: 136px 1fr; gap: 4px 8px; align-items: center; padding: 6px 4px; border-radius: 8px; }
+.foglio-riga.larga { grid-template-columns: 1fr; }
+.foglio-riga:hover { background: #fafbfc; }
+.foglio-riga.accesa { background: #fff6d6; }
+.foglio-riga.ferma { opacity: 0.55; }
+.foglio-riga-nome { display: flex; align-items: baseline; gap: 5px; font-size: 13px; color: #33373d; }
+.foglio-riga-nome > span:not(.foglio-chi) { min-width: 0; }
+.foglio-riga-nome code { font-size: 12px; color: var(--grigio-chiaro); }
+.foglio-riga-controllo { min-width: 0; }
+.foglio-ferma { grid-column: 1 / -1; font-size: 12px; color: var(--grigio); }
+.foglio-sulla-copia { grid-column: 1 / -1; font-size: 12.5px; color: #8a4b08; background: #fff8eb; border-radius: 6px; padding: 3px 8px; }
+.foglio-provenienza { all: unset; cursor: pointer; width: 14px; text-align: center; font-size: 12px; line-height: 1; color: var(--grigio-chiaro); }
+.foglio-provenienza.qui { color: var(--inchiostro); }
+.foglio-provenienza.ritocco { color: var(--oggetto); }
+.foglio-provenienza.guidato { color: var(--regola); font-weight: 700; }
+.foglio-chi { font-size: 12px; padding: 0 6px; border-radius: 8px; color: #fff; }
+.foglio-chi.chi-gio { background: #1d4ed8; }
+.foglio-chi.chi-foto { background: #4338ca; }
+.foglio-chi.chi-agente { background: #b45309; }
+.foglio-segmenti { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.foglio-segmento { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 7px; border: 1px solid var(--bordo); font-size: 12.5px; background: #fff; }
+.foglio-segmento .icona { font-size: 13px; letter-spacing: -0.04em; }
+.foglio-segmento:hover { border-color: var(--inchiostro); }
+.foglio-segmento[aria-checked='true'] { background: var(--inchiostro); color: #fff; border-color: var(--inchiostro); }
+.foglio-segmenti.guidato .foglio-segmento { opacity: 0.6; }
+.foglio-altro summary { font-size: 12px; color: var(--grigio); cursor: pointer; margin-top: 4px; }
+.foglio-famiglie { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+.foglio-famiglia-nome { font-size: 12.5px; color: var(--inchiostro); padding: 2px 4px; min-height: 18px; }
+.foglio-famiglia { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 2px; border-radius: 8px; border: 1px solid transparent; color: var(--inchiostro); }
+.foglio-famiglia span { font-size: 12px; color: var(--grigio); text-align: center; line-height: 1.1; max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foglio-famiglia:hover { border-color: var(--bordo); background: #fafbfc; }
+.foglio-famiglia.scelta { border-color: var(--inchiostro); }
+.foglio-famiglia.scelta span { color: var(--inchiostro); font-weight: 600; }
+.foglio-gettoni { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 4px; }
+.foglio-gettone { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 5px; border-radius: 12px; border: 1px solid var(--bordo); font-size: 12.5px; }
+.foglio-gettone:hover { border-color: var(--inchiostro); }
+.foglio-attacca-riga { display: flex; align-items: center; gap: 6px; padding: 8px 4px; }
+.foglio .foglio-attacca { border-style: solid; border-color: var(--regola); color: var(--regola); font-weight: 600; }
+.foglio-sezione { border-top: 1px solid #eef0f2; padding-top: 8px; margin-top: 6px; }
+.foglio-sezione-testa { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.foglio-sezione-testa h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--grigio); }
+.foglio-blocco { padding-left: 2px; }
+.foglio-blocco-testa { display: flex; align-items: center; gap: 6px; padding: 4px 4px 0; flex-wrap: wrap; }
+.foglio-blocco-nome { font-size: 13px; font-weight: 650; }
+.foglio-carta-azioni { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid #eef0f2; margin-top: 8px; }
+
+/* ---- Il velo della mappa ---- */
+.foglio-velo { position: absolute; inset: 0 0 0 60px; background: rgba(255, 255, 255, 0.86); backdrop-filter: blur(1.5px); z-index: 4; display: flex; flex-direction: column; }
+.foglio-velo-testa { display: flex; align-items: center; padding: 14px 20px 8px; gap: 8px; background: #fff; border-bottom: 1px solid var(--bordo); }
+.foglio-velo-testa h2 { font: 600 20px Georgia, serif; }
+.foglio-velo-tela { flex: 1; overflow: auto; padding: 8px 20px 80px; }
+.foglio-nodo { cursor: pointer; }
+.foglio-nodo .fondo { fill: #fff; stroke: #c4c9d0; stroke-width: 1.2; }
+.foglio-nodo:hover .fondo { stroke: var(--inchiostro); }
+.foglio-nodo.scelto .fondo { stroke: var(--inchiostro); stroke-width: 2.4; fill: #fffbea; }
+.foglio-nodo .nome { font-size: 14px; font-weight: 650; fill: var(--inchiostro); }
+.foglio-nodo .tipo, .foglio-nodo .porta { font-size: 12px; fill: var(--grigio); }
+.foglio-nodo .mini { fill: #fafbfc; stroke: #eef0f2; }
+.foglio-nodo .mini-segno { fill: none; stroke: var(--inchiostro); stroke-width: 1.1; }
+.foglio-filo { fill: none; stroke-width: 1.8; opacity: 0.7; cursor: pointer; }
+.foglio-filo.mio { stroke-width: 3.4; opacity: 1; }
+.foglio-filo-nome { cursor: pointer; }
+.foglio-filo-nome rect { fill: #fff; stroke: var(--regola); stroke-width: 1; }
+.foglio-filo-nome text { font-size: 12px; fill: var(--regola); }
+.foglio-maniglia-filo { stroke: var(--inchiostro); opacity: 0.5; pointer-events: none; }
+.foglio-filo-nome.parte { cursor: default; }
+.foglio-filo-nome.parte rect { stroke: var(--oggetto, #1d4ed8); }
+.foglio-filo-nome.parte text { fill: var(--oggetto, #1d4ed8); }
