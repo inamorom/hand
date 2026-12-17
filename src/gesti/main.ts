@@ -302,6 +302,8 @@ function disegna(): void {
 
   if (anteprima) h += `<path d="${percorsoSvg(anteprima.pts)}" class="g-anteprima" stroke-width="${larg}"/>`;
   svg.innerHTML = h;
+  // An empty sheet: the tray breathes, to say "start from here".
+  vassoio.classList.toggle('g-respira', !ris.tratti.length && !trascinaPezzo);
   salva();
 }
 
@@ -1109,6 +1111,10 @@ vassoio.innerHTML =
   INTERI.map((n) => `<div class="g-pezzo g-intero" data-pezzo="${n}" title="${n}">${miniatura(n)}</div>`).join('');
 
 let fantasma: HTMLDivElement | null = null;
+
+// Hovering a piece of the tray: the openings where it could go light up.
+vassoio.addEventListener('pointerover', (e) => svg.classList.toggle('g-invito', !!(e.target as Element).closest('[data-pezzo]')));
+vassoio.addEventListener('pointerleave', () => svg.classList.remove('g-invito'));
 
 vassoio.addEventListener('pointerdown', (e) => {
   const el = (e.target as Element).closest('[data-pezzo]');

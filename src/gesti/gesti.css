@@ -84,3 +84,10 @@ html, body { margin: 0; height: 100%; background: var(--carta); overflow: hidden
 .g-pettine { cursor: ew-resize; }
 .g-pettine rect { fill: var(--carta); stroke: var(--guida); stroke-width: 1.4; }
 .g-pettine line { stroke: var(--guida); stroke-width: 1.5; stroke-linecap: round; }
+.g-pila text { paint-order: stroke; stroke: var(--carta); stroke-width: 3px; font-size: 12px; }
+.g-invito .g-apertura { opacity: 1; }
+.g-invito .g-apertura circle { stroke: var(--guida); animation: g-pulsa 1s ease-in-out infinite; }
+@keyframes g-pulsa { 50% { r: 8; } }
+.g-respira { animation: g-respira 2.4s ease-in-out infinite; }
+@keyframes g-respira { 50% { box-shadow: 0 0 0 6px var(--guida-chiara), 0 2px 14px rgba(0,0,0,.07); } }
+@media (prefers-reduced-motion: reduce) { .g-respira, .g-invito .g-apertura circle { animation: none; } }
