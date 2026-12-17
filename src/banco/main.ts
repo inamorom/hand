@@ -9,9 +9,10 @@
  */
 
 import './banco.css';
-import type { Libreria, Risultato } from '../core/grammatica';
+import { leggiGrafico, type Libreria, type Risultato } from '../core/grammatica';
 import {
   FORME,
+  PENNE,
   OGGETTI_NEL_CASSETTO,
   libreriaDi,
   nuovaLinea,
@@ -19,6 +20,7 @@ import {
   valutaBanco,
   valutaPezzo,
   type Cosa,
+  type ModoScelta,
   type FormaPezzo,
   type GiuntoPezzo,
   type PezzoLinea,
@@ -29,7 +31,7 @@ import {
 } from './modello';
 
 type Tipo = 'linea' | 'aperture' | 'quali' | 'giunto' | 'oggetto' | 'adesivo';
-type Adesivo = 'tremolio' | 'cresce' | 'cala';
+type Adesivo = 'tremolio' | 'cresce' | 'cala' | 'punta' | 'pancia';
 
 // ---------------------------------------------------------------- disegno
 
@@ -59,14 +61,31 @@ function svgDi(r: Risultato, o: OpzSvg): string {
   if (w / h > asp) h = w / asp; else w = h * asp;
   w *= 1 + 2 * m; h *= 1 + 2 * m;
   const vb = `${(cx - w / 2).toFixed(2)} ${(-cy - h / 2).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}`;
-  const sp = o.spessore ?? Math.max(0.35, w / o.w * 1.6);
+  // Sul foglio lo spessore è in mm (la penna); nelle anteprime è in pixel.
+  const sp = o.spessore ?? Math.max(0.35, (w / o.w) * 1.6);
   let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${o.w}" height="${o.h}">`;
   for (const t of r.tratti) {
     if (t.costruzione || t.punti.length === 0) continue;
     const ev = o.evidenzia != null && t.id.includes(`/presa${o.evidenzia}.`);
+    const col = ev ? 'var(--evidenza)' : '#111214';
+    const larg = t.stroke?.envelopes?.channels.width?.knots;
+    if (larg && t.punti.length > 2) {
+      // Spessore lungo la linea: un contorno pieno, largo quanto dice il grafico.
+      const n = t.punti.length, sx: string[] = [], dx: string[] = [];
+      for (let i = 0; i < n; i++) {
+        const a = t.punti[Math.max(0, i - 1)], b = t.punti[Math.min(n - 1, i + 1)], p = t.punti[i];
+        const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const h = (sp * Math.max(0.05, leggiGrafico(larg, i / (n - 1), 1))) / 2;
+        const nx = (-(b.y - a.y) / l) * h, ny = ((b.x - a.x) / l) * h;
+        sx.push(`${(p.x + nx).toFixed(2)} ${(-(p.y + ny)).toFixed(2)}`);
+        dx.push(`${(p.x - nx).toFixed(2)} ${(-(p.y - ny)).toFixed(2)}`);
+      }
+      s += `<path d="M${sx.join('L')}L${dx.reverse().join('L')}Z" fill="${col}"/>`;
+      continue;
+    }
     const d = t.punti.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(2)} ${(-p.y).toFixed(2)}`).join('');
     const pathD = t.punti.length === 1 ? `${d}l0.01 0` : d;
-    s += `<path d="${pathD}" fill="none" stroke="${ev ? 'var(--evidenza)' : '#111214'}" stroke-width="${(sp * (ev ? 1.6 : 1)).toFixed(3)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    s += `<path d="${pathD}" fill="none" stroke="${col}" stroke-width="${(sp * (ev ? 1.4 : 1)).toFixed(3)}" stroke-linecap="round" stroke-linejoin="round"/>`;
   }
   if (o.aperture) {
     for (const a of r.aperture) {
@@ -133,9 +152,16 @@ const I = {
       for (let x = 3; x <= 33; x += 3) d += `L${x} ${12 + (x % 6 ? -amp : amp) * 0.6}`;
       return `<svg viewBox="0 0 36 24" width="34" height="22"><path d="${d}" stroke="#111214" stroke-width="1.6" fill="none" stroke-linejoin="round"/></svg>`;
     }
+    if (a === 'punta') return '<svg viewBox="0 0 40 24" width="36" height="22"><path d="M3 8.5Q20 10 37 12Q20 14 3 15.5Z" fill="#111214"/></svg>';
+    if (a === 'pancia') return '<svg viewBox="0 0 40 24" width="36" height="22"><path d="M3 12Q20 3 37 12Q20 21 3 12Z" fill="#111214"/></svg>';
     const r = a === 'cresce' ? [2.5, 4.5, 7] : [7, 4.5, 2.5];
     let x = 3;
     return `<svg viewBox="0 0 40 24" width="36" height="22">${r.map((k) => { const c = `<circle cx="${x + k}" cy="12" r="${k}" fill="none" stroke="#111214" stroke-width="1.5"/>`; x += 2 * k + 2; return c; }).join('')}</svg>`;
+  },
+  modo(m: ModoScelta): string {
+    if (m === 'caso') return I.dado(3);
+    if (m === 'turno') return '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 9a7 7 0 0112-3l2 2M19 15a7 7 0 01-12 3l-2-2" stroke="#111214" stroke-width="2" fill="none"/><path d="M19 3v5h-5M5 21v-5h5" stroke="#111214" stroke-width="2" fill="none"/></svg>';
+    return '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 18L21 6V18Z" fill="#111214"/></svg>';
   },
   togli: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8"/></svg>',
   indietro: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M9 6L3 12l6 6M3 12h12a6 6 0 010 12" stroke="currentColor" stroke-width="2" fill="none" transform="translate(0 -3)"/></svg>',
@@ -147,6 +173,8 @@ const I = {
 
 const salvati: Libreria = {};
 const nomiSalvati: string[] = [];
+/** Il nome che Gio dà a un oggetto messo nel cassetto (la chiave interna resta fissa). */
+const nomeVisto: Record<string, string> = {};
 let stato: Stato = { base: nuovaLinea('puntino'), prese: [], seme: 1 };
 const storia: string[] = [];
 let evidenzia: number | null = null;
@@ -185,14 +213,17 @@ function pezziDelCassetto(): Array<{ tipo: Tipo; pezzi: Pezzo[] }> {
     { tipo: 'aperture', pezzi: APERTURE.map((a) => ({ tipo: 'aperture', valore: a, html: () => I.aperture(a) })) },
     { tipo: 'quali', pezzi: QUALI_TUTTI.map((q) => ({ tipo: 'quali', valore: q, html: () => I.quali(q) })) },
     { tipo: 'giunto', pezzi: GIUNTI.map((g) => ({ tipo: 'giunto', valore: g, html: () => I.giunto(g) })) },
-    { tipo: 'adesivo', pezzi: (['tremolio', 'cresce', 'cala'] as Adesivo[]).map((a) => ({ tipo: 'adesivo', valore: a, html: () => I.adesivo(a) })) },
+    { tipo: 'adesivo', pezzi: (['tremolio', 'cresce', 'cala', 'punta', 'pancia'] as Adesivo[]).map((a) => ({ tipo: 'adesivo', valore: a, html: () => I.adesivo(a) })) },
     {
       tipo: 'oggetto',
-      pezzi: [...nomiSalvati, ...OGGETTI_NEL_CASSETTO].map((n) => ({
-        tipo: 'oggetto',
-        valore: n,
-        html: () => miniPezzo({ k: 'oggetto', nome: n }, 72, 60),
-      })),
+      pezzi: [
+        { tipo: 'oggetto', valore: '∅', html: () => '' },
+        ...[...nomiSalvati, ...OGGETTI_NEL_CASSETTO].map((n): Pezzo => ({
+          tipo: 'oggetto',
+          valore: n,
+          html: () => miniPezzo({ k: 'oggetto', nome: n }, 72, 60) + (nomiSalvati.includes(n) ? `<span class="nome" data-rinomina="${n}">${(nomeVisto[n] ?? n).replace(/[&<>"]/g, '')}</span>` : ''),
+        })),
+      ],
     },
   ];
 }
@@ -220,7 +251,7 @@ function casellaLinea(p: PezzoLinea, dove: string, accetta: string): string {
   const scrub = p.forma === 'puntino' ? '' : `data-scrub="${dove}"`;
   return `<div class="casella sagoma-linea piena" data-accetta="${accetta}" data-dove="${dove}" ${scrub} data-testid="casella-${dove}">
     <div class="vivo">${miniPezzo(p, 96, 56, stato.seme)}</div>
-    <div class="adesivi">${p.tremolio ? `<button class="adesivo-su" data-stacca="${dove}/tremolio" data-testid="adesivo-${dove}-tremolio">${I.adesivo('tremolio', p.tremolio)}</button>` : ''}${p.cresce ? `<button class="adesivo-su" data-stacca="${dove}/cresce" data-testid="adesivo-${dove}-cresce">${I.adesivo(p.cresce > 0 ? 'cresce' : 'cala')}</button>` : ''}</div>
+    <div class="adesivi">${p.tremolio ? `<button class="adesivo-su" data-stacca="${dove}/tremolio" data-testid="adesivo-${dove}-tremolio">${I.adesivo('tremolio', p.tremolio)}</button>` : ''}${p.spessore ? `<button class="adesivo-su" data-stacca="${dove}/spessore" data-testid="adesivo-${dove}-spessore">${I.adesivo(p.spessore)}</button>` : ''}${p.cresce ? `<button class="adesivo-su" data-stacca="${dove}/cresce" data-testid="adesivo-${dove}-cresce">${I.adesivo(p.cresce > 0 ? 'cresce' : 'cala')}</button>` : ''}</div>
     ${p.forma === 'puntino' ? '' : `<span class="num">${Math.round(p.lung * 10)}</span>${tacche(p.lung, 0.3, 8)}`}
     ${p.forma === 'puntino' ? '' : `<button class="mini dado" data-dado="${dove}" data-testid="dado-${dove}">${I.dado(p.caso)}</button>
     <button class="mini specchio" data-specchio="${dove}" data-testid="specchio-${dove}">${I.specchio(p.specchio)}</button>`}
@@ -238,10 +269,18 @@ function rigaPresa(p: Presa, i: number): string {
     : `<div class="casella sagoma-quali piena" data-accetta="quali" data-dove="${i}/quali" data-testid="casella-${i}/quali">${I.quali(p.quali)}</div>`;
   const giuntoNum = p.giunto === 'stacco' ? `<span class="num">${p.distanza.toFixed(1)}</span>${tacche(p.distanza, 0, 12)}` : p.giunto === 'spigolo' ? `<span class="num">${Math.round(p.angolo)}°</span>${tacche(p.angolo, -90, 90)}` : '';
   const g = `<div class="casella sagoma-giunto piena" data-accetta="giunto" data-dove="${i}/giunto" ${p.giunto === 'liscio' ? '' : `data-scrub="${i}/giunto"`} data-testid="casella-${i}/giunto">${I.giunto(p.giunto)}${giuntoNum}</div>`;
+  const casellaCosa = (x: Cosa, dove: string): string =>
+    x.k === 'linea'
+      ? casellaLinea(x, dove, 'linea oggetto adesivo')
+      : `<div class="casella sagoma-oggetto piena ${x.k === 'niente' ? 'niente' : ''}" data-accetta="linea oggetto" data-dove="${dove}" data-testid="casella-${dove}"><div class="vivo">${x.k === 'niente' ? '' : miniPezzo(x, 96, 64, stato.seme)}</div></div>`;
   let c: string;
   if (!p.cosa) c = casellaVuota('linea oggetto', `${i}/cosa`);
-  else if (p.cosa.k === 'linea') c = casellaLinea(p.cosa, `${i}/cosa`, 'linea oggetto adesivo');
-  else c = `<div class="casella sagoma-oggetto piena" data-accetta="linea oggetto" data-dove="${i}/cosa" data-testid="casella-${i}/cosa"><div class="vivo">${miniPezzo(p.cosa, 96, 64, stato.seme)}</div></div>`;
+  else {
+    const altre = p.altre ?? [];
+    c = `<div class="mazzo">${altre.length ? `<button class="modo" data-modo="${i}" data-testid="modo-${i}">${I.modo(p.modo ?? 'turno')}</button>` : ''}
+      ${[p.cosa, ...altre].map((x, j) => casellaCosa(x, j === 0 ? `${i}/cosa` : `${i}/altra${j - 1}`)).join('')}
+      <div class="casella vuota sagoma-oggetto piccola" data-accetta="linea oggetto" data-dove="${i}/altra" data-testid="casella-${i}/altra"></div></div>`;
+  }
   return `<div class="riga ${evidenzia === i ? 'accesa' : ''}" data-riga="${i}" data-testid="riga-${i}">
     <span class="aggancio"></span>${ap}<span class="filo"></span>${q}<span class="filo"></span>${g}<span class="filo"></span>${c}
     <button class="mini togli" data-togli="${i}" data-testid="togli-${i}">${I.togli}</button></div>`;
@@ -267,7 +306,7 @@ function disegnaFoglio(): void {
   const r = el.getBoundingClientRect();
   try {
     ultimo = valutaBanco(stato, salvati);
-    el.innerHTML = svgDi(ultimo, { w: Math.max(200, r.width), h: Math.max(200, r.height), aperture: true, evidenzia, margine: 0.1, mostra: apertureUtili });
+    el.innerHTML = svgDi(ultimo, { w: Math.max(200, r.width), h: Math.max(200, r.height), aperture: true, evidenzia, margine: 0.1, mostra: apertureUtili, spessore: PENNE[stato.penna ?? 0].mm });
     const prob = ultimo.problemi.length;
     document.querySelector<HTMLElement>('#problemi')!.innerHTML = prob ? `<span title="${ultimo.problemi.map((p) => p.testo).join('\n').replace(/"/g, '&quot;')}">⚠ ${prob}</span>` : '';
   } catch (e) {
@@ -276,6 +315,7 @@ function disegnaFoglio(): void {
 }
 
 function disegna(): void {
+  document.querySelectorAll<HTMLElement>('[data-penna]').forEach((b) => b.classList.toggle('scelta', +b.dataset.penna! === (stato.penna ?? 0)));
   disegnaBanco();
   disegnaFoglio();
 }
@@ -287,6 +327,10 @@ function pezzoLineaA(dove: string): PezzoLinea | null {
   const [i, k] = dove.split('/');
   const p = stato.prese[+i];
   if (k === 'cosa' && p?.cosa?.k === 'linea') return p.cosa;
+  if (k?.startsWith('altra') && p) {
+    const x = p.altre?.[+k.slice(5)];
+    if (x?.k === 'linea') return x;
+  }
   return null;
 }
 
@@ -296,6 +340,7 @@ function incastra(tipo: Tipo, valore: string, dove: string): void {
       const l = pezzoLineaA(dove);
       if (!l || l.forma === 'puntino') return;
       if (valore === 'tremolio') l.tremolio = Math.min(3, (l.tremolio ?? 0) + 1);
+      else if (valore === 'punta' || valore === 'pancia') l.spessore = valore;
       else l.cresce = valore === 'cresce' ? 0.6 : -0.6;
       return;
     }
@@ -308,7 +353,7 @@ function incastra(tipo: Tipo, valore: string, dove: string): void {
         return;
       }
       if (tipo !== 'linea' && tipo !== 'oggetto') return;
-      const cosa: Cosa = tipo === 'linea' ? nuovaLinea(valore as FormaPezzo) : { k: 'oggetto', nome: valore };
+      const cosa: Cosa = tipo === 'linea' ? nuovaLinea(valore as FormaPezzo) : valore === '∅' ? { k: 'niente' } : { k: 'oggetto', nome: valore };
       let p = stato.prese.find((x) => !x.cosa);
       if (!p) {
         p = nuovaPresa(stato.base.forma === 'puntino' ? 'corona' : 'capo');
@@ -337,7 +382,10 @@ function incastra(tipo: Tipo, valore: string, dove: string): void {
     }
     if (k === 'quali' && tipo === 'quali') p.quali = valore as QualiPezzo;
     if (k === 'giunto' && tipo === 'giunto') p.giunto = valore as GiuntoPezzo;
-    if (k === 'cosa') p.cosa = tipo === 'linea' ? nuovaLinea(valore as FormaPezzo) : { k: 'oggetto', nome: valore };
+    const nuova = (): Cosa => (tipo === 'linea' ? nuovaLinea(valore as FormaPezzo) : valore === '∅' ? { k: 'niente' } : { k: 'oggetto', nome: valore });
+    if (k === 'cosa') p.cosa = nuova();
+    if (k === 'altra') (p.altre ??= []).push(nuova());
+    else if (k.startsWith('altra') && p.altre) p.altre[+k.slice(5)] = nuova();
   });
 }
 
@@ -428,6 +476,7 @@ function avvia(): void {
       <button id="seme" class="tasto" data-testid="seme" title="un altro tiro">${I.dado(3)}</button>
       <button id="nelcassetto" class="tasto" data-testid="metti-nel-cassetto" title="metti nel cassetto">${I.scatola}</button>
       <button id="svuota" class="tasto" data-testid="svuota" title="ricomincia">${I.vuota}</button>
+      <span class="penne">${PENNE.map((p, i) => `<button class="tasto penna" data-penna="${i}" data-testid="penna-${i}" title="${p.id}"><span style="width:${4 + p.mm * 7}px;height:${4 + p.mm * 7}px"></span></button>`).join('')}</span>
       <span id="problemi"></span>
     </header>
     <aside id="cassetto"></aside>
@@ -440,7 +489,7 @@ function avvia(): void {
   banco.addEventListener('pointerdown', (e) => {
     const t = e.target as HTMLElement;
     const pezzo = t.closest<HTMLElement>('.pezzo');
-    if (pezzo) return iniziaPresa(e, pezzo);
+    if (pezzo && !t.closest('input,[data-rinomina]')) return iniziaPresa(e, pezzo);
     if (t.closest('button')) return;
     const s = t.closest<HTMLElement>('[data-scrub]');
     if (s) {
@@ -478,7 +527,13 @@ function avvia(): void {
       const l = pezzoLineaA(parti.join('/'));
       if (!l) return;
       if (chi === 'tremolio') l.tremolio = 0;
+      else if (chi === 'spessore') delete l.spessore;
       else l.cresce = 0;
+    });
+    if (t.dataset.modo) cambia(() => {
+      const p = stato.prese[+t.dataset.modo!];
+      const giro: ModoScelta[] = ['turno', 'caso', 'ordine'];
+      p.modo = giro[(giro.indexOf(p.modo ?? 'turno') + 1) % 3];
     });
     if (t.dataset.togli) cambia(() => { stato.prese.splice(+t.dataset.togli!, 1); evidenzia = null; });
   });
@@ -496,6 +551,10 @@ function avvia(): void {
     const s = storia.pop();
     if (s) { stato = JSON.parse(s); disegna(); }
   });
+  document.querySelector('header')!.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-penna]');
+    if (b) cambia(() => { stato.penna = +b.dataset.penna!; });
+  });
   document.querySelector('#seme')!.addEventListener('click', () => cambia(() => { stato.seme += 1; }));
   document.querySelector('#svuota')!.addEventListener('click', () => cambia(() => { stato = { base: nuovaLinea('puntino'), prese: [], seme: stato.seme }; }));
   document.querySelector('#nelcassetto')!.addEventListener('click', () => {
@@ -506,6 +565,22 @@ function avvia(): void {
     disegnaCassetto();
     const nuovo = document.querySelector<HTMLElement>(`[data-valore="${nome}"]`);
     nuovo?.classList.add('appena');
+  });
+  // Doppio clic sul nome di un oggetto del cassetto: si scrive il nome nuovo.
+  document.querySelector('#cassetto')!.addEventListener('dblclick', (e) => {
+    const span = (e.target as HTMLElement).closest<HTMLElement>('[data-rinomina]');
+    if (!span) return;
+    const chiave = span.dataset.rinomina!;
+    const inp = document.createElement('input');
+    inp.className = 'rinomina';
+    inp.value = nomeVisto[chiave] ?? chiave;
+    span.replaceWith(inp);
+    inp.focus();
+    inp.select();
+    const fine = () => { if (inp.value.trim()) nomeVisto[chiave] = inp.value.trim(); disegnaCassetto(); };
+    inp.addEventListener('keydown', (k) => { if (k.key === 'Enter') inp.blur(); });
+    inp.addEventListener('blur', fine);
+    inp.addEventListener('pointerdown', (k) => k.stopPropagation());
   });
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') document.querySelector<HTMLElement>('#indietro')!.click();

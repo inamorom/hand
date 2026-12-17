@@ -27,12 +27,20 @@ export interface PezzoLinea {
   /** Adesivi: tremolio 0…3; cresce −1…1 (da una copia all'altra, in ordine). */
   tremolio?: number;
   cresce?: number;
+  /** Spessore lungo la linea: va a punta, o si gonfia nel mezzo. */
+  spessore?: 'punta' | 'pancia';
 }
 export interface PezzoOggetto {
   k: 'oggetto';
   nome: string;
 }
-export type Cosa = PezzoLinea | PezzoOggetto;
+/** Il pezzo vuoto: in quella copia non si attacca niente. */
+export interface PezzoNiente {
+  k: 'niente';
+}
+export type Cosa = PezzoLinea | PezzoOggetto | PezzoNiente;
+/** Come la presa sceglie tra più pezzi: a turno, a caso, o in ordine dal primo all'ultimo. */
+export type ModoScelta = 'turno' | 'caso' | 'ordine';
 
 export interface Presa {
   aperture: TipoAperture;
@@ -44,6 +52,9 @@ export interface Presa {
   /** gradi (spigolo) */
   angolo: number;
   cosa: Cosa | null;
+  /** Altri pezzi tra cui scegliere, oltre a `cosa`. */
+  altre?: Cosa[];
+  modo?: ModoScelta;
   volte: number;
 }
 
@@ -51,6 +62,8 @@ export interface Stato {
   base: PezzoLinea;
   prese: Presa[];
   seme: number;
+  /** Indice in PENNE. */
+  penna?: number;
 }
 
 export const FORME: Record<FormaPezzo, { lung: number; piega: number; lungo?: Grafico }> = {
@@ -125,9 +138,23 @@ export function lineaDi(nome: string, p: PezzoLinea, aperture: Gruppo[] = [], ca
       ...(p.tremolio ? [{ tipo: 'tremolio', valori: { mm: [0, 0.35, 0.8, 1.5][p.tremolio], onda: 12 } }] : []),
     ],
     specchiato: specchiato(p.specchio),
+    lungo: p.spessore ? { width: { grafico: SPESSORI[p.spessore] } } : undefined,
     aperture,
   };
 }
+
+export const SPESSORI: Record<'punta' | 'pancia', Grafico> = {
+  punta: grafico([[0, 1.5], [0.4, 1.1], [1, 0.2]]),
+  pancia: grafico([[0, 0.3], [0.5, 1.9], [1, 0.3]]),
+};
+
+/** Le quattro penne vere di Gio, come spessore di partenza del tratto in mm. */
+export const PENNE = [
+  { id: 's1-fineliner-308', mm: 0.3 },
+  { id: 's1-lumocolor-halo', mm: 0.6 },
+  { id: 's2-pocket-brush', mm: 1.0 },
+  { id: 's3-woody-dry', mm: 2.0 },
+] as const;
 
 const QUALI: Record<QualiPezzo, Quali> = {
   tutte: 'tutte',
@@ -171,11 +198,22 @@ export function libreriaDi(s: Stato, radice: string, prefisso: string, salvati: 
     const g = gruppoDi(p, etichetta);
     if (g) gruppi.push(g);
     if (!p.cosa) return;
-    let cosa: string;
-    if (p.cosa.k === 'linea') {
-      cosa = `${prefisso}cosa${i}`;
-      lib[cosa] = lineaDi(cosa, p.cosa);
-    } else cosa = p.cosa.nome;
+    const nomi = [p.cosa, ...(p.altre ?? [])].map((c, j): string | null => {
+      if (c.k === 'niente') return null;
+      if (c.k === 'oggetto') return c.nome;
+      const n = `${prefisso}cosa${i}.${j}`;
+      lib[n] = lineaDi(n, c);
+      return n;
+    });
+    const modo = p.modo ?? 'turno';
+    const cosa: Scelta<string | null> =
+      nomi.length === 1
+        ? nomi[0]
+        : modo === 'turno'
+          ? { turno: nomi }
+          : modo === 'caso'
+            ? { caso: nomi.map((n): [string | null, number] => [n, 1]) }
+            : { ordine: nomi.map((n, j): [number, string | null] => [(j + 1) / nomi.length, n]) };
     regole.push({
       nome: `presa${i}`,
       dove: { parte: 'base', etichetta, quali: QUALI[p.quali] },
@@ -192,11 +230,12 @@ export function libreriaDi(s: Stato, radice: string, prefisso: string, salvati: 
 
 export function valutaBanco(s: Stato, salvati: Libreria): Risultato {
   const lib = libreriaDi(s, '•banco', '•', salvati);
-  return valuta(lib, '•banco', { seme: `banco-${s.seme}` });
+  return valuta(lib, '•banco', { seme: `banco-${s.seme}`, penna: PENNE[s.penna ?? 0].id });
 }
 
 /** Un pezzo da solo, per le anteprime del cassetto e delle caselle. */
 export function valutaPezzo(c: Cosa, salvati: Libreria, seme = 1): Risultato {
+  if (c.k === 'niente') return valuta({ p: { tipo: 'oggetto', nome: 'p', parti: [], regole: [] } }, 'p');
   if (c.k === 'oggetto') return valuta({ ...OGGETTI_DI_GIO, ...salvati }, c.nome, { seme: `p${seme}` });
   return valuta({ p: lineaDi('p', c) }, 'p', { seme: `p${seme}` });
 }

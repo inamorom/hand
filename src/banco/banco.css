@@ -98,3 +98,19 @@ body[data-preso] .casella:not(.attende), body[data-preso] .riga.nuova:not(:has(.
 .adesivo-su svg { width: 26px; height: 16px; }
 #foglio.attende { outline: 3px dashed var(--attesa); outline-offset: -8px; }
 #foglio.sopra { background: #f8fbff; }
+
+.mazzo { display: flex; align-items: center; gap: 6px; position: relative; padding: 6px 8px; border-radius: 14px; }
+.mazzo:has(.modo) { background: rgba(0,0,0,0.05); padding-left: 34px; }
+.modo { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); border: none; background: var(--carta); border-radius: 6px; padding: 2px; cursor: pointer; line-height: 0; }
+.casella.piccola { width: 34px; height: 60px; outline: none; }
+.casella.niente { background: repeating-linear-gradient(135deg, #fff 0 6px, #f1efe9 6px 12px); }
+.fila-cassetto [data-valore="∅"] { background: repeating-linear-gradient(135deg, #fff 0 6px, #f1efe9 6px 12px); width: 52px; }
+
+.penne { display: flex; gap: 4px; margin-left: 18px; }
+.penna span { display: block; border-radius: 50%; background: var(--inchiostro); }
+.penna.scelta { border-color: var(--inchiostro); box-shadow: inset 0 0 0 1px var(--inchiostro); }
+.num, .casella, .pezzo, header { user-select: none; -webkit-user-select: none; }
+
+.pezzo { position: relative; }
+.pezzo .nome, .rinomina { position: absolute; left: 6px; bottom: 4px; font-size: 12px; background: rgba(255,255,255,0.85); padding: 0 3px; cursor: text; }
+.rinomina { width: 84px; font: inherit; font-size: 13px; border: 1px solid var(--inchiostro); }
