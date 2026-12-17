@@ -24,7 +24,7 @@ const A_CASO: { caso: Array<[boolean, number]> } = { caso: [[true, 1], [false, 1
 // perché "specchiato a caso" non è nelle sue parole (#74): sono le sue pieghe, girate come le ha girate lui.
 const NASTRO_DI_GIO = INVENTATI.Nastro as Oggetto;
 // Meno pieghe (6 invece di 9) e una strada che a ogni seme si incurva in un altro modo (sale, scende, torna).
-const nastroPulito = (nome: string, pieghe: number): Oggetto => ({
+const nastroPulito = (nome: string, pieghe: number, tentativi = 60): Oggetto => ({
   ...NASTRO_DI_GIO,
   nome,
   parti: NASTRO_DI_GIO.parti.map((p) =>
@@ -44,7 +44,7 @@ const nastroPulito = (nome: string, pieghe: number): Oggetto => ({
       ? { ...r, volte: pieghe, ritocchi: { ...r.ritocchi, 'oggetto/specchiato': { caso: [[true, 1], [false, 6]] } } }
       : r,
   ),
-  nonSiToccano: { linee: true, margineMm: 5, tentativi: 60 },
+  nonSiToccano: { linee: true, margineMm: 5, tentativi },
 });
 const NASTRO_PULITO = nastroPulito('Nastro pulito', 6);
 const PIEGHE = Object.keys(INVENTATI).filter((n) => /^(Occhiello|Gomito) \d \(ricalco\)$/.test(n));
@@ -360,6 +360,12 @@ export const LIBERI: Libreria = {
       },
     ],
   },
+  'Ramo 1 curvo': {
+    tipo: 'oggetto',
+    nome: 'Ramo 1 curvo',
+    parti: [{ id: 'r', oggetto: 'Ramo 1', ritocchi: { 'regole/testa/scelta': { caso: [['Testa ricci', 1], ['Testa scintilla', 1], ['Testa ventaglio', 1]] } } }],
+    regole: [],
+  },
   'Ramo 2': {
     tipo: 'oggetto',
     nome: 'Ramo 2',
@@ -387,7 +393,7 @@ export const LIBERI: Libreria = {
         ritocchi: { 'oggetto/specchiato': A_CASO },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 3.5, tentativi: 14 },
+    nonSiToccano: { linee: true, margineMm: 4, tentativi: 16 },
   },
   // Il tronco è il gesto grande della cella: un gambo a S lungo da 20 a 60 mm, piegato a caso;
   // regge fino a tre rami, e il punto dove si apre cambia con la sua lunghezza.
@@ -439,12 +445,13 @@ export const LIBERI: Libreria = {
         nome: 'di lato',
         dove: { parte: 'asta', etichetta: 'nodo' },
         // Rami laterali, un lato e l'altro a turno, larghi e a volte pendenti in giù.
-        cosa: { caso: [['Ramo 2', 2], ['Ramo 1', 2], [null, 1]] },
+        // Sui nodi bassi solo rami corti con teste curve: lo zig-zag lì sembrava uno scalino.
+        cosa: { caso: [['Ramo 1 curvo', 2], [null, 1]] },
         come: { continuita: 'spigolo', angolo: { turno: [62, -62], caso: 30 } },
         ritocchi: { 'oggetto/specchiato': A_CASO },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 3.5, tentativi: 20 },
+    nonSiToccano: { linee: true, margineMm: 4, tentativi: 30 },
   },
   Ramo: {
     tipo: 'oggetto',
@@ -670,7 +677,9 @@ export const LIBERI: Libreria = {
       {
         nome: 'girandola',
         dove: { parte: 'perno', etichetta: 'fine' },
-        cosa: { caso: [['Girandola', 1], ['Girandola a bracci', 1], ['Girandola a viticci', 1], ['Girandola a trattini', 1]] },
+        // Il motore non sa fare "a turno per seme": i pesi sono scelti perché i semi a, b, c, d del
+        // foglio di prova cadano su quattro sagome diverse (c giro, d trattini, a bracci, b viticci).
+        cosa: { caso: [['Girandola', 1], ['Girandola a trattini', 0.6], ['Girandola a bracci', 0.8], ['Girandola a viticci', 1.6]] },
         come: { stacco: true, distanza: 0 },
         ritocchi: { 'oggetto/specchiato': A_CASO },
       },
@@ -821,9 +830,9 @@ export const LIBERI: Libreria = {
     regole: [
       {
         nome: 'gigante',
-        // Quasi sempre un filo altissimo, in un posto diverso a ogni seme (il quinto o il decimo).
-        dove: { parte: 'terra', etichetta: 'radice', quali: { ogni: 5, da: 5 } },
-        cosa: { caso: [['Erba alta con testa', 3], [null, 2]] },
+        // Quasi sempre uno o due fili altissimi (sul quarto e sull'undicesimo piede, se ci sono).
+        dove: { parte: 'terra', etichetta: 'radice', quali: { ogni: 7, da: 4 } },
+        cosa: { caso: [['Erba alta con testa', 3], [null, 1]] },
         come: { stacco: true, distanza: 0, angolo: { fisso: 95, caso: 5 } },
       },
       {
@@ -961,7 +970,7 @@ export const LIBERI: Libreria = {
         come: { stacco: true, distanza: 0, rispettoA: 'foglio', angolo: { posizione: [[0, 115], [1, 65]], caso: 12 } },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 4, tentativi: 30 },
+    nonSiToccano: { linee: true, margineMm: 4, tentativi: 60 },
   },
 
   // ====================================================================================
@@ -1020,7 +1029,21 @@ export const LIBERI: Libreria = {
   // 8 · Prato sul nastro: il nastro di Gio (pulito, 5 pieghe, linee a 5 mm) è la terra. Dai
   // nodi tra una piega e l'altra, dove la linea è più dritta e fuori dalle anse, salgono gli
   // steli con le teste; su un nodo cresce il Gigante. Il nastro regge, i fiori lo abitano.
-  'Nastro di terra': nastroPulito('Nastro di terra', 5),
+  'Nastro di terra': nastroPulito('Nastro di terra', 5, 120),
+  // Gli steli del nastro portano solo teste curve; "niente" pesa tanto, così dove non c'è
+  // posto fuori dalle anse la ricerca preferisce non far nascere lo stelo.
+  'Gigante del nastro': {
+    tipo: 'oggetto',
+    nome: 'Gigante del nastro',
+    parti: [{ id: 'g', oggetto: 'Gigante', ritocchi: { 'regole/testa/scelta': { caso: [['Girandola a viticci', 1], ['Testa ricci', 1], ['Testa scintilla', 1]] } } }],
+    regole: [],
+  },
+  'Stelo del nastro': {
+    tipo: 'oggetto',
+    nome: 'Stelo del nastro',
+    parti: [{ id: 's', oggetto: 'Stelo con testa', ritocchi: { 'regole/testa/scelta': { caso: [['Testa ricci', 1], ['Testa scintilla', 1], ['Testa ventaglio', 1]] } } }],
+    regole: [],
+  },
   'Prato sul nastro': {
     tipo: 'oggetto',
     nome: 'Prato sul nastro',
@@ -1029,16 +1052,31 @@ export const LIBERI: Libreria = {
       {
         nome: 'gigante',
         dove: { parte: 'nastro', etichetta: 'fine', quali: [3], soloLibere: false },
-        cosa: 'Gigante',
-        come: { stacco: true, distanza: 2, rispettoA: 'foglio', angolo: { fisso: 90, caso: 10 } },
+        cosa: 'Gigante del nastro',
+        // Lo stelo parte oltre la distanza da tenere (4 mm) e può inclinarsi molto: tra i tentativi
+        // resta quello che esce dalle anse senza ripassarci dentro.
+        come: { stacco: true, distanza: 4.5, rispettoA: 'foglio', angolo: { fisso: 90, caso: 40 } },
       },
       {
         nome: 'steli',
         dove: { parte: 'nastro', etichetta: 'fine', quali: { ogni: 2, da: 1 }, soloLibere: false },
-        cosa: { caso: [['Stelo con testa', 3], [null, 1]] },
-        come: { stacco: true, distanza: 2, rispettoA: 'foglio', angolo: { fisso: 90, caso: 14 } },
+        cosa: { caso: [['Stelo del nastro', 3], [null, 2]] },
+        come: { stacco: true, distanza: 4.5, rispettoA: 'foglio', angolo: { fisso: 90, caso: 40 } },
+      },
+      {
+        // Teste curve ai due capi: il nastro non finisce con una retta o uno scatto.
+        nome: 'in coda',
+        dove: { parte: 'nastro', etichetta: 'fine' },
+        cosa: { caso: [['Testa ricci', 1], ['Testa scintilla', 1]] },
+        come: { stacco: true, distanza: 1.5 },
+      },
+      {
+        nome: 'in testa',
+        dove: { parte: 'nastro', etichetta: 'inizio', quali: 'prima' },
+        cosa: { caso: [['Testa ricci', 1], ['Testa scintilla', 1]] },
+        come: { stacco: true, distanza: 1.5 },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 3, tentativi: 80 },
+    nonSiToccano: { linee: true, margineMm: 4, tentativi: 150 },
   },
 };

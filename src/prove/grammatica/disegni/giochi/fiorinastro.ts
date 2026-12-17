@@ -22,6 +22,8 @@ const DI_RADO: { caso: Array<[boolean, number]> } = { caso: [[true, 1], [false, 
 /** Le nove pieghe di Gio, tutte con lo stesso peso. */
 const PIEGHE = Object.keys(NASTRO).filter((n) => /^(Occhiello|Gomito) \d \(ricalco\)$/.test(n));
 const UNA_PIEGA = { caso: PIEGHE.map((n): [string, number] => [n, 1]) };
+/** Le stesse pieghe, ma gli occhielli più spesso dei gomiti: più giri, meno greca. */
+const PIU_OCCHIELLI = { caso: PIEGHE.map((n): [string, number] => [n, n.startsWith('Occhiello') ? 3 : 1]) };
 
 /** Un getto della Fontana: il primo pezzo si stacca a spigolo dallo stelo, poi il nastro corre liscio. */
 const getto = (lato: number): Regola => ({
@@ -131,14 +133,14 @@ export const FIORI_DI_NASTRO: Libreria = {
         nome: 'giro',
         dove: { parte: 'avvio', etichetta: 'fine' },
         arrivaA: { parte: 'anello', etichetta: 'tappa', entroMm: 9 },
-        cosa: UNA_PIEGA,
+        cosa: PIU_OCCHIELLI,
         volte: 14,
         come: { continuita: { caso: [['liscio', 7], ['spigolo', 1]] }, angolo: { turno: [140, -140], caso: 40 } },
         // Grande e piccolo a turno, come nel ricalco; il verso si gira di rado.
-        ritocchi: { 'oggetto/grandezza': { turno: [0.4, 0.24], caso: 0.04 }, 'oggetto/specchiato': DI_RADO },
+        ritocchi: { 'oggetto/grandezza': { turno: [0.42, 0.22], caso: 0.03 }, 'oggetto/specchiato': DI_RADO },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 5, tentativi: 40 },
+    nonSiToccano: { linee: true, margineMm: 7, tentativi: 60 },
   },
   // La stessa rosetta, girata a caso: un centro che non si vede, con una sola apertura che
   // guarda da una parte qualunque. Così ogni seme parte da un punto diverso del giro.
@@ -203,7 +205,7 @@ export const FIORI_DI_NASTRO: Libreria = {
         id: 'puntino',
         oggetto: 'Puntino',
         ritocchi: {
-          'aperture/corona/quante': { fisso: 11, caso: 1.4, intero: true },
+          'aperture/corona/quante': { fisso: 9, caso: 1.5, intero: true },
           'aperture/corona/direzione': { posizione: [[0, 0], [1, 360]], anello: true, caso: 6 },
         },
       },
@@ -365,5 +367,37 @@ export const FIORI_DI_NASTRO: Libreria = {
       }),
     ),
     nonSiToccano: { linee: true, margineMm: 8, tentativi: 60 },
+  },
+
+  // --- Guide provate al giro 4 (lobi profondi, goccia, spirale aperta): restano qui per altri
+  // giochi, ma Nastro in fiore usa quelle del giro 3, che si leggono meglio sotto il nastro.
+  // `gradi` è quanto gira la linea in tutto: dove il grafico va sotto lo zero gira all'indietro.
+  'Guida a tre lobi': {
+    ...lineaPiegata('Guida a tre lobi', 36, 715, fasce([3, 3, 3, -1.6, -1.6, 3, 3, 3, -1.6, -1.6, 3, 3, 3, -1.6, -1.6])),
+    penna: 'nessuna',
+    inizio: false,
+    fine: false,
+    aperture: [{ etichetta: 'tappa', quante: 30, da: 3, a: 100, irregolarita: 12 }],
+  },
+  'Guida a cinque lobi': {
+    ...lineaPiegata('Guida a cinque lobi', 36, 1300, fasce([3, 3, -1.8, -1.8, 3, 3, -1.8, -1.8, 3, 3, -1.8, -1.8, 3, 3, -1.8, -1.8, 3, 3, -1.8, -1.8])),
+    penna: 'nessuna',
+    inizio: false,
+    fine: false,
+    aperture: [{ etichetta: 'tappa', quante: 30, da: 3, a: 100, irregolarita: 12 }],
+  },
+  'Guida a goccia': {
+    ...lineaPiegata('Guida a goccia', 34, 340, fasce([2.5, 1, 0.5, 0.5, 0.6, 0.7, 0.6, 0.5, 0.5, 1, 2.5])),
+    penna: 'nessuna',
+    inizio: false,
+    fine: false,
+    aperture: [{ etichetta: 'tappa', quante: 30, da: 3, a: 100, irregolarita: 12 }],
+  },
+  'Guida a spirale aperta': {
+    ...lineaPiegata('Guida a spirale aperta', 34, 520, fasce([2.2, 1.6, 1.2, 0.9, 0.7, 0.55, 0.45])),
+    penna: 'nessuna',
+    inizio: false,
+    fine: false,
+    aperture: [{ etichetta: 'tappa', quante: 30, da: 3, a: 100, irregolarita: 12 }],
   },
 };

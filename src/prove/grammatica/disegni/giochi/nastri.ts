@@ -141,8 +141,8 @@ export const NASTRI: Libreria = {
 
   // --- Le strade (senza inchiostro). Il passo tra le tappe ≈ 20 mm × grandezza delle pieghe.
   // Un arco grande (circa 180 × 75 mm), che gira in senso orario: sale, passa in cima, scende.
-  'Strada ad arco': strada('Strada ad arco', 26, -160, undefined, tappe(10, 8, 100, 12)),
-  'Strada a chiocciola': strada('Strada a chiocciola', 28, 450, [0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3], tappe(16, 5, 92, 12)),
+  'Strada ad arco': strada('Strada ad arco', 26, -160, undefined, tappe(13, 6, 100, 15)),
+  'Strada a chiocciola': strada('Strada a chiocciola', 28, 470, [0.55, 0.65, 0.8, 0.95, 1.1, 1.25, 1.4, 1.55], tappe(21, 3, 88, 15)),
   'Strada ad anello': strada('Strada ad anello', 33, 330, undefined, tappe(20, 4, 100, 12)),
   'Strada dritta': strada('Strada dritta', 18, 18, [1, 0.5, -0.5, -1], tappe(13)),
   'Strada dritta fitta': strada('Strada dritta fitta', 18, 18, [1, 0.5, -0.5, -1], tappe(14)),
@@ -155,37 +155,37 @@ export const NASTRI: Libreria = {
   ]),
   // Una S larga che scende: circa 70 mm da una sponda all'altra.
   'Strada a cascata': strada('Strada a cascata', 24, 300, ESSE, tappe(15, 6, 100, 15)),
-  'Strada corta': strada('Strada corta', 8, 40, [1, -0.4, 1], tappe(10, 8, 100, 20)),
+  // Va e torna: dritta, una curva a U stretta a metà, e di nuovo dritta all'indietro (circa 25 mm sotto).
+  'Strada va e torna': strada('Strada va e torna', 16, -180, [0, 0, 0, 1, 1, 0, 0, 0], tappe(22, 4, 100, 12)),
 
   // --- 1 · Arco, a 1:1: le pieghe grandi come nel ricalco salgono, passano in cima e
-  // scendono lungo un arco largo il doppio delle pieghe. Dieci pieghe, come nella foto.
+  // scendono lungo un arco largo il doppio delle pieghe: una catena di ovali, come nella foto.
   Arco: nastroSu({
     nome: 'Arco',
     strada: 'Strada ad arco',
     versoStrada: 80,
-    stradaRitocchi: { 'passaggi/piega/gradi': { fisso: -160, caso: 25 } },
-    volte: 10,
-    grandezza: { fisso: 1, caso: 0.08 },
+    volte: 13,
+    grandezza: { fisso: 1, caso: 0.1 },
     coda: 1,
-    margineMm: 7,
     entroMm: 12,
-    tentativi: 32,
+    tentativi: 40,
   }),
 
-  // --- 2 · Chiocciola: la strada fa un giro e un quarto verso il centro; le pieghe
-  // rimpiccioliscono man mano che la strada stringe. Ogni seme gira la spirale a modo suo.
+  // --- 2 · Chiocciola: la strada del giro 2, un giro e un quarto verso il centro; le pieghe
+  // rimpiccioliscono man mano che la strada stringe; le tappe si fermano prima del centro,
+  // che resta vuoto. Ogni seme gira la spirale a modo suo.
   Chiocciola: nastroSu({
     nome: 'Chiocciola',
     strada: 'Strada a chiocciola',
     versoStrada: -20,
-    stradaRitocchi: { 'passaggi/piega/gradi': { fisso: 470, caso: 70 }, 'oggetto/specchiato': A_CASO },
+    stradaRitocchi: { 'passaggi/piega/gradi': { fisso: 470, caso: 50 }, 'oggetto/specchiato': A_CASO },
     grandezzaIngresso: 0.6,
-    volte: 16,
-    grandezza: { posizione: [[0, 0.55], [1, 0.32]], caso: 0.03 },
-    coda: 0.35,
+    volte: 21,
+    grandezza: { posizione: [[0, 0.45], [1, 0.3]], caso: 0.03 },
+    coda: 0.3,
     margineMm: 4.5,
-    entroMm: 6,
-    tentativi: 32,
+    entroMm: 5,
+    tentativi: 40,
   }),
 
   // --- 3 · Attorno al vuoto: le tappe stanno su un cerchio di circa 57 mm di raggio; l'ingresso
@@ -267,18 +267,19 @@ export const NASTRI: Libreria = {
     tentativi: 32,
   }),
 
-  // --- 8 · Ricamo: un nastro corto, nove pieghe a 0,4 con 3 mm di distanza: un punto di ricamo.
+  // --- 8 · Ricamo: una fila di punti di ricamo che va e torna. Ventidue pieghe a 0,3 con
+  // 3 mm di distanza: la fila di ritorno corre sotto quella di andata senza toccarla.
   Ricamo: nastroSu({
     nome: 'Ricamo',
-    strada: 'Strada corta',
-    versoStrada: -10,
-    grandezzaIngresso: 0.4,
-    volte: 9,
-    grandezza: { fisso: 0.4, caso: 0.04 },
+    strada: 'Strada va e torna',
+    versoStrada: 0,
+    grandezzaIngresso: 0.3,
+    volte: 22,
+    grandezza: { fisso: 0.3, caso: 0.03 },
     coda: 0.25,
     codaGradi: { fisso: 27, caso: 8 },
     margineMm: 3,
-    entroMm: 4,
-    tentativi: 32,
+    entroMm: 3,
+    tentativi: 40,
   }),
 };
