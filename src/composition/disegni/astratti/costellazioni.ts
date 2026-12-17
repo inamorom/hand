@@ -340,8 +340,9 @@ export const COSTELLAZIONI: Libreria = {
   },
 
   // --- 5 · Vortice a bracci ----------------------------------------------------
-  // Da un centro vuoto partono 2–4 bracci (numero a caso), ognuno una spirale di gesti
-  // come il Vortice, più corta e girata dalla stessa parte: le spirali si intrecciano.
+  // Da un centro vuoto partono 2–4 bracci (numero a caso): ogni braccio è UNA linea lunga
+  // disegnata che gira tutta dalla stessa parte (più stretta vicino al centro, più aperta
+  // fuori); sopra ha pochi gesti attaccati che guardano in fuori, più lunghi verso la punta.
   'Centro dei bracci': vuota('Centro dei bracci', [[0, 0], [0.3, 0]], [
     {
       etichetta: 'braccio',
@@ -353,26 +354,25 @@ export const COSTELLAZIONI: Libreria = {
   ]),
   'Spirale del braccio': {
     ...lineaPiegata('Spirale del braccio', 20, 300, fasce([2.4, 1.5, 0.95, 0.6, 0.4, 0.3])),
-    penna: { penna: 'nessuna' },
     inizio: false,
     fine: false,
     aperture: [
-      { etichetta: 'gesto', quante: { fisso: 14, caso: 3, intero: true }, da: 10, a: 100, irregolarita: 40, direzione: { fisso: -12, caso: 8 } },
+      { etichetta: 'gesto', quante: { fisso: 6, caso: 1.5, intero: true }, da: 28, a: 96, irregolarita: 35, direzione: { fisso: -55, caso: 15 } },
     ],
   },
   Braccio: {
     tipo: 'oggetto',
     nome: 'Braccio',
-    parti: [{ id: 'spirale', oggetto: 'Spirale del braccio', ritocchi: { 'passaggi/allunga/di': { fisso: 19, caso: 3 }, 'passaggi/piega/gradi': { fisso: 300, caso: 60 } } }],
+    parti: [{ id: 'spirale', oggetto: 'Spirale del braccio', ritocchi: { 'passaggi/allunga/di': { fisso: 17, caso: 3 }, 'passaggi/piega/gradi': { fisso: 260, caso: 50 } } }],
     regole: [
       {
         nome: 'gesti',
         dove: { parte: 'spirale', etichetta: 'gesto' },
-        cosa: { caso: [['Arco', 3], ['Virgola', 3], ['Ricciolo', 2], ['Onda', 2], ['Tacca', 2], ['Occhiello', 1]] },
-        come: { stacco: true, distanza: { fisso: 1.5, caso: 0.8 } },
+        cosa: { caso: [['Ricciolo', 3], ['Virgola', 3], ['Arco', 2], ['Occhiello', 1], [null, 1]] },
+        come: { distanza: 0 },
         ritocchi: {
-          'passaggi/allunga/di': { ordine: grafico([[0, 0.6], [1, 2]]), caso: 0.2 },
-          'oggetto/specchiato': { caso: [[true, 1], [false, 2]] },
+          'passaggi/allunga/di': { ordine: grafico([[0, 1.1], [1, 2.4]]), caso: 0.3 },
+          'oggetto/specchiato': { caso: [[true, 1], [false, 3]] },
         },
       },
     ],

@@ -800,21 +800,47 @@ export const MAZZI: Libreria = {
 
   // --- Giro 6 ------------------------------------------------------------------
 
-  // 9 · Due vortici: dalla stessa base due mazzi che si avvitano in versi opposti, aperti
-  // verso fuori (±38°, a caso ±8°): i riccioli si guardano in mezzo, gli steli dritti vanno ai lati.
+  // 9 · Due vortici: due mazzi che si avvitano in versi opposti, come un loto. Giro 7: i due vortici
+  // partono da due punti a 32 mm (prima dallo stesso punto), con 5–7 steli e riccioli che girano meno
+  // (fino a ~240° invece di 520°), aperti di ±22° (a caso ±6°): i riccioli vanno ai lati come petali,
+  // gli steli dritti salgono in mezzo e si incrociano appena. Il nodo al centro non c'è più.
+  // 5–7 steli per vortice, a ventaglio da -20° a 55°.
+  'Nodo del loto': nodo('Nodo del loto', { fisso: 6, caso: 0.6, intero: true }, -20, 55, 5),
+  'Vortice del loto': {
+    tipo: 'oggetto',
+    nome: 'Vortice del loto',
+    parti: [{ id: 'nodo', oggetto: 'Nodo del loto' }],
+    regole: [
+      {
+        nome: 'steli',
+        dove: { parte: 'nodo', etichetta: 'ventaglio' },
+        cosa: 'Stelo che si avvita',
+        ritocchi: {
+          'passaggi/allunga/di': { ordine: grafico([[0, 7.5], [1, 4.8]]), caso: 0.6 },
+          'passaggi/piega/gradi': { ordine: grafico([[0, 20], [0.6, 130], [1, 240]]), caso: 15 },
+          'passaggi/tremolio/mm': { fisso: 0.3, caso: 0.2 },
+        },
+      },
+      {
+        nome: 'teste',
+        dove: { parte: 'steli', etichetta: 'fine' },
+        cosa: { caso: [['Bottone', 3], [null, 4]] },
+      },
+    ],
+  },
   'Base dei vortici': {
     tipo: 'linea',
     nome: 'Base dei vortici',
     penna: { penna: 'nessuna' },
     forma: {
       punti: [
-        { x: 0, y: 0 },
-        { x: 0.2, y: 0 },
+        { x: -16, y: 0 },
+        { x: 16, y: 0 },
       ],
     },
     inizio: false,
     fine: false,
-    aperture: [{ etichetta: 'attacco', quante: 2, da: 0, a: 0, direzione: 90 }],
+    aperture: [{ etichetta: 'attacco', quante: 2, da: 0, a: 100, direzione: 90 }],
   },
   'Due vortici': {
     tipo: 'oggetto',
@@ -824,13 +850,12 @@ export const MAZZI: Libreria = {
       {
         nome: 'vortici',
         dove: { parte: 'base', etichetta: 'attacco' },
-        cosa: 'Vortice coricato',
+        cosa: 'Vortice del loto',
         come: { stacco: true, distanza: 0 },
         singoli: {
-          1: { 'oggetto/specchiato': false, 'giunto/angolo': { fisso: -38, caso: 8 } },
-          2: { 'oggetto/specchiato': true, 'giunto/angolo': { fisso: 38, caso: 8 } },
+          1: { 'oggetto/specchiato': false, 'giunto/angolo': { fisso: -22, caso: 6 } },
+          2: { 'oggetto/specchiato': true, 'giunto/angolo': { fisso: 22, caso: 6 } },
         },
-        ritocchi: { 'parte/nodo/aperture/ventaglio/quante': { fisso: 8, caso: 1.5, intero: true } },
       },
     ],
   },

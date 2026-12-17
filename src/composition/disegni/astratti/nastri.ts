@@ -530,8 +530,17 @@ export const NASTRI: Libreria = {
     },
     inizio: false,
     fine: false,
-    aperture: [{ etichetta: 'giro', quante: { fisso: 15, caso: 1, intero: true }, da: 0, a: 95, irregolarita: 8, direzione: { fisso: 0, caso: 5 } }],
+    // Giro 7: in basso (attorno al 75%, dove nasce il gambo) il cerchio resta libero, così i passi
+    // di nastro non vanno addosso al gambo.
+    aperture: [
+      { etichetta: 'giro', quante: { fisso: 12, caso: 1, intero: true }, da: 0, a: 62, irregolarita: 8, direzione: { fisso: 0, caso: 5 } },
+      { etichetta: 'giro', quante: { fisso: 3, caso: 0.6, intero: true }, da: 80, a: 96, irregolarita: 8, direzione: { fisso: 0, caso: 5 } },
+    ],
   },
+  // Giro 7: il gambo è una linea sola, morbida (nessuna giuntura, nessuna piega del nastro):
+  // una S lenta che si piega a caso a destra o a sinistra. Gli spigoli restano solo nella corona.
+  'Gambo a destra': lineaPiegata('Gambo a destra', 5.5, 34, grafico([[0, 0.2], [0.45, 1], [1, -0.6]])),
+  'Gambo a sinistra': lineaPiegata('Gambo a sinistra', 5.5, -34, grafico([[0, 0.2], [0.45, 1], [1, -0.6]])),
   'Corona di nastro': {
     tipo: 'oggetto',
     nome: 'Corona di nastro',
@@ -566,10 +575,9 @@ export const NASTRI: Libreria = {
       {
         nome: 'stelo',
         dove: { parte: 'giu', etichetta: 'fine' },
-        cosa: 'Passo di nastro',
-        volte: { fisso: 3, caso: 1, intero: true },
-        come: { passaggi: [{ tipo: 'tira-verso-un-lato', valori: { verso: 270, forza: 0.8 } }] },
-        ritocchi: { 'regole/piega/cosa/passaggi/allunga/di': { fisso: 2.6, caso: 0.5 }, 'oggetto/specchiato': { turno: [false, true] } },
+        cosa: { caso: [['Gambo a destra', 1], ['Gambo a sinistra', 1]] },
+        come: { stacco: true, distanza: 3 },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 5.5, caso: 0.8 } },
       },
     ],
     // Solo le teste: le pieghe della corona devono stare vicine.
