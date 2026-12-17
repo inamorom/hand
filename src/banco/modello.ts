@@ -24,6 +24,9 @@ export interface PezzoLinea {
   /** Quanto cambia a caso da una copia all'altra: 0 niente … 3 molto. */
   caso: 0 | 1 | 2 | 3;
   specchio: Specchio;
+  /** Adesivi: tremolio 0…3; cresce −1…1 (da una copia all'altra, in ordine). */
+  tremolio?: number;
+  cresce?: number;
 }
 export interface PezzoOggetto {
   k: 'oggetto';
@@ -103,7 +106,13 @@ export function lineaDi(nome: string, p: PezzoLinea, aperture: Gruppo[] = [], ca
       aperture,
     };
   }
-  const lung: Num = p.caso ? { fisso: p.lung, caso: p.lung * CASO_LUNG[p.caso] } : p.lung;
+  const c = p.cresce ?? 0;
+  const casoL = p.lung * CASO_LUNG[p.caso];
+  const lung: Num = c
+    ? { ordine: grafico([[0, p.lung * (1 - 0.6 * c)], [1, p.lung * (1 + 0.6 * c)]]), caso: casoL }
+    : p.caso
+      ? { fisso: p.lung, caso: casoL }
+      : p.lung;
   const piega: Num = p.caso ? { fisso: p.piega, caso: CASO_PIEGA[p.caso] } : p.piega;
   const lungo = FORME[p.forma].lungo;
   return {
@@ -113,6 +122,7 @@ export function lineaDi(nome: string, p: PezzoLinea, aperture: Gruppo[] = [], ca
     passaggi: [
       { tipo: 'allunga', valori: { di: lung } },
       { tipo: 'piega', valori: { gradi: piega }, grafici: lungo ? { lungo } : undefined },
+      ...(p.tremolio ? [{ tipo: 'tremolio', valori: { mm: [0, 0.35, 0.8, 1.5][p.tremolio], onda: 12 } }] : []),
     ],
     specchiato: specchiato(p.specchio),
     aperture,

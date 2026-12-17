@@ -91,3 +91,10 @@ body[data-preso] .casella:not(.attende), body[data-preso] .riga.nuova:not(:has(.
 .riga:hover .mini.togli { opacity: 1; }
 .mini.togli:hover { color: #b91c1c; }
 .num.basso { top: auto; bottom: -16px; right: 4px; }
+
+.sagoma-adesivo { width: 46px; height: 34px; border-radius: 50% 50% 50% 8px; background: #fef3c7; }
+.adesivi { position: absolute; left: 4px; top: -10px; display: flex; gap: 2px; }
+.adesivo-su { border: none; padding: 1px 3px; background: #fef3c7; border-radius: 10px 10px 10px 3px; cursor: pointer; line-height: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.2); }
+.adesivo-su svg { width: 26px; height: 16px; }
+#foglio.attende { outline: 3px dashed var(--attesa); outline-offset: -8px; }
+#foglio.sopra { background: #f8fbff; }
