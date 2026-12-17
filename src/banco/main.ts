@@ -130,6 +130,30 @@ const I = {
     }
     return '<svg viewBox="0 0 64 48" width="64" height="48"><path d="M4 30C20 30 30 20 46 24" stroke="#111214" stroke-width="2" fill="none"/><circle cx="48" cy="24.5" r="4" fill="#fff" stroke="var(--presa)" stroke-width="1.8"/></svg>';
   },
+  /** L'apertura montata, disegnata com'è: quante, da dove a dove, verso dove guardano. */
+  apertureVive(p: Presa): string {
+    const n = Math.min(p.quante, 36);
+    let s = '<svg viewBox="0 0 48 48" width="48" height="48">';
+    const pallino = (x: number, y: number) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.3" fill="#fff" stroke="var(--presa)" stroke-width="1.3"/>`;
+    if (p.aperture === 'corona') {
+      const da = (p.da ?? 0) * 3.6 + (p.dir ?? 0), a = (p.a ?? 100) * 3.6 + (p.dir ?? 0);
+      const giro = (p.a ?? 100) - (p.da ?? 0) >= 100;
+      s += '<circle cx="24" cy="24" r="2" fill="#111214"/>';
+      for (let k = 0; k < n; k++) {
+        const t = giro ? k / n : n > 1 ? k / (n - 1) : 0.5;
+        const g = ((da + (a - da) * t) * Math.PI) / 180;
+        s += pallino(24 + 16 * Math.cos(g), 24 - 16 * Math.sin(g));
+      }
+    } else {
+      const da = p.da ?? 12, a = p.a ?? 88, dir = ((p.dir ?? 90) * Math.PI) / 180;
+      s += '<path d="M3 34H45" stroke="#111214" stroke-width="1.6"/>';
+      for (let k = 0; k < n; k++) {
+        const x = 3 + (42 * (da + (a - da) * (n > 1 ? k / (n - 1) : 0.5))) / 100;
+        s += `<path d="M${x.toFixed(1)} 34l${(9 * Math.cos(dir)).toFixed(1)} ${(-9 * Math.sin(dir)).toFixed(1)}" stroke="#a8a29e" stroke-width="1"/>` + pallino(x, 34);
+      }
+    }
+    return s + '</svg>';
+  },
   dado(n: number): string {
     const pos: Record<number, Array<[number, number]>> = { 0: [], 1: [[12, 12]], 2: [[7, 7], [17, 17]], 3: [[6, 6], [12, 12], [18, 18]] };
     return `<svg viewBox="0 0 24 24" width="22" height="22"><rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="${n ? '#111214' : '#fff'}" stroke="#111214" stroke-width="1.5"/>${pos[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.1" fill="#fff"/>`).join('')}</svg>`;
@@ -265,7 +289,8 @@ function casellaVuota(accetta: string, dove: string): string {
 
 function rigaPresa(p: Presa, i: string): string {
   const ap = `<div class="casella sagoma-aperture piena" data-accetta="aperture" data-dove="${i}/aperture" ${p.aperture === 'capo' ? '' : `data-scrub="${i}/aperture"`} data-testid="casella-${i}/aperture">
-    ${I.aperture(p.aperture)}${p.aperture === 'capo' ? '' : `<span class="num">${p.quante}</span>${tacche(p.quante, 1, 48)}`}</div>`;
+    ${p.aperture === 'capo' ? I.aperture('capo') : I.apertureVive(p)}${p.aperture === 'capo' ? '' : `<span class="num">${p.quante}</span>${tacche(p.quante, 1, 48)}
+    <span class="maniglia sx" data-scrub="${i}/da" data-testid="da-${i}"></span><span class="maniglia dx" data-scrub="${i}/a" data-testid="a-${i}"></span>`}</div>`;
   const q = p.aperture === 'capo' ? `<div class="casella sagoma-quali piena" data-scrub="${i}/volte" data-testid="casella-${i}/volte">${I.catena(p.volte)}<span class="num basso">×${p.volte}</span>${tacche(p.volte, 1, 24)}</div>`
     : `<div class="casella sagoma-quali piena" data-accetta="quali" data-dove="${i}/quali" data-testid="casella-${i}/quali">${I.quali(p.quali)}</div>`;
   const giuntoNum = p.giunto === 'stacco' ? `<span class="num">${p.distanza.toFixed(1)}</span>${tacche(p.distanza, 0, 12)}` : p.giunto === 'spigolo' ? `<span class="num">${Math.round(p.angolo)}°</span>${tacche(p.angolo, -90, 90)}` : '';
@@ -494,7 +519,13 @@ function applicaScrub(dove: string, dx: number, dy: number, base: Stato): void {
   }
   const p = presaA(via);
   if (!p) return;
-  if (k === 'aperture') p.quante = Math.max(1, Math.min(48, Math.round(p.quante + dx / 12)));
+  if (k === 'aperture') {
+    p.quante = Math.max(1, Math.min(48, Math.round(p.quante + dx / 12)));
+    // In verticale: verso dove guardano (fila) o di quanto ruota (corona).
+    if (dy) p.dir = Math.round(((p.dir ?? (p.aperture === 'fila' ? 90 : 0)) - dy) % 360);
+  }
+  if (k === 'da') p.da = Math.max(0, Math.min((p.a ?? (p.aperture === 'fila' ? 88 : 100)) - 1, Math.round((p.da ?? (p.aperture === 'fila' ? 12 : 0)) + dx / 3)));
+  if (k === 'a') p.a = Math.min(100, Math.max((p.da ?? (p.aperture === 'fila' ? 12 : 0)) + 1, Math.round((p.a ?? (p.aperture === 'fila' ? 88 : 100)) + dx / 3)));
   if (k === 'volte') p.volte = Math.max(1, Math.min(24, Math.round(p.volte + dx / 14)));
   if (k === 'giunto') {
     if (p.giunto === 'stacco') p.distanza = Math.max(0, Math.min(12, +(p.distanza + dx / 30).toFixed(1)));
@@ -536,7 +567,7 @@ function avvia(): void {
     const pezzo = t.closest<HTMLElement>('.pezzo');
     if (pezzo && !t.closest('input,[data-rinomina]')) return iniziaPresa(e, pezzo);
     if (t.closest('button')) return;
-    const s = t.closest<HTMLElement>('[data-scrub]');
+    const s = t.closest<HTMLElement>('.maniglia') ?? t.closest<HTMLElement>('[data-scrub]');
     if (s) {
       e.preventDefault();
       regola = { dove: s.dataset.scrub!, x: e.clientX, y: e.clientY, prima: JSON.stringify(stato), mosso: false };

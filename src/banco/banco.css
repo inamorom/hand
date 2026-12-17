@@ -117,3 +117,8 @@ body[data-preso] .casella:not(.attende), body[data-preso] .riga.nuova:not(:has(.
 
 .gruppo { display: flex; flex-direction: column; gap: 8px; }
 .prese.annidate { margin-left: 380px; border-left-style: dotted; }
+
+.maniglia { position: absolute; top: 18%; bottom: 18%; width: 9px; cursor: col-resize; border: 2px solid #a8a29e; z-index: 2; }
+.maniglia.sx { left: -3px; border-right: none; border-radius: 4px 0 0 4px; }
+.maniglia.dx { right: -3px; border-left: none; border-radius: 0 4px 4px 0; }
+.maniglia:hover { border-color: var(--inchiostro); }

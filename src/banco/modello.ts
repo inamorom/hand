@@ -53,6 +53,11 @@ export interface Presa {
   distanza: number;
   /** gradi (spigolo) */
   angolo: number;
+  /** Dove stanno le aperture, da … a, in % (sulla linea) o del giro (corona). */
+  da?: number;
+  a?: number;
+  /** Fila: verso dove guardano, in gradi dalla linea. Corona: di quanto ruota. */
+  dir?: number;
   cosa: Cosa | null;
   /** Altri pezzi tra cui scegliere, oltre a `cosa`. */
   altre?: Cosa[];
@@ -170,15 +175,19 @@ const QUALI: Record<QualiPezzo, Quali> = {
 function gruppoDi(p: Presa, etichetta: string): Gruppo | null {
   if (p.aperture === 'capo') return null;
   if (p.aperture === 'corona') {
+    // Un giro intero, o un ventaglio da … a.
+    const da = (p.da ?? 0) * 3.6 + (p.dir ?? 0);
+    const a = (p.a ?? 100) * 3.6 + (p.dir ?? 0);
+    const giro = (p.a ?? 100) - (p.da ?? 0) >= 100;
     return {
       etichetta,
       quante: p.quante,
       da: 50,
       a: 50,
-      direzione: { ordine: grafico([[0, 0], [1, 360]]), anello: true },
+      direzione: { ordine: grafico([[0, da], [1, a]]), anello: giro },
     };
   }
-  return { etichetta, quante: p.quante, da: 12, a: 88, direzione: 90 };
+  return { etichetta, quante: p.quante, da: p.da ?? 12, a: p.a ?? 88, direzione: p.dir ?? 90 };
 }
 
 function giuntoDi(p: Presa): Partial<Giunto> {
