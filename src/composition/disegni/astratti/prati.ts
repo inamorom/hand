@@ -564,7 +564,7 @@ export const PRATI: Libreria = {
   // −80° a +75°, con raffiche); le teste si staccano e volano via lontano dallo stelo; sopra,
   // nell'aria (una linea ondulata senza inchiostro), girano teste strappate, orientate a caso.
   'Terra in tempesta': {
-    ...terra('Terra in tempesta', 10, 17, 3, 70),
+    ...terra('Terra in tempesta', 10, 11, 2, 70),
     passaggi: [{ tipo: 'allunga', valori: { di: 15 } }],
   },
   Aria: {
@@ -588,11 +588,11 @@ export const PRATI: Libreria = {
         dove: { parte: 'terra', etichetta: 'cespo' },
         cosa: 'Gambo',
         ritocchi: {
-          'parte/fusto/passaggi/allunga/di': { ordine: grafico([[0, 4], [0.5, 2.2], [1, 4.5]]), caso: 2.2 },
+          'parte/fusto/passaggi/allunga/di': { ordine: grafico([[0, 4.5], [0.5, 3], [1, 5]]), caso: 1.5 },
           // Il vento: a sinistra spinge a destra, a metà si ferma e gira, a destra spinge a sinistra.
           'parte/fusto/passaggi/piega/gradi': {
-            ordine: grafico([[0, -55], [0.3, -85], [0.48, -10], [0.55, 25], [0.75, 80], [1, 45]]),
-            caso: 12,
+            ordine: grafico([[0, -30], [0.3, -50], [0.48, -5], [0.55, 15], [0.75, 50], [1, 30]]),
+            caso: 8,
           },
           'regole/testa/scelta': { caso: [['Riccio', 3], ['Occhietto', 3], ['Spirale a spigolo', 2], ['Scintille', 2], ['Ciuffo', 1]] },
           // Le teste si staccano: volano via lungo la direzione dello stelo, alcune molto lontano.
@@ -613,7 +613,8 @@ export const PRATI: Libreria = {
 
   // 8 · Prato ad anello: la terra senza inchiostro si chiude in un cerchio che trema; fuori
   // escono steli lunghi a raggiera (più lunghi a ondate, grafico ad anello), dentro steli corti
-  // verso il centro vuoto.
+  // verso il centro vuoto (giro 5: tolti, perché dall'altra parte della terra invisibile
+// sembravano lo stesso stelo interrotto).
   'Terra ad anello': {
     tipo: 'linea',
     nome: 'Terra ad anello',
@@ -633,7 +634,6 @@ export const PRATI: Libreria = {
     ],
     aperture: [
       { etichetta: 'fuori', quante: { fisso: 22, caso: 4, intero: true }, da: 0, a: 97, irregolarita: 60, direzione: { fisso: -90, caso: 10 } },
-      { etichetta: 'dentro', quante: { fisso: 6, caso: 2, intero: true }, da: 2, a: 98, irregolarita: 80, direzione: { fisso: 90, caso: 15 } },
     ],
   },
   'Prato ad anello': {
@@ -648,22 +648,12 @@ export const PRATI: Libreria = {
         ritocchi: {
           // Tre ondate di lunghezza attorno all'anello.
           'parte/fusto/passaggi/allunga/di': {
-            ordine: grafico([[0, 1.2], [0.17, 4.5], [0.33, 1.2], [0.5, 4], [0.67, 1.2], [0.83, 5], [1, 1.2]]),
+            ordine: grafico([[0, 1.8], [0.17, 4.5], [0.33, 1.8], [0.5, 4], [0.67, 1.8], [0.83, 5], [1, 1.8]]),
             anello: true,
-            caso: 1,
+            caso: 0.6,
           },
           'parte/fusto/passaggi/piega/gradi': { fisso: 0, caso: 40 },
           'regole/testa/scelta': { caso: [['Coroncina', 3], ['Riccio', 2], ['Occhietto', 2], ['Spirale a spigolo', 2], ['Scintille', 1]] },
-          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
-        },
-      },
-      {
-        nome: 'dentro',
-        dove: { parte: 'terra', etichetta: 'dentro' },
-        cosa: { caso: [['Filo d\'erba', 3], ['Erba a ricciolo', 3], ['Erba a forcella', 2]] },
-        ritocchi: {
-          'passaggi/allunga/di': { fisso: 1.1, caso: 0.4 },
-          'passaggi/piega/gradi': { fisso: 0, caso: 40 },
           'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
         },
       },
@@ -671,31 +661,59 @@ export const PRATI: Libreria = {
     passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 2.5, tentativi: 16 } }],
   },
 
-  // 9 · Prato allo specchio: un prato col suo crinale e, sotto, il suo riflesso come nell'acqua:
-  // capovolto, più corto e tremante. Non è una copia: l'acqua inventa un prato suo.
+  // 9 · Prato allo specchio: uno stelo sì e uno no ha sotto il suo riflesso, come nell'acqua:
+  // lo stesso fusto (stessa lunghezza e stessa piega, passate con un valore con nome) capovolto,
+  // lungo poco più di metà (linea base da 5,5 mm invece di 10) e tremante, senza testa.
+  'Fusto riflesso': {
+    ...lineaPiegata('Fusto riflesso', 1, 0),
+    // 5,5 mm invece dei 10 del Fusto: con lo stesso «allunga» il riflesso è lungo poco più di metà.
+    forma: {
+      punti: [
+        { x: 0, y: 0 },
+        { x: 5.5, y: 0 },
+      ],
+    },
+    passaggi: [
+      { tipo: 'allunga', valori: { di: 1 } },
+      { tipo: 'piega', valori: { gradi: 0 }, grafici: { lungo: fasce([0.2, 0.5, 0.9, 1.2, 1.5, 1.7]) } },
+      { tipo: 'tremolio', valori: { mm: 0.9, onda: 14 } },
+    ],
+  },
+  'Stelo e riflesso': {
+    tipo: 'oggetto',
+    nome: 'Stelo e riflesso',
+    valori: {
+      alto: { valore: { fisso: 4.2, caso: 2.8, tendenza: -0.3 }, a: ['parte/su/parte/fusto/passaggi/allunga/di', 'parte/giu/passaggi/allunga/di'] },
+      piega: { valore: { fisso: 0, caso: 35 }, a: ['parte/su/parte/fusto/passaggi/piega/gradi', 'parte/giu/passaggi/piega/gradi'] },
+    },
+    parti: [
+      { id: 'su', oggetto: 'Gambo' },
+      // Mezzo giro e specchiato: lo stesso stelo, a testa in giù, 4 mm sotto la riva.
+      { id: 'giu', oggetto: 'Fusto riflesso', x: -4, angolo: 180, ritocchi: { 'oggetto/specchiato': true } },
+    ],
+    regole: [],
+  },
+  'Terra allo specchio': terra('Terra allo specchio', 140, 18, 3, 60),
   'Prato allo specchio': {
     tipo: 'oggetto',
     nome: 'Prato allo specchio',
-    parti: [
-      { id: 'punto', oggetto: 'Punto del vento' },
+    parti: [{ id: 'terra', oggetto: 'Terra allo specchio' }],
+    regole: [
       {
-        id: 'riflesso',
-        oggetto: 'Prato di gesti (base)',
-        y: -5,
+        nome: 'con riflesso',
+        dove: { parte: 'terra', etichetta: 'cespo', quali: 'pari' },
+        cosa: 'Stelo e riflesso',
+      },
+      {
+        nome: 'senza',
+        dove: { parte: 'terra', etichetta: 'cespo' },
+        cosa: 'Gambo',
         ritocchi: {
-          'oggetto/specchiato': true,
-          'regole/steli/cosa/parte/fusto/passaggi/allunga/di': { fisso: 2.6, caso: 1.8, tendenza: -0.3 },
-          'regole/steli/cosa/parte/fusto/passaggi/tremolio/mm': { fisso: 1.4, caso: 0.6 },
-          'regole/steli/cosa/parte/fusto/passaggi/tremolio/onda': { fisso: 16, caso: 4 },
+          'parte/fusto/passaggi/allunga/di': { fisso: 4.2, caso: 2.8, tendenza: -0.3 },
+          'parte/fusto/passaggi/piega/gradi': { fisso: 0, caso: 35 },
         },
       },
     ],
-    regole: [
-      {
-        nome: 'prato',
-        dove: { parte: 'punto', etichetta: 'qui' },
-        cosa: { caso: [['Crinale a valle', 1], ['Crinale a cupola', 1], ['Crinale a due picchi', 1], ['Crinale in salita', 1]] },
-      },
-    ],
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 2, tentativi: 16 } }],
   },
 };

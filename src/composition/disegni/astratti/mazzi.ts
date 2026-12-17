@@ -662,7 +662,7 @@ export const MAZZI: Libreria = {
   // --- Giro 4 ------------------------------------------------------------------
 
   // 6 · Due che pendono: due mazzi che pendono uno verso l'altro, su una terra invisibile
-  // lunga 135 mm; la distanza cambia a caso (±12%), così a volte si intrecciano appena, a volte si sfiorano.
+  // lunga 150 mm; la distanza cambia a caso (±12%), così a volte si intrecciano appena, a volte si sfiorano.
   'Terra dei due': {
     tipo: 'linea',
     nome: 'Terra dei due',
@@ -670,7 +670,7 @@ export const MAZZI: Libreria = {
     forma: {
       punti: [
         { x: 0, y: 0 },
-        { x: 135, y: 0 },
+        { x: 150, y: 0 },
       ],
     },
     inizio: false,
@@ -692,7 +692,8 @@ export const MAZZI: Libreria = {
         ritocchi: {
           // Più pesanti del mazzo che pende: le punte ricadono più giù.
           'regole/steli/cosa/passaggi/tira-verso-un-lato/forza': { ordine: grafico([[0, 0.1], [1, 1.1]]), caso: 0.15 },
-          'regole/steli/cosa/passaggi/allunga/di': { ordine: grafico([[0, 3.5], [1, 7]]), caso: 0.9 },
+          // Gli steli verso il centro sono più corti: le code arrivano vicine senza incrociarsi.
+          'regole/steli/cosa/passaggi/allunga/di': { ordine: grafico([[0, 3.5], [1, 5.6]]), caso: 0.6 },
         },
       },
     ],
@@ -713,8 +714,8 @@ export const MAZZI: Libreria = {
     inizio: false,
     fine: false,
     aperture: [
-      { etichetta: 'su', quante: { fisso: 7, caso: 2, intero: true }, da: 0, a: 0, direzione: { ordine: grafico([[0, 15], [1, 165]]), caso: 7 } },
-      { etichetta: 'giu', quante: { fisso: 8, caso: 3, intero: true }, da: 0, a: 0, direzione: { ordine: grafico([[0, 190], [1, 350]]), caso: 9 } },
+      { etichetta: 'su', quante: { fisso: 9, caso: 2, intero: true }, da: 0, a: 0, direzione: { ordine: grafico([[0, 15], [1, 165]]), caso: 7 } },
+      { etichetta: 'giu', quante: { fisso: 6, caso: 2, intero: true }, da: 0, a: 0, direzione: { ordine: grafico([[0, 190], [1, 350]]), caso: 9 } },
     ],
   },
   'Filo nudo': lineaPiegata('Filo nudo', 3, 0, fasce([1, 0.4, -0.6, -1, 0.2, 1])),
@@ -740,7 +741,7 @@ export const MAZZI: Libreria = {
         // Partono staccati dal centro: attorno al nodo resta un piccolo vuoto.
         come: { stacco: true, distanza: { fisso: 2.5, caso: 1 } },
         ritocchi: {
-          'passaggi/allunga/di': { fisso: 3, caso: 1.6, tendenza: -0.3 },
+          'passaggi/allunga/di': { fisso: 2.2, caso: 1.2, tendenza: -0.3 },
           'passaggi/piega/gradi': { fisso: 0, caso: 70 },
           'passaggi/tremolio/mm': { fisso: 0.5, caso: 0.3 },
           'passaggi/tremolio/onda': 14,
@@ -749,7 +750,8 @@ export const MAZZI: Libreria = {
       {
         nome: 'teste',
         dove: { parte: 'alti', etichetta: 'fine' },
-        cosa: { caso: [['Scoppio', 3], ['Ricciolo', 3], ['Goccia', 2], ['Pastorale', 2], ['Forcella', 1]] },
+        // Gesti diversi, pochi scoppi, e qualche stelo che resta nudo.
+        cosa: { caso: [['Ricciolo', 3], ['Goccia', 2], ['Pastorale', 2], ['Occhiolino', 2], ['Viticcio a tre onde', 1], ['Forcella', 1], ['Scoppio', 1], [null, 2]] },
         ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
       },
     ],
@@ -777,7 +779,7 @@ export const MAZZI: Libreria = {
       {
         nome: 'teste',
         dove: { parte: 'steli', etichetta: 'fine' },
-        cosa: { caso: [['Bottone', 3], ['Scoppio piccolo', 1], [null, 4]] },
+        cosa: { caso: [['Bottone', 3], [null, 4]] },
       },
     ],
   },

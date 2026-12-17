@@ -443,8 +443,26 @@ export const NASTRI: Libreria = {
         ritocchi: {
           'regole/pieghe/volte': 1,
           'regole/pieghe/cosa/regole/piega/cosa/passaggi/allunga/di': { fisso: 2.4, caso: 0.5 },
-          'regole/testa/scelta': { caso: [['Testa di nastro', 3], ['Ciuffo', 1]] },
-          'regole/testa/cosa/valori/misura': { fisso: 4.2, caso: 1 },
+          // Giro 5: in cima solo pieghe aperte, niente gomitoli.
+          'regole/testa/scelta': { caso: [['Testa aperta', 2], ['Ciuffo', 1]] },
+        },
+      },
+    ],
+    regole: [],
+  },
+  // La testa di nastro fatta solo con le pieghe aperte, che girano meno: 2–3 anse di fila.
+  'Testa aperta': {
+    tipo: 'oggetto',
+    nome: 'Testa aperta',
+    parti: [
+      {
+        id: 't',
+        oggetto: 'Testa di nastro',
+        ritocchi: {
+          'regole/occhielli/scelta': { caso: APERTE },
+          'regole/occhielli/volte': { fisso: 2.5, caso: 1, intero: true },
+          'regole/occhielli/cosa/passaggi/piega/gradi': { fisso: 270, caso: 40 },
+          'valori/misura': { fisso: 3.6, caso: 0.8 },
         },
       },
     ],
@@ -482,34 +500,66 @@ export const NASTRI: Libreria = {
   // girato di 36° rispetto al precedente (angolo "a passi", misurato sul fiore), così dieci
   // passi fanno il giro; le pieghe, scelte a caso, rendono il tondo irregolare. Nel mezzo uno
   // scoppietto; sotto, uno stelo di nastro.
+  // Giro 5: il nastro non è più una catena con gli spigoli; segue un cerchio che non lascia
+  // segno (40 mm di raggio): 9–11 passi di nastro partono lungo il cerchio, ognuno nella
+  // direzione del cerchio, così la corona si chiude e le giunture sono anse, non gomiti.
+  Cerchio: {
+    tipo: 'linea',
+    nome: 'Cerchio',
+    penna: { penna: 'nessuna' },
+    forma: {
+      punti: [
+        { x: 40.00, y: 0.00 },
+        { x: 36.96, y: 15.31 },
+        { x: 28.28, y: 28.28 },
+        { x: 15.31, y: 36.96 },
+        { x: 0.00, y: 40.00 },
+        { x: -15.31, y: 36.96 },
+        { x: -28.28, y: 28.28 },
+        { x: -36.96, y: 15.31 },
+        { x: -40.00, y: 0.00 },
+        { x: -36.96, y: -15.31 },
+        { x: -28.28, y: -28.28 },
+        { x: -15.31, y: -36.96 },
+        { x: -0.00, y: -40.00 },
+        { x: 15.31, y: -36.96 },
+        { x: 28.28, y: -28.28 },
+        { x: 36.96, y: -15.31 },
+        { x: 40.00, y: -0.00 },
+      ],
+    },
+    inizio: false,
+    fine: false,
+    aperture: [{ etichetta: 'giro', quante: { fisso: 10, caso: 1, intero: true }, da: 0, a: 92, irregolarita: 15, direzione: { fisso: 0, caso: 8 } }],
+  },
   'Corona di nastro': {
     tipo: 'oggetto',
     nome: 'Corona di nastro',
     parti: [
-      { id: 'raggio', oggetto: 'Raggio', ritocchi: { 'passaggi/allunga/di': { fisso: 3.6, caso: 0.4 } } },
-      { id: 'giu', oggetto: 'Raggio', angolo: -90, ritocchi: { 'passaggi/allunga/di': { fisso: 3.9, caso: 0.2 } } },
-      { id: 'cuore', oggetto: 'Puntino', ritocchi: { 'aperture/corona/quante': { fisso: 7, caso: 1.5, intero: true }, 'aperture/corona/direzione': ATTORNO(12) } },
+      { id: 'cerchio', oggetto: 'Cerchio' },
+      // La forma del cerchio parte dal suo punto a destra: il centro è 40 mm a sinistra.
+      { id: 'giu', oggetto: 'Raggio', x: -40, angolo: -90, ritocchi: { 'passaggi/allunga/di': 4.2 } },
+      { id: 'cuore', oggetto: 'Puntino', x: -40, ritocchi: { 'aperture/corona/quante': { fisso: 6, caso: 1, intero: true }, 'aperture/corona/direzione': ATTORNO(12) } },
     ],
     regole: [
       {
         nome: 'nastro',
-        dove: { parte: 'raggio', etichetta: 'fine' },
+        dove: { parte: 'cerchio', etichetta: 'giro' },
         cosa: 'Passo di nastro',
-        volte: 10,
-        come: { rispettoA: 'oggetto', angolo: { passi: { da: 90, passo: 36 }, caso: 6 } },
         ritocchi: {
-          'regole/piega/cosa/passaggi/allunga/di': { fisso: 3, caso: 0.6 },
-          'parte/tratto/passaggi/allunga/di': { fisso: 1.6, caso: 0.3 },
-          'parte/tratto/passaggi/piega/gradi': { fisso: 0, caso: 12 },
-          'oggetto/specchiato': VERSO,
+          'regole/piega/cosa/passaggi/allunga/di': { fisso: 3.2, caso: 0.5 },
+          'parte/tratto/passaggi/allunga/di': { fisso: 1.3, caso: 0.2 },
+          'parte/tratto/passaggi/piega/gradi': { fisso: 15, caso: 8 },
+          // Le pieghe girano verso l'esterno della corona.
+          'oggetto/specchiato': true,
         },
       },
       {
         nome: 'petali del cuore',
         dove: { parte: 'cuore', etichetta: 'corona' },
-        cosa: petalo(1),
-        come: { stacco: true, distanza: 2.6 },
-        ritocchi: { 'passaggi/allunga/di': { fisso: 2.4, caso: 0.5 }, 'oggetto/specchiato': VERSO },
+        cosa: petalo(2),
+        come: { stacco: true, distanza: 3.5 },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 2, caso: 0.4 }, 'oggetto/specchiato': false },
       },
       {
         nome: 'stelo',
@@ -520,7 +570,7 @@ export const NASTRI: Libreria = {
         ritocchi: { 'regole/piega/cosa/passaggi/allunga/di': { fisso: 2.6, caso: 0.5 }, 'oggetto/specchiato': { turno: [false, true] } },
       },
     ],
-    passaggi: DISTANZA(2.5, 3),
+    passaggi: DISTANZA(2, 3, 14),
   },
 
   // --- 7 · Mazzo di nastri ------------------------------------------------------------
@@ -535,7 +585,7 @@ export const NASTRI: Libreria = {
         nome: 'pieghe',
         dove: { parte: 'tratto', etichetta: 'fine' },
         cosa: 'Passo di nastro',
-        volte: { fisso: 3, caso: 1.4, intero: true },
+        volte: { fisso: 2, caso: 1, intero: true },
         // Ogni nastro tiene la sua direzione (quella del ventaglio).
         come: { rispettoA: 'oggetto', angolo: { fisso: 0, caso: 12 } },
         ritocchi: {
@@ -546,7 +596,7 @@ export const NASTRI: Libreria = {
       {
         nome: 'testa',
         dove: { parte: 'pieghe', etichetta: 'fine', quali: 'ultima' },
-        cosa: { caso: [['Testa di nastro', 3], ['Ciuffo', 2], [null, 1]] },
+        cosa: { caso: [['Testa aperta', 2], ['Ciuffo', 2], [null, 3]] },
         ritocchi: { 'valori/misura': { fisso: 4.4, caso: 1 } },
       },
     ],
@@ -560,8 +610,8 @@ export const NASTRI: Libreria = {
         oggetto: 'Puntino',
         angolo: 90,
         ritocchi: {
-          'aperture/corona/quante': { fisso: 5, caso: 1.4, intero: true },
-          'aperture/corona/direzione': { ordine: grafico([[0, -65], [1, 65]]), caso: 8 },
+          'aperture/corona/quante': { fisso: 4.5, caso: 0.6, intero: true },
+          'aperture/corona/direzione': { ordine: grafico([[0, -60], [1, 60]]), caso: 8 },
         },
       },
     ],

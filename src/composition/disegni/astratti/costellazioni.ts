@@ -56,6 +56,26 @@ const corona = (nome: string, gesto: string, quante: number, casoQuante: number,
     'stella',
   );
 
+/** Una riga del campo: poche celle sparse su tutta la riga e una macchia fitta tra `da` e `a` (%). */
+const rigaConMacchia = (nome: string, da: number, a: number): Libreria => ({
+  [`${nome} (linea)`]: vuota(`${nome} (linea)`, [[0, 0], [130, 0]], [
+    { etichetta: 'cella', quante: { fisso: 3, caso: 2, intero: true }, da: 0, a: 100, irregolarita: 80, direzione: { fisso: 90, caso: 40 } },
+    { etichetta: 'cella', quante: { fisso: Math.max(1, Math.round((a - da) / 8)), caso: 1, intero: true }, da, a, irregolarita: 70, direzione: { fisso: 90, caso: 40 } },
+  ]),
+  [nome]: {
+    tipo: 'oggetto',
+    nome,
+    parti: [{ id: 'riga', oggetto: `${nome} (linea)` }],
+    regole: [
+      {
+        nome: 'celle',
+        dove: { parte: 'riga', etichetta: 'cella' },
+        cosa: { ordine: [[0, 'Cella sinistra'], [0.34, 'Cella centro'], [0.67, 'Cella destra']] },
+      },
+    ],
+  },
+});
+
 export const COSTELLAZIONI: Libreria = {
   ...PEZZI,
 
@@ -67,11 +87,18 @@ export const COSTELLAZIONI: Libreria = {
   Ricciolo: lineaPiegata('Ricciolo', 1.4, 520, fasce([0.1, 0.25, 0.5, 0.8, 1.2, 1.8, 2.6])),
   Onda: lineaPiegata('Onda', 1, 60, fasce([1, -1, 1, -1])),
 
-  // Corone diverse: raggi dritti, archi, virgole, occhielli.
+  // Corone diverse in tre taglie (linee corte, medie, lunghe; nessuna grandezza):
+  // raggi dritti, archi, virgole, occhielli.
   'Corona di tacche': corona('Corona di tacche', 'Tacca', 9, 4, 1.2, 0.5, 0.25, 0),
   'Corona di archi': corona('Corona di archi', 'Arco', 6, 2, 1.5, 0.5, 0.2, 60),
   'Corona di virgole': corona('Corona di virgole', 'Virgola', 5, 2, 1.4, 0.5, 0.2, 150),
   'Corona di occhielli': corona('Corona di occhielli', 'Occhiello', 4, 2, 1.6, 0.7, 0.25, 320),
+  'Corona media di tacche': corona('Corona media di tacche', 'Tacca', 11, 4, 2.5, 1.4, 0.4, 0),
+  'Corona media di archi': corona('Corona media di archi', 'Arco', 7, 2, 3, 1.3, 0.3, 50),
+  'Corona media di occhielli': corona('Corona media di occhielli', 'Occhiello', 5, 1, 3, 1.4, 0.3, 320),
+  'Corona grande di tacche': corona('Corona grande di tacche', 'Tacca', 13, 4, 4, 2.8, 0.8, 0),
+  'Corona grande di archi': corona('Corona grande di archi', 'Arco', 8, 2, 5, 2.6, 0.6, 40),
+  'Corona grande di virgole': corona('Corona grande di virgole', 'Virgola', 6, 2, 4.5, 2.2, 0.5, 120),
   'Puntino solo': con({ ...(PEZZI.Puntino as Linea), nome: 'Puntino solo', aperture: [] }, 'stella'),
 
   // Una stella: una corona scelta a caso pesato.
@@ -85,10 +112,16 @@ export const COSTELLAZIONI: Libreria = {
         dove: { parte: 'qui', etichetta: 'qui' },
         cosa: {
           caso: [
-            ['Corona di tacche', 4],
-            ['Corona di archi', 3],
-            ['Corona di virgole', 3],
+            ['Corona di tacche', 3],
+            ['Corona di archi', 2],
+            ['Corona di virgole', 2],
             ['Corona di occhielli', 2],
+            ['Corona media di tacche', 3],
+            ['Corona media di archi', 2],
+            ['Corona media di occhielli', 2],
+            ['Corona grande di tacche', 2],
+            ['Corona grande di archi', 1],
+            ['Corona grande di virgole', 1],
             ['Puntino solo', 1],
           ],
         },
@@ -118,10 +151,10 @@ export const COSTELLAZIONI: Libreria = {
   'Asse della costellazione': vuota('Asse della costellazione', [[0, 0], [130, 0]], [
     {
       etichetta: 'astro',
-      quante: { fisso: 20, caso: 5, intero: true },
+      quante: { fisso: 18, caso: 3, intero: true },
       da: 0,
       a: 100,
-      irregolarita: 90,
+      irregolarita: 70,
       direzione: { turno: [90, -90], caso: 50 },
     },
   ]),
@@ -148,7 +181,7 @@ export const COSTELLAZIONI: Libreria = {
         come: { stacco: true, distanza: 0, angolo: { fisso: 0, caso: 180 } },
       },
     ],
-    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'stella', margine: 2, tentativi: 30 } }],
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'stella', margine: 2, tentativi: 40 } }],
   },
 
   // --- 2 · Campo a griglia ---------------------------------------------------
@@ -181,23 +214,14 @@ export const COSTELLAZIONI: Libreria = {
     } as Oggetto,
     'cella',
   ),
-  'Riga del campo': vuota('Riga del campo', [[0, 0], [130, 0]], [
-    { etichetta: 'cella', quante: { fisso: 9, caso: 2, intero: true }, da: 0, a: 100, irregolarita: 45, direzione: { fisso: 90, caso: 40 } },
-  ]),
-  'Riga di celle': {
-    tipo: 'oggetto',
-    nome: 'Riga di celle',
-    parti: [{ id: 'riga', oggetto: 'Riga del campo' }],
-    regole: [
-      {
-        nome: 'celle',
-        dove: { parte: 'riga', etichetta: 'cella' },
-        cosa: { ordine: [[0, 'Cella sinistra'], [0.34, 'Cella centro'], [0.67, 'Cella destra']] },
-      },
-    ],
-  },
+  // Righe con la densità a macchie: le celle si ammassano in un tratto della riga e lasciano vuoto il resto.
+  // Tre righe, ognuna con una macchia fitta in un tratto diverso (e poche celle sparse altrove).
+  ...rigaConMacchia('Riga fitta a sinistra', 0, 40),
+  ...rigaConMacchia('Riga fitta al centro', 35, 70),
+  ...rigaConMacchia('Riga fitta a destra', 60, 100),
+  ...rigaConMacchia('Riga quasi vuota', 45, 50),
   'Colonna del campo': vuota('Colonna del campo', [[0, 0], [0, -100]], [
-    { etichetta: 'riga', quante: { fisso: 7, caso: 1, intero: true }, da: 0, a: 100, irregolarita: 40, direzione: { fisso: 90, caso: 4 } },
+    { etichetta: 'riga', quante: { fisso: 8, caso: 1, intero: true }, da: 0, a: 100, irregolarita: 60, direzione: { fisso: 90, caso: 4 } },
   ]),
   // 2 · Campo: righe irregolari una sotto l'altra; da sinistra a destra i gesti passano
   // da tacche a archi e onde a riccioli e occhielli. Ogni riga scivola un po' di lato.
@@ -209,11 +233,18 @@ export const COSTELLAZIONI: Libreria = {
       {
         nome: 'righe',
         dove: { parte: 'colonna', etichetta: 'riga' },
-        cosa: 'Riga di celle',
+        cosa: {
+          caso: [
+            ['Riga fitta a sinistra', 2],
+            ['Riga fitta al centro', 2],
+            ['Riga fitta a destra', 2],
+            ['Riga quasi vuota', 1],
+          ],
+        },
         come: { rispettoA: 'foglio', angolo: { fisso: 0, caso: 4 }, distanza: { fisso: 0, caso: 6 }, stacco: true },
       },
     ],
-    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'stella', margine: 1, tentativi: 16 } }],
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'cella', margine: 0.8, tentativi: 12 } }],
   },
 
   // --- 3 · Vortice -----------------------------------------------------------
@@ -225,7 +256,7 @@ export const COSTELLAZIONI: Libreria = {
     inizio: false,
     fine: false,
     aperture: [
-      { etichetta: 'gesto', quante: { fisso: 44, caso: 8, intero: true }, da: 3, a: 100, irregolarita: 45, direzione: { fisso: -22, caso: 10 } },
+      { etichetta: 'gesto', quante: { fisso: 44, caso: 8, intero: true }, da: 18, a: 100, irregolarita: 45, direzione: { fisso: -22, caso: 10 } },
     ],
   },
   Vortice: {
@@ -239,7 +270,7 @@ export const COSTELLAZIONI: Libreria = {
         cosa: { caso: [['Arco', 3], ['Virgola', 3], ['Ricciolo', 2], ['Onda', 2], ['Tacca', 2], ['Occhiello', 1]] },
         come: { stacco: true, distanza: { fisso: 1.5, caso: 0.8 } },
         ritocchi: {
-          'passaggi/allunga/di': { ordine: grafico([[0, 0.3], [1, 2.1]]), caso: 0.2 },
+          'passaggi/allunga/di': { ordine: grafico([[0, 0.6], [1, 2.1]]), caso: 0.2 },
           'oggetto/specchiato': { caso: [[true, 1], [false, 2]] },
         },
       },

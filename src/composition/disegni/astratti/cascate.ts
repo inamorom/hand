@@ -495,9 +495,9 @@ export const CASCATE: Libreria = {
       ),
       {
         nome: 'fiori',
-        dove: { parte: 'g3', etichetta: 'rami' },
-        // In punta anse grandi, a volte un ricciolo, a volte niente.
-        cosa: { caso: [['Ansa', 4], ['Ricciolo', 2], [null, 1]] },
+        // Un solo occhiello per forcella: solo sul ramo di sinistra (aperture dispari).
+        dove: { parte: 'g3', etichetta: 'rami', quali: 'dispari' },
+        cosa: { caso: [['Ansa', 4], ['Ricciolo', 1], [null, 1]] },
         ritocchi: {
           'passaggi/allunga/di': { fisso: 2, caso: 0.6 },
           'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
@@ -523,7 +523,7 @@ export const CASCATE: Libreria = {
         id: 'bocca',
         oggetto: 'Puntino',
         ritocchi: {
-          'aperture/corona/quante': { fisso: 9, caso: 3, intero: true },
+          'aperture/corona/quante': { fisso: 8, caso: 2, intero: true },
           // Il ventaglio verso l'alto: quanto è aperto cambia da fontana a fontana.
           'aperture/corona/direzione': { ordine: grafico([[0, 55], [1, 125]]), caso: 8 },
         },
@@ -555,7 +555,8 @@ export const CASCATE: Libreria = {
   // --- 8 · Gomitolo che si scioglie (giro 4) ------------------------------------------------
   // Una linea sola, senza steli: solo giri, anse e onde, uno attaccato alla fine dell'altro.
   // In alto piccoli e stretti, in basso sempre più larghi (a passi): il gomitolo si srotola cadendo.
-  'Giro tondo': lineaPiegata('Giro tondo', 3, 360, fasce([0.2, 1, 1.2, 1.2, 1.2, 1, 0.2])),
+  // Giro ovale: un giro intero che stringe due volte, quindi allungato, mai un cerchio.
+  'Giro ovale': lineaPiegata('Giro ovale', 3, 360, fasce([0.2, 1.9, 0.5, 0.4, 2.1, 0.8, 0.3])),
   'Gomitolo che si scioglie': {
     tipo: 'oggetto',
     nome: 'Gomitolo che si scioglie',
@@ -564,14 +565,17 @@ export const CASCATE: Libreria = {
       {
         nome: 'giri',
         dove: { parte: 'capo', etichetta: 'fine' },
-        cosa: { caso: [['Giro tondo', 3], ['Ansa', 3]] },
+        cosa: { caso: [['Giro ovale', 3], ['Ansa', 3]] },
         volte: { fisso: 11, caso: 3, intero: true },
         // Un po' di peso a ogni nodo: il gomitolo si srotola verso il basso.
         come: { passaggi: [PESO(0.35)] },
         ritocchi: {
-          'passaggi/allunga/di': { passi: { da: 1.4, passo: 0.35, max: 5.5 }, caso: 0.3 },
-          // Ogni pezzo gira di un giro intero (o di niente, la serpe) più o meno: la linea vaga un po'.
+          'passaggi/allunga/di': { passi: { da: 2, passo: 0.45, max: 6.5 }, caso: 0.6 },
           'passaggi/piega/gradi': { fisso: 360, caso: 25 },
+          // Ogni giro schiacciato di traverso e un po' tremante, ognuno a modo suo.
+          'passaggi/di-lato/di': { fisso: 0.9, caso: 0.2 },
+          'passaggi/tremolio/mm': { fisso: 0.6, caso: 0.4 },
+          'passaggi/tremolio/onda': { fisso: 7, caso: 3 },
           'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
         },
       },
