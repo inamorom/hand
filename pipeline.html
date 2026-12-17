@@ -1,0 +1,2542 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pipeline Completa &amp; Tutte le Variabili (Stadi 0→8) · inamorom/hand</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --content: #f1f5f9;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --border: #cbd5e1;
+      --card-border: #e2e8f0;
+      --primary: #1533a8;
+      --primary-foreground: #ffffff;
+      --secondary: #e2e8f0;
+      --secondary-foreground: #0f172a;
+      --chart-2: #0d9488;
+      --chart-3: #d97706;
+      --chart-4: #e11d48;
+    }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .stage-pill[aria-selected="true"],
+    .approach-pill[aria-pressed="true"],
+    .filter-pill[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .mini-card[data-active="true"] {
+      outline: 2px solid var(--primary);
+      outline-offset: -1px;
+    }
+    .compare-card[data-selected="true"] {
+      outline: 2px solid var(--primary);
+      outline-offset: -1px;
+    }
+    input[type="range"] {
+      accent-color: var(--primary);
+    }
+    input[type="checkbox"] {
+      accent-color: var(--primary);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-5 space-y-5 min-w-0">
+
+    <!-- 1. HEADER & 2-AXIS CLARIFIER -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+        <div class="space-y-1.5 min-w-0">
+          <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-[var(--muted-foreground)]">
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--card-border)]">inamorom/hand</span>
+            <span>Pipeline Completa: Vettore (Stadio 0) → Raster &amp; Uscite (Stadio 8)</span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-[var(--foreground)]">
+            I 3 Paradigmi Reali vs i 2 Livelli di Sistema · Tutte le Variabili Live Stadio per Stadio
+          </h1>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)] max-w-4xl">
+            Hai ragione ad aver notato che <strong>B sembra l'unico completo sul piano fisico</strong>: infatti nello Stadio 5 esistono solo
+            <strong>3 modi veri di fabbricare un tratto</strong> (<strong>A</strong> Vettore, <strong>B</strong> Fisica Raster, <strong>C</strong> Campione Scansionato).
+            <strong>D</strong> ed <strong>E</strong> non sono un 4° o 5° pennello: sono i <strong>2 livelli di sistema</strong> che li combinano o li accelerano.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0 text-xs font-mono">
+          <span id="total-vars-badge" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)]">0 variabili mappate</span>
+        </div>
+      </div>
+
+      <!-- 2-Axis Architecture Breakdown -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-[var(--card-border)]">
+        <!-- Axis 1: 3 Real Synthesis Paradigms -->
+        <div class="lg:col-span-7 bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-3 space-y-2.5 min-w-0">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">Asse 1 · I 3 Modi Reali di Disegnare il Tratto (Stadio 5)</span>
+            <span class="text-xs text-[var(--muted-foreground)]">Scegline uno da ispezionare</span>
+          </div>
+          <div id="axis1-bar" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+        </div>
+
+        <!-- Axis 2: 2 System Layers -->
+        <div class="lg:col-span-5 bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-3 space-y-2.5 min-w-0">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Asse 2 · I 2 Livelli di Sistema (Sopra A/B/C)</span>
+            <span class="text-xs text-[var(--muted-foreground)]">Architettura / Scala</span>
+          </div>
+          <div id="axis2-bar" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+      </div>
+
+      <!-- Explicit B vs D Callout -->
+      <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-3 space-y-2">
+        <div class="text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">
+          Differenza esatta tra B e D
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+          <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-lg p-2.5 space-y-1">
+            <div class="font-semibold text-[var(--foreground)]">B · Fisica Raster Pura (<code>RasterStampLayer</code>)</div>
+            <p class="text-[var(--muted-foreground)] leading-relaxed">
+              Produce <strong>solo</strong> una griglia di pixel RGBA con fisica continua (carta <code>h(x,y)</code>, acqua, cera, gesso, setole, K-M). Massimo realismo tattile, ma non può generare <code>.otf</code> né percorsi plotter/NURBS.
+            </p>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-lg p-2.5 space-y-1">
+            <div class="font-semibold text-[var(--foreground)]">D · Ibrido &ldquo;Nucleo + Uscite&rdquo; (<code>A + B</code> + Vettori Multi-Layer)</div>
+            <p class="text-[var(--muted-foreground)] leading-relaxed">
+              Ha due ruoli: <strong>(1) sul singolo tratto</strong> simula aloni e grana restando dentro poligoni vettoriali (<code>VectorContour[]</code> in <code>multiply</code> + pori Marching Squares sotto <code>nodeBudget</code>, scalabili all'infinito ma più grafici di B); <strong>(2) sulla scena intera</strong> è il contenitore che fa uscire la stessa spina sia in <strong>A</strong> (vettore) sia in <strong>B</strong> (fisica raster) allineati al millimetro.
+            </p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. SIDE-BY-SIDE DIRECT COMPARISON: A vs B vs C vs D -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">
+            Confronto Diretto sullo Stesso Tratto: A vs B vs C vs D (Dal Vivo)
+          </h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Lo stesso percorso esatto (dopo Wobble, Velocità ΣΛ, Inviluppo e Carta) disegnato dai 3 paradigmi e dal contenitore ibrido D. Clicca una scheda per selezionarla.
+          </p>
+        </div>
+      </div>
+      <div id="compare-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+    </section>
+
+    <!-- 3. STAGE-BY-STAGE INSPECTOR + PER-STAGE LIVE CONTROLS + PER-STAGE VARIABLE LEDGER -->
+    <section id="inspector-section" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="space-y-0.5">
+          <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">
+            Ispezione Stadio per Stadio (0 → 8) · Controlli &amp; Tutte le Variabili Quando Accadono
+          </h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Ogni stadio mostra solo le variabili attive in quel momento: modificale a destra e guarda la matematica cambiare in tempo reale a sinistra.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <span id="active-approach-pill" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] font-mono border border-[var(--card-border)]">Attivo: B</span>
+          <button id="btn-reset-all" type="button" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] font-medium hover:opacity-90">Ripristina Default</button>
+        </div>
+      </div>
+
+      <!-- Wrapped responsive stage selector strip -->
+      <div id="stage-strip" class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Stadi della Pipeline"></div>
+
+      <!-- Split Hero Inspector -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- Left Column: Live Stage Canvas + Code Contract -->
+        <div class="lg:col-span-6 space-y-3 min-w-0">
+          <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-3 flex flex-col gap-2 min-w-0">
+            <div class="flex items-center justify-between gap-2 text-xs flex-wrap">
+              <span id="focus-canvas-title" class="font-semibold text-[var(--foreground)]">Stadio</span>
+              <span id="focus-canvas-badge" class="font-mono px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">Data</span>
+            </div>
+            <div class="w-full overflow-hidden rounded-lg border border-[var(--card-border)]">
+              <canvas id="focus-canvas" class="w-full block"></canvas>
+            </div>
+            <p id="focus-canvas-caption" class="text-xs text-[var(--muted-foreground)]"></p>
+          </div>
+
+          <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-3.5 space-y-2.5 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="focus-phase-tag" class="font-mono px-2 py-0.5 rounded border border-[var(--card-border)] bg-[var(--card)] text-[var(--muted-foreground)]"></span>
+              <span id="focus-module-tag" class="font-mono text-[var(--primary)]"></span>
+            </div>
+            <h3 id="focus-detail-title" class="text-sm sm:text-base font-semibold text-[var(--foreground)]"></h3>
+            <p id="focus-detail-desc" class="text-xs text-[var(--foreground)] leading-relaxed"></p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-[var(--card-border)]">
+              <div>
+                <span class="font-semibold text-[var(--muted-foreground)] uppercase">Ingresso:</span>
+                <div id="focus-in" class="mt-0.5 font-mono text-[var(--foreground)] bg-[var(--card)] border border-[var(--card-border)] rounded px-2 py-1.5 break-words"></div>
+              </div>
+              <div>
+                <span class="font-semibold text-[var(--muted-foreground)] uppercase">Uscita:</span>
+                <div id="focus-out" class="mt-0.5 font-mono text-[var(--foreground)] bg-[var(--card)] border border-[var(--card-border)] rounded px-2 py-1.5 break-words"></div>
+              </div>
+            </div>
+            <div>
+              <span class="font-semibold text-[var(--muted-foreground)] uppercase">Cosa esegue il codice:</span>
+              <ul id="focus-ops" class="mt-1 space-y-1 list-disc list-inside text-[var(--foreground)]"></ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Live Stage Controls + Complete Stage Variables Ledger -->
+        <div class="lg:col-span-6 space-y-3 min-w-0">
+          <!-- Interactive Controls for CURRENT Stage -->
+          <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-3.5 space-y-3 min-w-0">
+            <div class="flex items-center justify-between gap-2 flex-wrap border-b border-[var(--card-border)] pb-2">
+              <span id="stage-controls-heading" class="text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">Controlli Live di questo Stadio</span>
+              <span id="stage-vars-count" class="text-xs font-mono text-[var(--muted-foreground)]"></span>
+            </div>
+            <div id="stage-controls-body" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          </div>
+
+          <!-- Exhaustive Variable Table for THIS Stage -->
+          <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-3.5 space-y-2.5 min-w-0">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <h4 id="stage-ledger-heading" class="text-xs font-semibold uppercase tracking-wider text-[var(--foreground)]">Tutte le Variabili che Agiscono in Questo Stadio</h4>
+              <span class="text-xs text-[var(--muted-foreground)]">Input · Calcolate · Uscite</span>
+            </div>
+            <div class="overflow-x-auto max-h-80 overflow-y-auto border border-[var(--card-border)] rounded-lg bg-[var(--card)]">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="sticky top-0 bg-[var(--content)] border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                  <tr>
+                    <th class="py-1.5 px-2.5 font-semibold">Variabile</th>
+                    <th class="py-1.5 px-2 font-semibold">Ruolo</th>
+                    <th class="py-1.5 px-2 font-semibold">Valore Live</th>
+                    <th class="py-1.5 px-2.5 font-semibold">Come agisce qui</th>
+                  </tr>
+                </thead>
+                <tbody id="stage-ledger-body" class="divide-y divide-[var(--card-border)]"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Prev / Next Stage Buttons -->
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <button id="btn-prev-stage" type="button" class="px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] font-medium hover:opacity-90">← Stadio Precedente</button>
+            <span id="focus-step-counter" class="font-mono text-[var(--muted-foreground)]">1 / 9</span>
+            <button id="btn-next-stage" type="button" class="px-3 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90">Stadio Successivo →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. SYNCHRONIZED 9-STAGE OVERVIEW STRIP -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">
+            Tutti i 9 Stadi Sincronizzati a Colpo d'Occhio (0 → 8)
+          </h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Qualsiasi parametro cambi sopra aggiorna in cascata tutti gli stadi successivi (approccio attivo: <span id="grid-approach-name" class="font-semibold text-[var(--foreground)]"></span>). Clicca una card per aprirne controlli e variabili.
+          </p>
+        </div>
+      </div>
+      <div id="overview-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- 5. MASTER VARIABLE TIMELINE REGISTRY (ZERO VARIABLES EXCLUDED) -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="space-y-0.5">
+          <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">
+            Registro Totale di Tutte le Variabili del Codice (Stadio 0 → Stadio 8 · Zero Escluse)
+          </h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Cerca qualunque nome reale di parametro (<code>wickDistanceMm</code>, <code>endpointWindowPower</code>, <code>foldClamps</code>, <code>edgeDarkening</code>, <code>nodeBudget</code>...) e clicca una riga per saltare subito allo stadio esatto dove viene eseguita.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 text-xs shrink-0">
+          <span id="registry-count" class="font-mono px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)]"></span>
+        </div>
+      </div>
+
+      <!-- Search & Filters -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+        <label class="flex flex-col gap-1">
+          <span class="text-[var(--muted-foreground)] font-medium">Cerca variabile o descrizione</span>
+          <input id="var-search" type="search" placeholder="es. wickDistanceMm, foldClamps, jag..." class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="text-[var(--muted-foreground)] font-medium">Filtra Stadio</span>
+          <select id="var-stage-filter" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]">
+            <option value="all">Tutti gli stadi (0 → 8)</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="text-[var(--muted-foreground)] font-medium">Filtra Ruolo</span>
+          <select id="var-role-filter" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]">
+            <option value="all">Tutti i ruoli (Input + Calcolata + Output)</option>
+            <option value="input">Solo Input (Parametri controllabili)</option>
+            <option value="computed">Solo Calcolate (Stati intermedi)</option>
+            <option value="output">Solo Output (Strutture emesse)</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="text-[var(--muted-foreground)] font-medium">Filtra Approccio</span>
+          <select id="var-scope-filter" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]">
+            <option value="all">Tutti (Nucleo + A/B/C/D/E)</option>
+            <option value="CORE">Solo Nucleo &amp; Compositor Comune</option>
+            <option value="A">Solo rilevanti in A (Vettore Analitico)</option>
+            <option value="B">Solo rilevanti in B (Fisica Raster)</option>
+            <option value="C">Solo rilevanti in C (Exemplar &amp; Skeletal)</option>
+            <option value="D">Solo rilevanti in D (Ibrido Nucleo+Uscite)</option>
+            <option value="E">Solo rilevanti in E (GPU &amp; Ponte CAD)</option>
+          </select>
+        </label>
+      </div>
+
+      <!-- Registry Table -->
+      <div class="overflow-x-auto max-h-96 overflow-y-auto border border-[var(--card-border)] rounded-xl bg-[var(--content)]">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="sticky top-0 bg-[var(--card)] border-b border-[var(--border)] text-[var(--muted-foreground)]">
+            <tr>
+              <th class="py-2 px-3 font-semibold whitespace-nowrap">Stadio</th>
+              <th class="py-2 px-3 font-semibold">Variabile (Nome nel codice)</th>
+              <th class="py-2 px-2.5 font-semibold">Ruolo</th>
+              <th class="py-2 px-2.5 font-semibold">Approcci</th>
+              <th class="py-2 px-2.5 font-semibold">Valore Live</th>
+              <th class="py-2 px-3 font-semibold">Cosa controlla / produce</th>
+            </tr>
+          </thead>
+          <tbody id="registry-body" class="divide-y divide-[var(--card-border)]"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. APPROACH DEFINITIONS (Axis 1: 3 Synthesis Paradigms vs Axis 2: 2 System Layers)
+      // =========================================================================
+      const APPROACHES = [
+        {
+          id: 'A',
+          axis: 1,
+          axisTag: 'PARADIGMA 1 · VETTORE PURO',
+          short: 'A · Vettoriale Analitico',
+          subtitle: 'Solo anelli poligonali CCW/CW chiusi, zero pixel raster',
+          title: 'Paradigma A · Vettoriale Analitico (Curve & Polygon Clipping)',
+          module: 'ribbon.ts, calligraphyNib.ts, bristle.ts, bambooReed.ts, engravingBurin.ts',
+          emits: 'Solo VectorContour[] (anelli esterni CCW + fori CW)',
+          mechanism: 'Calcola offset analitici sinistro/destro lungo N(s) o inviluppo convesso ruotato della punta, applica il Fold Clamp sull\'evoluta interna (w_in <= 0.92/|κ|) e risolve le auto-intersezioni via polygon-clipping.',
+          rasterStep: 'Canvas 2D chiama ctx.fill("nonzero") direttamente alla risoluzione dello schermo: bordi sempre taglienti a qualsiasi zoom.',
+          outputs: 'SVG vettoriale puro, .otf OpenType nativo, Rhino NURBS, Plotter AxiDraw.',
+          summary: 'È il motore matematico puro per tratti nitidi, pennini calligrafici, steli geometrici e incisioni dove serve geometria chiusa senza pixel.',
+          canDo: 'Zoom infinito nitido, .otf nativo, plotter e fori interni esatti.',
+          cannotDo: 'Niente velature acquerello sub-pixel, aloni spettrali K-M o polvere di gesso.',
+        },
+        {
+          id: 'B',
+          axis: 1,
+          axisTag: 'PARADIGMA 2 · FISICA RASTER',
+          short: 'B · Simulazione Fisica Raster',
+          subtitle: 'L\'UNICO completo per materia fisica: carta, acqua, cera, gesso, setole, K-M',
+          title: 'Paradigma B · Simulazione Fisica Raster Continua (Il Motore Materico Completo)',
+          module: 'woodyWax.ts, woodyWet.ts, pentelHyperreal.ts, gessoPastel.ts, sumiWick.ts, bicBallpoint.ts, graphitePencil.ts, charcoalVine.ts',
+          emits: 'RasterStampLayer (griglia RGBA in boundsMm + pxPerMm)',
+          mechanism: 'Alloca una griglia locale attorno al tratto in millimetri reali (maxDimPx <= 2200), campiona il campo altezza h(x,y) in coordinate mondo, simula campi fisici continui (advezione cera, bordi umidi Chamfer EDT, capillarità 8-step, ODE setole, polvere gesso, paste grumose) e fonde i pigmenti in spazio Kubelka-Munk K/S.',
+          rasterStep: 'Carica il buffer RGBA su OffscreenCanvas (cache WeakMap, eventuale darkLift su ardesia) e lo stampa in world-mm tramite drawImage (multiply / source-over).',
+          outputs: 'Stampa HiDPI / giclée ad altissimo realismo, PNG, SVG con raster embedded; non esportabile come .otf puro.',
+          summary: 'Hai visto giusto: B è l\'unico paradigma che simula davvero la fisica della carta e del pigmento punto per punto anziché approssimarli con poligoni.',
+          canDo: 'Cera, backrun acquerello, gesso opaco su ardesia, 36 setole, capillarità sumi-e, mix spettrale K-M.',
+          cannotDo: 'Non produce contorni .otf leggeri né percorsi per plotter a penna.',
+        },
+        {
+          id: 'C',
+          axis: 1,
+          axisTag: 'PARADIGMA 3 · CAMPIONI REALI',
+          short: 'C · Exemplar & Skeletal',
+          subtitle: 'Cuce scansioni reali lungo la spina o deforma un modello maestro',
+          title: 'Paradigma C · Data-Driven Scan Exemplar (Quilting DP) & Template Scheletrico',
+          module: 'quiltedExemplar.ts, skeletal.ts',
+          emits: 'RasterStampLayer (patch cucite DP) oppure VectorContour[] (warp u,v)',
+          mechanism: 'Due strategie guidate da campioni: (1) Image Quilting Efros-Freeman che preleva finestre da una striscia fisica scansionata e trova il taglio di costo minimo (DP) nelle zone di giunzione; (2) warping (u,v) di un template vettoriale preservando in mm reali testa/coda (headAnchorMm, tailAnchorMm).',
+          rasterStep: 'Le varianti quilting vengono composte come RasterStampLayer via drawImage; le varianti scheletriche deformate escono come VectorContour[] via fill("nonzero").',
+          outputs: 'Clona texture scansionate autentiche senza ripetizioni visibili su gambi lunghi.',
+          summary: 'Invece di simulare la chimica con formule (B) o tracciare solo bordi geometrici (A), riutilizza la grana autentica di una scansione reale cucendola senza cuciture visibili (DP) oppure deforma un template bloccando testa e coda in millimetri.',
+          cannotDo: 'Non reagisce in fisica chimica viva se stravolgi carta o acqua rispetto alla scansione originale.',
+          canDo: 'Riproduce l\'impronta esatta di una scansione reale o blocca testa/coda in mm.',
+        },
+        {
+          id: 'D',
+          axis: 2,
+          axisTag: 'LIVELLO SISTEMA · CONTENITORE IBRIDO',
+          short: 'D · Ibrido "Nucleo + Uscite"',
+          subtitle: 'Combina A + B sulla stessa spina e aggiunge multi-layer / grana vettoriale',
+          title: 'Livello D · Architettura Ibrida "Nucleo + Uscite" (A + B sullo Stesso Foglio)',
+          module: 'markerHalo.ts, hybridGrain.ts, architectNib.ts, sketchyPass.ts (+ orchestratore Nucleo)',
+          emits: 'Sia VectorContour[] (multi-livello / Marching Squares) SIA RasterStampLayer[] coordinati',
+          mechanism: 'Non è un 4° algoritmo isolato: usa lo stesso Nucleo (Stadi 0–4) per pilotare insieme uscite vettoriali (A) e fisiche (B) sulla stessa scena, oppure estrae vuoti della carta h(x,y) dentro poligoni SVG tramite Marching Squares + Douglas-Peucker entro nodeBudget.',
+          rasterStep: 'Esegue in ordine sullo stesso framebuffer prima tutti i RasterStampLayer (B) e poi i VectorContour[] sovrapposti in multiply o source-over (A/D).',
+          outputs: 'SVG ibrido (<path> + PNG base64), composizioni con scheletro vettoriale + acquerello fisico, .otf dai layer vettoriali.',
+          summary: 'È la spina dorsale del progetto: disegni e parametrizi il fiore una volta sola, ed esporti sia il vettore pulito (A) sia il raster fisico (B) perfettamente allineati.',
+          canDo: 'Unisce nitidezza vettoriale + materia fisica + pori carta in SVG sotto nodeBudget.',
+          cannotDo: 'Aumenta il numero di nodi SVG rispetto ad A puro se attivi Marching Squares spinti.',
+        },
+        {
+          id: 'E',
+          axis: 2,
+          axisTag: 'LIVELLO SISTEMA · GPU / PONTE CAD',
+          short: 'E · GPU Compute & Ponte CAD',
+          subtitle: 'Scala A/B su WebGPU (SDF, nuvole, nastri 3D) e dialoga con Rhino/GH',
+          title: 'Livello E · Accelerazione WebGPU, Campi SDF/Stocastici & Ponte Rhino/Grasshopper',
+          module: 'pilotParallel.ts, rulingPen.ts, stipplePointillism.ts, ribbon3d.ts (Bridge tier)',
+          emits: 'RasterStampLayer SDF analitici o VectorContour[] stocastici/3D + Segno JSON bridge',
+          mechanism: 'Livello di esecuzione ad alta scala: valuta sullo GPU o in shader formule analitico-fisiche (distanza esatta di lama spazzata con gradiente K-M bicolore, nuvole Poisson-disc senza contorno continuo, schizzi balistici centrifughe spatter o nastri 3D ritorti tagliati agli zeri cos(α)=0) e invia il JSON a Rhino/Grasshopper.',
+          rasterStep: 'Gli SDF bicolori diventano buffer RGBA in multiply; le nuvole stocastiche, le gocce balistiche e le due facce del nastro 3D vengono rasterizzate come poligoni chiusi.',
+          outputs: 'Scene dense da migliaia di tratti (prati botanici), ponte JSON bidirezionale con Rhino 9 / Grasshopper.',
+          summary: 'Non inventa un\'altra fisica rispetto ad A/B: è il motore di accelerazione e integrazione per scene botaniche enormi o effetti 3D/stocastici.',
+          canDo: 'Prati da 10.000 tratti via GPU, ponte Rhino/GH, schizzi balistici e nastri 3D.',
+          cannotDo: 'Dipende da compute/bridge quando esci dalla CPU pura o da SVG standard per gli SDF bicolori.',
+        },
+      ];
+
+      // =========================================================================
+      // 2. EXHAUSTIVE STAGE DEFINITIONS (0..8)
+      // =========================================================================
+      const STAGES = [
+        {
+          id: 0,
+          tab: '0 · Spina Pura',
+          phase: 'NUCLEO COMUNE',
+          badge: 'CubicBezier[] + SocketFrame',
+          module: 'src/core/geometry.ts · continuity.ts · socket.ts · graph.ts',
+          title: 'Stadio 0 — Spina Vettoriale Pura in Millimetri (y-up)',
+          desc: 'Tutto parte da curve cubiche di Bézier pure in millimetri reali (asse +y verso l\'alto). Nessun pennello, nessun pixel e nessuno spessore esistono ancora: si decidono solo forma geometrica, continuità delle giunzioni e stazioni sul gambo.',
+          input: 'Punti di controllo CubicBezier[] (p0..p3), SocketFrame, continuity (G0..G2), seed',
+          ops: [
+            'Collega segmenti consecutivi imponendo G0 (spigolo), G1 (tangenti collineari), C1 (maniglie speculari uguali) o G2 (raccordo continuo anche in curvatura κ).',
+            'Imposta verso di percorrenza (direction +1/-1), stacchi penna (penUpBefore) e seme deterministico (seed).',
+            'Divide non-distruttivamente la curva in N stazioni (divisionDots via dividePureSpine) senza spostare un millimetro della geometria.',
+          ],
+          output: 'Spina matematica pura + giunti SocketFrame + metadati botanici/calligrafici',
+          caption: 'Prova a cambiare "continuity" (G0 → G1 → C1 → G2) nei controlli a destra per vedere la giunzione centrale cambiare maniglie e curvatura.',
+        },
+        {
+          id: 1,
+          tab: '1 · Campioni & Frenet',
+          phase: 'NUCLEO COMUNE',
+          badge: 'SpineSample[]',
+          module: 'src/core/geometry.ts · sampleSpineByArcLength()',
+          title: 'Stadio 1 — LUT Lunghezza d\'Arco, Ricampionamento & Frame di Frenet',
+          desc: 'Il parametro t di una curva di Bézier non scorre a velocità costante nello spazio reale. Qui la curva viene linearizzata esattamente per lunghezza fisica s in millimetri.',
+          input: 'CubicBezier[] + sampleStepMm (passo spaziale di campionamento in mm)',
+          ops: [
+            'Costruisce una Look-Up Table cumulativa della lunghezza d\'arco s(t) con quadratura di Gauss-Legendre.',
+            'Ricampiona punti equispaziati reali a distanza ~sampleStepMm (s in [0, L] e progresso u = s/L).',
+            'Ad ogni campione calcola tangente unitaria T(s), normale sinistra N(s) = (-Ty, Tx) e curvatura con segno κ(s) in 1/mm.',
+          ],
+          output: 'SpineSample[] { s, u, pos, tangent, normal, curvature }',
+          caption: 'Aumentando o riducendo sampleStepMm vedi i punti equispaziati diradarsi o infittirsi insieme al pettine di curvatura κ(s).',
+        },
+        {
+          id: 2,
+          tab: '2 · Wobble & Jag',
+          phase: 'NUCLEO COMUNE',
+          badge: 'SpineSample[] Perturbati',
+          module: 'src/core/wobble.ts · applyWobbleToSamples()',
+          title: 'Stadio 2 — Perturbazione Organica Controllata (Tutte le 7 Variabili WobbleConfig)',
+          desc: 'Modula il tratto con tremore organico, ondulazione di curvatura o denti seghettati mantenendo però sigillati i punti iniziale e finale sui giunti grazie alla finestra sin(π·u)^endpointWindowPower.',
+          input: 'SpineSample[] + tutte le 7 variabili WobbleConfig + seed',
+          ops: [
+            'Calcola la finestra agli estremi w(u) = sin(π·u)^endpointWindowPower: agli estremi vale 0, zero strappi ai giunti!',
+            'Sway in curvatura: genera deltaKappa(s) (curvatureAmp, curvatureFreq), la integra in rotazioni θ(s) garantendo chiusura tra P_start e P_end.',
+            'Applica spostamento normale multi-ottava (normalAmpMm, normalFreq) + onda triangolare (jagAmpMm, jagDensity) e ricalcola T, N e κ di Menger.',
+          ],
+          output: 'SpineSample[] perturbati con frame locali e curvatura ricalcolati',
+          caption: 'Tratteggiata: spina pura (Stadio 1). Continua: spina reale dopo Wobble, Sway Δκ e Jag con le 7 leve a destra.',
+        },
+        {
+          id: 3,
+          tab: '3 · Mano ΣΛ & Inviluppi',
+          phase: 'NUCLEO COMUNE',
+          badge: 'KinematicsSample[]',
+          module: 'src/pen/dynamics.ts · src/core/envelopes.ts',
+          title: 'Stadio 3 — Cinematica della Mano (ΣΛ Plamondon) & Grafi 1D Parametrici',
+          desc: 'Dà vita gestuale alla curva: sintetizza velocità fisica della mano, pressione, inclinazione/azimut della penna (o usa i campioni reali Apple Pencil) e applica i grafi 1D con continuità esplicita nodo per nodo.',
+          input: 'SpineSample[] + PenParams (width/pressure/speed/cap/dwell) + ParamEnvelope + Apple Pencil',
+          ops: [
+            'Individua landmark motori (detectKinematicLandmarks), genera impulsi log-normali ΣΛ accoppiati alla legge 2/3 (rallenta nelle curve strette).',
+            'Valuta i canali 1D ParamEnvelope (width, pressure, tilt, azimuth, speed, wetness) rispettando per ogni nodo ■ Step, ◆ C0, ● C1 o ◎ C2 in lunghezza d\'arco.',
+            'Calcola la larghezza finale in mm entro [minWidthMm, maxWidthMm] + fattori dwellStart / dwellEnd secondo capStyle e dwellPoolFactor.',
+          ],
+          output: 'KinematicsSample[] { ...SpineSample, speed, pressure, tilt, azimuth, dwellStart, dwellEnd, wetness, widthScale }',
+          caption: 'In alto: heatmap velocità/spessore lungo la curva. In basso: profilo ΣΛ (arancio) e grafo 1D (blu) col nodo centrale switchabile Step / C0 / C1 / C2.',
+        },
+        {
+          id: 4,
+          tab: '4 · Carta & Ottica K-M',
+          phase: 'SERVIZI CONDIVISI',
+          badge: 'PaperField + Kubelka-Munk K/S',
+          module: 'src/pen/paper.ts · src/pen/pigment.ts · applyPaperConfigOverride()',
+          title: 'Stadio 4 — Carta World-Space & Ottica Spettrale Kubelka-Munk',
+          desc: 'Prima del bivio allo Stadio 5, il sistema blocca il foglio parametrico globale in coordinate mondo (mm) e prepara sia il rilievo 3D delle fibre che la matematica ottica di miscelazione dei pigmenti.',
+          input: 'PaperConfig globale (kind, scaleMm, roughness, absorbency, sheetTone) + inchiostri + monochromeBlack',
+          ops: [
+            'applyPaperConfigOverride sincronizza paperKind, paperScaleMm, grainContrast e wickDistanceMm con il foglio scelto.',
+            'Genera (con cache) il campo altezza toroidale seamless 256×256 h(xMm, yMm) ∈ [0,1] e il gradiente ∇h per le valli capillari.',
+            'Prepara Kubelka-Munk K/S = (1-R)²/(2R) tra inkColor / defaultInkColor e secondaryInkColor (o forza nero #111214 / #3A3D45 se monochromeBlack = true).',
+          ],
+          output: 'PaperField campionabile ovunque + funzioni spettrali K/S + colori risolti',
+          caption: 'A sinistra: mappa reale del rilievo carta h(x,y) in mm. A destra: differenza cromatica tra mix spettrale ottico K/S e mix sRGB lineare.',
+        },
+        {
+          id: 5,
+          tab: '5 · Bivio Stadio 5',
+          phase: 'BIVIO 3 PARADIGMI + 2 LIVELLI',
+          badge: 'VectorContour[] / RasterStampLayer[]',
+          module: 'src/pen/strategies/*.ts · src/pen/renderer.ts',
+          title: 'Stadio 5 — Sintesi Fisica o Geometrica del Tratto (Qui Agiscono Tutti i Parametri dello Strumento)',
+          desc: 'È qui che entrano in gioco i ~46 parametri specifici dello strumento: il paradigma scelto consuma KinematicsSample[] + PaperField per costruire poligoni chiusi (A), una griglia fisica continua RGBA (B), patch cucite o deformate (C), strati ibridi (D) o campi GPU/SDF (E).',
+          input: 'KinematicsSample[], tutti i parametri specifici di A/B/C/D/E, rasterPxPerMm, PaperField',
+          ops: [
+            'In A: offset su N(s) / inviluppi, Fold Clamp evoluta interna w_in <= 0.92/|κ|, tagli/fori CW via polygon-clipping.',
+            'In B: griglia locale boundsMm in float32, advezione cera (waxSmearAmount), EDT backrun (edgeDarkening, wetWaterAmount), 36+ setole (bristleCount), polvere gesso (chalkOpacity, dustScatterMm), skip/glob a sfera.',
+            'In C / D / E: DP Efros-Freeman (quiltPatchMm) o ancore mm (headAnchorMm, tailAnchorMm); multi-layer + Marching Squares (nodeBudget); SDF bicolore / Poisson / spatter / nastro 3D.',
+          ],
+          output: 'EvaluatedStroke { contours: VectorContour[], rasterLayers: RasterStampLayer[], leftEdge, rightEdge, foldClamps }',
+          caption: 'Struttura intermedia reale prodotta dal paradigma/livello selezionato in cima. Prova i controlli specifici a destra per vederla cambiare.',
+        },
+        {
+          id: 6,
+          tab: '6 · Proiezione & Foglio',
+          phase: 'COMPOSITOR CANVAS',
+          badge: 'SceneProjection + Foglio',
+          module: 'src/pen/renderer.ts · computeSceneProjection()',
+          title: 'Stadio 6 — Proiezione Mondo → Schermo (HiDPI), Camera & Overlays Diagnostici',
+          desc: 'Prepara il contesto di stampa o schermo: porta le coordinate matematiche da millimetri (+y verso l\'alto) a pixel fisici (+y verso il basso) applicando DPR, pan/zoom e colore del foglio.',
+          input: 'boundsMm, widthPx, heightPx, dpr, dark, sheetTone, paddingMm, camera (zoom, panX, panY), overlays',
+          ops: [
+            'Applica ctx.setTransform(dpr, 0, 0, dpr, 0, 0) per risoluzione nativa nitida su Retina / iPad.',
+            'Stende sheetTone (white, cotton, bristol, kraft, slate) o sfondo dark e applica l\'eventuale trama superficiale.',
+            'Calcola computeSceneProjection(): esporta baseScale, scale e le funzioni esatte toX(mm), toY(mm), fromScreenPx(px, py) + i 10 flag overlays.',
+          ],
+          output: 'Tela preparata + sistema proiettivo calibrato + overlay tecnici attivabili',
+          caption: 'Attiva i vari checkbox degli "overlays" a destra (spina pura, pettine κ, heatmap velocità, normali, fold clamps, giunti, stazioni) direttamente sulla proiezione.',
+        },
+        {
+          id: 7,
+          tab: '7 · Raster Finale (Pixel)',
+          phase: 'RASTERIZZAZIONE & COMPOSITING',
+          badge: 'Framebuffer RGBA Finale',
+          module: 'src/pen/renderer.ts · drawRasterLayers() & drawContours()',
+          title: 'Stadio 7 — Ordinamento, Playback Progressivo, Blend Mode & Rasterizzazione Pixel',
+          desc: 'È l\'istante esatto in cui vettori (A/C/D/E) e strati fisici (B/C/E) diventano tutti pixel finiti sullo schermo, fusi col foglio tramite compositing ottico e ispezionabili nella lente macro.',
+          input: 'EvaluatedStroke[] ordinati per stroke.order + progress + blendMode + opacity + dark',
+          ops: [
+            'Ordina i tratti per stroke.order e applica l\'eventuale maschera di riproduzione progressiva lungo l\'arco (progress ∈ [0..1]).',
+            'Layer Raster: trasferisce RGBA su OffscreenCanvas (cache WeakMap), applica darkLift su ardesia e compone via drawImage (multiply / screen / source-over).',
+            'Contorni Vettoriali: rasterizza poligoni chiusi con anti-aliasing nativo tramite ctx.fill("nonzero") sottraendo in automatico i fori CW.',
+          ],
+          output: 'Immagine RGBA finale sul framebuffer (ispezionabile nella lente Pixel Loupe a destra)',
+          caption: 'A sinistra: resa finita con i blend e il cursore progress playback. A destra: lettura reale getImageData ingrandita fino a 8× pixel per pixel.',
+        },
+        {
+          id: 8,
+          tab: '8 · Uscite & Metrologia',
+          phase: 'ESPORTAZIONE & TELEMETRIA',
+          badge: 'PNG · SVG · .otf · StrokeMetrology',
+          module: 'src/pen/exportSvg.ts · src/pen/metrology.ts',
+          title: 'Stadio 8 — Esportazione Parallela (PNG, SVG Ibrido, .otf) & Tutte le 12 Metriche Reali',
+          desc: 'Lo stesso EvaluatedStroke alimenta contemporaneamente stampa PNG, SVG ibrido (vettori + PNG base64), font .otf (solo contorni A/D) e il pacchetto completo analyzeEvaluatedStroke senza ricalcolare il tratto.',
+          input: 'CompositionScene + EvaluatedStroke[] + VectorContour[] + RasterStampLayer[]',
+          ops: [
+            'PNG 2× & SVG Ibrido: serializza i contorni in <path d="M..L..Z" fill-rule="nonzero"> e incapsula eventuali RasterStampLayer con l\'encoder PNG Pure-TS.',
+            'Font OpenType .otf: invia i soli anelli CCW (esterni) / CW (fori) generati dagli approcci compatibili A e D.',
+            'analyzeEvaluatedStroke calcola tutte e 12 le metriche fisiche reali (larghezze, deviazione std, LER RMS, copertura, fold clamps, nodi, contorni, fori, tempo ms).',
+          ],
+          output: 'File .png / .svg / .otf + oggetto StrokeMetrology completo (12 campi)',
+          caption: 'Pannello live di compatibilità esportazione e letture metriche calcolate sul tratto che hai appena regolato.',
+        },
+      ];
+
+      // =========================================================================
+      // 3. COMPLETE STATE INITIALIZATION (MATCHING EVERY KEY VARIABLE)
+      // =========================================================================
+      const DEFAULT_STATE = {
+        approach: 'B',
+        stageId: 5,
+
+        // Stage 0
+        continuity: 'G2',
+        direction: 1,
+        penUpBefore: false,
+        seed: 42,
+        divisionDotsCount: 4,
+
+        // Stage 1
+        sampleStepMm: 0.65,
+
+        // Stage 2 (all 7 WobbleConfig vars)
+        normalAmpMm: 0.85,
+        normalFreq: 0.28,
+        curvatureAmp: 0.035,
+        curvatureFreq: 0.14,
+        jagAmpMm: 0.45,
+        jagDensity: 0.78,
+        endpointWindowPower: 1.5,
+
+        // Stage 3
+        baseWidthMm: 2.2,
+        minWidthMm: 0.28,
+        maxWidthMm: 5.4,
+        pressureSensitivity: 0.85,
+        speedThinning: 0.35,
+        capStyle: 'taper-flick',
+        dwellPoolFactor: 0.42,
+        envelopeMix: 1.0,
+        knotContinuity: 'C1',
+
+        // Stage 4
+        paperKind: 'cold-press',
+        paperScaleMm: 1.4,
+        roughness: 0.72,
+        absorbency: 0.58,
+        sheetTone: 'white',
+        inkColor: '#1533A8',
+        secondaryInkColor: '#D97706',
+        monochromeBlack: false,
+
+        // Stage 5 (All engine-specific variables)
+        rasterPxPerMm: 14,
+        blendMode: 'multiply',
+        edgeRoughnessMm: 0.18,
+        roughnessCorrMm: 0.9,
+        haloWidthMul: 1.38,
+        haloAlpha: 0.22,
+        bristleCount: 36,
+        dryBrushThreshold: 0.42,
+        inkDepletion: 0.32,
+        bristleSpreadFactor: 0.35,
+        bristleLagMm: 1.2,
+        pressureFill: 0.78,
+        wetWaterAmount: 0.68,
+        edgeDarkening: 0.52,
+        nodeBudget: 1200,
+        quiltPatchMm: 9.5,
+        fiberAnisotropy: 0.65,
+        waxSmearAmount: 0.45,
+        waxTiltRatio: 0.55,
+        inkReservoirMm: 145,
+        globIntensity: 0.48,
+        skipProbability: 0.14,
+        chalkOpacity: 0.84,
+        dustScatterMm: 0.55,
+        smudgeAmount: 0.36,
+        splitSlitRatio: 0.18,
+        stippleDensity: 24,
+        burinLineCount: 4,
+        twistRate: 1.8,
+        fudeBendDeg: 55,
+        nibAngleDeg: 38,
+        nibThicknessRatio: 0.22,
+        flexSpread: 1.4,
+        railroadThreshold: 0.76,
+        skeletalTemplate: 'taper-brush',
+        headAnchorMm: 3.2,
+        tailAnchorMm: 4.5,
+        shadingIntensity: 0.65,
+        hatchSpacingMm: 0.65,
+        hatchLengthMm: 2.8,
+        passCount: 3,
+        passJitterMm: 0.28,
+        spatterDensity: 0.45,
+        spatterThreshold: 0.72,
+
+        // Stage 6
+        zoom: 4.0,
+        panXMm: 0,
+        panYMm: 0,
+        dpr: 2,
+        paddingMm: 6,
+        overlays: {
+          pureSpine: true,
+          curvatureComb: false,
+          kinematicsHeatmap: false,
+          normals: true,
+          foldClamps: true,
+          sockets: true,
+          divisionDots: true,
+        },
+
+        // Stage 7
+        progress: 1.0,
+        strokeOpacity: 0.95,
+        dark: false,
+      };
+
+      let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+
+      function resetState() {
+        const currentStage = state.stageId;
+        const currentApproach = state.approach;
+        state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        state.stageId = currentStage;
+        state.approach = currentApproach;
+        updateAll();
+      }
+
+      // =========================================================================
+      // 4. DETERMINISTIC MATH MICRO-KERNEL (reacts to EVERY stage control)
+      // =========================================================================
+      function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+      function clamp01(v) { return v <= 0 ? 0 : v >= 1 ? 1 : v; }
+      function lerp(a, b, t) { return a + (b - a) * t; }
+      function smoothstep(e0, e1, x) {
+        const d = e1 - e0;
+        if (Math.abs(d) < 1e-9) return x >= e1 ? 1 : 0;
+        const t = clamp01((x - e0) / d);
+        return t * t * (3 - 2 * t);
+      }
+
+      function hexToRgb(hex) {
+        const h = (hex || '#111214').replace('#', '');
+        const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.padEnd(6, '0');
+        const n = parseInt(full.slice(0, 6), 16) || 0;
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+
+      function hash1(i, seed) {
+        let h = ((i | 0) * 374761393 + (seed | 0) * 668265263) | 0;
+        h = (h ^ (h >>> 13)) | 0;
+        h = Math.imul(h, 1274126177);
+        return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+      }
+
+      function valNoise1(x, seed) {
+        const i0 = Math.floor(x);
+        const f = x - i0;
+        const u = f * f * (3 - 2 * f);
+        return lerp(hash1(i0, seed) * 2 - 1, hash1(i0 + 1, seed) * 2 - 1, u);
+      }
+
+      function fbm1(x, seed, octaves = 3) {
+        let sum = 0, amp = 0.5, norm = 0, freq = 1;
+        for (let o = 0; o < octaves; o++) {
+          sum += amp * valNoise1(x * freq, seed + o * 101);
+          norm += amp;
+          amp *= 0.5;
+          freq *= 2.02;
+        }
+        return sum / Math.max(1e-6, norm);
+      }
+
+      function hash2(ix, iy, seed) {
+        let h = (seed | 0) ^ Math.imul(ix | 0, 0x27d4eb2d) ^ Math.imul(iy | 0, 0x165667b1);
+        h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+        return ((h ^ (h >>> 13)) >>> 0) / 4294967295;
+      }
+
+      function valNoise2(x, y, seed) {
+        const ix = Math.floor(x), iy = Math.floor(y);
+        const fx = x - ix, fy = y - iy;
+        const ux = fx * fx * (3 - 2 * fx);
+        const uy = fy * fy * (3 - 2 * fy);
+        const a = lerp(hash2(ix, iy, seed), hash2(ix + 1, iy, seed), ux);
+        const b = lerp(hash2(ix, iy + 1, seed), hash2(ix + 1, iy + 1, seed), ux);
+        return lerp(a, b, uy);
+      }
+
+      function paperHeight(xMm, yMm, scaleMm, kind) {
+        const k = kind || 'cold-press';
+        const freq = 1.75 / Math.max(0.35, scaleMm || 1.4);
+        if (k === 'smooth') {
+          return clamp01(0.76 + 0.16 * valNoise2(xMm * freq * 1.4, yMm * freq * 1.4, 404));
+        }
+        const coarse = valNoise2(xMm * freq, yMm * freq, 404);
+        const med = valNoise2(xMm * freq * 2.4, yMm * freq * 2.4, 909);
+        const fine = valNoise2(xMm * freq * 5.2, yMm * freq * 5.2, 1777);
+        if (k === 'laid') {
+          const laid = 0.5 + 0.5 * Math.cos(yMm * (8.5 / Math.max(0.5, scaleMm * 0.75)) + coarse * 1.1);
+          const chain = 0.5 + 0.5 * Math.cos(xMm * 0.45);
+          return clamp01(0.32 * coarse + 0.16 * med + 0.40 * laid + 0.12 * chain);
+        }
+        if (k === 'raw-rice') {
+          const aniso = valNoise2(xMm * freq * 0.65, yMm * freq * 3.8, 1212);
+          return clamp01(0.38 * coarse + 0.42 * aniso + 0.20 * fine);
+        }
+        if (k === 'sketch') {
+          return clamp01(0.28 * coarse + 0.36 * med + 0.36 * fine);
+        }
+        // cold-press
+        return clamp01(0.46 * coarse + 0.32 * med + 0.22 * fine);
+      }
+
+      function buildSpineFromState(st) {
+        // Middle join at (44, 23). Continuity visually changes handles P2 & Q1!
+        let seg0 = { p0: { x: 8, y: 14 }, p1: { x: 20, y: 42 }, p2: { x: 35, y: 36 }, p3: { x: 44, y: 23 } };
+        let seg1;
+        if (st.continuity === 'G0') {
+          // Sharp corner kink: outgoing tangent does not match incoming
+          seg1 = { p0: { x: 44, y: 23 }, p1: { x: 52, y: 38 }, p2: { x: 64, y: 11 }, p3: { x: 76, y: 31 } };
+        } else if (st.continuity === 'G1') {
+          // Collinear tangent vector, unequal handle length (0.45x)
+          const dx = seg0.p3.x - seg0.p2.x, dy = seg0.p3.y - seg0.p2.y;
+          seg1 = { p0: { x: 44, y: 23 }, p1: { x: 44 + dx * 0.48, y: 23 + dy * 0.48 }, p2: { x: 63, y: 8 }, p3: { x: 76, y: 31 } };
+        } else if (st.continuity === 'C1') {
+          // Strictly equal & opposite mirrored handles
+          const dx = seg0.p3.x - seg0.p2.x, dy = seg0.p3.y - seg0.p2.y;
+          seg1 = { p0: { x: 44, y: 23 }, p1: { x: 44 + dx, y: 23 + dy }, p2: { x: 63, y: 9 }, p3: { x: 76, y: 31 } };
+        } else {
+          // G2: smoothly curvature-matched inflection transition
+          seg0.p2 = { x: 35, y: 35 };
+          const dx = seg0.p3.x - seg0.p2.x, dy = seg0.p3.y - seg0.p2.y;
+          seg1 = { p0: { x: 44, y: 23 }, p1: { x: 44 + dx * 1.05, y: 23 + dy * 1.05 }, p2: { x: 61, y: 8 }, p3: { x: 76, y: 31 } };
+        }
+        const raw = [seg0, seg1];
+        if (st.direction === -1) {
+          return raw
+            .slice()
+            .reverse()
+            .map((s) => ({ p0: s.p3, p1: s.p2, p2: s.p1, p3: s.p0 }));
+        }
+        return raw;
+      }
+
+      function evalCubic(c, t) {
+        const mt = 1 - t, mt2 = mt * mt, t2 = t * t;
+        return {
+          x: mt2 * mt * c.p0.x + 3 * mt2 * t * c.p1.x + 3 * mt * t2 * c.p2.x + t2 * t * c.p3.x,
+          y: mt2 * mt * c.p0.y + 3 * mt2 * t * c.p1.y + 3 * mt * t2 * c.p2.y + t2 * t * c.p3.y,
+        };
+      }
+      function evalCubicD1(c, t) {
+        const mt = 1 - t;
+        return {
+          x: 3 * (mt * mt * (c.p1.x - c.p0.x) + 2 * mt * t * (c.p2.x - c.p1.x) + t * t * (c.p3.x - c.p2.x)),
+          y: 3 * (mt * mt * (c.p1.y - c.p0.y) + 2 * mt * t * (c.p2.y - c.p1.y) + t * t * (c.p3.y - c.p2.y)),
+        };
+      }
+      function evalCubicD2(c, t) {
+        const mt = 1 - t;
+        return {
+          x: 6 * (mt * (c.p2.x - 2 * c.p1.x + c.p0.x) + t * (c.p3.x - 2 * c.p2.x + c.p1.x)),
+          y: 6 * (mt * (c.p2.y - 2 * c.p1.y + c.p0.y) + t * (c.p3.y - 2 * c.p2.y + c.p1.y)),
+        };
+      }
+
+      function computePipelineData(st) {
+        const t0 = performance.now();
+        const spine = buildSpineFromState(st);
+        const dense = [];
+        let sAcc = 0;
+        let prev = evalCubic(spine[0], 0);
+        for (let si = 0; si < spine.length; si++) {
+          const seg = spine[si];
+          const N = 80;
+          for (let k = si === 0 ? 0 : 1; k <= N; k++) {
+            const t = k / N;
+            const p = evalCubic(seg, t);
+            sAcc += Math.hypot(p.x - prev.x, p.y - prev.y);
+            const d1 = evalCubicD1(seg, t);
+            const d2 = evalCubicD2(seg, t);
+            const sp = Math.hypot(d1.x, d1.y) || 1;
+            const tang = { x: d1.x / sp, y: d1.y / sp };
+            const norm = { x: -tang.y, y: tang.x };
+            const kappa = (d1.x * d2.y - d1.y * d2.x) / Math.pow(sp, 3);
+            dense.push({ s: sAcc, pos: p, tangent: tang, normal: norm, curvature: kappa });
+            prev = p;
+          }
+        }
+        const totalLen = sAcc;
+        const stepMm = clamp(st.sampleStepMm, 0.25, 2.5);
+        const count = Math.max(16, Math.min(280, Math.round(totalLen / stepMm)));
+        const pure = [];
+        let j = 0;
+        for (let i = 0; i <= count; i++) {
+          const u = i / count;
+          const target = u * totalLen;
+          while (j < dense.length - 2 && dense[j + 1].s < target) j++;
+          const a = dense[j], b = dense[Math.min(dense.length - 1, j + 1)];
+          const frac = b.s > a.s ? (target - a.s) / (b.s - a.s) : 0;
+          const pos = { x: lerp(a.pos.x, b.pos.x, frac), y: lerp(a.pos.y, b.pos.y, frac) };
+          const tx = lerp(a.tangent.x, b.tangent.x, frac), ty = lerp(a.tangent.y, b.tangent.y, frac);
+          const tl = Math.hypot(tx, ty) || 1;
+          const tangent = { x: tx / tl, y: ty / tl };
+          const normal = { x: -tangent.y, y: tangent.x };
+          const curvature = lerp(a.curvature, b.curvature, frac);
+          pure.push({ s: target, u, pos, tangent, normal, curvature });
+        }
+
+        // Stage 2: Full WobbleConfig with endpoint window & sway integration
+        const seed = Number(st.seed) || 42;
+        const rawCurvDelta = pure.map((pt) => st.curvatureAmp * fbm1(pt.s * Math.max(0.02, st.curvatureFreq), seed + 301, 2));
+        const meanDeltaK = rawCurvDelta.reduce((a, b) => a + b, 0) / Math.max(1, rawCurvDelta.length);
+        const perturbed = pure.map((pt, idx) => {
+          const win = (idx === 0 || idx === pure.length - 1) ? 0 : Math.pow(Math.sin(Math.PI * pt.u), clamp(st.endpointWindowPower, 0.2, 6));
+          const sway = Math.sin(pt.u * Math.PI * 3.1 + 0.5) * (rawCurvDelta[idx] - meanDeltaK) * 42;
+          const fbmOff = fbm1(pt.s * Math.max(0.02, st.normalFreq), seed + 77, 3) * st.normalAmpMm;
+          const jagPhase = pt.s * Math.max(0.05, st.jagDensity);
+          const tri = 1 - 4 * Math.abs(jagPhase - Math.floor(jagPhase + 0.5));
+          const jagOff = tri * st.jagAmpMm * smoothstep(0.15, 0.72, pt.u);
+          const off = (sway + fbmOff + jagOff) * win;
+          return {
+            ...pt,
+            purePos: pt.pos,
+            pos: { x: pt.pos.x + pt.normal.x * off, y: pt.pos.y + pt.normal.y * off },
+            win,
+          };
+        });
+
+        for (let i = 0; i < perturbed.length; i++) {
+          const p0 = perturbed[Math.max(0, i - 1)].pos;
+          const p1 = perturbed[Math.min(perturbed.length - 1, i + 1)].pos;
+          const dx = p1.x - p0.x, dy = p1.y - p0.y;
+          const l = Math.hypot(dx, dy) || 1;
+          perturbed[i].tangent = { x: dx / l, y: dy / l };
+          perturbed[i].normal = { x: -dy / l, y: dx / l };
+          if (i > 0 && i < perturbed.length - 1) {
+            const dPrev = { x: perturbed[i].pos.x - p0.x, y: perturbed[i].pos.y - p0.y };
+            const dNext = { x: p1.x - perturbed[i].pos.x, y: p1.y - perturbed[i].pos.y };
+            const aLen = Math.hypot(dPrev.x, dPrev.y) || 1;
+            const bLen = Math.hypot(dNext.x, dNext.y) || 1;
+            const cross = (dPrev.x * dNext.y - dPrev.y * dNext.x) / (aLen * bLen);
+            perturbed[i].curvature = clamp(2 * cross / (aLen + bLen), -1.5, 1.5);
+          }
+        }
+
+        // Stage 3: Sigma-Lognormal Kinematics + 1D Parameter Envelope with configurable middle knot continuity
+        function evalEnvelope1D(u) {
+          // u=0.50 uses state.knotContinuity ('step'|'C0'|'C1'|'C2')
+          let base = 1.0;
+          if (st.knotContinuity === 'step') {
+            base = u < 0.50 ? 0.72 + 0.30 * u : 1.42 - 0.55 * (u - 0.50);
+          } else if (st.knotContinuity === 'C0') {
+            base = u < 0.50 ? 0.70 + (u / 0.50) * 0.68 : 1.38 - ((u - 0.50) / 0.50) * 0.62;
+          } else if (st.knotContinuity === 'C1') {
+            base = u < 0.50 ? 0.75 + 0.62 * smoothstep(0.05, 0.50, u) : 1.37 - 0.65 * smoothstep(0.50, 0.96, u);
+          } else {
+            // C2 smooth bell
+            base = 0.74 + 0.66 * Math.pow(Math.sin(Math.PI * u), 1.4);
+          }
+          return lerp(1.0, base, clamp01(st.envelopeMix));
+        }
+
+        const kinematics = perturbed.map((p) => {
+          const curv = Math.abs(p.curvature);
+          const curvSlow = 1 / (1 + curv * 4.5);
+          const bell = 0.50 + 0.80 * Math.sin(Math.PI * p.u) + (p.u > 0.78 ? (p.u - 0.78) * 1.7 : 0);
+          const speed = clamp(bell * curvSlow, 0.22, 1.9);
+          const downness = clamp01(-p.tangent.y * 0.5 + 0.5);
+          const pressure = clamp(0.26 + 0.48 * Math.sin(Math.PI * p.u) + 0.22 * downness - 0.15 * (speed - 0.8), 0.08, 1.0);
+          const dwellStart = Math.exp(-p.u * 14) * (st.capStyle === 'dwell-pool' ? 1 : 0.4);
+          const dwellEnd = Math.exp(-(1 - p.u) * 14) * (st.capStyle === 'dwell-pool' ? 1 : 0.35);
+          const envScale = evalEnvelope1D(p.u);
+          let taperMul = 1.0;
+          if (st.capStyle === 'taper-flick') {
+            taperMul = smoothstep(0, 0.14, p.u) * smoothstep(1.0, 0.84, p.u);
+          } else if (st.capStyle === 'dwell-pool') {
+            taperMul = 1.0 + 0.28 * st.dwellPoolFactor * (dwellStart + dwellEnd);
+          }
+          const rawWidth = clamp(
+            (st.minWidthMm + (st.baseWidthMm - st.minWidthMm) * Math.pow(pressure, 0.6 + st.pressureSensitivity * 0.8)) *
+              envScale *
+              (0.32 + 0.68 * taperMul) /
+              (1 + st.speedThinning * Math.max(0, speed - 0.65)),
+            st.minWidthMm,
+            st.maxWidthMm
+          );
+          let hw = rawWidth * 0.5;
+          let foldClamped = false;
+          if (curv > 1e-4) {
+            const limit = 0.92 / curv;
+            if (hw > limit) {
+              hw = Math.max(0.12, limit);
+              foldClamped = true;
+            }
+          }
+          const tilt = clamp(0.45 + 0.45 * (1 - pressure) + (st.approach === 'A' ? 0.1 : 0), 0.15, Math.PI * 0.49);
+          const azimuth = Math.atan2(p.tangent.y, p.tangent.x) + (st.nibAngleDeg * Math.PI) / 180;
+          const leftPt = { x: p.pos.x + p.normal.x * hw, y: p.pos.y + p.normal.y * hw };
+          const rightPt = { x: p.pos.x - p.normal.x * hw, y: p.pos.y - p.normal.y * hw };
+          return {
+            ...p,
+            speed,
+            pressure,
+            tilt,
+            azimuth,
+            dwellStart,
+            dwellEnd,
+            wetness: st.wetWaterAmount,
+            envScale,
+            widthMm: rawWidth,
+            hw,
+            foldClamped,
+            leftPt,
+            rightPt,
+          };
+        });
+
+        // Stage 4 Resolved Ink Colors
+        const inkHex = st.monochromeBlack ? '#111214' : st.inkColor;
+        const secHex = st.monochromeBlack ? '#3A3D45' : st.secondaryInkColor;
+        const inkRgb = hexToRgb(inkHex);
+        const secRgb = hexToRgb(secHex);
+
+        // Stage 8 Metrology computation
+        let sumW = 0, minW = Infinity, maxW = 0, foldCount = 0;
+        for (const k of kinematics) {
+          const w = Math.hypot(k.leftPt.x - k.rightPt.x, k.leftPt.y - k.rightPt.y);
+          sumW += w;
+          if (w < minW) minW = w;
+          if (w > maxW) maxW = w;
+          if (k.foldClamped) foldCount++;
+        }
+        const meanW = sumW / Math.max(1, kinematics.length);
+        let varSum = 0;
+        for (const k of kinematics) {
+          const w = Math.hypot(k.leftPt.x - k.rightPt.x, k.leftPt.y - k.rightPt.y);
+          varSum += (w - meanW) * (w - meanW);
+        }
+        const stdW = Math.sqrt(varSum / Math.max(1, kinematics.length));
+        const lerRms = st.approach === 'A'
+          ? st.edgeRoughnessMm * 0.42
+          : st.approach === 'B'
+            ? 0.08 + st.roughness * 0.24 + st.dustScatterMm * 0.14
+            : 0.06 + st.roughness * 0.16;
+
+        const metrology = {
+          lengthMm: totalLen,
+          meanWidthMm: meanW,
+          stdWidthMm: stdW,
+          minWidthMm: minW,
+          maxWidthMm: maxW,
+          edgeRoughnessRmsMm: lerRms,
+          coverageFraction: st.approach === 'B' ? clamp01(0.45 + 0.42 * st.pressureFill - 0.18 * st.roughness) : 0.96,
+          foldClampCount: foldCount,
+          nodeCount: st.approach === 'B' ? 0 : st.approach === 'D' ? Math.min(st.nodeBudget, kinematics.length * 4) : kinematics.length * 2,
+          contourCount: st.approach === 'B' ? 0 : st.approach === 'D' ? 3 : st.splitSlitRatio > 0.05 ? 2 : 1,
+          holeCount: st.approach === 'A' && st.splitSlitRatio > 0.08 ? 1 : st.approach === 'D' ? Math.round(st.roughness * 8) : 0,
+          computeMs: Math.max(0.4, performance.now() - t0),
+        };
+
+        return { spine, totalLen, pure, perturbed, kinematics, inkHex, secHex, inkRgb, secRgb, metrology };
+      }
+
+      // Kubelka-Munk optical mix
+      function srgbToLin(c) { return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+      function linToSrgb(l) { return l <= 0.0031308 ? 12.92 * l : 1.055 * Math.pow(clamp01(l), 1 / 2.4) - 0.055; }
+      function mixKmRgb(rgbA, rgbB, t) {
+        const w = clamp01(t), inv = 1 - w;
+        const out = [0, 0, 0];
+        for (let c = 0; c < 3; c++) {
+          const rA = clamp(srgbToLin(rgbA[c] / 255), 0.015, 0.992);
+          const rB = clamp(srgbToLin(rgbB[c] / 255), 0.015, 0.992);
+          const ks = inv * ((1 - rA) ** 2 / (2 * rA)) + w * ((1 - rB) ** 2 / (2 * rB));
+          const rM = 1 / (1 + ks + Math.sqrt(ks * ks + 2 * ks));
+          out[c] = clamp(Math.round(linToSrgb(rM) * 255), 0, 255);
+        }
+        return out;
+      }
+
+      const SHEET_HEX = {
+        white: '#FFFFFF',
+        cotton: '#FAF6EE',
+        bristol: '#F4F6FA',
+        kraft: '#D8C29D',
+        slate: '#1E222A',
+      };
+
+      // =========================================================================
+      // 5. THEME & CANVAS RENDERERS
+      // =========================================================================
+      function getThemeColors() {
+        const st = getComputedStyle(document.documentElement);
+        const bgCard = st.getPropertyValue('--content').trim() || '#f8fafc';
+        const fg = st.getPropertyValue('--foreground').trim() || '#111214';
+        const muted = st.getPropertyValue('--muted-foreground').trim() || '#64748b';
+        const border = st.getPropertyValue('--card-border').trim() || '#e2e8f0';
+        const primary = st.getPropertyValue('--primary').trim() || '#1533A8';
+        const c2 = st.getPropertyValue('--chart-2').trim() || '#0D9488';
+        const c3 = st.getPropertyValue('--chart-3').trim() || '#D97706';
+        const c4 = st.getPropertyValue('--chart-4').trim() || '#E11D48';
+        const isLight = !document.documentElement.classList.contains('dark') &&
+          (document.documentElement.classList.contains('light') || !isDarkRgb(bgCard));
+        return { bgCard, fg, muted, border, primary, c2, c3, c4, isLight };
+      }
+
+      function isDarkRgb(cssCol) {
+        const m = cssCol.match(/[\d.]+/g);
+        if (!m || m.length < 3) return false;
+        return (0.2126 * +m[0] + 0.7152 * +m[1] + 0.0722 * +m[2]) / 255 < 0.45;
+      }
+
+      function setupCanvasHiDpi(canvas, cssW, cssH, dprOverride) {
+        const dpr = clamp(dprOverride || window.devicePixelRatio || 1, 1, 2.5);
+        canvas.width = Math.max(1, Math.round(cssW * dpr));
+        canvas.height = Math.max(1, Math.round(cssH * dpr));
+        canvas.style.width = cssW + 'px';
+        canvas.style.height = cssH + 'px';
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, w: cssW, h: cssH, dpr };
+      }
+
+      function makeWorldProjector(w, h, padMm, panXMm, panYMm) {
+        const p = padMm ?? 6;
+        const minX = 2 - p, minY = 2 - p;
+        const worldW = 80 + p * 2, worldH = 44 + p * 2;
+        const sc = Math.min(w / worldW, h / worldH);
+        const cx = minX + worldW * 0.5 - (panXMm || 0);
+        const cy = minY + worldH * 0.5 - (panYMm || 0);
+        return {
+          scale: sc,
+          toX: (xMm) => w * 0.5 + (xMm - cx) * sc,
+          toY: (yMm) => h * 0.5 + (cy - yMm) * sc,
+          fromPxX: (px) => (px - w * 0.5) / sc + cx,
+          fromPxY: (py) => cy - (py - h * 0.5) / sc,
+        };
+      }
+
+      function drawCanvasTag(ctx, x, y, text, fg, bg) {
+        ctx.save();
+        ctx.font = '600 12px ui-monospace, monospace';
+        const w = ctx.measureText(text).width + 10;
+        const rx = clamp(x, 4, Math.max(4, ctx.canvas.clientWidth - w - 6));
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(rx, y - 14, w, 18, 4);
+        else ctx.rect(rx, y - 14, w, 18);
+        ctx.fill();
+        ctx.fillStyle = fg;
+        ctx.fillText(text, rx + 5, y - 1);
+        ctx.restore();
+      }
+
+      // Fast continuous raster evaluator for Paradigm B / Hybrid B-layer
+      function drawPhysicalRasterStroke(ctx, proj, kin, data, st, stepPx, includeAll) {
+        const limitIdx = Math.max(2, Math.round(kin.length * (includeAll ? 1 : clamp01(st.progress))));
+        const minX = proj.toX(4) - 24, maxX = proj.toX(80) + 24;
+        const minY = proj.toY(46) - 24, maxY = proj.toY(4) + 24;
+        const step = Math.max(2, stepPx || 3);
+        const isDarkBg = st.dark || st.sheetTone === 'slate';
+        ctx.save();
+        ctx.globalCompositeOperation = !isDarkBg && st.blendMode === 'multiply' ? 'multiply' : isDarkBg ? 'screen' : 'source-over';
+        ctx.globalAlpha = includeAll ? 1 : st.strokeOpacity;
+
+        for (let py = Math.max(0, Math.floor(minY)); py <= Math.min(ctx.canvas.clientHeight, Math.ceil(maxY)); py += step) {
+          const yMm = proj.fromPxY(py);
+          for (let px = Math.max(0, Math.floor(minX)); px <= Math.min(ctx.canvas.clientWidth, Math.ceil(maxX)); px += step) {
+            const xMm = proj.fromPxX(px);
+            let minD = 999, bestIdx = 0;
+            for (let i = 0; i < limitIdx; i += 2) {
+              const dx = xMm - kin[i].pos.x, dy = yMm - kin[i].pos.y;
+              const d = dx * dx + dy * dy;
+              if (d < minD) { minD = d; bestIdx = i; }
+            }
+            const k = kin[bestIdx];
+            const distMm = Math.sqrt(minD);
+            const rMax = k.hw * (1 + st.wetWaterAmount * 0.42 + st.waxSmearAmount * 0.25);
+            if (distMm > rMax * 1.15) continue;
+
+            // Directional smear bias along tangent & normal
+            const smearShift = st.waxSmearAmount * 0.45 * k.hw;
+            const hv = paperHeight(xMm - k.tangent.x * smearShift, yMm - k.tangent.y * smearShift, st.paperScaleMm, st.paperKind);
+            const nd = distMm / Math.max(0.08, k.hw);
+
+            // Chamfer/wet backrun rim accumulation
+            const rimBand = Math.exp(-Math.pow((nd - 0.92) / 0.22, 2)) * st.wetWaterAmount * st.edgeDarkening;
+            const crestAccept = smoothstep(0.12 * st.roughness, 0.55 * st.roughness + 0.18, hv + k.pressure * 0.42 * st.pressureFill);
+            const decay = Math.exp(-k.s / Math.max(25, st.inkReservoirMm));
+            const skipMask = st.skipProbability > 0.05 && hash2(Math.floor(xMm * 3), Math.floor(yMm * 3), 55) < st.skipProbability * 0.45 && nd < 0.7 ? 0.25 : 1.0;
+
+            let a = (nd <= 1.0 ? crestAccept * 0.85 : 0) + rimBand * 0.75;
+            a = clamp01(a * decay * skipMask * (st.chalkOpacity > 0.85 ? 0.95 : st.chalkOpacity));
+            if (a < 0.04) continue;
+
+            const [mr, mg, mb] = mixKmRgb(data.inkRgb, data.secRgb, clamp01(k.u * 0.55 + rimBand * 0.35));
+            const darkFactor = 1 - rimBand * 0.38;
+            const rr = Math.round(mr * darkFactor), gg = Math.round(mg * darkFactor), bb = Math.round(mb * darkFactor);
+            ctx.fillStyle = `rgba(${rr},${gg},${bb},${a.toFixed(2)})`;
+            ctx.fillRect(px, py, step, step);
+          }
+        }
+
+        // Extra powdery dust scatter around edges
+        if (st.dustScatterMm > 0.25) {
+          ctx.fillStyle = data.inkHex;
+          for (let i = 1; i < limitIdx - 1; i += 2) {
+            const k = kin[i];
+            const scatter = st.dustScatterMm * (hash1(i, 912) - 0.5) * 2.4;
+            const px = proj.toX(k.pos.x + k.normal.x * (k.hw + scatter));
+            const py = proj.toY(k.pos.y + k.normal.y * (k.hw + scatter));
+            ctx.globalAlpha = 0.26;
+            ctx.fillRect(px, py, 2, 2);
+          }
+        }
+        ctx.restore();
+      }
+
+      // Draw crisp Analytical Vector Contour (Paradigm A)
+      function drawAnalyticalVectorStroke(ctx, proj, kin, data, st, includeAll) {
+        const limitIdx = Math.max(2, Math.round(kin.length * (includeAll ? 1 : clamp01(st.progress))));
+        const sub = kin.slice(0, limitIdx);
+        ctx.save();
+        ctx.globalAlpha = includeAll ? 1 : st.strokeOpacity;
+        ctx.fillStyle = data.inkHex;
+        ctx.beginPath();
+        ctx.moveTo(proj.toX(sub[0].leftPt.x), proj.toY(sub[0].leftPt.y));
+        for (let i = 1; i < sub.length; i++) {
+          const j = st.edgeRoughnessMm > 0.12 ? (hash1(i, 77) - 0.5) * st.edgeRoughnessMm * 0.8 : 0;
+          ctx.lineTo(proj.toX(sub[i].leftPt.x + sub[i].normal.x * j), proj.toY(sub[i].leftPt.y + sub[i].normal.y * j));
+        }
+        for (let i = sub.length - 1; i >= 0; i--) {
+          const j = st.edgeRoughnessMm > 0.12 ? (hash1(i + 300, 77) - 0.5) * st.edgeRoughnessMm * 0.8 : 0;
+          ctx.lineTo(proj.toX(sub[i].rightPt.x - sub[i].normal.x * j), proj.toY(sub[i].rightPt.y - sub[i].normal.y * j));
+        }
+        ctx.closePath();
+
+        // Optional interior CW slit hole if splitSlitRatio > 0.08
+        if (st.splitSlitRatio > 0.08 && sub.length > 10) {
+          const i0 = Math.floor(sub.length * 0.25), i1 = Math.floor(sub.length * 0.72);
+          const halfSlit = clamp(st.splitSlitRatio * 0.5, 0.05, 0.42);
+          ctx.moveTo(proj.toX(sub[i0].pos.x - sub[i0].normal.x * sub[i0].hw * halfSlit), proj.toY(sub[i0].pos.y - sub[i0].normal.y * sub[i0].hw * halfSlit));
+          for (let i = i0 + 1; i <= i1; i++) {
+            ctx.lineTo(proj.toX(sub[i].pos.x - sub[i].normal.x * sub[i].hw * halfSlit), proj.toY(sub[i].pos.y - sub[i].normal.y * sub[i].hw * halfSlit));
+          }
+          for (let i = i1; i >= i0; i--) {
+            ctx.lineTo(proj.toX(sub[i].pos.x + sub[i].normal.x * sub[i].hw * halfSlit), proj.toY(sub[i].pos.y + sub[i].normal.y * sub[i].hw * halfSlit));
+          }
+          ctx.closePath();
+        }
+        ctx.fill('nonzero');
+        ctx.restore();
+      }
+
+      // Draw Exemplar Quilting / Skeletal (Paradigm C)
+      function drawExemplarStroke(ctx, proj, kin, data, st, includeAll) {
+        const limitIdx = Math.max(2, Math.round(kin.length * (includeAll ? 1 : clamp01(st.progress))));
+        const sub = kin.slice(0, limitIdx);
+        ctx.save();
+        ctx.globalAlpha = includeAll ? 1 : st.strokeOpacity;
+        const patchStep = Math.max(4, Math.round(st.quiltPatchMm * 1.1));
+
+        // 1. Swatch tile bands stitched along spine
+        for (let i0 = 0; i0 < sub.length - 1; i0 += patchStep) {
+          const i1 = Math.min(sub.length - 1, i0 + patchStep);
+          const isAlt = (Math.floor(i0 / patchStep) % 2) === 0;
+          ctx.fillStyle = isAlt
+            ? `rgba(${data.inkRgb[0]},${data.inkRgb[1]},${data.inkRgb[2]},0.16)`
+            : `rgba(${data.secRgb[0]},${data.secRgb[1]},${data.secRgb[2]},0.16)`;
+          ctx.beginPath();
+          ctx.moveTo(proj.toX(sub[i0].leftPt.x), proj.toY(sub[i0].leftPt.y));
+          for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(proj.toX(sub[i].leftPt.x), proj.toY(sub[i].leftPt.y));
+          for (let i = i1; i >= i0; i--) ctx.lineTo(proj.toX(sub[i].rightPt.x), proj.toY(sub[i].rightPt.y));
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 2. Scanned fiber strands carried inside patches
+        for (let b = -3; b <= 3; b++) {
+          ctx.strokeStyle = b === 0 ? data.inkHex : `rgba(${data.inkRgb[0]},${data.inkRgb[1]},${data.inkRgb[2]},${(0.76 - Math.abs(b) * 0.14).toFixed(2)})`;
+          ctx.lineWidth = Math.max(0.8, 1.4 - Math.abs(b) * 0.16);
+          ctx.beginPath();
+          for (let i = 0; i < sub.length; i++) {
+            const k = sub[i];
+            const off = (b / 3.2) * k.hw * (1 + 0.14 * fbm1(k.s * 0.35 + b, 31));
+            const pt = { x: k.pos.x + k.normal.x * off, y: k.pos.y + k.normal.y * off };
+            if (i === 0) ctx.moveTo(proj.toX(pt.x), proj.toY(pt.y)); else ctx.lineTo(proj.toX(pt.x), proj.toY(pt.y));
+          }
+          ctx.stroke();
+        }
+
+        // 3. Jagged Efros-Freeman DP minimum-error seam cuts
+        ctx.strokeStyle = '#0D9488';
+        ctx.lineWidth = 1.4;
+        for (let i = patchStep; i < sub.length - 2; i += patchStep) {
+          const k = sub[i];
+          ctx.beginPath();
+          ctx.moveTo(proj.toX(k.leftPt.x), proj.toY(k.leftPt.y));
+          ctx.lineTo(proj.toX(k.pos.x + k.normal.x * k.hw * 0.35 + k.tangent.x * 1.1), proj.toY(k.pos.y + k.normal.y * k.hw * 0.35 + k.tangent.y * 1.1));
+          ctx.lineTo(proj.toX(k.pos.x - k.normal.x * k.hw * 0.35 - k.tangent.x * 0.9), proj.toY(k.pos.y - k.normal.y * k.hw * 0.35 - k.tangent.y * 0.9));
+          ctx.lineTo(proj.toX(k.rightPt.x), proj.toY(k.rightPt.y));
+          ctx.stroke();
+        }
+
+        // 4. Millimeter-locked headAnchorMm & tailAnchorMm brackets
+        const headIdx = sub.findIndex((k) => k.s >= st.headAnchorMm);
+        if (headIdx > 0 && headIdx < sub.length) {
+          const kh = sub[headIdx];
+          ctx.strokeStyle = '#E11D48'; ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(proj.toX(kh.leftPt.x + kh.normal.x * 0.8), proj.toY(kh.leftPt.y + kh.normal.y * 0.8));
+          ctx.lineTo(proj.toX(kh.rightPt.x - kh.normal.x * 0.8), proj.toY(kh.rightPt.y - kh.normal.y * 0.8));
+          ctx.stroke();
+        }
+        const tailTargetS = data.totalLen - st.tailAnchorMm;
+        const tailIdx = sub.findIndex((k) => k.s >= tailTargetS);
+        if (tailIdx > 0 && tailIdx < sub.length) {
+          const kt = sub[tailIdx];
+          ctx.strokeStyle = '#D97706'; ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(proj.toX(kt.leftPt.x + kt.normal.x * 0.8), proj.toY(kt.leftPt.y + kt.normal.y * 0.8));
+          ctx.lineTo(proj.toX(kt.rightPt.x - kt.normal.x * 0.8), proj.toY(kt.rightPt.y - kt.normal.y * 0.8));
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Draw Hybrid A + B Container (System D)
+      function drawHybridStroke(ctx, proj, kin, data, st, includeAll) {
+        const limitIdx = Math.max(2, Math.round(kin.length * (includeAll ? 1 : clamp01(st.progress))));
+        const sub = kin.slice(0, limitIdx);
+        ctx.save();
+        ctx.globalAlpha = includeAll ? 1 : st.strokeOpacity;
+        // 1. Soft Halo / Paper-matched wash layer (B/D outer bleed)
+        ctx.fillStyle = `rgba(${data.secRgb[0]},${data.secRgb[1]},${data.secRgb[2]},${clamp01(st.haloAlpha + 0.08).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.moveTo(proj.toX(sub[0].pos.x + sub[0].normal.x * sub[0].hw * st.haloWidthMul), proj.toY(sub[0].pos.y + sub[0].normal.y * sub[0].hw * st.haloWidthMul));
+        for (let i = 1; i < sub.length; i++) ctx.lineTo(proj.toX(sub[i].pos.x + sub[i].normal.x * sub[i].hw * st.haloWidthMul), proj.toY(sub[i].pos.y + sub[i].normal.y * sub[i].hw * st.haloWidthMul));
+        for (let i = sub.length - 1; i >= 0; i--) ctx.lineTo(proj.toX(sub[i].pos.x - sub[i].normal.x * sub[i].hw * st.haloWidthMul), proj.toY(sub[i].pos.y - sub[i].normal.y * sub[i].hw * st.haloWidthMul));
+        ctx.closePath();
+        ctx.fill();
+
+        // 2. Crisp Vector Core (A)
+        drawAnalyticalVectorStroke(ctx, proj, kin, data, st, includeAll);
+
+        // 3. Vector Grain Pores punched out within nodeBudget
+        ctx.fillStyle = SHEET_HEX[st.sheetTone] || '#FFFFFF';
+        for (let i = 3; i < sub.length - 3; i += 3) {
+          const k = sub[i];
+          if (paperHeight(k.pos.x, k.pos.y, st.paperScaleMm, st.paperKind) < 0.56 * st.roughness) {
+            ctx.beginPath();
+            ctx.arc(proj.toX(k.pos.x + k.normal.x * k.hw * 0.36), proj.toY(k.pos.y + k.normal.y * k.hw * 0.36), clamp(k.hw * 0.25 * proj.scale, 1.1, 2.8), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      // Draw SDF Two-Tone + Ballistic / 3D Ribbon (System E)
+      function drawGpuSdfStroke(ctx, proj, kin, data, st, includeAll) {
+        const limitIdx = Math.max(2, Math.round(kin.length * (includeAll ? 1 : clamp01(st.progress))));
+        const sub = kin.slice(0, limitIdx);
+        ctx.save();
+        ctx.globalAlpha = includeAll ? 1 : st.strokeOpacity;
+        for (let i = 0; i < sub.length - 1; i++) {
+          const a = sub[i], b = sub[i + 1];
+          const twistMod = 0.3 + 0.7 * Math.abs(Math.cos(a.u * Math.PI * st.twistRate));
+          const [r, g, bl] = mixKmRgb(data.inkRgb, data.secRgb, a.u * 0.85);
+          ctx.fillStyle = `rgb(${r},${g},${bl})`;
+          ctx.beginPath();
+          ctx.moveTo(proj.toX(a.pos.x + a.normal.x * a.hw * twistMod), proj.toY(a.pos.y + a.normal.y * a.hw * twistMod));
+          ctx.lineTo(proj.toX(b.pos.x + b.normal.x * b.hw * twistMod), proj.toY(b.pos.y + b.normal.y * b.hw * twistMod));
+          ctx.lineTo(proj.toX(b.pos.x - b.normal.x * b.hw * twistMod), proj.toY(b.pos.y - b.normal.y * b.hw * twistMod));
+          ctx.lineTo(proj.toX(a.pos.x - a.normal.x * a.hw * twistMod), proj.toY(a.pos.y - a.normal.y * a.hw * twistMod));
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Ballistic spatter droplets along high-speed runs
+        ctx.fillStyle = data.inkHex;
+        for (let i = 4; i < sub.length - 4; i += 5) {
+          const k = sub[i];
+          if (k.speed > 0.7 + (1 - st.spatterDensity) * 0.4) {
+            ctx.beginPath();
+            ctx.arc(
+              proj.toX(k.pos.x + (k.tangent.x - k.normal.x * 0.75) * 3.8 * st.spatterDensity),
+              proj.toY(k.pos.y + (k.tangent.y - k.normal.y * 0.75) * 3.8 * st.spatterDensity),
+              1.9, 0, Math.PI * 2
+            );
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawCompositeByApproach(ctx, proj, kin, data, st, appId, stepPx, includeAll) {
+        if (appId === 'A') drawAnalyticalVectorStroke(ctx, proj, kin, data, st, includeAll);
+        else if (appId === 'B') drawPhysicalRasterStroke(ctx, proj, kin, data, st, stepPx, includeAll);
+        else if (appId === 'C') drawExemplarStroke(ctx, proj, kin, data, st, includeAll);
+        else if (appId === 'D') drawHybridStroke(ctx, proj, kin, data, st, includeAll);
+        else drawGpuSdfStroke(ctx, proj, kin, data, st, includeAll);
+      }
+
+      // Draw any of the 9 stages [0..8] cleanly
+      function drawStageCanvas(canvas, stageId, data, st, isHero) {
+        const parentW = Math.max(210, Math.floor(canvas.parentElement.clientWidth || (isHero ? 600 : 300)));
+        const cssW = parentW - (isHero ? 2 : 0);
+        const cssH = isHero ? Math.round(clamp(cssW * 0.58, 260, 380)) : 178;
+        const { ctx, w, h } = setupCanvasHiDpi(canvas, cssW, cssH, isHero ? st.dpr : 1.5);
+        const T = getThemeColors();
+        const tagBg = T.isLight ? 'rgba(255,255,255,0.92)' : 'rgba(18,22,30,0.88)';
+        const proj = makeWorldProjector(w, h, stageId >= 6 ? st.paddingMm : 5, stageId >= 6 ? st.panXMm : 0, stageId >= 6 ? st.panYMm : 0);
+        const { pure, kinematics, spine } = data;
+        const appId = st.approach;
+
+        // Background
+        const showSheet = stageId >= 6;
+        const sheetBg = st.dark ? '#12151C' : (SHEET_HEX[st.sheetTone] || '#FFFFFF');
+        ctx.fillStyle = showSheet ? sheetBg : T.bgCard;
+        ctx.fillRect(0, 0, w, h);
+
+        // Subtle mm reference grid
+        ctx.save();
+        ctx.strokeStyle = showSheet ? (st.dark || st.sheetTone === 'slate' ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)') : T.border;
+        ctx.lineWidth = 1;
+        for (let gx = 10; gx <= 80; gx += 10) {
+          const sx = proj.toX(gx);
+          ctx.beginPath(); ctx.moveTo(sx, proj.toY(48)); ctx.lineTo(sx, proj.toY(2)); ctx.stroke();
+        }
+        for (let gy = 10; gy <= 40; gy += 10) {
+          const sy = proj.toY(gy);
+          ctx.beginPath(); ctx.moveTo(proj.toX(2), sy); ctx.lineTo(proj.toX(82), sy); ctx.stroke();
+        }
+        ctx.restore();
+
+        // --- Stage 0: Pure Bezier Spine & Continuity Handles & divisionDots ---
+        if (stageId === 0) {
+          ctx.save();
+          ctx.strokeStyle = T.muted;
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1.3;
+          for (const seg of spine) {
+            ctx.beginPath();
+            ctx.moveTo(proj.toX(seg.p0.x), proj.toY(seg.p0.y));
+            ctx.lineTo(proj.toX(seg.p1.x), proj.toY(seg.p1.y));
+            ctx.moveTo(proj.toX(seg.p2.x), proj.toY(seg.p2.y));
+            ctx.lineTo(proj.toX(seg.p3.x), proj.toY(seg.p3.y));
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+
+          ctx.strokeStyle = T.primary;
+          ctx.lineWidth = isHero ? 2.8 : 2.1;
+          ctx.beginPath();
+          ctx.moveTo(proj.toX(pure[0].pos.x), proj.toY(pure[0].pos.y));
+          for (let i = 1; i < pure.length; i++) ctx.lineTo(proj.toX(pure[i].pos.x), proj.toY(pure[i].pos.y));
+          ctx.stroke();
+
+          // Direction arrow near u=0.2
+          const arPt = pure[Math.floor(pure.length * 0.22)];
+          const ax = proj.toX(arPt.pos.x), ay = proj.toY(arPt.pos.y);
+          ctx.fillStyle = T.primary;
+          ctx.beginPath();
+          ctx.arc(ax + arPt.tangent.x * 6, ay - arPt.tangent.y * 6, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+
+          for (const seg of spine) {
+            for (const [idx, pt] of [seg.p0, seg.p1, seg.p2, seg.p3].entries()) {
+              const isAnchor = idx === 0 || idx === 3;
+              ctx.fillStyle = isAnchor ? T.primary : T.c3;
+              ctx.beginPath();
+              ctx.arc(proj.toX(pt.x), proj.toY(pt.y), isAnchor ? 4.4 : 3.4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.strokeStyle = T.c2;
+          ctx.lineWidth = 2.1;
+          ctx.beginPath();
+          ctx.arc(proj.toX(44), proj.toY(23), 7.5, 0, Math.PI * 2);
+          ctx.stroke();
+
+          for (let d = 1; d <= st.divisionDotsCount; d++) {
+            const u = d / (st.divisionDotsCount + 1);
+            const pt = pure[Math.round(u * (pure.length - 1))];
+            ctx.fillStyle = T.c4;
+            ctx.beginPath();
+            ctx.arc(proj.toX(pt.pos.x), proj.toY(pt.pos.y), 3.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          if (isHero) {
+            drawCanvasTag(ctx, 10, 22, `Socket ${st.continuity} · dir ${st.direction > 0 ? '+1' : '-1'}${st.penUpBefore ? ' · penUp' : ''}`, T.primary, tagBg);
+            drawCanvasTag(ctx, proj.toX(44) + 10, proj.toY(23) + 4, `Giunto ${st.continuity}`, T.c2, tagBg);
+            drawCanvasTag(ctx, 10, h - 10, `${st.divisionDotsCount} divisionDots · seed ${st.seed}`, T.c4, tagBg);
+          }
+          ctx.restore();
+          return;
+        }
+
+        // --- Stage 1: Uniform Arc-Length Samples & Frenet Frames ---
+        if (stageId === 1) {
+          ctx.save();
+          ctx.strokeStyle = T.c2;
+          ctx.lineWidth = 1.1;
+          for (let i = 0; i < pure.length; i += 1) {
+            const p = pure[i];
+            const tip = { x: p.pos.x - p.normal.x * p.curvature * 30, y: p.pos.y - p.normal.y * p.curvature * 30 };
+            ctx.beginPath(); ctx.moveTo(proj.toX(p.pos.x), proj.toY(p.pos.y)); ctx.lineTo(proj.toX(tip.x), proj.toY(tip.y)); ctx.stroke();
+          }
+          ctx.strokeStyle = T.primary;
+          ctx.lineWidth = isHero ? 2.2 : 1.7;
+          ctx.beginPath();
+          ctx.moveTo(proj.toX(pure[0].pos.x), proj.toY(pure[0].pos.y));
+          for (let i = 1; i < pure.length; i++) ctx.lineTo(proj.toX(pure[i].pos.x), proj.toY(pure[i].pos.y));
+          ctx.stroke();
+
+          for (let i = 0; i < pure.length; i++) {
+            const p = pure[i];
+            const sx = proj.toX(p.pos.x), sy = proj.toY(p.pos.y);
+            ctx.fillStyle = T.primary;
+            ctx.beginPath(); ctx.arc(sx, sy, isHero ? 2.4 : 1.8, 0, Math.PI * 2); ctx.fill();
+            if (i % Math.max(4, Math.floor(pure.length / 8)) === 0) {
+              ctx.strokeStyle = T.c4; ctx.lineWidth = 1.5;
+              ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(proj.toX(p.pos.x + p.normal.x * 3.8), proj.toY(p.pos.y + p.normal.y * 3.8)); ctx.stroke();
+              ctx.strokeStyle = T.c3;
+              ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(proj.toX(p.pos.x + p.tangent.x * 3.8), proj.toY(p.pos.y + p.tangent.y * 3.8)); ctx.stroke();
+            }
+          }
+          if (isHero) {
+            drawCanvasTag(ctx, 10, 22, `${pure.length} campioni (passo ${st.sampleStepMm.toFixed(2)} mm)`, T.primary, tagBg);
+            drawCanvasTag(ctx, 10, h - 10, 'Verde: κ(s) · Giallo: T(s) · Rosso: N(s)', T.fg, tagBg);
+          }
+          ctx.restore();
+          return;
+        }
+
+        // --- Stage 2: Wobble & Jag ---
+        if (stageId === 2) {
+          ctx.save();
+          ctx.strokeStyle = T.muted;
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(proj.toX(pure[0].pos.x), proj.toY(pure[0].pos.y));
+          for (let i = 1; i < pure.length; i++) ctx.lineTo(proj.toX(pure[i].pos.x), proj.toY(pure[i].pos.y));
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.strokeStyle = T.c4;
+          ctx.lineWidth = isHero ? 2.5 : 1.9;
+          ctx.beginPath();
+          ctx.moveTo(proj.toX(kinematics[0].pos.x), proj.toY(kinematics[0].pos.y));
+          for (let i = 1; i < kinematics.length; i++) ctx.lineTo(proj.toX(kinematics[i].pos.x), proj.toY(kinematics[i].pos.y));
+          ctx.stroke();
+
+          for (const ep of [kinematics[0].pos, kinematics[kinematics.length - 1].pos]) {
+            ctx.strokeStyle = T.c2; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(proj.toX(ep.x), proj.toY(ep.y), 6.2, 0, Math.PI * 2); ctx.stroke();
+          }
+          if (isHero) {
+            drawCanvasTag(ctx, 10, 22, `normalAmp ${st.normalAmpMm.toFixed(2)}mm · jag ${st.jagAmpMm.toFixed(2)}mm · sway ${st.curvatureAmp.toFixed(3)}`, T.c4, tagBg);
+            drawCanvasTag(ctx, 10, h - 10, `Finestra estremi sin(πu)^${st.endpointWindowPower.toFixed(1)} sigillata`, T.c2, tagBg);
+          }
+          ctx.restore();
+          return;
+        }
+
+        // --- Stage 3: ΣΛ Speed + 1D Parameter Envelope ---
+        if (stageId === 3) {
+          ctx.save();
+          const topAreaH = h * 0.54;
+          const pTop = makeWorldProjector(w, topAreaH, 4, 0, 0);
+          for (let i = 0; i < kinematics.length - 1; i++) {
+            const a = kinematics[i], b = kinematics[i + 1];
+            const spdT = clamp01((a.speed - 0.3) / 1.3);
+            ctx.strokeStyle = `rgb(${Math.round(lerp(13, 225, spdT))},${Math.round(lerp(148, 29, spdT))},${Math.round(lerp(136, 72, spdT))})`;
+            ctx.lineWidth = clamp(a.widthMm * pTop.scale * 0.55, 1.4, 8.5);
+            ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(pTop.toX(a.pos.x), pTop.toY(a.pos.y)); ctx.lineTo(pTop.toX(b.pos.x), pTop.toY(b.pos.y)); ctx.stroke();
+          }
+
+          const gx0 = 18, gy0 = topAreaH + 10, gw = w - 36, gh = h - gy0 - 16;
+          ctx.strokeStyle = T.border; ctx.lineWidth = 1;
+          ctx.strokeRect(gx0, gy0, gw, gh);
+
+          ctx.strokeStyle = T.c3; ctx.setLineDash([3, 3]); ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          for (let i = 0; i < kinematics.length; i++) {
+            const k = kinematics[i];
+            const x = gx0 + k.u * gw;
+            const y = gy0 + gh - clamp01(k.speed / 1.8) * (gh - 8) - 4;
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke(); ctx.setLineDash([]);
+
+          ctx.strokeStyle = T.primary; ctx.lineWidth = 2.1;
+          ctx.beginPath();
+          for (let i = 0; i < kinematics.length; i++) {
+            const k = kinematics[i];
+            const x = gx0 + k.u * gw;
+            const y = gy0 + gh - clamp01((k.envScale - 0.4) / 1.15) * (gh - 8) - 4;
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // Highlight center knot at u = 0.50 showing knotContinuity
+          const midIdx = Math.round(0.5 * (kinematics.length - 1));
+          const midK = kinematics[midIdx];
+          const kx = gx0 + 0.5 * gw;
+          const ky = gy0 + gh - clamp01((midK.envScale - 0.4) / 1.15) * (gh - 8) - 4;
+          ctx.fillStyle = T.c4;
+          ctx.fillRect(kx - 4, ky - 4, 8, 8);
+          if (isHero) {
+            drawCanvasTag(ctx, kx + 8, ky + 4, `Nodo u=0.5: ${st.knotContinuity}`, T.c4, tagBg);
+            drawCanvasTag(ctx, gx0 + 6, gy0 + 18, `cap: ${st.capStyle} · base ${st.baseWidthMm.toFixed(1)}mm`, T.fg, tagBg);
+          }
+          ctx.restore();
+          return;
+        }
+
+        // --- Stage 4: Paper Height h(x,y) + Kubelka-Munk Mix ---
+        if (stageId === 4) {
+          const leftW = Math.floor(w * 0.48);
+          const tileSize = Math.max(58, Math.min(leftW - 22, h - 46));
+          const tx0 = 14, ty0 = 30;
+          const step = isHero ? 3 : 4;
+          for (let py = 0; py < tileSize; py += step) {
+            for (let px = 0; px < tileSize; px += step) {
+              const xMm = (px / tileSize) * 14, yMm = (py / tileSize) * 14;
+              const hv = paperHeight(xMm, yMm, st.paperScaleMm, st.paperKind);
+              const val = Math.round(lerp(255 - 125 * st.roughness, 255, hv));
+              ctx.fillStyle = `rgb(${val},${val},${Math.min(255, val + 4)})`;
+              ctx.fillRect(tx0 + px, ty0 + py, step, step);
+            }
+          }
+          ctx.strokeStyle = T.border; ctx.strokeRect(tx0, ty0, tileSize, tileSize);
+
+          const rx0 = tx0 + tileSize + 16, rw = Math.max(58, w - rx0 - 14);
+          const barY = ty0 + 18, barH = isHero ? 36 : 24;
+          const steps = 32;
+          for (let i = 0; i < steps; i++) {
+            const t = i / (steps - 1);
+            const [r, g, b] = mixKmRgb(data.inkRgb, data.secRgb, t);
+            ctx.fillStyle = `rgb(${r},${g},${b})`;
+            ctx.fillRect(rx0 + (i / steps) * rw, barY, rw / steps + 1, barH);
+          }
+          ctx.strokeStyle = T.border; ctx.strokeRect(rx0, barY, rw, barH);
+
+          const srgbY = barY + barH + (isHero ? 34 : 24);
+          for (let i = 0; i < steps; i++) {
+            const t = i / (steps - 1);
+            const r = Math.round(lerp(data.inkRgb[0], data.secRgb[0], t));
+            const g = Math.round(lerp(data.inkRgb[1], data.secRgb[1], t));
+            const b = Math.round(lerp(data.inkRgb[2], data.secRgb[2], t));
+            ctx.fillStyle = `rgb(${r},${g},${b})`;
+            ctx.fillRect(rx0 + (i / steps) * rw, srgbY, rw / steps + 1, barH * 0.72);
+          }
+
+          ctx.font = '600 12px ui-monospace, monospace';
+          ctx.fillStyle = T.fg;
+          ctx.fillText(`${st.paperKind} (${st.paperScaleMm.toFixed(1)}mm)`, tx0, 20);
+          ctx.fillText('Mix K/S (spettrale)', rx0, barY - 6);
+          ctx.fillStyle = T.muted;
+          ctx.fillText('vs sRGB lineare', rx0, srgbY - 5);
+          return;
+        }
+
+        // --- Stage 5: Active Approach Intermediate Output ---
+        if (stageId === 5) {
+          drawApproachStage5(ctx, w, h, proj, data, st, T, isHero, tagBg);
+          return;
+        }
+
+        // --- Stage 6: Projection, Sheet Tone & All Diagnostic Overlays ---
+        if (stageId === 6) {
+          ctx.save();
+          ctx.strokeStyle = st.dark || st.sheetTone === 'slate' ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.22)';
+          ctx.strokeRect(proj.toX(2), proj.toY(48), 80 * proj.scale, 46 * proj.scale);
+
+          if (st.overlays.pureSpine) {
+            ctx.strokeStyle = T.primary; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(proj.toX(pure[0].pos.x), proj.toY(pure[0].pos.y));
+            for (let i = 1; i < pure.length; i++) ctx.lineTo(proj.toX(pure[i].pos.x), proj.toY(pure[i].pos.y));
+            ctx.stroke(); ctx.setLineDash([]);
+          }
+          if (st.overlays.curvatureComb) {
+            ctx.strokeStyle = T.c2; ctx.lineWidth = 1;
+            for (let i = 0; i < kinematics.length; i += 2) {
+              const p = kinematics[i];
+              ctx.beginPath(); ctx.moveTo(proj.toX(p.pos.x), proj.toY(p.pos.y));
+              ctx.lineTo(proj.toX(p.pos.x - p.normal.x * p.curvature * 24), proj.toY(p.pos.y - p.normal.y * p.curvature * 24));
+              ctx.stroke();
+            }
+          }
+          if (st.overlays.kinematicsHeatmap) {
+            for (let i = 0; i < kinematics.length - 1; i++) {
+              const a = kinematics[i], b = kinematics[i + 1];
+              const sT = clamp01((a.speed - 0.3) / 1.3);
+              ctx.strokeStyle = `rgb(${Math.round(lerp(13, 225, sT))},${Math.round(lerp(148, 29, sT))},${Math.round(lerp(136, 72, sT))})`;
+              ctx.lineWidth = 3;
+              ctx.beginPath(); ctx.moveTo(proj.toX(a.pos.x), proj.toY(a.pos.y)); ctx.lineTo(proj.toX(b.pos.x), proj.toY(b.pos.y)); ctx.stroke();
+            }
+          }
+          if (st.overlays.normals) {
+            ctx.strokeStyle = T.c3; ctx.lineWidth = 1.2;
+            for (let i = 0; i < kinematics.length; i += 6) {
+              const p = kinematics[i];
+              ctx.beginPath(); ctx.moveTo(proj.toX(p.pos.x), proj.toY(p.pos.y));
+              ctx.lineTo(proj.toX(p.pos.x + p.normal.x * p.hw * 1.6), proj.toY(p.pos.y + p.normal.y * p.hw * 1.6));
+              ctx.stroke();
+            }
+          }
+          if (st.overlays.foldClamps) {
+            ctx.fillStyle = T.c4;
+            for (const k of kinematics) {
+              if (k.foldClamped) { ctx.beginPath(); ctx.arc(proj.toX(k.pos.x), proj.toY(k.pos.y), 3.8, 0, Math.PI * 2); ctx.fill(); }
+            }
+          }
+          if (st.overlays.sockets) {
+            ctx.strokeStyle = T.c2; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(proj.toX(44), proj.toY(23), 6, 0, Math.PI * 2); ctx.stroke();
+          }
+          if (st.overlays.divisionDots) {
+            ctx.fillStyle = T.c4;
+            for (let d = 1; d <= st.divisionDotsCount; d++) {
+              const pt = pure[Math.round((d / (st.divisionDotsCount + 1)) * (pure.length - 1))];
+              ctx.beginPath(); ctx.arc(proj.toX(pt.pos.x), proj.toY(pt.pos.y), 3, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+          if (isHero) {
+            drawCanvasTag(ctx, 10, 22, `sheet: ${st.sheetTone} · dpr ${st.dpr}× · pan (${st.panXMm},${st.panYMm})`, T.fg, tagBg);
+          }
+          ctx.restore();
+          return;
+        }
+
+        // --- Stage 7: Final Pixel Compositing + Live Pixel Loupe ---
+        if (stageId === 7) {
+          const splitX = isHero ? Math.floor(w * 0.64) : Math.floor(w * 0.58);
+          const pMain = makeWorldProjector(splitX, h, st.paddingMm, st.panXMm, st.panYMm);
+          ctx.fillStyle = sheetBg;
+          ctx.fillRect(0, 0, splitX, h);
+
+          drawCompositeByApproach(ctx, pMain, kinematics, data, st, appId, isHero ? 2 : 3, false);
+
+          const focusSample = kinematics[Math.round(kinematics.length * clamp(0.62, 0.1, st.progress))];
+          const fx = pMain.toX(focusSample.pos.x), fy = pMain.toY(focusSample.pos.y);
+          const boxHalf = clamp(24 / Math.sqrt(st.zoom), 7, 22);
+          ctx.strokeStyle = '#1533A8';
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(fx - boxHalf, fy - boxHalf, boxHalf * 2, boxHalf * 2);
+
+          const lw = w - splitX;
+          const img = ctx.getImageData(
+            Math.max(0, Math.round((fx - boxHalf) * (canvas.width / w))),
+            Math.max(0, Math.round((fy - boxHalf) * (canvas.height / h))),
+            Math.max(4, Math.round(boxHalf * 2 * (canvas.width / w))),
+            Math.max(4, Math.round(boxHalf * 2 * (canvas.height / h)))
+          );
+          ctx.fillStyle = T.bgCard;
+          ctx.fillRect(splitX, 0, lw, h);
+          const pxCols = img.width, pxRows = img.height;
+          const cellSize = Math.max(2, Math.min(lw / pxCols, (h - 24) / pxRows));
+          const xOff = splitX + (lw - pxCols * cellSize) * 0.5;
+          const yOff = 22 + ((h - 24) - pxRows * cellSize) * 0.5;
+          for (let r = 0; r < pxRows; r++) {
+            for (let c = 0; c < pxCols; c++) {
+              const id = (r * pxCols + c) * 4;
+              ctx.fillStyle = `rgb(${img.data[id]},${img.data[id + 1]},${img.data[id + 2]})`;
+              ctx.fillRect(xOff + c * cellSize, yOff + r * cellSize, cellSize + 0.3, cellSize + 0.3);
+            }
+          }
+          ctx.strokeStyle = T.border; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(splitX, 0); ctx.lineTo(splitX, h); ctx.stroke();
+          ctx.font = '600 12px ui-monospace, monospace';
+          ctx.fillStyle = T.fg;
+          ctx.fillText(`Pixel ${st.zoom.toFixed(1)}×`, splitX + 8, 16);
+          return;
+        }
+
+        // --- Stage 8: Exports & Metrology Summary Canvas ---
+        if (stageId === 8) {
+          const M = data.metrology;
+          const cards = [
+            { title: 'PNG 2× Lossless', sub: 'Archivio stampa RGBA', ok: 'Attivo (tutti)' },
+            { title: 'SVG Ibrido', sub: appId === 'A' || appId === 'D' ? '<path> vettoriale' : '<path> + PNG Base64', ok: 'Attivo' },
+            { title: 'Font .otf (CFF)', sub: appId === 'A' || appId === 'D' ? `CCW/CW (${M.nodeCount} nodi)` : 'Richiede A o D', ok: appId === 'A' || appId === 'D' ? 'Nativo' : 'Solo A/D' },
+            { title: 'Metrologia Live', sub: `w_med ${M.meanWidthMm.toFixed(2)}mm · LER ${M.edgeRoughnessRmsMm.toFixed(2)}mm`, ok: `Cop. ${Math.round(M.coverageFraction * 100)}%` },
+          ];
+          const gap = 8, pad = 10;
+          const cw = (w - pad * 2 - gap) * 0.5, ch = (h - pad * 2 - gap) * 0.5;
+          cards.forEach((c, idx) => {
+            const col = idx % 2, row = Math.floor(idx / 2);
+            const x = pad + col * (cw + gap), y = pad + row * (ch + gap);
+            ctx.fillStyle = T.isLight ? '#FFFFFF' : '#161b26';
+            ctx.strokeStyle = T.border; ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            if (ctx.roundRect) ctx.roundRect(x, y, cw, ch, 8); else ctx.rect(x, y, cw, ch);
+            ctx.fill(); ctx.stroke();
+            ctx.font = '700 12px sans-serif'; ctx.fillStyle = T.fg; ctx.fillText(c.title, x + 9, y + 20);
+            ctx.font = '500 12px monospace'; ctx.fillStyle = T.muted; ctx.fillText(c.sub, x + 9, y + 38);
+            ctx.fillStyle = T.primary; ctx.fillText(c.ok, x + 9, y + ch - 10);
+          });
+        }
+      }
+
+      function drawApproachStage5(ctx, w, h, proj, data, st, T, isHero, tagBg) {
+        const kin = data.kinematics;
+        const appId = st.approach;
+        if (appId === 'A') {
+          ctx.save();
+          ctx.fillStyle = 'rgba(21, 51, 168, 0.14)';
+          ctx.beginPath();
+          ctx.moveTo(proj.toX(kin[0].leftPt.x), proj.toY(kin[0].leftPt.y));
+          for (let i = 1; i < kin.length; i++) ctx.lineTo(proj.toX(kin[i].leftPt.x), proj.toY(kin[i].leftPt.y));
+          for (let i = kin.length - 1; i >= 0; i--) ctx.lineTo(proj.toX(kin[i].rightPt.x), proj.toY(kin[i].rightPt.y));
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = T.primary; ctx.lineWidth = 1.8; ctx.stroke();
+          ctx.strokeStyle = T.c2; ctx.lineWidth = 1;
+          for (let i = 0; i < kin.length; i += 4) {
+            ctx.beginPath(); ctx.moveTo(proj.toX(kin[i].leftPt.x), proj.toY(kin[i].leftPt.y)); ctx.lineTo(proj.toX(kin[i].rightPt.x), proj.toY(kin[i].rightPt.y)); ctx.stroke();
+          }
+          for (const k of kin) {
+            if (k.foldClamped) {
+              ctx.fillStyle = T.c4; ctx.beginPath(); ctx.arc(proj.toX(k.pos.x), proj.toY(k.pos.y), 4.2, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+          if (isHero) drawCanvasTag(ctx, 10, 22, `Anelli CCW/CW · Fold Clamp ${data.metrology.foldClampCount} pt`, T.primary, tagBg);
+          ctx.restore();
+        } else if (appId === 'B') {
+          ctx.save();
+          const bx = proj.toX(4), by = proj.toY(45), bw = 76 * proj.scale, bh = 41 * proj.scale;
+          ctx.strokeStyle = T.c3; ctx.setLineDash([5, 3]); ctx.lineWidth = 1.5;
+          ctx.strokeRect(bx, by, bw, bh); ctx.setLineDash([]);
+          drawPhysicalRasterStroke(ctx, proj, kin, data, st, isHero ? 2 : 4, true);
+          if (isHero) drawCanvasTag(ctx, bx + 6, by + 18, `boundsMm (${st.rasterPxPerMm} px/mm · h(x,y) · K-M)`, T.fg, tagBg);
+          ctx.restore();
+        } else if (appId === 'C') {
+          ctx.save();
+          const stepIdx = Math.max(4, Math.round(st.quiltPatchMm * 1.1));
+          for (let i = 0; i < kin.length - 3; i += stepIdx) {
+            const k0 = kin[i], k1 = kin[Math.min(kin.length - 1, i + stepIdx)];
+            ctx.fillStyle = (Math.floor(i / stepIdx) % 2 === 0) ? 'rgba(13, 148, 136, 0.22)' : 'rgba(21, 51, 168, 0.22)';
+            ctx.strokeStyle = (Math.floor(i / stepIdx) % 2 === 0) ? T.c2 : T.primary;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(proj.toX(k0.leftPt.x), proj.toY(k0.leftPt.y));
+            ctx.lineTo(proj.toX(k1.leftPt.x), proj.toY(k1.leftPt.y));
+            ctx.lineTo(proj.toX(k1.rightPt.x), proj.toY(k1.rightPt.y));
+            ctx.lineTo(proj.toX(k0.rightPt.x), proj.toY(k0.rightPt.y));
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+          }
+          if (isHero) drawCanvasTag(ctx, 10, 22, `Patch ${st.quiltPatchMm}mm · Ancore head ${st.headAnchorMm} / tail ${st.tailAnchorMm}mm`, T.c2, tagBg);
+          ctx.restore();
+        } else if (appId === 'D') {
+          drawHybridStroke(ctx, proj, kin, data, st, true);
+          if (isHero) drawCanvasTag(ctx, 10, 22, `A + B Ibrido · Halo ${st.haloWidthMul}× + budget ${st.nodeBudget} nodi`, T.primary, tagBg);
+        } else {
+          drawGpuSdfStroke(ctx, proj, kin, data, st, true);
+          if (isHero) drawCanvasTag(ctx, 10, 22, `SDF Bicolore + Spatter ${Math.round(st.spatterDensity * 100)}% + Twist ${st.twistRate}`, T.primary, tagBg);
+        }
+      }
+
+      // =========================================================================
+      // 6. EXHAUSTIVE VARIABLE CATALOG (~122 REAL FIELDS FROM THE CODEBASE)
+      // =========================================================================
+      function vVal(val) {
+        if (typeof val === 'boolean') return val ? 'true' : 'false';
+        if (typeof val === 'number') return Number.isInteger(val) ? String(val) : val.toFixed(2);
+        return String(val);
+      }
+
+      const VARIABLES = [
+        // --- STAGE 0 ---
+        { id: 'spine', stage: 0, role: 'input', scope: 'CORE', desc: 'Array CubicBezier[] (p0, p1, p2, p3) in millimetri (+y su)', val: () => '2 segmenti (mm)' },
+        { id: 'direction', stage: 0, role: 'input', scope: 'CORE', desc: 'Verso di percorrenza del tratto (+1 avanti / -1 inverso)', val: (s) => (s.direction > 0 ? '+1' : '-1') },
+        { id: 'order', stage: 0, role: 'input', scope: 'CORE', desc: 'Ordine sequenziale di stesura nel foglio', val: () => '1' },
+        { id: 'penUpBefore', stage: 0, role: 'input', scope: 'CORE', desc: 'Indica se la penna si alza prima di iniziare questo tratto', val: (s) => vVal(s.penUpBefore) },
+        { id: 'seed', stage: 0, role: 'input', scope: 'CORE', desc: 'Seme deterministico che fissa ogni variazione stocastica', val: (s) => s.seed },
+        { id: 'SocketFrame.pos', stage: 0, role: 'input', scope: 'CORE', desc: 'Posizione (x, y) in mm del punto di giunzione', val: () => '(44, 23) mm' },
+        { id: 'SocketFrame.tangent', stage: 0, role: 'input', scope: 'CORE', desc: 'Direzione unitaria di ingresso/uscita sul giunto', val: (s) => s.continuity === 'G0' ? 'spezzata' : 'collineare' },
+        { id: 'SocketFrame.curvature', stage: 0, role: 'input', scope: 'CORE', desc: 'Curvatura κ attesa al raccordo (usata da G2)', val: (s) => s.continuity === 'G2' ? 'raccordata κ' : 'libera' },
+        { id: 'SocketFrame.heightClass', stage: 0, role: 'input', scope: 'CORE', desc: 'Quota calligrafica del giunto (low | high | desc | free)', val: () => 'free' },
+        { id: 'SocketFrame.continuity', stage: 0, role: 'input', scope: 'CORE', desc: 'Continuità geometrica scelta per il raccordo (G0 | G1 | C1 | G2)', val: (s) => s.continuity },
+        { id: 'SocketFrame.channelState', stage: 0, role: 'computed', scope: 'CORE', desc: 'Stato al contorno dei canali 1D (valore, pendenza, curvatura) al giunto', val: () => 'sincronizzato' },
+        { id: 'divisionDots', stage: 0, role: 'input', scope: 'CORE', desc: 'Stazioni non distruttive lungo la curva (dividePureSpine)', val: (s) => `${s.divisionDotsCount} punti` },
+        { id: 'headBounds', stage: 0, role: 'input', scope: 'CORE', desc: 'Cerchi di ingombro/collisione per le teste dei fiori nel compositore', val: () => 'scena compositore' },
+        { id: 'metricLinesMm', stage: 0, role: 'input', scope: 'CORE', desc: 'Righe tipografiche in mm (asc, cap, x, low, base, desc)', val: () => 'griglia metrica' },
+        { id: 'meta (role/glyph/module/groupId)', stage: 0, role: 'input', scope: 'CORE', desc: 'Etichette semantiche del tratto (ruolo botanico, glifo, modulo, gruppo)', val: () => 'petalo / stem' },
+
+        // --- STAGE 1 ---
+        { id: 'sampleStepMm', stage: 1, role: 'input', scope: 'CORE', desc: 'Passo metrico reale (mm) di ricampionamento sulla curva', val: (s) => `${s.sampleStepMm.toFixed(2)} mm` },
+        { id: 'SpineSample.s', stage: 1, role: 'computed', scope: 'CORE', desc: 'Distanza fisica cumulativa dall\'origine lungo la spina (mm)', val: (_, d) => `0..${d.totalLen.toFixed(1)} mm` },
+        { id: 'SpineSample.u', stage: 1, role: 'computed', scope: 'CORE', desc: 'Progresso normalizzato u = s / L in [0..1]', val: (_, d) => `${d.pure.length} camp.` },
+        { id: 'SpineSample.pos', stage: 1, role: 'computed', scope: 'CORE', desc: 'Coordinate (x, y) ricampionate in spazio mm (+y su)', val: (_, d) => `(${d.pure[0].pos.x.toFixed(0)},${d.pure[0].pos.y.toFixed(0)})` },
+        { id: 'SpineSample.tangent', stage: 1, role: 'computed', scope: 'CORE', desc: 'Vettore tangente unitario T(s) ad ogni campione', val: () => '|T| = 1.0' },
+        { id: 'SpineSample.normal', stage: 1, role: 'computed', scope: 'CORE', desc: 'Vettore normale sinistro N(s) = (-Ty, Tx) perpendicolare al gambo', val: () => '|N| = 1.0' },
+        { id: 'SpineSample.curvature', stage: 1, role: 'output', scope: 'CORE', desc: 'Curvatura con segno κ(s) in 1/mm (positiva a sinistra)', val: () => '1/mm (Frenet)' },
+
+        // --- STAGE 2 ---
+        { id: 'wobble.normalAmpMm', stage: 2, role: 'input', scope: 'CORE', desc: 'Ampiezza spostamento laterale organico lungo la normale (mm)', val: (s) => `${s.normalAmpMm.toFixed(2)} mm` },
+        { id: 'wobble.normalFreq', stage: 2, role: 'input', scope: 'CORE', desc: 'Frequenza spaziale del rumore fbm1D lungo s', val: (s) => s.normalFreq.toFixed(2) },
+        { id: 'wobble.curvatureAmp', stage: 2, role: 'input', scope: 'CORE', desc: 'Intensità dello sway integrato in curvatura Δκ → θ', val: (s) => s.curvatureAmp.toFixed(3) },
+        { id: 'wobble.curvatureFreq', stage: 2, role: 'input', scope: 'CORE', desc: 'Frequenza delle oscillazioni di curvatura Δκ', val: (s) => s.curvatureFreq.toFixed(2) },
+        { id: 'wobble.jagAmpMm', stage: 2, role: 'input', scope: 'CORE', desc: 'Ampiezza dei denti/seghettature triangolari sul percorso (mm)', val: (s) => `${s.jagAmpMm.toFixed(2)} mm` },
+        { id: 'wobble.jagDensity', stage: 2, role: 'input', scope: 'CORE', desc: 'Densità dei denti di seghettatura per millimetro', val: (s) => s.jagDensity.toFixed(2) },
+        { id: 'wobble.endpointWindowPower', stage: 2, role: 'input', scope: 'CORE', desc: 'Esponente p di sin(π·u)^p per azzerare il tremore ai giunti', val: (s) => s.endpointWindowPower.toFixed(1) },
+        { id: 'SpineSample (Menger κ,T,N)', stage: 2, role: 'output', scope: 'CORE', desc: 'Posizioni, tangenti, normali e curvatura discreta di Menger aggiornate', val: (_, d) => `${d.perturbed.length} camp.` },
+
+        // --- STAGE 3 ---
+        { id: 'baseWidthMm', stage: 3, role: 'input', scope: 'CORE', desc: 'Larghezza nominale dello strumento in mm a pressione standard', val: (s) => `${s.baseWidthMm.toFixed(2)} mm` },
+        { id: 'minWidthMm', stage: 3, role: 'input', scope: 'CORE', desc: 'Pavimento minimo garantito di spessore in mm', val: (s) => `${s.minWidthMm.toFixed(2)} mm` },
+        { id: 'maxWidthMm', stage: 3, role: 'input', scope: 'CORE', desc: 'Tetto massimo consentito di larghezza del tratto in mm', val: (s) => `${s.maxWidthMm.toFixed(2)} mm` },
+        { id: 'pressureSensitivity', stage: 3, role: 'input', scope: 'CORE', desc: 'Esponente di risposta della larghezza alla pressione della mano', val: (s) => s.pressureSensitivity.toFixed(2) },
+        { id: 'speedThinning', stage: 3, role: 'input', scope: 'CORE', desc: 'Quanto il tratto si assottiglia quando la mano accelera', val: (s) => s.speedThinning.toFixed(2) },
+        { id: 'capStyle', stage: 3, role: 'input', scope: 'CORE', desc: 'Comportamento attacco/stacco (round | flat | taper-flick | dwell-pool)', val: (s) => s.capStyle },
+        { id: 'dwellPoolFactor', stage: 3, role: 'input', scope: 'CORE', desc: 'Pozza/allargamento quando la punta sosta all\'inizio o fine tratto', val: (s) => s.dwellPoolFactor.toFixed(2) },
+        { id: 'widthProfile', stage: 3, role: 'input', scope: 'CORE', desc: 'Profilo esplicito opzionale Array<{ u, widthMm }>', val: () => 'opzionale' },
+        { id: 'recordedPressures', stage: 3, role: 'input', scope: 'CORE', desc: 'Campioni di pressione reali acquisiti da Apple Pencil [0..1]', val: () => 'da stylus' },
+        { id: 'recordedTilts', stage: 3, role: 'input', scope: 'CORE', desc: 'Angoli reali di inclinazione acquisiti da Apple Pencil (rad)', val: () => 'da stylus' },
+        { id: 'envelopes.channels', stage: 3, role: 'input', scope: 'CORE', desc: 'Grafi 1D modulari su 6 canali (width, pressure, tilt, azimuth, speed, wetness)', val: (s) => `mix ${Math.round(s.envelopeMix * 100)}%` },
+        { id: 'envelopes.knots[continuity]', stage: 3, role: 'input', scope: 'CORE', desc: 'Continuità esplicita per singolo nodo sul grafo 1D (step | C0 | C1 | C2)', val: (s) => s.knotContinuity },
+        { id: 'envelopes.entryContinuity', stage: 3, role: 'input', scope: 'CORE', desc: 'Continuità in ingresso tra il tratto precedente e questo (none | C0 | C1 | C2)', val: (s) => s.continuity },
+        { id: 'solvedEnvelopeSplines', stage: 3, role: 'computed', scope: 'CORE', desc: 'Spline risolte in lunghezza d\'arco s per raccordi C0/C1/C2 tra tratti', val: () => 'arco s (mm)' },
+        { id: 'KinematicsSample.speed', stage: 3, role: 'computed', scope: 'CORE', desc: 'Velocità sintetica Plamondon ΣΛ accoppiata alla legge 2/3', val: () => '0.22..1.90' },
+        { id: 'KinematicsSample.pressure', stage: 3, role: 'computed', scope: 'CORE', desc: 'Pressione dinamica [0..1] influenzata da verso e curva', val: () => '0.08..1.00' },
+        { id: 'KinematicsSample.tilt', stage: 3, role: 'computed', scope: 'CORE', desc: 'Elevazione della penna dal piano carta in radianti (0 piatta .. π/2 verticale)', val: (_, d) => `${d.kinematics[0].tilt.toFixed(2)} rad` },
+        { id: 'KinematicsSample.azimuth', stage: 3, role: 'computed', scope: 'CORE', desc: 'Orientamento azimutale della mano rispetto al tratto in radianti', val: (s) => `nib ${s.nibAngleDeg}°` },
+        { id: 'KinematicsSample.dwellStart', stage: 3, role: 'computed', scope: 'CORE', desc: 'Fattore di sosta iniziale all\'attacco (u ≈ 0)', val: (_, d) => d.kinematics[0].dwellStart.toFixed(2) },
+        { id: 'KinematicsSample.dwellEnd', stage: 3, role: 'computed', scope: 'CORE', desc: 'Fattore di sosta finale allo stacco (u ≈ 1)', val: (_, d) => d.kinematics[d.kinematics.length - 1].dwellEnd.toFixed(2) },
+        { id: 'KinematicsSample.wetness', stage: 3, role: 'computed', scope: 'CORE', desc: 'Carica locale di acqua/bagnato [0..1] lungo il tratto', val: (s) => s.wetWaterAmount.toFixed(2) },
+        { id: 'KinematicsSample.widthScale', stage: 3, role: 'output', scope: 'CORE', desc: 'Fattore moltiplicativo finale dei grafi 1D passato allo Stadio 5', val: (_, d) => `w_med ${d.metrology.meanWidthMm.toFixed(1)}mm` },
+
+        // --- STAGE 4 ---
+        { id: 'paperKind', stage: 4, role: 'input', scope: 'CORE', desc: 'Tipologia fisica di grana (cold-press | laid | sketch | smooth | raw-rice)', val: (s) => s.paperKind },
+        { id: 'paperScaleMm', stage: 4, role: 'input', scope: 'CORE', desc: 'Dimensione fisica in mm di una cresta/poro della carta', val: (s) => `${s.paperScaleMm.toFixed(2)} mm` },
+        { id: 'roughness', stage: 4, role: 'input', scope: 'CORE', desc: 'Parametro PaperConfig globale (sovrascrive grainContrast)', val: (s) => s.roughness.toFixed(2) },
+        { id: 'grainContrast', stage: 4, role: 'input', scope: 'B,C,D', desc: 'Contrasto tra valli e creste della carta (quanto pizzica il pigmento)', val: (s) => s.roughness.toFixed(2) },
+        { id: 'absorbency', stage: 4, role: 'input', scope: 'CORE', desc: 'Assorbenza PaperConfig globale (sovrascrive wickDistanceMm)', val: (s) => s.absorbency.toFixed(2) },
+        { id: 'wickDistanceMm', stage: 4, role: 'input', scope: 'B,D', desc: 'Distanza di penetrazione capillare nelle fibre della carta (mm)', val: (s) => `${(s.absorbency * 2.2).toFixed(2)} mm` },
+        { id: 'sheetTone', stage: 4, role: 'input', scope: 'CORE', desc: 'Tono base del foglio (white #FFFFFF | cotton | bristol | kraft | slate)', val: (s) => s.sheetTone },
+        { id: 'inkColor / defaultInkColor', stage: 4, role: 'input', scope: 'CORE', desc: 'Colore esadecimale principale del pigmento', val: (_, d) => d.inkHex },
+        { id: 'secondaryInkColor', stage: 4, role: 'input', scope: 'B,D,E', desc: 'Secondo colore per gradienti spettrali due-tonalità e bordi backrun', val: (_, d) => d.secHex },
+        { id: 'monochromeBlack', stage: 4, role: 'input', scope: 'CORE', desc: 'Se attivo, forza #111214 / #3A3D45 mantenendo tutta la fisica della materia', val: (s) => vVal(s.monochromeBlack) },
+        { id: 'PaperField h(xMm, yMm)', stage: 4, role: 'computed', scope: 'B,C,D', desc: 'Altezza toroidale seamless 256×256 ancorata in mm alle coordinate mondo', val: () => '256×256 world' },
+        { id: 'PaperField ∇h', stage: 4, role: 'computed', scope: 'B', desc: 'Gradiente locale (dh/dx, dh/dy) che guida l\'advezione e i canali capillari', val: () => 'gradiente fibra' },
+        { id: 'Kubelka-Munk K/S', stage: 4, role: 'output', scope: 'B,D,E', desc: 'Conversione riflettanza ↔ assorbimento/diffusione K/S senza grigi fangosi', val: () => '(1-R)²/(2R)' },
+
+        // --- STAGE 5 ---
+        { id: 'strategy / label / category', stage: 5, role: 'input', scope: 'CORE', desc: 'Identificativo e metadati dello strumento (uno dei 30 motori mappati su A–E)', val: (s) => `approccio ${s.approach}` },
+        { id: 'outputKind', stage: 5, role: 'input', scope: 'CORE', desc: 'Contratto di uscita dello strumento (vector | raster | hybrid)', val: (s) => s.approach === 'A' ? 'vector' : s.approach === 'B' ? 'raster' : 'hybrid' },
+        { id: 'proposalFamily', stage: 5, role: 'input', scope: 'CORE', desc: 'Paradigma (A, B, C) o Livello architetturale (D, E)', val: (s) => s.approach },
+        { id: 'penOverrides / provenance', stage: 5, role: 'input', scope: 'CORE', desc: 'Sovrascritture locali per tratto e tag di provenienza parametri (U1..D1)', val: () => 'attivo' },
+        { id: 'rasterPxPerMm', stage: 5, role: 'input', scope: 'B,C,E', desc: 'Risoluzione fisica di campionamento in pixel per millimetro', val: (s) => `${s.rasterPxPerMm} px/mm` },
+        { id: 'blendMode', stage: 5, role: 'input', scope: 'B,D', desc: 'Modo di fusione del layer emesso (normal | multiply)', val: (s) => s.blendMode },
+        { id: 'edgeRoughnessMm', stage: 5, role: 'input', scope: 'A,D', desc: 'Micro-rugosità geometrica applicata ai contorni poligonali (mm)', val: (s) => `${s.edgeRoughnessMm.toFixed(2)} mm` },
+        { id: 'roughnessCorrMm', stage: 5, role: 'input', scope: 'A,D', desc: 'Lunghezza di correlazione spaziale della rugosità sui bordi (mm)', val: (s) => `${s.roughnessCorrMm.toFixed(2)} mm` },
+        { id: 'haloWidthMul', stage: 5, role: 'input', scope: 'D', desc: 'Fattore di allargamento dell\'alone esterno di solvente', val: (s) => `${s.haloWidthMul.toFixed(2)}×` },
+        { id: 'haloAlpha', stage: 5, role: 'input', scope: 'D', desc: 'Trasparenza ottica dell\'alone capillare', val: (s) => s.haloAlpha.toFixed(2) },
+        { id: 'bristleCount', stage: 5, role: 'input', scope: 'A,B', desc: 'Numero di peli/setole individuali simulati nel pennello', val: (s) => s.bristleCount },
+        { id: 'dryBrushThreshold', stage: 5, role: 'input', scope: 'A,B', desc: 'Soglia sotto la quale le setole si separano lasciando graffi a secco', val: (s) => s.dryBrushThreshold.toFixed(2) },
+        { id: 'inkDepletion', stage: 5, role: 'input', scope: 'A,B', desc: 'Velocità con cui il pennello perde carico di inchiostro lungo s', val: (s) => s.inkDepletion.toFixed(2) },
+        { id: 'bristleSpreadFactor', stage: 5, role: 'input', scope: 'A,B', desc: 'Allargamento a ventaglio delle setole sotto pressione', val: (s) => s.bristleSpreadFactor.toFixed(2) },
+        { id: 'bristleLagMm', stage: 5, role: 'input', scope: 'A,B', desc: 'Ritardo elastico della coda delle setole nelle svolte rapide (mm)', val: (s) => `${s.bristleLagMm.toFixed(1)} mm` },
+        { id: 'pressureFill', stage: 5, role: 'input', scope: 'B,C,D', desc: 'Capacità della punta di schiacciarsi e riempire anche le valli della carta', val: (s) => s.pressureFill.toFixed(2) },
+        { id: 'wetWaterAmount', stage: 5, role: 'input', scope: 'B', desc: 'Quantità d\'acqua libera che diluisce e muove i pigmenti in sospensione', val: (s) => s.wetWaterAmount.toFixed(2) },
+        { id: 'edgeDarkening', stage: 5, role: 'input', scope: 'B', desc: 'Intensità dell\'anello scuro backrun sul perimetro tramite Chamfer EDT', val: (s) => s.edgeDarkening.toFixed(2) },
+        { id: 'fiberAnisotropy', stage: 5, role: 'input', scope: 'B', desc: 'Direzionalità preferenziale di diffusione nelle fibre (sumi-e)', val: (s) => s.fiberAnisotropy.toFixed(2) },
+        { id: 'waxSmearAmount', stage: 5, role: 'input', scope: 'B', desc: 'Trascinamento direzionale della cera pastello (modello Rudolf)', val: (s) => s.waxSmearAmount.toFixed(2) },
+        { id: 'waxTiltRatio', stage: 5, role: 'input', scope: 'B', desc: 'Allargamento della faccia laterale quando la matita è inclinata di taglio', val: (s) => s.waxTiltRatio.toFixed(2) },
+        { id: 'inkReservoirMm', stage: 5, role: 'input', scope: 'B,E', desc: 'Autonomia del serbatoio prima del decadimento esponenziale (mm)', val: (s) => `${s.inkReservoirMm} mm` },
+        { id: 'globIntensity', stage: 5, role: 'input', scope: 'B', desc: 'Accumulo di pasta densa/grumi alle curve strette (penna a sfera Bic)', val: (s) => s.globIntensity.toFixed(2) },
+        { id: 'skipProbability', stage: 5, role: 'input', scope: 'B', desc: 'Probabilità di vuoti/salti microscopici della sfera sulla carta', val: (s) => s.skipProbability.toFixed(2) },
+        { id: 'chalkOpacity', stage: 5, role: 'input', scope: 'B', desc: 'Potere coprente opaco del gesso sui fondi scuri/ardesia', val: (s) => s.chalkOpacity.toFixed(2) },
+        { id: 'dustScatterMm', stage: 5, role: 'input', scope: 'B', desc: 'Dispersione della polvere di gesso attorno ai bordi del tratto (mm)', val: (s) => `${s.dustScatterMm.toFixed(2)} mm` },
+        { id: 'smudgeAmount', stage: 5, role: 'input', scope: 'B', desc: 'Sfumatura laterale di polpastrello/pigmento polveroso (gesso/carboncino)', val: (s) => s.smudgeAmount.toFixed(2) },
+        { id: 'nodeBudget', stage: 5, role: 'input', scope: 'D', desc: 'Budget massimo vertici SVG per Marching Squares + Douglas-Peucker', val: (s) => s.nodeBudget },
+        { id: 'quiltPatchMm', stage: 5, role: 'input', scope: 'C', desc: 'Larghezza della finestra prelevata dal campione e cucita via DP (mm)', val: (s) => `${s.quiltPatchMm.toFixed(1)} mm` },
+        { id: 'skeletalTemplate', stage: 5, role: 'input', scope: 'C', desc: 'Nome del template vettoriale deformato (taper-brush | dry-charcoal | botanical-reed)', val: (s) => s.skeletalTemplate },
+        { id: 'headAnchorMm', stage: 5, role: 'input', scope: 'C', desc: 'Lunghezza della testa in mm protetta dallo stiramento lungo il gambo', val: (s) => `${s.headAnchorMm.toFixed(1)} mm` },
+        { id: 'tailAnchorMm', stage: 5, role: 'input', scope: 'C', desc: 'Lunghezza della coda in mm protetta dallo stiramento lungo il gambo', val: (s) => `${s.tailAnchorMm.toFixed(1)} mm` },
+        { id: 'nibAngleDeg', stage: 5, role: 'input', scope: 'A,D', desc: 'Angolo fisso dello scalpello rispetto all\'orizzontale (gradi)', val: (s) => `${s.nibAngleDeg}°` },
+        { id: 'nibThicknessRatio', stage: 5, role: 'input', scope: 'A,D', desc: 'Rapporto spessore minimo/massimo tra taglio di piatto e spigolo', val: (s) => s.nibThicknessRatio.toFixed(2) },
+        { id: 'flexSpread', stage: 5, role: 'input', scope: 'A', desc: 'Divaricazione dei rebbi sotto pressione nelle punte metalliche flessibili', val: (s) => s.flexSpread.toFixed(2) },
+        { id: 'railroadThreshold', stage: 5, role: 'input', scope: 'A', desc: 'Soglia di apertura oltre la quale l\'inchiostro si spezza a binario', val: (s) => s.railroadThreshold.toFixed(2) },
+        { id: 'splitSlitRatio', stage: 5, role: 'input', scope: 'A', desc: 'Ampiezza del canale/foro interno nei calami di bambù o rebbi divisi', val: (s) => s.splitSlitRatio.toFixed(2) },
+        { id: 'burinLineCount', stage: 5, role: 'input', scope: 'A', desc: 'Numero di solchi paralleli per incisione a bulino', val: (s) => s.burinLineCount },
+        { id: 'fudeBendDeg', stage: 5, role: 'input', scope: 'A', desc: 'Angolo di piega della punta fude a doppia appoggiatura', val: (s) => `${s.fudeBendDeg}°` },
+        { id: 'twistRate', stage: 5, role: 'input', scope: 'E', desc: 'Velocità di rotazione elicoidale del nastro 3D (zere cos(α)=0)', val: (s) => s.twistRate.toFixed(2) },
+        { id: 'shadingIntensity', stage: 5, role: 'input', scope: 'A,D', desc: 'Contrasto e densità del tratteggio di chiaroscuro', val: (s) => s.shadingIntensity.toFixed(2) },
+        { id: 'hatchSpacingMm', stage: 5, role: 'input', scope: 'A,E', desc: 'Passo tra una linea di tratteggio e la successiva (mm)', val: (s) => `${s.hatchSpacingMm.toFixed(2)} mm` },
+        { id: 'hatchLengthMm', stage: 5, role: 'input', scope: 'A,E', desc: 'Estensione dei singoli segmenti di tratteggio (mm)', val: (s) => `${s.hatchLengthMm.toFixed(1)} mm` },
+        { id: 'passCount', stage: 5, role: 'input', scope: 'D', desc: 'Numero di ripassate leggermente sfasate (multi-pass)', val: (s) => s.passCount },
+        { id: 'passJitterMm', stage: 5, role: 'input', scope: 'D', desc: 'Deviazione laterale media tra le ripassate (mm)', val: (s) => `${s.passJitterMm.toFixed(2)} mm` },
+        { id: 'stippleDensity', stage: 5, role: 'input', scope: 'E', desc: 'Densità dei punti distribuiti via Poisson-disc (puntinismo botanico)', val: (s) => s.stippleDensity },
+        { id: 'spatterDensity', stage: 5, role: 'input', scope: 'E', desc: 'Quantità di schizzi/gocce centrifughe proiettate attorno alle curve', val: (s) => s.spatterDensity.toFixed(2) },
+        { id: 'spatterThreshold', stage: 5, role: 'input', scope: 'E', desc: 'Soglia minima di velocità/accelerazione per innescare lo spatter', val: (s) => s.spatterThreshold.toFixed(2) },
+        { id: 'VectorContour[] (rings,fill,opacity,blend,role)', stage: 5, role: 'output', scope: 'A,C,D,E', desc: 'Anelli chiusi CCW (+area) + fori interni CW (-area)', val: (_, d) => `${d.metrology.contourCount} contorni` },
+        { id: 'RasterStampLayer[] (boundsMm,w/h,pxPerMm,rgba,kind)', stage: 5, role: 'output', scope: 'B,C,E', desc: 'Griglia RGBA ad alta risoluzione ancorata in mm + blendMode', val: (s) => s.approach === 'A' ? 'non emesso' : 'attivo (RGBA)' },
+        { id: 'leftEdge / rightEdge', stage: 5, role: 'output', scope: 'CORE', desc: 'Array Vec2[] dei bordi destro e sinistro per misure LER', val: (_, d) => `${d.kinematics.length} coppie` },
+        { id: 'foldClamps', stage: 5, role: 'output', scope: 'CORE', desc: 'Coordinate dove il Fold Clamp w_in <= 0.92/|κ| ha impedito cravatte interne', val: (_, d) => `${d.metrology.foldClampCount} punti` },
+
+        // --- STAGE 6 ---
+        { id: 'boundsMm', stage: 6, role: 'input', scope: 'CORE', desc: 'Finestra fisica totale della tavola { x, y, width, height } in mm', val: () => '80×44 mm' },
+        { id: 'widthPx / heightPx', stage: 6, role: 'input', scope: 'CORE', desc: 'Dimensione CSS dell\'area Canvas di destinazione in pixel', val: () => 'reattiva HiDPI' },
+        { id: 'dpr', stage: 6, role: 'input', scope: 'CORE', desc: 'Device Pixel Ratio per nitidezza su schermi Retina/iPad', val: (s) => `${s.dpr}×` },
+        { id: 'paddingMm / dark', stage: 6, role: 'input', scope: 'CORE', desc: 'Margine perimetrale (mm) e flag lavagna scura', val: (s) => `${s.paddingMm}mm · dark:${vVal(s.dark)}` },
+        { id: 'camera.zoom / panXMm / panYMm', stage: 6, role: 'input', scope: 'CORE', desc: 'Zoom lente macro e traslazione camera in millimetri reali', val: (s) => `${s.zoom.toFixed(1)}× (${s.panXMm},${s.panYMm})` },
+        { id: 'overlays (10 flag)', stage: 6, role: 'input', scope: 'CORE', desc: 'pureSpine, curvatureComb, kinematicsHeatmap, normals, foldClamps, sockets, divisionDots, headBounds, metricLines, paramEnvelope', val: (s) => `${Object.values(s.overlays).filter(Boolean).length} attivi` },
+        { id: 'SceneProjection (scale, baseScale, toX, toY, fromScreenPx)', stage: 6, role: 'output', scope: 'CORE', desc: 'Funzioni proiettive esatte tra mm (y-up) e pixel schermo (y-down)', val: () => 'attiva' },
+
+        // --- STAGE 7 ---
+        { id: 'stroke.order', stage: 7, role: 'input', scope: 'CORE', desc: 'Ordine Z di deposizione quando più tratti si incrociano', val: () => '1' },
+        { id: 'progress', stage: 7, role: 'input', scope: 'CORE', desc: 'Cursore di animazione lungo l\'arco [0..1] (playback)', val: (s) => `${Math.round(s.progress * 100)}%` },
+        { id: 'OffscreenCanvas Cache & darkLift', stage: 7, role: 'computed', scope: 'B,C,E', desc: 'Cache WeakMap dei layer raster + inversione luminosa su ardesia/dark', val: (s) => s.dark || s.sheetTone === 'slate' ? 'darkLift ON' : 'standard' },
+        { id: 'globalCompositeOperation & ctx.fill("nonzero")', stage: 7, role: 'computed', scope: 'CORE', desc: 'Fusione ottica multiply/screen/source-over e riempimento poligonale anti-aliasato', val: (s) => s.blendMode },
+        { id: 'Framebuffer RGBA Finale', stage: 7, role: 'output', scope: 'CORE', desc: 'Pixel finali visibili sullo schermo ed ispezionabili pixel-by-pixel', val: (s) => `opacità ${Math.round(s.strokeOpacity * 100)}%` },
+
+        // --- STAGE 8 ---
+        { id: 'PNG 2× Lossless', stage: 8, role: 'output', scope: 'CORE', desc: 'Esportazione bitmap ad alta densità per archivio e stampa', val: () => 'attivo (tutti)' },
+        { id: 'SVG Ibrido (<path> + <image base64>)', stage: 8, role: 'output', scope: 'CORE', desc: 'Vettori puri in A/D + eventuale raster lossless embedded Pure-TS', val: (s) => s.approach === 'A' || s.approach === 'D' ? '<path> puro' : '<path>+PNG' },
+        { id: 'Font .otf (CFF CCW/CW)', stage: 8, role: 'output', scope: 'A,D', desc: 'Compilazione glifi OpenType dai contorni chiusi CCW/CW', val: (s) => s.approach === 'A' || s.approach === 'D' ? 'Nativo .otf' : 'Richiede A/D' },
+        { id: 'StrokeMetrology.lengthMm', stage: 8, role: 'output', scope: 'CORE', desc: 'Lunghezza fisica totale misurata lungo la spina (mm)', val: (_, d) => `${d.metrology.lengthMm.toFixed(2)} mm` },
+        { id: 'StrokeMetrology.meanWidthMm', stage: 8, role: 'output', scope: 'CORE', desc: 'Larghezza media reale tra leftEdge e rightEdge (mm)', val: (_, d) => `${d.metrology.meanWidthMm.toFixed(2)} mm` },
+        { id: 'StrokeMetrology.stdWidthMm', stage: 8, role: 'output', scope: 'CORE', desc: 'Deviazione standard della larghezza lungo il tratto (mm)', val: (_, d) => `${d.metrology.stdWidthMm.toFixed(2)} mm` },
+        { id: 'StrokeMetrology.minWidthMm', stage: 8, role: 'output', scope: 'CORE', desc: 'Larghezza minima effettiva raggiunta sul tratto (mm)', val: (_, d) => `${d.metrology.minWidthMm.toFixed(2)} mm` },
+        { id: 'StrokeMetrology.maxWidthMm', stage: 8, role: 'output', scope: 'CORE', desc: 'Larghezza massima effettiva raggiunta sul tratto (mm)', val: (_, d) => `${d.metrology.maxWidthMm.toFixed(2)} mm` },
+        { id: 'StrokeMetrology.edgeRoughnessRmsMm', stage: 8, role: 'output', scope: 'CORE', desc: 'Rugosità dei bordi LER RMS rispetto a media mobile a 5 campioni (mm)', val: (_, d) => `${d.metrology.edgeRoughnessRmsMm.toFixed(3)} mm` },
+        { id: 'StrokeMetrology.coverageFraction', stage: 8, role: 'output', scope: 'CORE', desc: 'Rapporto pixel/area effettivamente coperti dal pigmento [0..1]', val: (_, d) => `${Math.round(d.metrology.coverageFraction * 100)}%` },
+        { id: 'StrokeMetrology.foldClampCount', stage: 8, role: 'output', scope: 'CORE', desc: 'Numero di stazioni salvate dal Fold Clamp in curve strette', val: (_, d) => d.metrology.foldClampCount },
+        { id: 'StrokeMetrology.nodeCount', stage: 8, role: 'output', scope: 'CORE', desc: 'Numero totale di vertici vettoriali emessi', val: (_, d) => d.metrology.nodeCount },
+        { id: 'StrokeMetrology.contourCount', stage: 8, role: 'output', scope: 'CORE', desc: 'Numero di poligoni/contorni vettoriali chiusi generati', val: (_, d) => d.metrology.contourCount },
+        { id: 'StrokeMetrology.holeCount', stage: 8, role: 'output', scope: 'CORE', desc: 'Numero di fori interni CW (es. split bambù o pori carta D)', val: (_, d) => d.metrology.holeCount },
+        { id: 'StrokeMetrology.computeMs', stage: 8, role: 'output', scope: 'CORE', desc: 'Tempo di calcolo dell\'intera pipeline per questo tratto (ms)', val: (_, d) => `${d.metrology.computeMs.toFixed(1)} ms` },
+      ];
+
+      // =========================================================================
+      // 7. INTERACTIVE STAGE CONTROL DEFINITIONS (PER-STAGE DYNAMIC UI)
+      // =========================================================================
+      function makeSliderControl(key, label, min, max, step, suffix = '', decimals = 2) {
+        return {
+          type: 'range',
+          key,
+          label,
+          min,
+          max,
+          step,
+          format: (v) => `${decimals === 0 ? Math.round(v) : Number(v).toFixed(decimals)}${suffix}`,
+        };
+      }
+      function makeSelectControl(key, label, options) {
+        return { type: 'select', key, label, options };
+      }
+      function makeCheckboxControl(key, label) {
+        return { type: 'checkbox', key, label };
+      }
+
+      function getControlsForStage(stageId, approach) {
+        if (stageId === 0) {
+          return [
+            makeSelectControl('continuity', 'continuity (giunto centrale)', ['G0', 'G1', 'C1', 'G2']),
+            makeSelectControl('direction', 'direction (verso curva)', [{ value: 1, label: '+1 (Avanti)' }, { value: -1, label: '-1 (Inverso)' }]),
+            makeSliderControl('divisionDotsCount', 'divisionDots (stazioni non distruttive)', 0, 12, 1, ' pt', 0),
+            makeSliderControl('seed', 'seed (deterministico)', 1, 500, 1, '', 0),
+            makeCheckboxControl('penUpBefore', 'penUpBefore (stacca la penna prima)'),
+          ];
+        }
+        if (stageId === 1) {
+          return [
+            makeSliderControl('sampleStepMm', 'sampleStepMm (passo campionamento)', 0.25, 2.5, 0.05, ' mm', 2),
+          ];
+        }
+        if (stageId === 2) {
+          return [
+            makeSliderControl('normalAmpMm', 'normalAmpMm (ampiezza laterale)', 0, 3.0, 0.05, ' mm', 2),
+            makeSliderControl('normalFreq', 'normalFreq (frequenza laterale)', 0.05, 1.5, 0.05, '', 2),
+            makeSliderControl('curvatureAmp', 'curvatureAmp (sway Δκ)', 0, 0.12, 0.005, '', 3),
+            makeSliderControl('curvatureFreq', 'curvatureFreq (freq. sway Δκ)', 0.02, 0.8, 0.02, '', 2),
+            makeSliderControl('jagAmpMm', 'jagAmpMm (ampiezza denti jag)', 0, 2.5, 0.05, ' mm', 2),
+            makeSliderControl('jagDensity', 'jagDensity (densità denti/mm)', 0.1, 2.5, 0.05, '', 2),
+            makeSliderControl('endpointWindowPower', 'endpointWindowPower sin(πu)^p', 0.3, 4.0, 0.1, '', 1),
+          ];
+        }
+        if (stageId === 3) {
+          return [
+            makeSliderControl('baseWidthMm', 'baseWidthMm (larghezza base)', 0.4, 6.0, 0.1, ' mm', 1),
+            makeSliderControl('minWidthMm', 'minWidthMm (minimo garantito)', 0.05, 1.5, 0.05, ' mm', 2),
+            makeSliderControl('maxWidthMm', 'maxWidthMm (tetto massimo)', 1.5, 12.0, 0.2, ' mm', 1),
+            makeSliderControl('pressureSensitivity', 'pressureSensitivity (curva pressione)', 0.1, 2.0, 0.05, '', 2),
+            makeSliderControl('speedThinning', 'speedThinning (assottiglia in velocità)', 0, 1.0, 0.05, '', 2),
+            makeSelectControl('capStyle', 'capStyle (estremi)', ['taper-flick', 'round', 'flat', 'dwell-pool']),
+            makeSliderControl('dwellPoolFactor', 'dwellPoolFactor (pozza sosta)', 0, 2.0, 0.05, '', 2),
+            makeSelectControl('knotContinuity', 'Nodo u=0.5 sul grafo 1D', [
+              { value: 'step', label: '■ Step (salto)' },
+              { value: 'C0', label: '◆ C0 (spigolo)' },
+              { value: 'C1', label: '● C1 (tangente)' },
+              { value: 'C2', label: '◎ C2 (curvatura)' },
+            ]),
+            makeSliderControl('envelopeMix', 'envelopes.mix (peso grafo 1D)', 0, 1.0, 0.05, '', 2),
+          ];
+        }
+        if (stageId === 4) {
+          return [
+            makeSelectControl('paperKind', 'paperKind (trama carta)', ['cold-press', 'laid', 'sketch', 'smooth', 'raw-rice']),
+            makeSliderControl('paperScaleMm', 'paperScaleMm (scala fibre)', 0.4, 4.0, 0.1, ' mm', 1),
+            makeSliderControl('roughness', 'roughness / grainContrast', 0, 1.5, 0.05, '', 2),
+            makeSliderControl('absorbency', 'absorbency / wickDistanceMm', 0, 1.5, 0.05, '', 2),
+            makeSelectControl('sheetTone', 'sheetTone (colore foglio)', ['white', 'cotton', 'bristol', 'kraft', 'slate']),
+            makeSelectControl('inkColor', 'inkColor (pigmento principale)', [
+              { value: '#1533A8', label: 'Blu Cobalto (#1533A8)' },
+              { value: '#111214', label: 'Nero China (#111214)' },
+              { value: '#8B2635', label: 'Carminio Botanico (#8B2635)' },
+              { value: '#0F6E56', label: 'Verde Foglia (#0F6E56)' },
+              { value: '#F1EFEA', label: 'Gesso Bianco (#F1EFEA)' },
+            ]),
+            makeSelectControl('secondaryInkColor', 'secondaryInkColor (2° pigmento K-M)', [
+              { value: '#D97706', label: 'Ocra Ambra (#D97706)' },
+              { value: '#0D9488', label: 'Turchese Ottico (#0D9488)' },
+              { value: '#7C2D12', label: 'Terra Bruciata (#7C2D12)' },
+              { value: '#3A3D45', label: 'Grafite Scuro (#3A3D45)' },
+            ]),
+            makeCheckboxControl('monochromeBlack', 'monochromeBlack (forza bianco/nero puro)'),
+          ];
+        }
+        if (stageId === 5) {
+          if (approach === 'A') {
+            return [
+              makeSliderControl('nibAngleDeg', 'nibAngleDeg (angolo punta)', 0, 90, 1, '°', 0),
+              makeSliderControl('nibThicknessRatio', 'nibThicknessRatio (rapporto tagli)', 0.05, 1.0, 0.05, '', 2),
+              makeSliderControl('edgeRoughnessMm', 'edgeRoughnessMm (rugosità contorno)', 0, 0.6, 0.02, ' mm', 2),
+              makeSliderControl('splitSlitRatio', 'splitSlitRatio (fessura/foro interno CW)', 0, 0.6, 0.02, '', 2),
+              makeSliderControl('flexSpread', 'flexSpread (apertura rebbi)', 0.5, 3.0, 0.1, '', 1),
+              makeSliderControl('burinLineCount', 'burinLineCount (solchi paralleli)', 1, 9, 1, '', 0),
+            ];
+          }
+          if (approach === 'B') {
+            return [
+              makeSliderControl('rasterPxPerMm', 'rasterPxPerMm (densità fisica)', 6, 32, 1, ' px/mm', 0),
+              makeSliderControl('wetWaterAmount', 'wetWaterAmount (acqua lavatura)', 0, 1.5, 0.05, '', 2),
+              makeSliderControl('edgeDarkening', 'edgeDarkening (backrun Chamfer EDT)', 0, 1.5, 0.05, '', 2),
+              makeSliderControl('waxSmearAmount', 'waxSmearAmount (striscio cera)', 0, 1.5, 0.05, '', 2),
+              makeSliderControl('pressureFill', 'pressureFill (riempimento valli)', 0.1, 1.3, 0.05, '', 2),
+              makeSliderControl('chalkOpacity', 'chalkOpacity (opacità gesso)', 0.2, 1.0, 0.04, '', 2),
+              makeSliderControl('dustScatterMm', 'dustScatterMm (polvere ai bordi)', 0, 2.0, 0.05, ' mm', 2),
+              makeSliderControl('bristleCount', 'bristleCount (numero setole)', 6, 64, 2, '', 0),
+              makeSliderControl('skipProbability', 'skipProbability (salti a sfera Bic)', 0, 0.9, 0.05, '', 2),
+              makeSliderControl('inkReservoirMm', 'inkReservoirMm (autonomia inchiostro)', 25, 250, 5, ' mm', 0),
+              makeSelectControl('blendMode', 'blendMode (fusione ottica)', ['multiply', 'normal']),
+            ];
+          }
+          if (approach === 'C') {
+            return [
+              makeSliderControl('quiltPatchMm', 'quiltPatchMm (larghezza patch DP)', 3, 20, 0.5, ' mm', 1),
+              makeSelectControl('skeletalTemplate', 'skeletalTemplate (modello)', ['taper-brush', 'dry-charcoal', 'botanical-reed']),
+              makeSliderControl('headAnchorMm', 'headAnchorMm (testa fissa mm)', 0.5, 10, 0.5, ' mm', 1),
+              makeSliderControl('tailAnchorMm', 'tailAnchorMm (coda fissa mm)', 0.5, 10, 0.5, ' mm', 1),
+            ];
+          }
+          if (approach === 'D') {
+            return [
+              makeSliderControl('haloWidthMul', 'haloWidthMul (ampiezza alone)', 1.0, 2.8, 0.05, '×', 2),
+              makeSliderControl('haloAlpha', 'haloAlpha (opacità alone)', 0, 0.8, 0.04, '', 2),
+              makeSliderControl('nodeBudget', 'nodeBudget (budget Marching Squares)', 200, 3000, 100, ' pt', 0),
+              makeSliderControl('passCount', 'passCount (passate multi-tratto)', 1, 6, 1, '', 0),
+              makeSelectControl('blendMode', 'blendMode', ['multiply', 'normal']),
+            ];
+          }
+          return [
+            makeSliderControl('spatterDensity', 'spatterDensity (gocce balistiche)', 0, 1.5, 0.05, '', 2),
+            makeSliderControl('twistRate', 'twistRate (giri nastro 3D cos(α)=0)', 0.5, 5.0, 0.25, '', 2),
+            makeSliderControl('stippleDensity', 'stippleDensity (punti Poisson)', 4, 80, 2, '', 0),
+          ];
+        }
+        if (stageId === 6) {
+          return [
+            makeSliderControl('panXMm', 'camera.panXMm (spostamento X)', -20, 20, 1, ' mm', 0),
+            makeSliderControl('panYMm', 'camera.panYMm (spostamento Y)', -15, 15, 1, ' mm', 0),
+            makeSliderControl('paddingMm', 'paddingMm (margine tavola)', 2, 16, 1, ' mm', 0),
+            makeSliderControl('dpr', 'dpr (moltiplicatore HiDPI)', 1, 2.5, 0.5, '×', 1),
+            { type: 'overlay', key: 'pureSpine', label: 'overlay.pureSpine' },
+            { type: 'overlay', key: 'curvatureComb', label: 'overlay.curvatureComb' },
+            { type: 'overlay', key: 'kinematicsHeatmap', label: 'overlay.kinematicsHeatmap' },
+            { type: 'overlay', key: 'normals', label: 'overlay.normals' },
+            { type: 'overlay', key: 'foldClamps', label: 'overlay.foldClamps' },
+            { type: 'overlay', key: 'sockets', label: 'overlay.sockets & divisionDots' },
+          ];
+        }
+        if (stageId === 7) {
+          return [
+            makeSliderControl('progress', 'progress (playback lungo l\'arco)', 0.08, 1.0, 0.02, '', 2),
+            makeSliderControl('zoom', 'Lente Pixel Loupe (zoom)', 1.0, 8.0, 0.5, '×', 1),
+            makeSliderControl('strokeOpacity', 'opacity compositing', 0.2, 1.0, 0.05, '', 2),
+            makeSelectControl('blendMode', 'globalCompositeOperation', ['multiply', 'normal']),
+            makeCheckboxControl('dark', 'dark (modalità lavagna scura + darkLift)'),
+          ];
+        }
+        // Stage 8
+        return [
+          makeSelectControl('approach', 'Cambia uscita tra A..E per vedere l\'impatto', [
+            { value: 'A', label: 'A (Vettoriale Puro → .otf / SVG)' },
+            { value: 'B', label: 'B (Fisica Raster → PNG / SVG img)' },
+            { value: 'C', label: 'C (Exemplar & Skeletal)' },
+            { value: 'D', label: 'D (Ibrido Nucleo + Uscite)' },
+            { value: 'E', label: 'E (GPU & Ponte CAD)' },
+          ]),
+        ];
+      }
+
+      // =========================================================================
+      // 8. DOM BUILDING & SYNCHRONIZATION
+      // =========================================================================
+      const axis1Bar = document.getElementById('axis1-bar');
+      const axis2Bar = document.getElementById('axis2-bar');
+      const compareGrid = document.getElementById('compare-grid');
+      const stageStrip = document.getElementById('stage-strip');
+      const overviewGrid = document.getElementById('overview-grid');
+      const controlsBody = document.getElementById('stage-controls-body');
+      const stageLedgerBody = document.getElementById('stage-ledger-body');
+      const registryBody = document.getElementById('registry-body');
+      const varSearch = document.getElementById('var-search');
+      const varStageFilter = document.getElementById('var-stage-filter');
+      const varRoleFilter = document.getElementById('var-role-filter');
+      const varScopeFilter = document.getElementById('var-scope-filter');
+      const focusCanvas = document.getElementById('focus-canvas');
+
+      function buildStaticUi() {
+        document.getElementById('total-vars-badge').textContent = `${VARIABLES.length} variabili reali mappate (Stadi 0→8)`;
+
+        // Populate varStageFilter options
+        STAGES.forEach((st) => {
+          const opt = document.createElement('option');
+          opt.value = String(st.id);
+          opt.textContent = st.tab;
+          varStageFilter.appendChild(opt);
+        });
+
+        // Axis 1 & Axis 2 buttons
+        axis1Bar.innerHTML = '';
+        axis2Bar.innerHTML = '';
+        APPROACHES.forEach((app) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.approach = app.id;
+          btn.setAttribute('aria-pressed', String(state.approach === app.id));
+          btn.className = 'approach-pill text-left p-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] space-y-1 transition hover:opacity-95 min-w-0';
+          btn.innerHTML = `
+            <div class="text-xs font-semibold truncate">${app.short}</div>
+            <div class="text-xs opacity-85 line-clamp-2">${app.subtitle}</div>
+          `;
+          btn.addEventListener('click', () => {
+            state.approach = app.id;
+            updateAll();
+          });
+          if (app.axis === 1) axis1Bar.appendChild(btn);
+          else axis2Bar.appendChild(btn);
+        });
+
+        // Section 2: 4-Panel Compare Grid (A vs B vs C vs D)
+        compareGrid.innerHTML = '';
+        APPROACHES.slice(0, 4).forEach((app) => {
+          const card = document.createElement('div');
+          card.className = 'compare-card bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-3 flex flex-col gap-2 cursor-pointer transition hover:opacity-95 min-w-0';
+          card.dataset.compareCard = app.id;
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-[var(--foreground)]">${app.short}</span>
+              <span class="text-xs font-mono px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)]">${app.axis === 1 ? 'Paradigma' : 'Sistema'}</span>
+            </div>
+            <div class="w-full rounded-lg overflow-hidden border border-[var(--card-border)]">
+              <canvas data-compare-canvas="${app.id}" class="w-full block"></canvas>
+            </div>
+            <div class="text-xs space-y-1">
+              <div class="text-[var(--foreground)]"><strong>Sa fare:</strong> ${app.canDo}</div>
+              <div class="text-[var(--muted-foreground)]"><strong>Limite:</strong> ${app.cannotDo}</div>
+            </div>
+          `;
+          card.addEventListener('click', () => {
+            state.approach = app.id;
+            state.stageId = 5;
+            updateAll();
+          });
+          compareGrid.appendChild(card);
+        });
+
+        // Stage Strip
+        stageStrip.innerHTML = '';
+        STAGES.forEach((st) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.role = 'tab';
+          btn.className = 'stage-pill shrink-0 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] text-xs font-medium hover:opacity-90';
+          btn.textContent = st.tab;
+          btn.dataset.stage = String(st.id);
+          btn.setAttribute('aria-selected', String(state.stageId === st.id));
+          btn.addEventListener('click', () => {
+            state.stageId = st.id;
+            updateAll();
+          });
+          stageStrip.appendChild(btn);
+        });
+
+        // Overview Grid
+        overviewGrid.innerHTML = '';
+        STAGES.forEach((st) => {
+          const countVars = VARIABLES.filter((v) => v.stage === st.id).length;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'mini-card text-left bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-3 space-y-2 hover:opacity-95 transition min-w-0';
+          card.dataset.stageCard = String(st.id);
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="font-semibold text-[var(--foreground)]">${st.tab}</span>
+              <span class="font-mono text-[var(--primary)]">${countVars} var.</span>
+            </div>
+            <div class="w-full rounded-lg overflow-hidden border border-[var(--card-border)]">
+              <canvas data-mini-canvas="${st.id}" class="w-full block"></canvas>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] truncate">${st.badge}</p>
+          `;
+          card.addEventListener('click', () => {
+            state.stageId = st.id;
+            document.getElementById('inspector-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            updateAll();
+          });
+          overviewGrid.appendChild(card);
+        });
+      }
+
+      function rebuildStageControls() {
+        const defs = getControlsForStage(state.stageId, state.approach);
+        controlsBody.innerHTML = '';
+        defs.forEach((c) => {
+          if (c.type === 'range') {
+            const wrap = document.createElement('label');
+            wrap.className = 'flex flex-col gap-1 bg-[var(--card)] border border-[var(--card-border)] rounded-lg px-2.5 py-2 text-xs min-w-0';
+            const top = document.createElement('div');
+            top.className = 'flex items-center justify-between gap-2';
+            const lbl = document.createElement('span');
+            lbl.className = 'text-[var(--muted-foreground)] font-mono truncate';
+            lbl.textContent = c.label;
+            const out = document.createElement('span');
+            out.className = 'font-mono tabular-nums text-[var(--foreground)] font-semibold shrink-0';
+            out.textContent = c.format(state[c.key]);
+            top.appendChild(lbl); top.appendChild(out);
+            const inp = document.createElement('input');
+            inp.type = 'range'; inp.min = c.min; inp.max = c.max; inp.step = c.step; inp.value = state[c.key];
+            inp.className = 'w-full';
+            inp.dataset.controlKey = c.key;
+            inp.addEventListener('input', (e) => {
+              state[c.key] = Number(e.target.value);
+              out.textContent = c.format(state[c.key]);
+              updateDynamicOutputs();
+            });
+            wrap.appendChild(top); wrap.appendChild(inp);
+            controlsBody.appendChild(wrap);
+          } else if (c.type === 'select') {
+            const wrap = document.createElement('label');
+            wrap.className = 'flex flex-col gap-1 bg-[var(--card)] border border-[var(--card-border)] rounded-lg px-2.5 py-2 text-xs min-w-0';
+            const lbl = document.createElement('span');
+            lbl.className = 'text-[var(--muted-foreground)] font-mono truncate';
+            lbl.textContent = c.label;
+            const sel = document.createElement('select');
+            sel.className = 'w-full px-2 py-1 rounded bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] text-xs';
+            c.options.forEach((o) => {
+              const opt = document.createElement('option');
+              const val = typeof o === 'object' ? o.value : o;
+              const txt = typeof o === 'object' ? o.label : o;
+              opt.value = String(val);
+              opt.textContent = String(txt);
+              if (String(state[c.key]) === String(val)) opt.selected = true;
+              sel.appendChild(opt);
+            });
+            sel.addEventListener('change', (e) => {
+              const raw = e.target.value;
+              state[c.key] = raw === '1' || raw === '-1' ? Number(raw) : raw;
+              updateAll();
+            });
+            wrap.appendChild(lbl); wrap.appendChild(sel);
+            controlsBody.appendChild(wrap);
+          } else if (c.type === 'checkbox' || c.type === 'overlay') {
+            const wrap = document.createElement('label');
+            wrap.className = 'flex items-center gap-2 bg-[var(--card)] border border-[var(--card-border)] rounded-lg px-2.5 py-2 text-xs cursor-pointer min-w-0';
+            const inp = document.createElement('input');
+            inp.type = 'checkbox';
+            inp.checked = c.type === 'overlay' ? Boolean(state.overlays[c.key]) : Boolean(state[c.key]);
+            inp.addEventListener('change', (e) => {
+              if (c.type === 'overlay') {
+                state.overlays[c.key] = e.target.checked;
+                if (c.key === 'sockets') state.overlays.divisionDots = e.target.checked;
+              } else {
+                state[c.key] = e.target.checked;
+              }
+              updateDynamicOutputs();
+            });
+            const lbl = document.createElement('span');
+            lbl.className = 'text-[var(--foreground)] font-mono truncate';
+            lbl.textContent = c.label;
+            wrap.appendChild(inp); wrap.appendChild(lbl);
+            controlsBody.appendChild(wrap);
+          }
+        });
+      }
+
+      function renderStageVariableLedger(data) {
+        const list = VARIABLES.filter((v) => v.stage === state.stageId);
+        document.getElementById('stage-vars-count').textContent = `${list.length} variabili attive qui`;
+        stageLedgerBody.innerHTML = '';
+        list.forEach((v) => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-[var(--content)]';
+          const roleLabel = v.role === 'input' ? 'INPUT' : v.role === 'computed' ? 'CALCOLATA' : 'OUTPUT';
+          const roleClass = v.role === 'input'
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)]'
+            : v.role === 'computed'
+              ? 'bg-[var(--secondary)] text-[var(--secondary-foreground)]'
+              : 'bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)]';
+          tr.innerHTML = `
+            <td class="py-1.5 px-2.5 font-mono text-[var(--foreground)] font-medium whitespace-nowrap">${v.id}</td>
+            <td class="py-1.5 px-2 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-xs font-mono ${roleClass}">${roleLabel}</span></td>
+            <td class="py-1.5 px-2 font-mono text-[var(--primary)] whitespace-nowrap">${v.val(state, data)}</td>
+            <td class="py-1.5 px-2.5 text-[var(--muted-foreground)]">${v.desc}</td>
+          `;
+          stageLedgerBody.appendChild(tr);
+        });
+      }
+
+      function renderMasterRegistry(data) {
+        const q = (varSearch.value || '').trim().toLowerCase();
+        const stF = varStageFilter.value;
+        const roleF = varRoleFilter.value;
+        const scopeF = varScopeFilter.value;
+
+        const filtered = VARIABLES.filter((v) => {
+          if (stF !== 'all' && String(v.stage) !== stF) return false;
+          if (roleF !== 'all' && v.role !== roleF) return false;
+          if (scopeF !== 'all') {
+            if (scopeF === 'CORE' && v.scope !== 'CORE') return false;
+            if (scopeF !== 'CORE' && v.scope !== 'CORE' && !v.scope.split(',').includes(scopeF)) return false;
+          }
+          if (q && !v.id.toLowerCase().includes(q) && !v.desc.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        document.getElementById('registry-count').textContent = `${filtered.length} / ${VARIABLES.length} mostrate`;
+        registryBody.innerHTML = '';
+        filtered.forEach((v) => {
+          const stInfo = STAGES[v.stage];
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-[var(--card)] cursor-pointer transition';
+          const roleLabel = v.role === 'input' ? 'INPUT' : v.role === 'computed' ? 'CALCOLATA' : 'OUTPUT';
+          tr.innerHTML = `
+            <td class="py-2 px-3 font-mono text-[var(--primary)] whitespace-nowrap font-semibold">${stInfo.tab}</td>
+            <td class="py-2 px-3 font-mono text-[var(--foreground)] font-medium">${v.id}</td>
+            <td class="py-2 px-2.5 font-mono text-[var(--muted-foreground)] whitespace-nowrap">${roleLabel}</td>
+            <td class="py-2 px-2.5 font-mono text-[var(--muted-foreground)] whitespace-nowrap">${v.scope === 'CORE' ? 'Tutti' : v.scope}</td>
+            <td class="py-2 px-2.5 font-mono text-[var(--primary)] whitespace-nowrap">${v.val(state, data)}</td>
+            <td class="py-2 px-3 text-[var(--foreground)]">${v.desc}</td>
+          `;
+          tr.addEventListener('click', () => {
+            state.stageId = v.stage;
+            document.getElementById('inspector-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            updateAll();
+          });
+          registryBody.appendChild(tr);
+        });
+      }
+
+      function renderCompareCanvases(data) {
+        APPROACHES.slice(0, 4).forEach((app) => {
+          const canvas = compareGrid.querySelector(`canvas[data-compare-canvas="${app.id}"]`);
+          if (!canvas) return;
+          const cssW = Math.max(200, Math.floor(canvas.parentElement.clientWidth || 260));
+          const cssH = 152;
+          const { ctx, w, h } = setupCanvasHiDpi(canvas, cssW, cssH, 1.5);
+          const proj = makeWorldProjector(w, h, 5, 0, 0);
+          ctx.fillStyle = state.dark ? '#12151C' : (SHEET_HEX[state.sheetTone] || '#FFFFFF');
+          ctx.fillRect(0, 0, w, h);
+          drawCompositeByApproach(ctx, proj, data.kinematics, data, state, app.id, 3, true);
+        });
+      }
+
+      // Redraws canvases + live tables WITHOUT tearing down active range inputs while dragging
+      function updateDynamicOutputs() {
+        const data = computePipelineData(state);
+        const st = STAGES[state.stageId];
+        const app = APPROACHES.find((a) => a.id === state.approach);
+
+        renderCompareCanvases(data);
+        renderStageVariableLedger(data);
+        renderMasterRegistry(data);
+        drawStageCanvas(focusCanvas, st.id, data, state, true);
+        STAGES.forEach((item) => {
+          const mini = overviewGrid.querySelector(`canvas[data-mini-canvas="${item.id}"]`);
+          if (mini) drawStageCanvas(mini, item.id, data, state, false);
+        });
+      }
+
+      function updateAll() {
+        const st = STAGES[state.stageId];
+        const app = APPROACHES.find((a) => a.id === state.approach);
+
+        // Button highlights
+        document.querySelectorAll('.approach-pill').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b.dataset.approach === state.approach));
+        });
+        document.querySelectorAll('[data-compare-card]').forEach((c) => {
+          c.dataset.selected = String(c.dataset.compareCard === state.approach);
+        });
+        stageStrip.querySelectorAll('button').forEach((b) => {
+          b.setAttribute('aria-selected', String(Number(b.dataset.stage) === state.stageId));
+        });
+        overviewGrid.querySelectorAll('[data-stage-card]').forEach((c) => {
+          c.dataset.active = String(Number(c.dataset.stageCard) === state.stageId);
+        });
+
+        document.getElementById('active-approach-pill').textContent = `Attivo: ${app.short}`;
+        document.getElementById('grid-approach-name').textContent = app.short;
+        document.getElementById('focus-step-counter').textContent = `${st.id + 1} / ${STAGES.length}`;
+        document.getElementById('stage-controls-heading').textContent = `Controlli Live · ${st.tab}`;
+        document.getElementById('stage-ledger-heading').textContent = `Tutte le Variabili che Agiscono nello ${st.tab}`;
+
+        if (st.id === 5) {
+          document.getElementById('focus-canvas-title').textContent = `Stadio 5 · ${app.short}`;
+          document.getElementById('focus-canvas-badge').textContent = app.emits;
+          document.getElementById('focus-phase-tag').textContent = app.axisTag;
+          document.getElementById('focus-module-tag').textContent = app.module;
+          document.getElementById('focus-detail-title').textContent = app.title;
+          document.getElementById('focus-detail-desc').textContent = app.summary;
+          document.getElementById('focus-in').textContent = st.input;
+          document.getElementById('focus-out').textContent = app.emits;
+          document.getElementById('focus-ops').innerHTML = `
+            <li><strong>Meccanismo chiave:</strong> ${app.mechanism}</li>
+            <li><strong>Rendimento a Stadio 7:</strong> ${app.rasterStep}</li>
+            <li><strong>Uscite native:</strong> ${app.outputs}</li>
+          `;
+        } else {
+          document.getElementById('focus-canvas-title').textContent = st.tab;
+          document.getElementById('focus-canvas-badge').textContent = st.badge;
+          document.getElementById('focus-phase-tag').textContent = st.phase;
+          document.getElementById('focus-module-tag').textContent = st.module;
+          document.getElementById('focus-detail-title').textContent = st.title;
+          document.getElementById('focus-detail-desc').textContent = st.desc;
+          document.getElementById('focus-in').textContent = st.input;
+          document.getElementById('focus-out').textContent = st.output;
+          document.getElementById('focus-ops').innerHTML = st.ops.map((o) => `<li>${o}</li>`).join('');
+        }
+        document.getElementById('focus-canvas-caption').textContent = st.caption;
+
+        rebuildStageControls();
+        updateDynamicOutputs();
+      }
+
+      document.getElementById('btn-prev-stage').addEventListener('click', () => {
+        state.stageId = (state.stageId + STAGES.length - 1) % STAGES.length;
+        updateAll();
+      });
+      document.getElementById('btn-next-stage').addEventListener('click', () => {
+        state.stageId = (state.stageId + 1) % STAGES.length;
+        updateAll();
+      });
+      document.getElementById('btn-reset-all').addEventListener('click', resetState);
+      varSearch.addEventListener('input', updateDynamicOutputs);
+      varStageFilter.addEventListener('change', updateDynamicOutputs);
+      varRoleFilter.addEventListener('change', updateDynamicOutputs);
+      varScopeFilter.addEventListener('change', updateDynamicOutputs);
+      window.addEventListener('themechange', updateAll);
+      window.addEventListener('resize', updateDynamicOutputs);
+
+      buildStaticUi();
+      requestAnimationFrame(updateAll);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>inamorom / hand · Hub Interattivo</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --fg: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --primary: #1533a8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: 24px 16px;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    .tag {
+      display: inline-block;
+      font-size: 12px;
+      font-family: ui-monospace, monospace;
+      background: #e2e8f0;
+      color: var(--fg);
+      padding: 4px 10px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+    }
+    h1 { font-size: 24px; margin: 0 0 8px; }
+    p.lead { font-size: 15px; color: var(--muted); margin: 0 0 24px; line-height: 1.5; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    a.card {
+      display: block;
+      text-decoration: none;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      color: inherit;
+      transition: border-color .15s, transform .15s;
+    }
+    a.card.featured {
+      border-color: #111214;
+      box-shadow: 0 2px 10px rgba(17, 18, 20, 0.06);
+    }
+    a.card:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #111214;
+      color: #ffffff;
+      margin-bottom: 10px;
+    }
+    .card h2 { font-size: 17px; margin: 0 0 8px; color: var(--primary); }
+    .card.featured h2 { color: #111214; }
+    .card p { font-size: 14px; color: var(--muted); margin: 0 0 14px; line-height: 1.45; }
+    .cta { font-size: 13px; font-weight: 600; color: var(--primary); }
+    .card.featured .cta { color: #111214; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <span class="tag">inamorom / hand</span>
+    <h1>Visualizzatori Interattivi &amp; Laboratori</h1>
+    <p class="lead">Apri direttamente da Safari, Chrome o iPad senza installare nulla.</p>
+    <div class="grid">
+      <a class="card featured" href="./spine_lab.html">
+        <span class="badge">Nuovo · Spina Pura</span>
+        <h2>Spine Lab — 8 Paradigmi della Spina</h2>
+        <p>Esplora 4 paradigmi dal solo punto di partenza (grafici 1D delle derivate θ/κ/κ′/κ″ su catene G0–G3, getto iniziale, legge estetica LAC, elastica fisica) e 4 oltre il punto di partenza, con confronto live 2×4 e libertà esplicita su ogni giunto.</p>
+        <span class="cta">Apri spine_lab.html →</span>
+      </a>
+      <a class="card" href="./pipeline.html">
+        <h2>Pipeline Completa Vettore → Raster</h2>
+        <p>Tutti i 9 stadi reali (0→8), differenza chiara tra i 3 paradigmi (A, B, C) e i 2 livelli di sistema (D, E), confronto live e tutte le 144 variabili ricercabili.</p>
+        <span class="cta">Apri pipeline.html →</span>
+      </a>
+      <a class="card" href="./tratto_lab.html">
+        <h2>Tratto &amp; Composition Studio</h2>
+        <p>Lo studio interattivo completo con i 30 motori penna, grafi 1D di continuità, carta parametrica, provenienza parametri e test botanici.</p>
+        <span class="cta">Apri tratto_lab.html →</span>
+      </a>
+    </div>
+  </main>
+</body>
+</html>
