@@ -2,7 +2,8 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
-// Due pagine: lo Studio (index.html) e le interfacce di prova (prove.html).
+// Le pagine: lo Studio (index.html), la prova (prove.html), lo Spine Lab (spine.html)
+// e le versioni dell'interfaccia unica (versioni.html).
 // Il file unico offline ne contiene una sola alla volta: ENTRY sceglie quale.
 export default defineConfig(() => {
   const singleFile = process.env.SINGLEFILE === '1';
@@ -20,6 +21,7 @@ export default defineConfig(() => {
               index: resolve(__dirname, 'index.html'),
               prove: resolve(__dirname, 'prove.html'),
               spine: resolve(__dirname, 'spine.html'),
+              versioni: resolve(__dirname, 'versioni.html'),
             },
       },
     },

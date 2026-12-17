@@ -10,6 +10,7 @@
     "build:single": "SINGLEFILE=1 vite build --outDir dist-single",
     "build:prove": "SINGLEFILE=1 ENTRY=prove.html vite build --outDir dist-prove",
     "build:spine": "SINGLEFILE=1 ENTRY=spine.html vite build --outDir dist-spine",
+    "build:versioni": "SINGLEFILE=1 ENTRY=versioni.html vite build --outDir dist-versioni",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:update": "vitest run -u"
