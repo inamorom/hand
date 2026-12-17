@@ -19,6 +19,7 @@ import {
   generateStartJetSpine,
   generateTwoEndBridgeSpine,
   type PureSpineResult,
+  type SpineHandleKind,
   type SpineParadigmId,
 } from '../src/core/spineRules';
 import {
@@ -27,6 +28,11 @@ import {
   generateDerivativeChainSpine,
   type SpineChainLink,
 } from '../src/core/spineChains';
+import {
+  buildQuickShapeKnots,
+  fitPolylineToRule3Knots,
+  type GraphQuickShapeId,
+} from '../src/spine/graphEditor';
 
 const DEG = Math.PI / 180;
 const RAD_TO_DEG = 180 / Math.PI;
@@ -1171,3 +1177,246 @@ describe('CurveGeneratorRegistry: all 8 pure-spine paradigms', () => {
     expect(Math.abs(wrapAngle((entryAngleDeg - 45) * DEG) * RAD_TO_DEG)).toBeLessThan(2);
   });
 });
+
+// ---------------------------------------------------------------------------
+// 10. Direct-on-Sign Rich Handle Guides & Chain Junction Metadata
+// ---------------------------------------------------------------------------
+
+describe('Direct-on-Sign rich handles across all 8 paradigms', () => {
+  const validKinds = new Set<SpineHandleKind>(['position', 'angle', 'vector', 'scalar']);
+
+  function assertRichHandles(label: string, res: PureSpineResult, minCount = 3): void {
+    const handleGuides = res.guides.filter(
+      (g): g is Extract<typeof g, { kind: 'point' | 'ray' }> =>
+        (g.kind === 'point' || g.kind === 'ray') && Boolean(g.handle),
+    );
+    expect(
+      handleGuides.length,
+      `Expected >= ${minCount} rich handle guides for ${label}`,
+    ).toBeGreaterThanOrEqual(minCount);
+
+    const seenIds = new Set<string>();
+    for (const g of handleGuides) {
+      const h = g.handle!;
+      expect(typeof h.id).toBe('string');
+      expect(h.id.length).toBeGreaterThan(0);
+      expect(seenIds.has(h.id), `Duplicate handle id "${h.id}" in ${label}`).toBe(false);
+      seenIds.add(h.id);
+      expect(g.draggableId).toBe(h.id);
+      expect(validKinds.has(h.kind), `Invalid handle kind "${h.kind}" for ${h.id}`).toBe(true);
+      expect(typeof h.hint).toBe('string');
+      expect(h.hint.trim().length).toBeGreaterThan(5);
+
+      if (g.kind === 'point') {
+        expect(Number.isFinite(g.pos.x)).toBe(true);
+        expect(Number.isFinite(g.pos.y)).toBe(true);
+      } else {
+        expect(Number.isFinite(g.from.x)).toBe(true);
+        expect(Number.isFinite(g.from.y)).toBe(true);
+        expect(Number.isFinite(g.to.x)).toBe(true);
+        expect(Number.isFinite(g.to.y)).toBe(true);
+      }
+
+      if (h.railOrigin) {
+        expect(Number.isFinite(h.railOrigin.x)).toBe(true);
+        expect(Number.isFinite(h.railOrigin.y)).toBe(true);
+      }
+      if (h.railAxis) {
+        expect(Number.isFinite(h.railAxis.x)).toBe(true);
+        expect(Number.isFinite(h.railAxis.y)).toBe(true);
+        const axisLen = Math.hypot(h.railAxis.x, h.railAxis.y);
+        expect(axisLen).toBeCloseTo(1, 3);
+      }
+    }
+  }
+
+  it('emits >= 3 valid rich handle guides with Italian hints and finite unit railAxis for all 8 paradigms', () => {
+    const cases: Array<{ label: string; res: PureSpineResult }> = [
+      {
+        label: 'derivative-graph-chain',
+        res: generateDerivativeChainSpine(DERIVATIVE_CHAIN_PRESETS['chain-g2-g0-g3'].params, 1),
+      },
+      { label: 'start-jet', res: generateStartJetSpine() },
+      {
+        label: 'aesthetic-law (log-aesthetic)',
+        res: generateAestheticLawSpine({ law: 'log-aesthetic' }),
+      },
+      {
+        label: 'aesthetic-law (glac-s)',
+        res: generateAestheticLawSpine({ law: 'glac-s' }),
+      },
+      {
+        label: 'aesthetic-law (intrinsic-catenary)',
+        res: generateAestheticLawSpine({ law: 'intrinsic-catenary' }),
+      },
+      { label: 'heavy-elastica', res: generateHeavyElasticaSpine() },
+      { label: 'homing-steering', res: generateHomingSteeringSpine() },
+      { label: 'two-end-bridge', res: generateTwoEndBridgeSpine() },
+      { label: 'shape-traits', res: generateShapeTraitsSpine() },
+      { label: 'corridor-glide', res: generateCorridorGlideSpine() },
+    ];
+
+    for (const c of cases) {
+      assertRichHandles(c.label, c.res, 3);
+    }
+  });
+
+  it('emits chain handles, G0 corner handles, and junctionLinkIndex + junctionAnchored metadata for selectedLinkIndex', () => {
+    const preset = DERIVATIVE_CHAIN_PRESETS['chain-g2-g0-g3'].params;
+    for (let sel = 0; sel < preset.links.length; sel++) {
+      const res = generateDerivativeChainSpine(preset, sel);
+      const handleMap = new Map(
+        res.guides
+          .filter(
+            (g): g is Extract<typeof g, { kind: 'point' | 'ray' }> =>
+              (g.kind === 'point' || g.kind === 'ray') && Boolean(g.handle),
+          )
+          .map((g) => [g.handle!.id, g]),
+      );
+
+      expect(handleMap.has('chain-start-angle')).toBe(true);
+      expect(handleMap.has('chain-link-length')).toBe(true);
+      expect(handleMap.has('chain-link-scale')).toBe(true);
+      expect(handleMap.get('chain-link-length')?.linkIndex).toBe(sel);
+      expect(handleMap.get('chain-link-scale')?.linkIndex).toBe(sel);
+      // Link index 2 in chain-g2-g0-g3 is G0 -> must emit chain-corner-2
+      expect(handleMap.has('chain-corner-2')).toBe(true);
+      expect(handleMap.get('chain-corner-2')?.handle?.kind).toBe('angle');
+
+      const junctions = res.guides.filter(
+        (g): g is Extract<typeof g, { kind: 'point' }> =>
+          g.kind === 'point' && g.role === 'junction',
+      );
+      expect(junctions.map((j) => j.junctionLinkIndex)).toEqual([1, 2, 3]);
+      for (const j of junctions) {
+        expect(typeof j.junctionAnchored).toBe('boolean');
+        expect(Number.isFinite(j.pos.x)).toBe(true);
+        expect(Number.isFinite(j.pos.y)).toBe(true);
+      }
+      // Link 1 (G2) anchored true, Link 2 (G0) anchored false, Link 3 (G3) anchored true
+      expect(junctions.map((j) => j.junctionAnchored)).toEqual([true, false, true]);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 11. Graph Studio Pure Helpers: fitPolylineToRule3Knots & buildQuickShapeKnots
+// ---------------------------------------------------------------------------
+
+describe('Graph Studio pure helpers', () => {
+  function sampleFn(fn: (u: number) => number, count = 80): Array<{ u: number; v: number }> {
+    const out: Array<{ u: number; v: number }> = [];
+    for (let i = 0; i <= count; i++) {
+      const u = i / count;
+      out.push({ u, v: fn(u) });
+    }
+    return out;
+  }
+
+  function maxReconError(knots: EnvelopeKnot[], fn: (u: number) => number, samples = 60): number {
+    const compiled = compileSpineGraph(knots);
+    let maxErr = 0;
+    for (let i = 0; i <= samples; i++) {
+      const u = i / samples;
+      const err = Math.abs(evalCompiledSpineGraph(compiled, u).value - fn(u));
+      if (err > maxErr) maxErr = err;
+    }
+    return maxErr;
+  }
+
+  it('fitPolylineToRule3Knots reconstructs smooth ramp, arch, and S-wave within tolerance using <= 7 knots', () => {
+    const smoothCases: Array<{
+      name: string;
+      fn: (u: number) => number;
+      maxTol: number;
+    }> = [
+      { name: 'ramp', fn: (u) => -10 + 50 * u, maxTol: 1.5 },
+      { name: 'arch', fn: (u) => 40 * Math.sin(Math.PI * u), maxTol: 2.5 },
+      { name: 's-wave', fn: (u) => 36 * Math.sin(2 * Math.PI * u), maxTol: 3.5 },
+    ];
+
+    for (const c of smoothCases) {
+      const knots = fitPolylineToRule3Knots(sampleFn(c.fn, 96), {
+        maxKnots: 7,
+        relTolerance: 0.03,
+      });
+      expect(knots.length, `${c.name} knot count`).toBeGreaterThanOrEqual(2);
+      expect(knots.length, `${c.name} knot cap`).toBeLessThanOrEqual(7);
+      expect(knots[0].u).toBeCloseTo(0, 6);
+      expect(knots[knots.length - 1].u).toBeCloseTo(1, 6);
+      for (let i = 1; i < knots.length; i++) {
+        expect(knots[i].u).toBeGreaterThan(knots[i - 1].u);
+      }
+      const err = maxReconError(knots, c.fn);
+      expect(err, `${c.name} reconstruction error`).toBeLessThanOrEqual(c.maxTol);
+    }
+  });
+
+  it('fitPolylineToRule3Knots detects and preserves sharp C0 V-corners', () => {
+    const vCorner = (u: number) => (u <= 0.5 ? 80 * u : 80 * (1 - u));
+    const knots = fitPolylineToRule3Knots(sampleFn(vCorner, 96), {
+      maxKnots: 7,
+      relTolerance: 0.03,
+    });
+    expect(knots.length).toBeGreaterThanOrEqual(3);
+    expect(knots.length).toBeLessThanOrEqual(7);
+
+    const apexKnot = knots.find(
+      (k) => Math.abs(k.u - 0.5) < 0.06 && k.continuity === 'C0',
+    );
+    expect(apexKnot, 'Expected sharp C0 corner knot near u = 0.5').toBeDefined();
+    expect(apexKnot!.v).toBeGreaterThan(34);
+    expect(maxReconError(knots, vCorner)).toBeLessThan(3.5);
+  });
+
+  it('buildQuickShapeKnots produces valid strictly monotonic knots for all 6 quick shapes', () => {
+    const shapes: GraphQuickShapeId[] = ['flat', 'ramp', 'arch', 's-wave', 'peak', 'mirror-y'];
+    const current: EnvelopeKnot[] = [
+      { u: 0, v: 12, continuity: 'C1', slope: 20, outSlope: 20 },
+      { u: 0.5, v: 30, continuity: 'C2' },
+      { u: 1, v: -18, continuity: 'C1', slope: -15 },
+    ];
+    const safeScale = 30;
+    const yMin = -60;
+    const yMax = 60;
+
+    for (const shape of shapes) {
+      const out = buildQuickShapeKnots(shape, current, safeScale, yMin, yMax);
+      expect(out.length, `shape ${shape}`).toBeGreaterThanOrEqual(2);
+      expect(out[0].u).toBe(0);
+      expect(out[out.length - 1].u).toBe(1);
+      for (let i = 0; i < out.length; i++) {
+        expect(Number.isFinite(out[i].u)).toBe(true);
+        expect(Number.isFinite(out[i].v)).toBe(true);
+        expect(out[i].v).toBeGreaterThanOrEqual(yMin);
+        expect(out[i].v).toBeLessThanOrEqual(yMax);
+        if (i > 0) {
+          expect(out[i].u).toBeGreaterThan(out[i - 1].u);
+        }
+      }
+
+      if (shape === 'flat') {
+        expect(out.every((k) => k.v === 0)).toBe(true);
+      } else if (shape === 'ramp') {
+        expect(out[out.length - 1].v).toBeGreaterThan(out[0].v);
+      } else if (shape === 'arch') {
+        const mid = out.find((k) => Math.abs(k.u - 0.5) < 1e-6);
+        expect(mid?.v).toBeCloseTo(safeScale, 4);
+      } else if (shape === 's-wave') {
+        expect(out.some((k) => k.v > 0)).toBe(true);
+        expect(out.some((k) => k.v < 0)).toBe(true);
+      } else if (shape === 'peak') {
+        const mid = out.find((k) => Math.abs(k.u - 0.5) < 1e-6);
+        expect(mid?.continuity).toBe('C0');
+        expect(mid?.v).toBeCloseTo(safeScale, 4);
+      } else if (shape === 'mirror-y') {
+        expect(out[0].v).toBe(-12);
+        expect(out[0].slope).toBe(-20);
+        expect(out[0].outSlope).toBe(-20);
+        expect(out[1].v).toBe(-30);
+        expect(out[2].v).toBe(18);
+      }
+    }
+  });
+});
+

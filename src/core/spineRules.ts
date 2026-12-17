@@ -85,11 +85,75 @@ export interface SpineInflectionPoint {
   pos: Vec2;
 }
 
+export type SpineHandleKind = 'position' | 'angle' | 'vector' | 'scalar';
+
+export interface SpineHandleMeta {
+  id: string;
+  kind: SpineHandleKind;
+  /** Plain-Italian hover instruction displayed in the canvas hint bar. */
+  hint: string;
+  /** Live formatted drag pill text. */
+  valueText?: string;
+  /** Right-inspector slider keys to pulse on hover/drag. */
+  paramKeys?: string[];
+  /** Unit axis in world coordinates for Type-B scalar drag (+value direction). */
+  railAxis?: Vec2;
+  /** World anchor of neutral rail center. */
+  railOrigin?: Vec2;
+  /** Visual guide rail half-length in millimeters. */
+  railHalfSpanMm?: number;
+  /** Numeric parameter value snapshotted on pointerdown for jump-free Type-B drags. */
+  initialValue?: number;
+  /** Neutral reset value applied on double-click. */
+  resetValue?: number;
+  /** Protractor 0-degree reference angle in radians (or incoming G0 theta). */
+  baseAngleRad?: number;
+  /** True when force magnitude is ~0 (rendered as a subtle dashed hollow stub). */
+  dormant?: boolean;
+  /** Role ink color (hex). */
+  color?: string;
+  /** Optional angle clamp half-cone in degrees (e.g. corridor ±70°). */
+  coneHalfAngleDeg?: number;
+}
+
 export type SpineConstructionGuide =
-  | { kind: 'ray'; from: Vec2; to: Vec2; label?: string; role?: 'start' | 'end' | 'force' }
-  | { kind: 'point'; pos: Vec2; label?: string; role?: 'start' | 'target' | 'end' | 'apex' | 'junction'; draggableId?: string }
-  | { kind: 'polyline'; points: Vec2[]; dashed?: boolean; label?: string; role?: 'wall' | 'axis' | 'chord' }
-  | { kind: 'circle'; center: Vec2; radiusMm: number; label?: string };
+  | {
+      kind: 'ray';
+      from: Vec2;
+      to: Vec2;
+      label?: string;
+      role?: 'start' | 'end' | 'force';
+      draggableId?: string;
+      handle?: SpineHandleMeta;
+      linkIndex?: number;
+    }
+  | {
+      kind: 'point';
+      pos: Vec2;
+      label?: string;
+      role?: 'start' | 'target' | 'end' | 'apex' | 'junction';
+      draggableId?: string;
+      handle?: SpineHandleMeta;
+      junctionLinkIndex?: number;
+      junctionAnchored?: boolean;
+      linkIndex?: number;
+    }
+  | {
+      kind: 'polyline';
+      points: Vec2[];
+      dashed?: boolean;
+      label?: string;
+      role?: 'wall' | 'axis' | 'chord';
+      linkIndex?: number;
+    }
+  | {
+      kind: 'circle';
+      center: Vec2;
+      radiusMm: number;
+      label?: string;
+      role?: 'stop' | 'orbit';
+      linkIndex?: number;
+    };
 
 export interface PureSpineResult {
   paradigmId: SpineParadigmId;
@@ -419,6 +483,79 @@ function wrapAngle(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));
 }
 
+interface TelemetryFrame {
+  pos: Vec2;
+  tangent: Vec2;
+  normal: Vec2;
+  thetaRad: number;
+  kappa: number;
+}
+
+function sampleTelemetryFrame(telemetry: SpineTelemetryPoint[], uRaw: number): TelemetryFrame {
+  const n = telemetry.length;
+  if (n === 0) {
+    return {
+      pos: { x: 0, y: 0 },
+      tangent: { x: 1, y: 0 },
+      normal: { x: 0, y: 1 },
+      thetaRad: 0,
+      kappa: 0,
+    };
+  }
+  const u = clamp(uRaw, 0, 1);
+  if (n === 1 || u <= telemetry[0].u) {
+    const t = telemetry[0];
+    const tx = Math.cos(t.thetaRad);
+    const ty = Math.sin(t.thetaRad);
+    return {
+      pos: { x: t.x, y: t.y },
+      tangent: { x: tx, y: ty },
+      normal: { x: -ty, y: tx },
+      thetaRad: t.thetaRad,
+      kappa: t.kappa,
+    };
+  }
+  if (u >= telemetry[n - 1].u) {
+    const t = telemetry[n - 1];
+    const tx = Math.cos(t.thetaRad);
+    const ty = Math.sin(t.thetaRad);
+    return {
+      pos: { x: t.x, y: t.y },
+      tangent: { x: tx, y: ty },
+      normal: { x: -ty, y: tx },
+      thetaRad: t.thetaRad,
+      kappa: t.kappa,
+    };
+  }
+  let lo = 0;
+  let hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (telemetry[mid].u <= u) lo = mid;
+    else hi = mid;
+  }
+  const a = telemetry[lo];
+  const b = telemetry[hi];
+  const du = Math.max(1e-9, b.u - a.u);
+  const f = clamp((u - a.u) / du, 0, 1);
+  const th = a.thetaRad + wrapAngle(b.thetaRad - a.thetaRad) * f;
+  const tx = Math.cos(th);
+  const ty = Math.sin(th);
+  return {
+    pos: { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f },
+    tangent: { x: tx, y: ty },
+    normal: { x: -ty, y: tx },
+    thetaRad: th,
+    kappa: a.kappa + (b.kappa - a.kappa) * f,
+  };
+}
+
+function fmtSigned(v: number, decimals = 0): string {
+  const clean = Math.abs(v) < Math.pow(10, -(decimals + 1)) ? 0 : v;
+  const sign = clean > 0 ? '+' : '';
+  return `${sign}${clean.toFixed(decimals)}`;
+}
+
 export function detectInflections(telemetry: SpineTelemetryPoint[]): SpineInflectionPoint[] {
   const out: SpineInflectionPoint[] = [];
   const eps = 1e-4;
@@ -690,30 +827,119 @@ export function generateStartJetSpine(
 
   const telemetry = integrateForwardOde(L, { x: 0, y: 0 }, th0, kappaFn);
   const rayLen = Math.min(24, Math.max(10, L * 0.28));
+  const f16 = sampleTelemetryFrame(telemetry, 0.16);
+  const f38 = sampleTelemetryFrame(telemetry, 0.38);
+  const f62 = sampleTelemetryFrame(telemetry, 0.62);
+  const fEnd = sampleTelemetryFrame(telemetry, 1);
+
+  const k0Off = clamp(p.kappa0DegPerCm * 0.25, -24, 24);
+  const krOff = clamp(p.kappaRateDegPerCm2 * 0.45, -24, 24);
+  const leanDormant = p.leanPull <= 0.02;
+  const leanLen = leanDormant ? 11 : clamp(5 + p.leanPull * 8, 9, 29);
+
   const guides: SpineConstructionGuide[] = [
     {
       kind: 'point',
       pos: { x: 0, y: 0 },
-      label: `Partenza (${Math.round(p.startAngleDeg)}°)`,
       role: 'start',
     },
     {
       kind: 'ray',
       from: { x: 0, y: 0 },
       to: { x: Math.cos(th0) * rayLen, y: Math.sin(th0) * rayLen },
-      label: 'Direzione iniziale',
       role: 'start',
+      draggableId: 'jet-start-angle',
+      handle: {
+        id: 'jet-start-angle',
+        kind: 'angle',
+        color: '#1D4ED8',
+        baseAngleRad: 0,
+        initialValue: p.startAngleDeg,
+        paramKeys: ['startAngleDeg'],
+        valueText: `θ₀ ${Math.round(p.startAngleDeg)}°`,
+        hint: `Ruota la direzione iniziale θ₀ (${Math.round(p.startAngleDeg)}° · Shift aggancia a 5°)`,
+      },
+    },
+    {
+      kind: 'point',
+      pos: addVec(f16.pos, scaleVec(f16.normal, k0Off)),
+      draggableId: 'jet-kappa0',
+      handle: {
+        id: 'jet-kappa0',
+        kind: 'scalar',
+        color: '#0E7490',
+        railOrigin: f16.pos,
+        railAxis: f16.normal,
+        railHalfSpanMm: 22,
+        initialValue: p.kappa0DegPerCm,
+        resetValue: 0,
+        paramKeys: ['kappa0DegPerCm'],
+        valueText: `κ₀ ${fmtSigned(p.kappa0DegPerCm, 0)} °/cm`,
+        hint: `Trascina lateralmente per variare la curvatura iniziale κ₀ (${fmtSigned(p.kappa0DegPerCm, 0)} °/cm · doppio clic azzera)`,
+      },
+    },
+    {
+      kind: 'ray',
+      from: f38.pos,
+      to: {
+        x: f38.pos.x + Math.cos(leanRad) * leanLen,
+        y: f38.pos.y + Math.sin(leanRad) * leanLen,
+      },
+      role: 'force',
+      draggableId: 'jet-lean',
+      handle: {
+        id: 'jet-lean',
+        kind: 'vector',
+        color: '#B45309',
+        dormant: leanDormant,
+        baseAngleRad: 0,
+        initialValue: p.leanPull,
+        resetValue: 0,
+        paramKeys: ['leanAngleDeg', 'leanPull'],
+        valueText: leanDormant
+          ? 'Inclinazione 0'
+          : `Inclinazione ${Math.round(p.leanAngleDeg)}° · ${p.leanPull.toFixed(2)}`,
+        hint: leanDormant
+          ? 'Trascina verso l’esterno per attivare la forza di inclinazione'
+          : `Orienta e dosa la forza di inclinazione (${Math.round(p.leanAngleDeg)}° · ${p.leanPull.toFixed(2)} · doppio clic azzera)`,
+      },
+    },
+    {
+      kind: 'point',
+      pos: addVec(f62.pos, scaleVec(f62.normal, krOff)),
+      draggableId: 'jet-kappa-rate',
+      handle: {
+        id: 'jet-kappa-rate',
+        kind: 'scalar',
+        color: '#7C3AED',
+        railOrigin: f62.pos,
+        railAxis: f62.normal,
+        railHalfSpanMm: 22,
+        initialValue: p.kappaRateDegPerCm2,
+        resetValue: 0,
+        paramKeys: ['kappaRateDegPerCm2'],
+        valueText: `κ′₀ ${fmtSigned(p.kappaRateDegPerCm2, 1)} °/cm²`,
+        hint: `Trascina lateralmente per la variazione di curvatura κ′₀ (${fmtSigned(p.kappaRateDegPerCm2, 1)} °/cm² · doppio clic azzera)`,
+      },
+    },
+    {
+      kind: 'point',
+      pos: fEnd.pos,
+      draggableId: 'jet-length',
+      handle: {
+        id: 'jet-length',
+        kind: 'scalar',
+        color: '#111214',
+        railOrigin: fEnd.pos,
+        railAxis: fEnd.tangent,
+        railHalfSpanMm: 20,
+        initialValue: p.lengthMm,
+        paramKeys: ['lengthMm'],
+        valueText: `L ${Math.round(p.lengthMm)} mm`,
+        hint: `Trascina lungo la punta per variare la lunghezza (${Math.round(p.lengthMm)} mm)`,
+      },
     },
   ];
-  if (p.leanPull > 0.02) {
-    guides.push({
-      kind: 'ray',
-      from: { x: 0, y: 0 },
-      to: { x: Math.cos(leanRad) * rayLen * 1.1, y: Math.sin(leanRad) * rayLen * 1.1 },
-      label: `Inclinazione (${Math.round(p.leanAngleDeg)}°)`,
-      role: 'force',
-    });
-  }
 
   return finalizePureSpineFromTelemetry('start-jet', telemetry, guides, { params: p });
 }
@@ -802,9 +1028,203 @@ export function generateAestheticLawSpine(
   };
 
   const telemetry = integrateForwardOde(L, { x: 0, y: 0 }, th0, kappaFn);
+  const rayLen = Math.min(24, Math.max(10, L * 0.28));
+  const fEnd = sampleTelemetryFrame(telemetry, 1);
+
   const guides: SpineConstructionGuide[] = [
-    { kind: 'point', pos: { x: 0, y: 0 }, label: 'Origine', role: 'start' },
+    { kind: 'point', pos: { x: 0, y: 0 }, role: 'start' },
+    {
+      kind: 'ray',
+      from: { x: 0, y: 0 },
+      to: { x: Math.cos(th0) * rayLen, y: Math.sin(th0) * rayLen },
+      role: 'start',
+      draggableId: 'lac-start-angle',
+      handle: {
+        id: 'lac-start-angle',
+        kind: 'angle',
+        color: '#1D4ED8',
+        baseAngleRad: 0,
+        initialValue: p.startAngleDeg,
+        paramKeys: ['startAngleDeg'],
+        valueText: `θ₀ ${Math.round(p.startAngleDeg)}°`,
+        hint: `Ruota l’angolo iniziale θ₀ (${Math.round(p.startAngleDeg)}° · Shift aggancia a 5°)`,
+      },
+    },
+    {
+      kind: 'point',
+      pos: fEnd.pos,
+      draggableId: 'lac-length',
+      handle: {
+        id: 'lac-length',
+        kind: 'scalar',
+        color: '#111214',
+        railOrigin: fEnd.pos,
+        railAxis: fEnd.tangent,
+        railHalfSpanMm: 20,
+        initialValue: p.lengthMm,
+        paramKeys: ['lengthMm'],
+        valueText: `L ${Math.round(p.lengthMm)} mm`,
+        hint: `Trascina lungo la punta per variare la lunghezza (${Math.round(p.lengthMm)} mm)`,
+      },
+    },
   ];
+
+  if (p.law === 'log-aesthetic') {
+    const f16 = sampleTelemetryFrame(telemetry, 0.16);
+    const f50 = sampleTelemetryFrame(telemetry, 0.5);
+    const f84 = sampleTelemetryFrame(telemetry, 0.84);
+    const kStartOff = clamp(p.kappaStartDegPerCm * 0.22, -22, 22);
+    const alphaOff = clamp(p.alpha * 6, -18, 18);
+    const kEndOff = clamp(p.kappaEndDegPerCm * 0.22, -22, 22);
+
+    guides.push(
+      {
+        kind: 'point',
+        pos: addVec(f16.pos, scaleVec(f16.normal, kStartOff)),
+        draggableId: 'lac-kappa-start',
+        handle: {
+          id: 'lac-kappa-start',
+          kind: 'scalar',
+          color: '#0E7490',
+          railOrigin: f16.pos,
+          railAxis: f16.normal,
+          railHalfSpanMm: 22,
+          initialValue: p.kappaStartDegPerCm,
+          resetValue: 0,
+          paramKeys: ['kappaStartDegPerCm'],
+          valueText: `κ inizio ${fmtSigned(p.kappaStartDegPerCm, 0)} °/cm`,
+          hint: `Trascina lateralmente per la curvatura iniziale (${fmtSigned(p.kappaStartDegPerCm, 0)} °/cm · doppio clic azzera)`,
+        },
+      },
+      {
+        kind: 'point',
+        pos: addVec(f50.pos, scaleVec(f50.normal, alphaOff)),
+        draggableId: 'lac-alpha',
+        handle: {
+          id: 'lac-alpha',
+          kind: 'scalar',
+          color: '#7C3AED',
+          railOrigin: f50.pos,
+          railAxis: f50.normal,
+          railHalfSpanMm: 18,
+          initialValue: p.alpha,
+          resetValue: 0,
+          paramKeys: ['alpha'],
+          valueText: `α ${fmtSigned(p.alpha, 2)}`,
+          hint: `Trascina per variare l’esponente estetico α (${fmtSigned(p.alpha, 2)} · Shift aggancia a −1, 0, +1, +2)`,
+        },
+      },
+      {
+        kind: 'point',
+        pos: addVec(f84.pos, scaleVec(f84.normal, kEndOff)),
+        draggableId: 'lac-kappa-end',
+        handle: {
+          id: 'lac-kappa-end',
+          kind: 'scalar',
+          color: '#0E7490',
+          railOrigin: f84.pos,
+          railAxis: f84.normal,
+          railHalfSpanMm: 22,
+          initialValue: p.kappaEndDegPerCm,
+          resetValue: 0,
+          paramKeys: ['kappaEndDegPerCm'],
+          valueText: `κ fine ${fmtSigned(p.kappaEndDegPerCm, 0)} °/cm`,
+          hint: `Trascina lateralmente per la curvatura finale (${fmtSigned(p.kappaEndDegPerCm, 0)} °/cm · doppio clic azzera)`,
+        },
+      },
+    );
+  } else if (p.law === 'glac-s') {
+    const sgn = kA >= 0 ? 1 : -1;
+    const fInf = sampleTelemetryFrame(telemetry, uInf);
+    const fLobe1 = sampleTelemetryFrame(telemetry, 0.5 * uInf);
+    const fLobe2 = sampleTelemetryFrame(telemetry, uInf + 0.5 * (1 - uInf));
+    const rail1 = scaleVec(fLobe1.normal, sgn);
+    const rail2 = scaleVec(fLobe2.normal, -sgn);
+    const off1 = clamp(Math.abs(p.kappaStartDegPerCm) * 0.22, 4, 22);
+    const off2 = clamp(Math.abs(p.kappaEndDegPerCm) * 0.22, 4, 22);
+
+    guides.push(
+      {
+        kind: 'point',
+        pos: fInf.pos,
+        draggableId: 'lac-inflection-u',
+        handle: {
+          id: 'lac-inflection-u',
+          kind: 'scalar',
+          color: '#7C3AED',
+          railOrigin: fInf.pos,
+          railAxis: fInf.tangent,
+          railHalfSpanMm: Math.min(26, L * 0.28),
+          initialValue: uInf,
+          resetValue: 0.5,
+          paramKeys: ['inflectionU'],
+          valueText: `Flesso ${Math.round(uInf * 100)}%`,
+          hint: `Scorri lungo la curva per spostare il punto di flesso (${Math.round(uInf * 100)}%)`,
+        },
+      },
+      {
+        kind: 'point',
+        pos: addVec(fLobe1.pos, scaleVec(rail1, off1)),
+        draggableId: 'lac-kappa-start',
+        handle: {
+          id: 'lac-kappa-start',
+          kind: 'scalar',
+          color: '#0E7490',
+          railOrigin: fLobe1.pos,
+          railAxis: fLobe1.normal,
+          railHalfSpanMm: 22,
+          initialValue: p.kappaStartDegPerCm,
+          resetValue: 0,
+          paramKeys: ['kappaStartDegPerCm'],
+          valueText: `κ lobo 1 ${fmtSigned(p.kappaStartDegPerCm, 0)} °/cm`,
+          hint: `Trascina lateralmente per la curvatura del primo lobo (${fmtSigned(p.kappaStartDegPerCm, 0)} °/cm)`,
+        },
+      },
+      {
+        kind: 'point',
+        pos: addVec(fLobe2.pos, scaleVec(rail2, off2)),
+        draggableId: 'lac-kappa-end',
+        handle: {
+          id: 'lac-kappa-end',
+          kind: 'scalar',
+          color: '#0E7490',
+          railOrigin: fLobe2.pos,
+          railAxis: rail2,
+          railHalfSpanMm: 22,
+          initialValue: Math.abs(p.kappaEndDegPerCm),
+          resetValue: 20,
+          paramKeys: ['kappaEndDegPerCm'],
+          valueText: `κ lobo 2 ${Math.round(Math.abs(p.kappaEndDegPerCm))} °/cm`,
+          hint: `Trascina verso l’esterno per la curvatura del secondo lobo (${Math.round(Math.abs(p.kappaEndDegPerCm))} °/cm)`,
+        },
+      },
+    );
+  } else {
+    const sgn = kA >= 0 ? 1 : -1;
+    const f50 = sampleTelemetryFrame(telemetry, 0.5);
+    const catRail = scaleVec(f50.normal, -sgn);
+    const catOff = clamp(catA * 0.35, 6, 22);
+
+    guides.push({
+      kind: 'point',
+      pos: addVec(f50.pos, scaleVec(catRail, catOff)),
+      draggableId: 'lac-catenary-a',
+      handle: {
+        id: 'lac-catenary-a',
+        kind: 'scalar',
+        color: '#7C3AED',
+        railOrigin: f50.pos,
+        railAxis: catRail,
+        railHalfSpanMm: 22,
+        initialValue: p.catenaryParamMm,
+        resetValue: 18,
+        paramKeys: ['catenaryParamMm'],
+        valueText: `Catenaria a ${Math.round(p.catenaryParamMm)} mm`,
+        hint: `Trascina verso l’esterno per aprire o stringere il vertice della catenaria (a = ${Math.round(p.catenaryParamMm)} mm)`,
+      },
+    });
+  }
+
   return finalizePureSpineFromTelemetry('aesthetic-law', telemetry, guides, { params: p });
 }
 
@@ -1001,36 +1421,124 @@ export function generateHeavyElasticaSpine(
   }));
 
   const tip = solved.traj[solved.traj.length - 1];
+  const f25 = sampleTelemetryFrame(telemetry, 0.25);
+  const f55 = sampleTelemetryFrame(telemetry, 0.55);
+  const fEnd = sampleTelemetryFrame(telemetry, 1);
+
+  const bendSign = Math.abs(f25.kappa) > 1e-4 ? Math.sign(f25.kappa) : -1;
+  const stiffRail = scaleVec(f25.normal, -bendSign);
+  const stiffOff = clamp(4 + p.stiffness * 3.5, 5, 22);
+
+  const windDormant = p.windForce <= 0.04;
+  const wLen = windDormant ? 11 : clamp(4.5 + p.windForce * 6.5, 8, 28);
+
+  const tipDormant = tipLoad <= 0.04;
+  const tLen = tipDormant ? 11 : clamp(5 + tipLoad * 7, 8, 30);
+  const tipPos: Vec2 = { x: tip.x, y: tip.y };
+  const lenPos = addVec(fEnd.pos, scaleVec(fEnd.tangent, 8));
+
   const guides: SpineConstructionGuide[] = [
-    { kind: 'point', pos: { x: 0, y: 0 }, label: 'Incastro radice', role: 'start' },
+    { kind: 'point', pos: { x: 0, y: 0 }, role: 'start' },
     {
       kind: 'ray',
       from: { x: 0, y: 0 },
       to: { x: Math.cos(th0) * 18, y: Math.sin(th0) * 18 },
-      label: `Angolo base (${Math.round(p.rootAngleDeg)}°)`,
       role: 'start',
+      draggableId: 'elastica-root-angle',
+      handle: {
+        id: 'elastica-root-angle',
+        kind: 'angle',
+        color: '#1D4ED8',
+        baseAngleRad: 0,
+        initialValue: p.rootAngleDeg,
+        paramKeys: ['rootAngleDeg'],
+        valueText: `Radice ${Math.round(p.rootAngleDeg)}°`,
+        hint: `Ruota l’angolo d’incastro alla radice (${Math.round(p.rootAngleDeg)}° · Shift aggancia a 5°)`,
+      },
+    },
+    {
+      kind: 'point',
+      pos: addVec(f25.pos, scaleVec(stiffRail, stiffOff)),
+      draggableId: 'elastica-stiffness',
+      handle: {
+        id: 'elastica-stiffness',
+        kind: 'scalar',
+        color: '#047857',
+        railOrigin: f25.pos,
+        railAxis: stiffRail,
+        railHalfSpanMm: 20,
+        initialValue: p.stiffness,
+        resetValue: 1.4,
+        paramKeys: ['stiffness'],
+        valueText: `EI ${p.stiffness.toFixed(2)}`,
+        hint: `Trascina verso l’esterno per irrigidire lo stelo (EI ${p.stiffness.toFixed(2)} · doppio clic ripristina)`,
+      },
+    },
+    {
+      kind: 'ray',
+      from: f55.pos,
+      to: { x: f55.pos.x + Math.cos(windRad) * wLen, y: f55.pos.y + Math.sin(windRad) * wLen },
+      role: 'force',
+      draggableId: 'elastica-wind',
+      handle: {
+        id: 'elastica-wind',
+        kind: 'vector',
+        color: '#0E7490',
+        dormant: windDormant,
+        baseAngleRad: 0,
+        initialValue: p.windForce,
+        resetValue: 0,
+        paramKeys: ['windForce', 'windAngleDeg'],
+        valueText: windDormant
+          ? 'Vento 0'
+          : `Vento ${p.windForce.toFixed(2)} · ${Math.round(p.windAngleDeg)}°`,
+        hint: windDormant
+          ? 'Trascina verso l’esterno per aggiungere forza del vento'
+          : `Orienta e dosa il vento (${p.windForce.toFixed(2)} · ${Math.round(p.windAngleDeg)}° · doppio clic azzera)`,
+      },
+    },
+    {
+      kind: 'ray',
+      from: tipPos,
+      to: { x: tipPos.x, y: tipPos.y - tLen },
+      role: 'force',
+      draggableId: 'elastica-tip-load',
+      handle: {
+        id: 'elastica-tip-load',
+        kind: 'vector',
+        color: '#B45309',
+        dormant: tipDormant,
+        railOrigin: tipPos,
+        railAxis: { x: 0, y: -1 },
+        railHalfSpanMm: 24,
+        baseAngleRad: -Math.PI * 0.5,
+        initialValue: p.tipLoad,
+        resetValue: 0,
+        paramKeys: ['tipLoad'],
+        valueText: tipDormant ? 'Peso fiore 0' : `Peso fiore ${p.tipLoad.toFixed(2)}`,
+        hint: tipDormant
+          ? 'Trascina verso il basso per aggiungere il peso del fiore'
+          : `Trascina verso il basso per variare il peso del fiore (${p.tipLoad.toFixed(2)} · doppio clic azzera)`,
+      },
+    },
+    {
+      kind: 'point',
+      pos: lenPos,
+      draggableId: 'elastica-length',
+      handle: {
+        id: 'elastica-length',
+        kind: 'scalar',
+        color: '#111214',
+        railOrigin: lenPos,
+        railAxis: fEnd.tangent,
+        railHalfSpanMm: 20,
+        initialValue: p.lengthMm,
+        paramKeys: ['lengthMm'],
+        valueText: `L ${Math.round(p.lengthMm)} mm`,
+        hint: `Trascina lungo la punta per variare la lunghezza dello stelo (${Math.round(p.lengthMm)} mm)`,
+      },
     },
   ];
-  if (tipLoad > 0.05) {
-    guides.push({
-      kind: 'ray',
-      from: { x: tip.x, y: tip.y },
-      to: { x: tip.x, y: tip.y - Math.min(24, 6 + tipLoad * 6) },
-      label: `Peso fiore (${tipLoad.toFixed(1)})`,
-      role: 'force',
-    });
-  }
-  if (p.windForce > 0.05) {
-    const wLen = Math.min(24, 6 + p.windForce * 6);
-    const mid = solved.traj[Math.floor(solved.traj.length * 0.55)];
-    guides.push({
-      kind: 'ray',
-      from: { x: mid.x, y: mid.y },
-      to: { x: mid.x + Math.cos(windRad) * wLen, y: mid.y + Math.sin(windRad) * wLen },
-      label: `Vento (${p.windForce.toFixed(1)})`,
-      role: 'force',
-    });
-  }
 
   return finalizePureSpineFromTelemetry('heavy-elastica', telemetry, guides, {
     params: p,
@@ -1165,26 +1673,85 @@ export function generateHomingSteeringSpine(
     dkappaDs: pt.dk,
   }));
 
+  const targetPos: Vec2 = { x: p.targetX, y: p.targetY };
+  const tDist = lenVec(targetPos);
+  const bUnit: Vec2 = tDist > 1e-4 ? scaleVec(targetPos, 1 / tDist) : { x: 1, y: 0 };
+  const leftAxis = perpLeft(bUnit);
+  const orbitR = Math.max(stopR + 8, 14);
+  const pOrbitBase = subVec(targetPos, scaleVec(bUnit, orbitR));
+  const pOrbitHandle = addVec(pOrbitBase, scaleVec(leftAxis, p.orbitBias * 14));
+  const pStopHandle = addVec(targetPos, scaleVec(bUnit, stopR));
+
   const guides: SpineConstructionGuide[] = [
-    { kind: 'point', pos: { x: 0, y: 0 }, label: 'Partenza', role: 'start' },
+    { kind: 'circle', center: targetPos, radiusMm: orbitR, role: 'orbit' },
+    { kind: 'circle', center: targetPos, radiusMm: stopR, role: 'stop' },
+    { kind: 'point', pos: { x: 0, y: 0 }, role: 'start' },
     {
       kind: 'ray',
       from: { x: 0, y: 0 },
-      to: { x: Math.cos(p.startAngleDeg * DEG) * 16, y: Math.sin(p.startAngleDeg * DEG) * 16 },
-      label: 'Lancio',
+      to: { x: Math.cos(p.startAngleDeg * DEG) * 18, y: Math.sin(p.startAngleDeg * DEG) * 18 },
       role: 'start',
+      draggableId: 'homing-launch-angle',
+      handle: {
+        id: 'homing-launch-angle',
+        kind: 'angle',
+        color: '#1D4ED8',
+        baseAngleRad: 0,
+        initialValue: p.startAngleDeg,
+        paramKeys: ['startAngleDeg'],
+        valueText: `Lancio ${Math.round(p.startAngleDeg)}°`,
+        hint: `Ruota l’angolo di lancio (${Math.round(p.startAngleDeg)}° · Shift aggancia a 5°)`,
+      },
     },
     {
       kind: 'point',
-      pos: { x: p.targetX, y: p.targetY },
-      label: 'Bersaglio (trascina)',
+      pos: targetPos,
       role: 'target',
       draggableId: 'target',
+      handle: {
+        id: 'target',
+        kind: 'position',
+        color: '#1D4ED8',
+        paramKeys: ['targetX', 'targetY'],
+        valueText: `Meta (${Math.round(p.targetX)}, ${Math.round(p.targetY)}) mm`,
+        hint: `Trascina il bersaglio nello spazio (${Math.round(p.targetX)}, ${Math.round(p.targetY)} mm)`,
+      },
     },
     {
-      kind: 'circle',
-      center: { x: p.targetX, y: p.targetY },
-      radiusMm: stopR,
+      kind: 'point',
+      pos: pOrbitHandle,
+      draggableId: 'homing-orbit',
+      handle: {
+        id: 'homing-orbit',
+        kind: 'scalar',
+        color: '#7C3AED',
+        railOrigin: pOrbitBase,
+        railAxis: leftAxis,
+        railHalfSpanMm: 16,
+        initialValue: p.orbitBias,
+        resetValue: 0,
+        paramKeys: ['orbitBias'],
+        valueText: `Orbita ${fmtSigned(p.orbitBias, 2)}`,
+        hint: `Trascina lateralmente per variare la tendenza all’orbita (${fmtSigned(p.orbitBias, 2)} · doppio clic azzera)`,
+      },
+    },
+    {
+      kind: 'point',
+      pos: pStopHandle,
+      draggableId: 'homing-stop-radius',
+      handle: {
+        id: 'homing-stop-radius',
+        kind: 'scalar',
+        color: '#047857',
+        railOrigin: targetPos,
+        railAxis: bUnit,
+        railHalfSpanMm: 18,
+        initialValue: p.stopRadiusMm,
+        resetValue: 2.5,
+        paramKeys: ['stopRadiusMm'],
+        valueText: `Arresto ${p.stopRadiusMm.toFixed(1)} mm`,
+        hint: `Trascina radialmente per regolare il raggio di arresto (${p.stopRadiusMm.toFixed(1)} mm)`,
+      },
     },
   ];
 
@@ -1372,13 +1939,92 @@ export function generateTwoEndBridgeSpine(
   }
 
   const telemetry = telemetryFromCubicSpine(spine);
-  const ray = Math.min(20, Math.max(10, distVec(p0, p1) * 0.25));
+  const chord = subVec(p1, p0);
+  const chordLen = Math.max(1e-4, lenVec(chord));
+  const cDir = scaleVec(chord, 1 / chordLen);
+  const nChord = perpLeft(cDir);
+  const ray = Math.min(20, Math.max(10, chordLen * 0.25));
+  const midU = clamp(0.5 + asym * 0.35, 0.18, 0.82);
+  const chordMid = addVec(p0, scaleVec(chord, 0.5));
+  const isBiarc = p.solver === 'biarc';
+  const midPos = addVec(
+    addVec(p0, scaleVec(chord, midU)),
+    scaleVec(nChord, isBiarc ? 0 : p.bulgeMm),
+  );
+
   const guides: SpineConstructionGuide[] = [
     { kind: 'polyline', points: [p0, p1], dashed: true, role: 'chord' },
-    { kind: 'point', pos: p0, label: 'Capo A', role: 'start' },
-    { kind: 'ray', from: p0, to: addVec(p0, scaleVec(t0, ray)), label: `${Math.round(p.startAngleDeg)}°`, role: 'start' },
-    { kind: 'point', pos: p1, label: 'Capo B (trascina)', role: 'end', draggableId: 'end' },
-    { kind: 'ray', from: p1, to: addVec(p1, scaleVec(t1, ray)), label: `${Math.round(p.endAngleDeg)}°`, role: 'end' },
+    { kind: 'point', pos: p0, role: 'start' },
+    {
+      kind: 'ray',
+      from: p0,
+      to: addVec(p0, scaleVec(t0, ray)),
+      role: 'start',
+      draggableId: 'bridge-start-angle',
+      handle: {
+        id: 'bridge-start-angle',
+        kind: 'angle',
+        color: '#1D4ED8',
+        baseAngleRad: 0,
+        initialValue: p.startAngleDeg,
+        paramKeys: ['startAngleDeg'],
+        valueText: `Capo A ${Math.round(p.startAngleDeg)}°`,
+        hint: `Ruota l’angolo al capo A (${Math.round(p.startAngleDeg)}° · Shift aggancia a 5°)`,
+      },
+    },
+    {
+      kind: 'ray',
+      from: p1,
+      to: addVec(p1, scaleVec(t1, ray)),
+      role: 'end',
+      draggableId: 'bridge-end-angle',
+      handle: {
+        id: 'bridge-end-angle',
+        kind: 'angle',
+        color: '#4338CA',
+        baseAngleRad: 0,
+        initialValue: p.endAngleDeg,
+        paramKeys: ['endAngleDeg'],
+        valueText: `Capo B ${Math.round(p.endAngleDeg)}°`,
+        hint: `Ruota l’angolo al capo B (${Math.round(p.endAngleDeg)}° · Shift aggancia a 5°)`,
+      },
+    },
+    {
+      kind: 'point',
+      pos: p1,
+      role: 'end',
+      draggableId: 'end',
+      handle: {
+        id: 'end',
+        kind: 'position',
+        color: '#1D4ED8',
+        paramKeys: ['spanMm', 'heightOffsetMm'],
+        valueText: `Capo B (${Math.round(p.spanMm)}, ${Math.round(p.heightOffsetMm)}) mm`,
+        hint: `Trascina il capo B (${Math.round(p.spanMm)}, ${Math.round(p.heightOffsetMm)} mm)`,
+      },
+    },
+    {
+      kind: 'point',
+      pos: midPos,
+      draggableId: 'bridge-mid',
+      handle: {
+        id: 'bridge-mid',
+        kind: 'scalar',
+        color: '#7C3AED',
+        railOrigin: chordMid,
+        railAxis: isBiarc ? cDir : nChord,
+        railHalfSpanMm: isBiarc ? clamp(chordLen * 0.25, 14, 34) : 26,
+        initialValue: isBiarc ? p.asymmetry : p.bulgeMm,
+        resetValue: 0,
+        paramKeys: isBiarc ? ['asymmetry'] : ['asymmetry', 'bulgeMm'],
+        valueText: isBiarc
+          ? `Asimm. ${fmtSigned(p.asymmetry, 2)}`
+          : `Asimm. ${fmtSigned(p.asymmetry, 2)} · Pancia ${fmtSigned(p.bulgeMm, 0)} mm`,
+        hint: isBiarc
+          ? `Scorri lungo la corda per l’asimmetria (${fmtSigned(p.asymmetry, 2)} · doppio clic azzera)`
+          : `Trascina per modellare asimmetria e pancia centrale (${fmtSigned(p.bulgeMm, 0)} mm · doppio clic azzera)`,
+      },
+    },
   ];
 
   return finalizePureSpineFromTelemetry('two-end-bridge', telemetry, guides, { params: p }, { precomputedSpine: spine });
@@ -1457,11 +2103,113 @@ export function generateShapeTraitsSpine(
     spine = [];
   }
 
+  const shoulderSpan = 6 + full * 10;
+  const archRef = Math.abs(arch) >= 8 ? arch : arch >= 0 ? 22 : -22;
+  const swaveOrigin: Vec2 = { x: span * sTroughU, y: 0 };
+  const swavePos: Vec2 = { x: span * sTroughU, y: -archRef * 0.62 * sWave };
+  const swaveAxis: Vec2 = { x: 0, y: archRef >= 0 ? -1 : 1 };
+  const fEnd = sampleTelemetryFrame(telemetry, 1);
+
   const guides: SpineConstructionGuide[] = [
     { kind: 'polyline', points: [p0, pEnd], dashed: true, role: 'chord' },
-    { kind: 'point', pos: p0, label: 'Inizio', role: 'start' },
-    { kind: 'point', pos: pPeak, label: `Picco (${Math.round(apexU * 100)}%)`, role: 'apex' },
-    { kind: 'point', pos: pEnd, label: `Apertura ${Math.round(span)} mm`, role: 'end' },
+    {
+      kind: 'polyline',
+      points: [
+        { x: pPeak.x - shoulderSpan, y: pPeak.y },
+        { x: pPeak.x + shoulderSpan, y: pPeak.y },
+      ],
+      dashed: true,
+      role: 'axis',
+    },
+    { kind: 'point', pos: p0, role: 'start' },
+    {
+      kind: 'ray',
+      from: fEnd.pos,
+      to: addVec(fEnd.pos, scaleVec(fEnd.tangent, 14)),
+      role: 'force',
+      draggableId: 'traits-tip-curl',
+      handle: {
+        id: 'traits-tip-curl',
+        kind: 'angle',
+        color: '#B45309',
+        railOrigin: fEnd.pos,
+        railAxis: fEnd.normal,
+        railHalfSpanMm: 22,
+        baseAngleRad: fEnd.thetaRad,
+        initialValue: p.tipCurlDeg,
+        resetValue: 0,
+        paramKeys: ['tipCurlDeg'],
+        valueText: `Ricciolo ${fmtSigned(p.tipCurlDeg, 0)}°`,
+        hint: `Trascina lateralmente la punta per avvolgere il ricciolo (${fmtSigned(p.tipCurlDeg, 0)}° · doppio clic azzera)`,
+      },
+    },
+    {
+      kind: 'point',
+      pos: pEnd,
+      role: 'end',
+      draggableId: 'traits-span',
+      handle: {
+        id: 'traits-span',
+        kind: 'position',
+        color: '#1D4ED8',
+        railOrigin: p0,
+        railAxis: { x: 1, y: 0 },
+        initialValue: p.spanMm,
+        paramKeys: ['spanMm'],
+        valueText: `Apertura ${Math.round(p.spanMm)} mm`,
+        hint: `Trascina lungo la base per variare l’apertura (${Math.round(p.spanMm)} mm)`,
+      },
+    },
+    {
+      kind: 'point',
+      pos: pPeak,
+      role: 'apex',
+      draggableId: 'traits-apex',
+      handle: {
+        id: 'traits-apex',
+        kind: 'position',
+        color: '#7C3AED',
+        paramKeys: ['apexU', 'archHeightMm'],
+        valueText: `Picco ${Math.round(apexU * 100)}% · Freccia ${fmtSigned(p.archHeightMm, 0)} mm`,
+        hint: `Trascina il picco per posizione (${Math.round(apexU * 100)}%) e freccia (${fmtSigned(p.archHeightMm, 0)} mm)`,
+      },
+    },
+    {
+      kind: 'point',
+      pos: { x: pPeak.x - shoulderSpan, y: pPeak.y },
+      draggableId: 'traits-fullness',
+      handle: {
+        id: 'traits-fullness',
+        kind: 'scalar',
+        color: '#047857',
+        railOrigin: { x: pPeak.x - 6, y: pPeak.y },
+        railAxis: { x: -1, y: 0 },
+        railHalfSpanMm: 18,
+        initialValue: p.fullness,
+        resetValue: 0.85,
+        paramKeys: ['fullness'],
+        valueText: `Pienezza ${p.fullness.toFixed(2)}`,
+        hint: `Trascina orizzontalmente per allargare o affusolare la spalla (${p.fullness.toFixed(2)})`,
+      },
+    },
+    {
+      kind: 'point',
+      pos: swavePos,
+      draggableId: 'traits-swave',
+      handle: {
+        id: 'traits-swave',
+        kind: 'scalar',
+        color: '#0E7490',
+        railOrigin: swaveOrigin,
+        railAxis: swaveAxis,
+        railHalfSpanMm: Math.max(14, Math.abs(archRef * 0.62 * 1.1)),
+        initialValue: p.sWave,
+        resetValue: 0,
+        paramKeys: ['sWave'],
+        valueText: `Onda S ${fmtSigned(p.sWave, 2)}`,
+        hint: `Trascina verticalmente per modellare l’onda a S (${fmtSigned(p.sWave, 2)} · doppio clic azzera)`,
+      },
+    },
   ];
 
   return finalizePureSpineFromTelemetry(
@@ -1596,12 +2344,13 @@ export function generateCorridorGlideSpine(
 
   // Build corridor wall polylines as construction guides
   const maxXi = Math.max(10, xi + 4);
+  const wallEnd = Math.max(maxXi, L);
   const wallN = 48;
   const leftWall: Vec2[] = [];
   const rightWall: Vec2[] = [];
   const axisLine: Vec2[] = [];
   for (let i = 0; i <= wallN; i++) {
-    const sA = (i / wallN) * maxXi;
+    const sA = (i / wallN) * wallEnd;
     const ax = axisPosAndAngle(sA);
     const nx = -Math.sin(ax.ang);
     const ny = Math.cos(ax.ang);
@@ -1610,11 +2359,89 @@ export function generateCorridorGlideSpine(
     rightWall.push({ x: ax.pos.x - nx * halfW, y: ax.pos.y - ny * halfW });
   }
 
+  const launchRad = clamp(p.launchAngleDeg, -70, 70) * DEG;
+  const axMid = axisPosAndAngle(L * 0.5);
+  const nMid: Vec2 = { x: -Math.sin(axMid.ang), y: Math.cos(axMid.ang) };
+  const widthPos = addVec(axMid.pos, scaleVec(nMid, halfW));
+  const axEnd = axisPosAndAngle(L);
+  const f25 = sampleTelemetryFrame(telemetry, 0.25);
+  const ntOff = clamp(p.naturalTurnDegPerCm * 0.4, -18, 18);
+
   const guides: SpineConstructionGuide[] = [
-    { kind: 'polyline', points: leftWall, dashed: true, label: 'Parete corridoio', role: 'wall' },
+    { kind: 'polyline', points: leftWall, dashed: true, role: 'wall' },
     { kind: 'polyline', points: rightWall, dashed: true, role: 'wall' },
     { kind: 'polyline', points: axisLine, dashed: true, role: 'axis' },
-    { kind: 'point', pos: { x: 0, y: 0 }, label: 'Ingresso', role: 'start' },
+    { kind: 'point', pos: { x: 0, y: 0 }, role: 'start' },
+    {
+      kind: 'ray',
+      from: { x: 0, y: 0 },
+      to: { x: Math.cos(launchRad) * 18, y: Math.sin(launchRad) * 18 },
+      role: 'start',
+      draggableId: 'corridor-launch-angle',
+      handle: {
+        id: 'corridor-launch-angle',
+        kind: 'angle',
+        color: '#1D4ED8',
+        baseAngleRad: 0,
+        coneHalfAngleDeg: 70,
+        initialValue: p.launchAngleDeg,
+        resetValue: 0,
+        paramKeys: ['launchAngleDeg'],
+        valueText: `Lancio ${fmtSigned(p.launchAngleDeg, 0)}°`,
+        hint: `Ruota l’angolo di lancio nel corridoio (${fmtSigned(p.launchAngleDeg, 0)}° · limite ±70° · Shift 5°)`,
+      },
+    },
+    {
+      kind: 'point',
+      pos: widthPos,
+      draggableId: 'corridor-width',
+      handle: {
+        id: 'corridor-width',
+        kind: 'scalar',
+        color: '#0E7490',
+        railOrigin: axMid.pos,
+        railAxis: nMid,
+        railHalfSpanMm: 45,
+        initialValue: p.corridorWidthMm,
+        resetValue: 22,
+        paramKeys: ['corridorWidthMm'],
+        valueText: `Larghezza ${Math.round(p.corridorWidthMm)} mm`,
+        hint: `Trascina la parete per allargare o stringere il corridoio (${Math.round(p.corridorWidthMm)} mm)`,
+      },
+    },
+    {
+      kind: 'point',
+      pos: axEnd.pos,
+      role: 'end',
+      draggableId: 'corridor-bend-length',
+      handle: {
+        id: 'corridor-bend-length',
+        kind: 'position',
+        color: '#4338CA',
+        initialValue: p.lengthMm,
+        paramKeys: ['corridorBendDeg', 'lengthMm'],
+        valueText: `Curva ${fmtSigned(p.corridorBendDeg, 0)}° · L ${Math.round(p.lengthMm)} mm`,
+        hint: `Trascina l’uscita per curvare (${fmtSigned(p.corridorBendDeg, 0)}°) e allungare il corridoio (${Math.round(p.lengthMm)} mm · Shift blocca L)`,
+      },
+    },
+    {
+      kind: 'point',
+      pos: addVec(f25.pos, scaleVec(f25.normal, ntOff)),
+      draggableId: 'corridor-natural-turn',
+      handle: {
+        id: 'corridor-natural-turn',
+        kind: 'scalar',
+        color: '#B45309',
+        railOrigin: f25.pos,
+        railAxis: f25.normal,
+        railHalfSpanMm: 18,
+        initialValue: p.naturalTurnDegPerCm,
+        resetValue: 0,
+        paramKeys: ['naturalTurnDegPerCm'],
+        valueText: `Curv. nat. ${fmtSigned(p.naturalTurnDegPerCm, 1)} °/cm`,
+        hint: `Trascina lateralmente per la tendenza naturale di sterzata (${fmtSigned(p.naturalTurnDegPerCm, 1)} °/cm · doppio clic azzera)`,
+      },
+    },
   ];
 
   return finalizePureSpineFromTelemetry('corridor-glide', telemetry, guides, {

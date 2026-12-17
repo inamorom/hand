@@ -1,6 +1,7 @@
 /**
- * Interactive Pure-White Atelier Spine Viewport, Differential Overlays,
- * 3-Strip Synchronized Differential Telemetry, and Thumbnail Renderer.
+ * Interactive Pure-White Atelier Spine Viewport, Direct-on-Sign Handles,
+ * Interactive Chain Junction Popover, Differential Overlays, Optional 3-Strip
+ * Telemetry, and Thumbnail Renderer.
  *
  * Coordinate contract (from `src/core/types.ts`):
  * - World coordinates are right-handed y-up millimeters (`+x` right, `+y` UP).
@@ -13,10 +14,13 @@ import {
   RAD_MM_TO_DEG_PER_CM,
   type PureSpineResult,
   type SpineConstructionGuide,
+  type SpineHandleKind,
+  type SpineHandleMeta,
   type SpineTelemetryPoint,
 } from '../core/spineRules';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const DEG = Math.PI / 180;
 const RAD_TO_DEG = 180 / Math.PI;
 /** 1 rad/mm^2 in deg/cm^2 = (180 / pi) * 100. */
 const RAD_MM2_TO_DEG_PER_CM2 = RAD_TO_DEG * 100;
@@ -27,6 +31,7 @@ export interface SpineOverlayFlags {
   inflections: boolean;
   osculating: boolean;
   guides: boolean;
+  handles: boolean;
   grid: boolean;
 }
 
@@ -36,14 +41,55 @@ export const DEFAULT_SPINE_OVERLAY_FLAGS: SpineOverlayFlags = {
   inflections: true,
   osculating: true,
   guides: true,
+  handles: true,
   grid: true,
 };
+
+export interface SpineHandleDragContext {
+  id: string;
+  phase: 'start' | 'move' | 'end';
+  worldPos: Vec2;
+  startWorldPos: Vec2;
+  deltaWorld: Vec2;
+  frozenAnchor: Vec2;
+  frozenRailAxis?: Vec2;
+  initialValue?: number;
+  frozenBaseAngleRad?: number;
+  shiftKey: boolean;
+  altKey: boolean;
+}
+
+export interface SpineJunctionPopoverState {
+  linkIndex: number;
+  linkLabel: string;
+  prevLinkLabel: string;
+  joinContinuity: 'G0' | 'G1' | 'G2' | 'G3';
+  anchorGraphToJoin: boolean;
+  cornerTurnDeg: number;
+  incomingSummary?: string;
+}
+
+export interface SpineJunctionPatch {
+  joinContinuity?: 'G0' | 'G1' | 'G2' | 'G3';
+  anchorGraphToJoin?: boolean;
+  cornerTurnDeg?: number;
+  selectLink?: boolean;
+}
 
 export interface SpineCanvasViewOptions {
   result: PureSpineResult;
   overlays?: Partial<SpineOverlayFlags>;
   hoverU?: number | null;
-  onDragHandle?: (id: string, worldPos: Vec2) => void;
+  selectedLinkIndex?: number;
+  /** Default true for backward compat; set false when unified Bottom Graph Studio mounts below canvas. */
+  showTelemetryStrips?: boolean;
+  onDragHandle?: (id: string, worldPos: Vec2, ctx: SpineHandleDragContext) => void;
+  onResetHandle?: (id: string, resetValue: number) => void;
+  onActiveHandleChange?: (info: { id: string; paramKeys?: string[]; dragging: boolean } | null) => void;
+  onSelectLink?: (linkIndex: number) => void;
+  getJunctionPopoverState?: (linkIndex: number) => SpineJunctionPopoverState | null;
+  onUpdateJunction?: (linkIndex: number, patch: SpineJunctionPatch) => void;
+  onToggleHandles?: (enabled: boolean) => void;
   onHoverU?: (u: number | null) => void;
 }
 
@@ -51,6 +97,7 @@ export interface SpineCanvasViewUpdatePatch {
   result?: PureSpineResult;
   overlays?: Partial<SpineOverlayFlags>;
   hoverU?: number | null;
+  selectedLinkIndex?: number;
   autoFit?: boolean;
 }
 
@@ -68,16 +115,59 @@ interface WorldBounds {
   maxY: number;
 }
 
-type InteractionState =
-  | { kind: 'handle'; id: string; pointerId: number }
-  | {
-      kind: 'pan';
-      pointerId: number;
-      startClientX: number;
-      startClientY: number;
-      startCx: number;
-      startCy: number;
-    };
+interface ResolvedHandle {
+  id: string;
+  guideKind: 'point' | 'ray';
+  kind: SpineHandleKind;
+  /** For 'point': handle world position; for 'ray': arrow tip world position (`to`). */
+  pos: Vec2;
+  /** For 'ray': arrow origin (`from`); for 'point': `railOrigin ?? pos`. */
+  anchor: Vec2;
+  color: string;
+  hint: string;
+  valueText?: string;
+  paramKeys?: string[];
+  railAxis?: Vec2;
+  railOrigin?: Vec2;
+  railHalfSpanMm?: number;
+  initialValue?: number;
+  resetValue?: number;
+  baseAngleRad?: number;
+  dormant: boolean;
+  coneHalfAngleDeg?: number;
+}
+
+interface HandleDragInteraction {
+  kind: 'handle';
+  id: string;
+  handleKind: SpineHandleKind;
+  pointerId: number;
+  startWorldPos: Vec2;
+  lastRawWorld: Vec2;
+  accumDelta: Vec2;
+  lastEffectiveWorld: Vec2;
+  frozenAnchor: Vec2;
+  frozenRailAxis?: Vec2;
+  initialValue?: number;
+  frozenBaseAngleRad?: number;
+  paramKeys?: string[];
+  shiftKey: boolean;
+  altKey: boolean;
+  moved: boolean;
+}
+
+interface PanInteraction {
+  kind: 'pan';
+  pointerId: number;
+  startClientX: number;
+  startClientY: number;
+  startCx: number;
+  startCy: number;
+  pendingLinkIndex: number | null;
+  moved: boolean;
+}
+
+type InteractionState = HandleDragInteraction | PanInteraction;
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -85,6 +175,26 @@ function clamp(v: number, lo: number, hi: number): number {
 
 function wrapAngle(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));
+}
+
+function unitVec2(v: Vec2 | undefined, fallback: Vec2 = { x: 1, y: 0 }): Vec2 {
+  if (!v) return fallback;
+  const len = Math.hypot(v.x, v.y);
+  if (!Number.isFinite(len) || len < 1e-6) return fallback;
+  return { x: v.x / len, y: v.y / len };
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.trim().replace(/^#/, '');
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+  }
+  return `rgba(29, 78, 216, ${alpha})`;
 }
 
 function svgEl<K extends keyof SVGElementTagNameMap>(
@@ -193,6 +303,24 @@ function buildCubicPathD(
   return d;
 }
 
+function buildPolylinePathD(
+  pts: SpineTelemetryPoint[],
+  toX: (wx: number) => number,
+  toY: (wy: number) => number,
+  stride = 1,
+): string {
+  const n = pts.length;
+  if (n < 2) return '';
+  let d = `M${toX(pts[0].x).toFixed(1)} ${toY(pts[0].y).toFixed(1)}`;
+  const step = Math.max(1, stride);
+  for (let i = step; i < n - 1; i += step) {
+    d += `L${toX(pts[i].x).toFixed(1)} ${toY(pts[i].y).toFixed(1)}`;
+  }
+  const last = pts[n - 1];
+  d += `L${toX(last.x).toFixed(1)} ${toY(last.y).toFixed(1)}`;
+  return d;
+}
+
 function interpolateTelemetry(
   telemetry: SpineTelemetryPoint[],
   uRaw: number,
@@ -204,7 +332,6 @@ function interpolateTelemetry(
   if (u <= telemetry[0].u) return telemetry[0];
   if (u >= telemetry[n - 1].u) return telemetry[n - 1];
 
-  // Binary search for segment containing u
   let lo = 0;
   let hi = n - 1;
   while (hi - lo > 1) {
@@ -276,6 +403,67 @@ function formatSigned(v: number, decimals = 1): string {
   return `${sign}${clean.toFixed(decimals)}`;
 }
 
+function resolveHandlesFromResult(result: PureSpineResult): ResolvedHandle[] {
+  const handles: ResolvedHandle[] = [];
+  for (const g of result.guides) {
+    if (g.kind === 'point' && (g.handle || g.draggableId)) {
+      const meta: SpineHandleMeta | undefined = g.handle;
+      const id = meta?.id ?? g.draggableId ?? '';
+      if (!id) continue;
+      const kind: SpineHandleKind = meta?.kind ?? 'position';
+      const defaultColor =
+        g.role === 'apex' ? '#7C3AED' : g.role === 'end' ? '#4338CA' : '#1D4ED8';
+      const railOrigin = meta?.railOrigin ? { ...meta.railOrigin } : undefined;
+      handles.push({
+        id,
+        guideKind: 'point',
+        kind,
+        pos: { ...g.pos },
+        anchor: railOrigin ?? { ...g.pos },
+        color: meta?.color ?? defaultColor,
+        hint: meta?.hint ?? (g.label || 'Trascina la maniglia per regolare il parametro'),
+        valueText: meta?.valueText,
+        paramKeys: meta?.paramKeys,
+        railAxis: meta?.railAxis ? unitVec2(meta.railAxis) : undefined,
+        railOrigin,
+        railHalfSpanMm: meta?.railHalfSpanMm,
+        initialValue: meta?.initialValue,
+        resetValue: meta?.resetValue,
+        baseAngleRad: meta?.baseAngleRad,
+        dormant: Boolean(meta?.dormant),
+        coneHalfAngleDeg: meta?.coneHalfAngleDeg,
+      });
+    } else if (g.kind === 'ray' && (g.handle || g.draggableId)) {
+      const meta: SpineHandleMeta | undefined = g.handle;
+      const id = meta?.id ?? g.draggableId ?? '';
+      if (!id) continue;
+      const kind: SpineHandleKind = meta?.kind ?? 'angle';
+      const defaultColor =
+        g.role === 'force' ? '#B45309' : g.role === 'end' ? '#4338CA' : '#1D4ED8';
+      handles.push({
+        id,
+        guideKind: 'ray',
+        kind,
+        pos: { ...g.to },
+        anchor: { ...g.from },
+        color: meta?.color ?? defaultColor,
+        hint: meta?.hint ?? (g.label || 'Trascina la freccia per orientare la direzione'),
+        valueText: meta?.valueText,
+        paramKeys: meta?.paramKeys,
+        railAxis: meta?.railAxis ? unitVec2(meta.railAxis) : undefined,
+        railOrigin: meta?.railOrigin ? { ...meta.railOrigin } : { ...g.from },
+        railHalfSpanMm: meta?.railHalfSpanMm,
+        initialValue: meta?.initialValue,
+        resetValue: meta?.resetValue,
+        baseAngleRad: meta?.baseAngleRad,
+        dormant: Boolean(meta?.dormant),
+        coneHalfAngleDeg: meta?.coneHalfAngleDeg,
+      });
+    }
+  }
+  return handles;
+}
+
 // ---------------------------------------------------------------------------
 // Compare-All-8 Lightweight Thumbnail Renderer
 // ---------------------------------------------------------------------------
@@ -302,7 +490,9 @@ export function renderPureSpineThumbnailSvg(
   const toY = (wy: number) => h * 0.5 - (wy - cy) * scale;
 
   const spineD = buildCubicPathD(result.spine, toX, toY);
-  const startPt = result.spine[0]?.p0 ?? (result.telemetry[0] ? { x: result.telemetry[0].x, y: result.telemetry[0].y } : null);
+  const startPt =
+    result.spine[0]?.p0 ??
+    (result.telemetry[0] ? { x: result.telemetry[0].x, y: result.telemetry[0].y } : null);
   const endSeg = result.spine[result.spine.length - 1];
   const endPt = endSeg?.p3 ?? null;
 
@@ -350,7 +540,7 @@ export function renderPureSpineThumbnailSvg(
 }
 
 // ---------------------------------------------------------------------------
-// Interactive Spine Canvas View + 3-Strip Synchronized Telemetry
+// Legacy Optional 3-Strip Synchronized Differential Telemetry Panel
 // ---------------------------------------------------------------------------
 
 interface TelemetryStripHandle {
@@ -622,7 +812,6 @@ function createTelemetryStrip(
       const vals = values.length > 0 ? values : lastValues;
       if (u === null || telemetry.length < 2 || vals.length < 2) {
         hoverLayer.replaceChildren();
-        // Calm range summary when not hovering
         if (vals.length > 0) {
           const endVal = vals[vals.length - 1];
           valEl.textContent = `${formatSigned(endVal, 1)} ${unit}`;
@@ -674,6 +863,10 @@ function createTelemetryStrip(
   };
 }
 
+// ---------------------------------------------------------------------------
+// Interactive Spine Canvas View (Direct-on-Sign Engine)
+// ---------------------------------------------------------------------------
+
 export function mountSpineCanvasView(
   container: HTMLElement,
   initialOpts: SpineCanvasViewOptions,
@@ -685,8 +878,22 @@ export function mountSpineCanvasView(
   };
   let externalHoverU: number | null = initialOpts.hoverU ?? null;
   let localHoverU: number | null = null;
-  let onDragHandle = initialOpts.onDragHandle;
-  let onHoverU = initialOpts.onHoverU;
+  let selectedLinkIndex: number =
+    typeof initialOpts.selectedLinkIndex === 'number'
+      ? initialOpts.selectedLinkIndex
+      : typeof result.metadata.selectedLinkIndex === 'number'
+        ? (result.metadata.selectedLinkIndex as number)
+        : 0;
+  const showTelemetryStrips = initialOpts.showTelemetryStrips !== false;
+
+  const onDragHandle = initialOpts.onDragHandle;
+  const onResetHandle = initialOpts.onResetHandle;
+  const onActiveHandleChange = initialOpts.onActiveHandleChange;
+  const onSelectLink = initialOpts.onSelectLink;
+  const getJunctionPopoverState = initialOpts.getJunctionPopoverState;
+  const onUpdateJunction = initialOpts.onUpdateJunction;
+  const onToggleHandles = initialOpts.onToggleHandles;
+  const onHoverU = initialOpts.onHoverU;
 
   // Camera state (world mm center + screen px per mm)
   let vpW = 760;
@@ -695,7 +902,16 @@ export function mountSpineCanvasView(
   let cameraUserMoved = false;
   let interaction: InteractionState | null = null;
 
-  // Cached telemetry arrays for synchronized 3-strip readout
+  // Direct-on-Sign interactive state
+  let resolvedHandles: ResolvedHandle[] = [];
+  let handleMap = new Map<string, ResolvedHandle>();
+  let hoveredHandleId: string | null = null;
+  let hoveredJunctionLinkIndex: number | null = null;
+  let hoveredLinkIndex: number | null = null;
+  let openJunctionLinkIndex: number | null = null;
+  let lastNotifiedActiveKey = '';
+
+  // Cached telemetry arrays for optional synchronized 3-strip readout
   let thetaDegSeries: number[] = [];
   let kappaDegCmSeries: number[] = [];
   let dkappaDegCm2Series: number[] = [];
@@ -714,7 +930,7 @@ export function mountSpineCanvasView(
     'aria-label': 'Viewport spina parametrica pura',
   });
 
-  // Reusable arrowhead markers
+  // Reusable arrowhead markers for static rays & tangent hover
   const uid = Math.random().toString(36).slice(2, 8);
   const defs = svgEl('defs');
   const makeArrowMarker = (id: string, color: string) => {
@@ -743,12 +959,25 @@ export function mountSpineCanvasView(
 
   const gridLayer = svgEl('g', { class: 'spine-layer-grid' });
   const guideBackLayer = svgEl('g', { class: 'spine-layer-guides-back' });
-  const combLayer = svgEl('g', { class: 'spine-layer-comb' });
   const dkappaLayer = svgEl('g', { class: 'spine-layer-dkappa' });
+  const combLayer = svgEl('g', { class: 'spine-layer-comb' });
+  const activeLinkHaloLayer = svgEl('g', {
+    class: 'spine-layer-active-link',
+    'pointer-events': 'none',
+  });
   const spineLayer = svgEl('g', { class: 'spine-layer-spine' });
+  const linkHitLayer = svgEl('g', { class: 'spine-layer-link-hits' });
   const inflectionLayer = svgEl('g', { class: 'spine-layer-inflections' });
-  const osculatingLayer = svgEl('g', { class: 'spine-layer-osculating', 'pointer-events': 'none' });
+  const osculatingLayer = svgEl('g', {
+    class: 'spine-layer-osculating',
+    'pointer-events': 'none',
+  });
   const guideFrontLayer = svgEl('g', { class: 'spine-layer-guides-front' });
+  const handleLayer = svgEl('g', { class: 'spine-layer-handles' });
+  const handleFeedbackLayer = svgEl('g', {
+    class: 'spine-layer-handle-feedback',
+    'pointer-events': 'none',
+  });
 
   svg.append(
     defs,
@@ -756,10 +985,14 @@ export function mountSpineCanvasView(
     guideBackLayer,
     dkappaLayer,
     combLayer,
+    activeLinkHaloLayer,
     spineLayer,
+    linkHitLayer,
     inflectionLayer,
     osculatingLayer,
     guideFrontLayer,
+    handleLayer,
+    handleFeedbackLayer,
   );
 
   // Floating HUD (top-left)
@@ -804,25 +1037,180 @@ export function mountSpineCanvasView(
   scaleZoom.className = 'spine-scale-zoom';
   scaleBar.append(scaleBracket, scaleLabel, scaleZoom);
 
-  frame.append(svg, hudEl, camBar, scaleBar);
+  // Bottom-right micro-hint bar with compact Maniglie toggle
+  const hintBar = document.createElement('div');
+  hintBar.className = 'spine-handle-hintbar';
 
-  // 3-Strip Synchronized Differential Telemetry Panel
-  const telemetryGrid = document.createElement('div');
-  telemetryGrid.className = 'spine-telemetry-grid';
+  const handlesToggleBtn = document.createElement('button');
+  handlesToggleBtn.type = 'button';
+  handlesToggleBtn.className = 'spine-handle-toggle';
+  handlesToggleBtn.title = 'Mostra o nascondi le maniglie dirette sulla curva';
+  handlesToggleBtn.textContent = 'Maniglie';
 
-  const handleStripHover = (u: number | null) => {
-    if (localHoverU === u) return;
-    localHoverU = u;
-    renderHoverElements();
-    onHoverU?.(u);
-  };
+  const hintTextEl = document.createElement('span');
+  hintTextEl.className = 'spine-handle-hint-text is-idle';
 
-  const thetaStrip = createTelemetryStrip('Angolo θ(u)', '°', handleStripHover);
-  const kappaStrip = createTelemetryStrip('Curvatura κ(u)', '°/cm', handleStripHover);
-  const dkappaStrip = createTelemetryStrip('Variazione κ′(u)', '°/cm²', handleStripHover);
-  telemetryGrid.append(thetaStrip.card, kappaStrip.card, dkappaStrip.card);
+  hintBar.append(handlesToggleBtn, hintTextEl);
 
-  root.append(frame, telemetryGrid);
+  // Inline floating joint popover (edge-clamped inside .spine-viewport-frame)
+  const popoverEl = document.createElement('div');
+  popoverEl.className = 'spine-joint-popover';
+  popoverEl.setAttribute('role', 'dialog');
+  popoverEl.setAttribute('aria-label', 'Controlli giunzione tratto');
+  popoverEl.hidden = true;
+
+  // Persistent inner DOM for popover (so dragging Spigolo slider never loses focus/capture)
+  const popHead = document.createElement('div');
+  popHead.className = 'spine-joint-popover-head';
+  const popTitleWrap = document.createElement('div');
+  popTitleWrap.style.minWidth = '0';
+  popTitleWrap.style.display = 'flex';
+  popTitleWrap.style.flexDirection = 'column';
+  const popTitleEl = document.createElement('strong');
+  popTitleEl.className = 'spine-joint-popover-title';
+  const popSubEl = document.createElement('span');
+  popSubEl.style.fontSize = '12px';
+  popSubEl.style.color = 'var(--spine-muted, #52555E)';
+  popSubEl.style.overflow = 'hidden';
+  popSubEl.style.textOverflow = 'ellipsis';
+  popSubEl.style.whiteSpace = 'nowrap';
+  popTitleWrap.append(popTitleEl, popSubEl);
+
+  const popCloseBtn = document.createElement('button');
+  popCloseBtn.type = 'button';
+  popCloseBtn.className = 'spine-joint-popover-close';
+  popCloseBtn.textContent = '×';
+  popCloseBtn.setAttribute('aria-label', 'Chiudi finestra giunzione');
+  popHead.append(popTitleWrap, popCloseBtn);
+
+  const popContGroup = document.createElement('div');
+  popContGroup.className = 'spine-seg-group';
+  const popContBtns = new Map<'G0' | 'G1' | 'G2' | 'G3', HTMLButtonElement>();
+  const CONT_LEVELS: readonly ('G0' | 'G1' | 'G2' | 'G3')[] = ['G0', 'G1', 'G2', 'G3'];
+  for (const level of CONT_LEVELS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `spine-seg-btn is-${level.toLowerCase()}`;
+    btn.textContent = level;
+    btn.dataset.joinLevel = level;
+    btn.addEventListener('click', () => {
+      if (openJunctionLinkIndex === null) return;
+      onUpdateJunction?.(openJunctionLinkIndex, { joinContinuity: level });
+    });
+    popContBtns.set(level, btn);
+    popContGroup.append(btn);
+  }
+
+  // G0 corner angle slider row (shown only when joinContinuity === 'G0')
+  const popCornerWrap = document.createElement('div');
+  popCornerWrap.className = 'spine-control';
+  const popCornerRow = document.createElement('div');
+  popCornerRow.className = 'spine-control-row';
+  const popCornerLabel = document.createElement('span');
+  popCornerLabel.className = 'spine-control-label';
+  popCornerLabel.textContent = 'Spigolo';
+  const popCornerVal = document.createElement('span');
+  popCornerVal.className = 'spine-control-value';
+  popCornerRow.append(popCornerLabel, popCornerVal);
+
+  const popCornerSlider = document.createElement('input');
+  popCornerSlider.type = 'range';
+  popCornerSlider.className = 'spine-slider';
+  popCornerSlider.min = '-160';
+  popCornerSlider.max = '160';
+  popCornerSlider.step = '1';
+  popCornerSlider.setAttribute('aria-label', 'Angolo spigolo G0 in gradi');
+  popCornerSlider.addEventListener('input', () => {
+    if (openJunctionLinkIndex === null) return;
+    const val = Number(popCornerSlider.value);
+    popCornerVal.textContent = `${formatSigned(val, 0)}°`;
+    onUpdateJunction?.(openJunctionLinkIndex, { cornerTurnDeg: val });
+  });
+  popCornerWrap.append(popCornerRow, popCornerSlider);
+
+  // Explicit Gio Freedom toggle (Aggancia al tratto prec. vs Indipendente)
+  const popFreedomGroup = document.createElement('div');
+  popFreedomGroup.className = 'spine-joint-popover-freedom';
+  popFreedomGroup.style.flexWrap = 'wrap';
+  const popAnchorBtn = document.createElement('button');
+  popAnchorBtn.type = 'button';
+  popAnchorBtn.className = 'spine-btn spine-btn-sm';
+  popAnchorBtn.style.flex = '1 1 auto';
+  popAnchorBtn.textContent = '⚓ Aggancia al tratto prec.';
+  popAnchorBtn.addEventListener('click', () => {
+    if (openJunctionLinkIndex === null) return;
+    onUpdateJunction?.(openJunctionLinkIndex, { anchorGraphToJoin: true });
+  });
+
+  const popFreeBtn = document.createElement('button');
+  popFreeBtn.type = 'button';
+  popFreeBtn.className = 'spine-btn spine-btn-sm';
+  popFreeBtn.style.flex = '1 1 auto';
+  popFreeBtn.textContent = '≠ Indipendente';
+  popFreeBtn.addEventListener('click', () => {
+    if (openJunctionLinkIndex === null) return;
+    onUpdateJunction?.(openJunctionLinkIndex, { anchorGraphToJoin: false });
+  });
+  popFreedomGroup.append(popAnchorBtn, popFreeBtn);
+
+  // Incoming telemetry summary
+  const popTelemetryEl = document.createElement('div');
+  popTelemetryEl.className = 'spine-joint-popover-meta';
+
+  // Footer with Seleziona tratto CTA
+  const popFooter = document.createElement('div');
+  popFooter.className = 'spine-joint-popover-actions';
+  const popSelectLinkBtn = document.createElement('button');
+  popSelectLinkBtn.type = 'button';
+  popSelectLinkBtn.className = 'spine-btn spine-btn-sm';
+  popSelectLinkBtn.style.width = '100%';
+  popSelectLinkBtn.textContent = 'Seleziona tratto';
+  popSelectLinkBtn.addEventListener('click', () => {
+    if (openJunctionLinkIndex === null) return;
+    const idx = openJunctionLinkIndex;
+    selectedLinkIndex = idx;
+    onUpdateJunction?.(idx, { selectLink: true });
+    onSelectLink?.(idx);
+    renderActiveLinkAndHits();
+  });
+  popFooter.append(popSelectLinkBtn);
+
+  popoverEl.append(
+    popHead,
+    popContGroup,
+    popCornerWrap,
+    popFreedomGroup,
+    popTelemetryEl,
+    popFooter,
+  );
+
+  frame.append(svg, hudEl, camBar, scaleBar, hintBar, popoverEl);
+
+  // Optional 3-Strip Synchronized Differential Telemetry Panel (default true for backward compat)
+  let thetaStrip: ReturnType<typeof createTelemetryStrip> | null = null;
+  let kappaStrip: ReturnType<typeof createTelemetryStrip> | null = null;
+  let dkappaStrip: ReturnType<typeof createTelemetryStrip> | null = null;
+
+  if (showTelemetryStrips) {
+    const telemetryGrid = document.createElement('div');
+    telemetryGrid.className = 'spine-telemetry-grid';
+
+    const handleStripHover = (u: number | null) => {
+      if (localHoverU === u) return;
+      localHoverU = u;
+      renderHoverElements();
+      onHoverU?.(u);
+    };
+
+    thetaStrip = createTelemetryStrip('Angolo θ(u)', '°', handleStripHover);
+    kappaStrip = createTelemetryStrip('Curvatura κ(u)', '°/cm', handleStripHover);
+    dkappaStrip = createTelemetryStrip('Variazione κ′(u)', '°/cm²', handleStripHover);
+    telemetryGrid.append(thetaStrip.card, kappaStrip.card, dkappaStrip.card);
+    root.append(frame, telemetryGrid);
+  } else {
+    root.append(frame);
+  }
+
   container.replaceChildren(root);
 
   // --- World <-> Screen transforms ---
@@ -850,7 +1238,32 @@ export function mountSpineCanvasView(
   }
 
   function effectiveHoverU(): number | null {
+    // Suppress spine osculating hover while interacting with or hovering handles / junctions
+    if (interaction?.kind === 'handle' || hoveredHandleId !== null || hoveredJunctionLinkIndex !== null) {
+      return null;
+    }
     return localHoverU !== null ? localHoverU : externalHoverU;
+  }
+
+  function notifyActiveHandle(info: { id: string; paramKeys?: string[]; dragging: boolean } | null): void {
+    const key = info ? `${info.id}:${info.dragging ? '1' : '0'}` : '';
+    if (key === lastNotifiedActiveKey) return;
+    lastNotifiedActiveKey = key;
+    onActiveHandleChange?.(info);
+  }
+
+  function refreshHandleCache(): void {
+    resolvedHandles = resolveHandlesFromResult(result);
+    handleMap = new Map();
+    for (const h of resolvedHandles) {
+      handleMap.set(h.id, h);
+    }
+    if (hoveredHandleId !== null && !handleMap.has(hoveredHandleId)) {
+      hoveredHandleId = null;
+      if (interaction?.kind !== 'handle') {
+        notifyActiveHandle(null);
+      }
+    }
   }
 
   function recomputeTelemetrySeries(): void {
@@ -860,7 +1273,7 @@ export function mountSpineCanvasView(
   }
 
   function fitCamera(): void {
-    const bounds = computeResultBounds(result, overlays.guides);
+    const bounds = computeResultBounds(result, overlays.guides || overlays.handles);
     const spanX = Math.max(16, bounds.maxX - bounds.minX);
     const spanY = Math.max(16, bounds.maxY - bounds.minY);
     const padFactor = overlays.curvatureComb ? 0.68 : 0.78;
@@ -870,6 +1283,65 @@ export function mountSpineCanvasView(
       cx: 0.5 * (bounds.minX + bounds.maxX),
       cy: 0.5 * (bounds.minY + bounds.maxY),
       scale: clamp(Math.min(scaleX, scaleY), 0.35, 64),
+    };
+  }
+
+  // --- Geometry Helpers for Zoom-Invariant Handles ---
+  interface HandleScreenGeom {
+    ax: number;
+    ay: number;
+    tipX: number;
+    tipY: number;
+    angWorld: number;
+    ux: number;
+    uy: number;
+    armPx: number;
+  }
+
+  function getHandleScreenGeom(h: ResolvedHandle): HandleScreenGeom {
+    const ax = worldToScreenX(h.anchor.x);
+    const ay = worldToScreenY(h.anchor.y);
+    if (h.guideKind === 'point') {
+      const tipX = worldToScreenX(h.pos.x);
+      const tipY = worldToScreenY(h.pos.y);
+      const dx = tipX - ax;
+      const dy = tipY - ay;
+      const len = Math.hypot(dx, dy);
+      return {
+        ax,
+        ay,
+        tipX,
+        tipY,
+        angWorld: Math.atan2(h.pos.y - h.anchor.y, h.pos.x - h.anchor.x),
+        ux: len > 1e-4 ? dx / len : 1,
+        uy: len > 1e-4 ? dy / len : 0,
+        armPx: len,
+      };
+    }
+
+    const vx = h.pos.x - h.anchor.x;
+    const vy = h.pos.y - h.anchor.y;
+    const worldLen = Math.hypot(vx, vy);
+    const angWorld = worldLen > 1e-6 ? Math.atan2(vy, vx) : (h.baseAngleRad ?? 0);
+    const ux = Math.cos(angWorld);
+    const uy = -Math.sin(angWorld);
+    let armPx: number;
+    if (h.kind === 'angle') {
+      armPx = clamp(worldLen * cam.scale, 36, 92);
+    } else if (h.dormant) {
+      armPx = clamp(worldLen * cam.scale, 28, 56);
+    } else {
+      armPx = clamp(worldLen * cam.scale, 26, 130);
+    }
+    return {
+      ax,
+      ay,
+      tipX: ax + ux * armPx,
+      tipY: ay + uy * armPx,
+      angWorld,
+      ux,
+      uy,
+      armPx,
     };
   }
 
@@ -928,7 +1400,6 @@ export function mountSpineCanvasView(
       );
     }
 
-    // Subtle origin indicator
     const ox = worldToScreenX(0);
     const oy = worldToScreenY(0);
     if (ox >= -20 && ox <= vpW + 20 && oy >= -20 && oy <= vpH + 20) {
@@ -975,11 +1446,9 @@ export function mountSpineCanvasView(
     const nodes: SVGElement[] = [];
     const needleStride = Math.max(1, Math.round(tel.length / 56));
 
-    // Precompute spine and tip positions in screen coordinates
     const tipPts: Array<{ sx: number; sy: number; tx: number; ty: number; k: number }> = tel.map((pt) => {
       const sx = worldToScreenX(pt.x);
       const sy = worldToScreenY(pt.y);
-      // Left normal in world y-up is (-sin θ, cos θ) -> in screen y-down is (-sin θ, -cos θ)
       const nxScreen = -Math.sin(pt.thetaRad);
       const nyScreen = -Math.cos(pt.thetaRad);
       const lenPx = clamp(pt.kappa * combScalePx, -targetMaxPx * 1.45, targetMaxPx * 1.45);
@@ -992,7 +1461,6 @@ export function mountSpineCanvasView(
       };
     });
 
-    // Draw perpendicular needles
     for (let i = 0; i < tipPts.length; i += needleStride) {
       const p = tipPts[i];
       if (Math.abs(p.k) < 1e-4) continue;
@@ -1010,7 +1478,6 @@ export function mountSpineCanvasView(
       );
     }
 
-    // Build sign-separated comb envelope polylines + delicate fill ribbons
     let runSign = 0;
     let runSpine: Array<{ x: number; y: number }> = [];
     let runTips: Array<{ x: number; y: number }> = [];
@@ -1145,6 +1612,81 @@ export function mountSpineCanvasView(
     dkappaLayer.replaceChildren(...nodes);
   }
 
+  function renderActiveLinkAndHits(): void {
+    if (result.paradigmId !== 'derivative-graph-chain') {
+      activeLinkHaloLayer.replaceChildren();
+      linkHitLayer.replaceChildren();
+      return;
+    }
+
+    const groups = new Map<number, SpineTelemetryPoint[]>();
+    for (const pt of result.telemetry) {
+      const idx = typeof pt.linkIndex === 'number' ? pt.linkIndex : 0;
+      let arr = groups.get(idx);
+      if (!arr) {
+        arr = [];
+        groups.set(idx, arr);
+      }
+      arr.push(pt);
+    }
+
+    if (groups.size <= 1) {
+      activeLinkHaloLayer.replaceChildren();
+      linkHitLayer.replaceChildren();
+      return;
+    }
+
+    const haloNodes: SVGElement[] = [];
+    const hitNodes: SVGElement[] = [];
+
+    for (const [idx, pts] of groups) {
+      if (pts.length < 2) continue;
+      const stride = Math.max(1, Math.floor(pts.length / 120));
+      const d = buildPolylinePathD(pts, worldToScreenX, worldToScreenY, stride);
+      if (!d) continue;
+
+      if (idx === selectedLinkIndex) {
+        haloNodes.push(
+          svgEl('path', {
+            d,
+            fill: 'none',
+            stroke: 'rgba(29, 78, 216, 0.18)',
+            'stroke-width': 9,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+          }),
+        );
+      } else if (idx === hoveredLinkIndex) {
+        haloNodes.push(
+          svgEl('path', {
+            d,
+            fill: 'none',
+            stroke: 'rgba(29, 78, 216, 0.08)',
+            'stroke-width': 8,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+          }),
+        );
+      }
+
+      const hitPath = svgEl('path', {
+        d,
+        fill: 'none',
+        stroke: 'transparent',
+        'stroke-width': 18,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        class: 'spine-link-hit',
+        'data-link-index': idx,
+      });
+      hitPath.style.cursor = 'pointer';
+      hitNodes.push(hitPath);
+    }
+
+    activeLinkHaloLayer.replaceChildren(...haloNodes);
+    linkHitLayer.replaceChildren(...hitNodes);
+  }
+
   function renderSpine(): void {
     const d = buildCubicPathD(result.spine, worldToScreenX, worldToScreenY);
     if (!d) {
@@ -1216,30 +1758,49 @@ export function mountSpineCanvasView(
     inflectionLayer.replaceChildren(...nodes);
   }
 
-  function createPillLabel(x: number, y: number, text: string, color: string): SVGGElement {
-    const estW = Math.max(30, text.length * 7.2 + 12);
-    const g = svgEl('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` });
+  function createFloatingValuePill(
+    anchorX: number,
+    anchorY: number,
+    text: string,
+    color: string,
+  ): SVGGElement {
+    const estW = Math.max(46, Math.round(text.length * 7.2 + 18));
+    const pillH = 22;
+    const rawX = anchorX + 18;
+    const rawY = anchorY - 26;
+    const px = clamp(rawX + estW > vpW - 8 ? anchorX - estW - 18 : rawX, 8, Math.max(8, vpW - estW - 8));
+    const py = clamp(rawY, 44, Math.max(44, vpH - pillH - 42));
+
+    const g = svgEl('g', {
+      transform: `translate(${px.toFixed(1)} ${py.toFixed(1)})`,
+      class: 'spine-handle-pill',
+    });
     g.append(
       svgEl('rect', {
         x: 0,
-        y: -10,
-        width: estW.toFixed(1),
-        height: 20,
-        rx: 4,
-        fill: 'rgba(255, 255, 255, 0.94)',
+        y: 0,
+        width: estW,
+        height: pillH,
+        rx: 5,
+        fill: 'rgba(255, 255, 255, 0.96)',
         stroke: color,
-        'stroke-width': 1,
+        'stroke-width': 1.25,
+      }),
+      svgEl('circle', {
+        cx: 9,
+        cy: pillH * 0.5,
+        r: 2.8,
+        fill: color,
       }),
       svgEl(
         'text',
         {
-          x: (estW * 0.5).toFixed(1),
-          y: 4,
-          'text-anchor': 'middle',
+          x: 17,
+          y: 15,
           'font-size': 12,
           'font-family': 'ui-monospace, SFMono-Regular, Menlo, monospace',
           'font-weight': 600,
-          fill: color,
+          fill: '#111214',
         },
         text,
       ),
@@ -1247,220 +1808,882 @@ export function mountSpineCanvasView(
     return g;
   }
 
-  function renderGuides(): void {
-    if (!overlays.guides || result.guides.length === 0) {
-      guideBackLayer.replaceChildren();
-      guideFrontLayer.replaceChildren();
-      return;
+  function findJunctionExteriorOffset(pos: Vec2, linkIndex?: number): Vec2 {
+    const tel = result.telemetry;
+    let chosen: SpineTelemetryPoint | null = null;
+    if (typeof linkIndex === 'number') {
+      for (let i = 0; i < tel.length; i++) {
+        if (tel[i].linkIndex === linkIndex) {
+          chosen = tel[i];
+          break;
+        }
+      }
     }
+    if (!chosen && tel.length > 0) {
+      let bestD = Infinity;
+      for (let i = 0; i < tel.length; i++) {
+        const d = Math.hypot(tel[i].x - pos.x, tel[i].y - pos.y);
+        if (d < bestD) {
+          bestD = d;
+          chosen = tel[i];
+        }
+      }
+    }
+    if (!chosen) return { x: 10, y: -14 };
+    // Exterior normal in screen space (opposite curvature side when curving, else left normal)
+    const dirSign = chosen.kappa > 1e-4 ? -1 : 1;
+    const nxScreen = -Math.sin(chosen.thetaRad) * dirSign;
+    const nyScreen = -Math.cos(chosen.thetaRad) * dirSign;
+    return { x: nxScreen * 16, y: nyScreen * 16 };
+  }
 
+  function renderGuides(): void {
     const backNodes: SVGElement[] = [];
     const frontNodes: SVGElement[] = [];
 
-    // Subtle shaded corridor fill when exactly 2 wall polylines exist
-    const walls = result.guides.filter(
-      (g): g is Extract<SpineConstructionGuide, { kind: 'polyline' }> =>
-        g.kind === 'polyline' && g.role === 'wall' && g.points.length >= 2,
-    );
-    if (walls.length === 2) {
-      let d = '';
-      walls[0].points.forEach((p, idx) => {
-        d += `${idx === 0 ? 'M' : 'L'}${worldToScreenX(p.x).toFixed(1)} ${worldToScreenY(p.y).toFixed(1)}`;
-      });
-      for (let i = walls[1].points.length - 1; i >= 0; i--) {
-        const p = walls[1].points[i];
-        d += `L${worldToScreenX(p.x).toFixed(1)} ${worldToScreenY(p.y).toFixed(1)}`;
-      }
-      d += 'Z';
-      backNodes.push(
-        svgEl('path', {
-          d,
-          fill: 'rgba(14, 116, 144, 0.045)',
-          stroke: 'none',
-        }),
+    if (overlays.guides && result.guides.length > 0) {
+      // Subtle shaded corridor fill when exactly 2 wall polylines exist
+      const walls = result.guides.filter(
+        (g): g is Extract<SpineConstructionGuide, { kind: 'polyline' }> =>
+          g.kind === 'polyline' && g.role === 'wall' && g.points.length >= 2,
       );
-    }
-
-    for (const g of result.guides) {
-      if (g.kind === 'polyline') {
-        if (g.points.length < 2) continue;
+      if (walls.length === 2) {
         let d = '';
-        g.points.forEach((p, idx) => {
+        walls[0].points.forEach((p, idx) => {
           d += `${idx === 0 ? 'M' : 'L'}${worldToScreenX(p.x).toFixed(1)} ${worldToScreenY(p.y).toFixed(1)}`;
         });
-        const stroke =
-          g.role === 'wall' ? '#0E7490' : g.role === 'axis' ? '#9C9FA8' : '#8A8D96';
-        const dash = g.dashed ? (g.role === 'wall' ? '6 4' : '4 4') : '';
+        for (let i = walls[1].points.length - 1; i >= 0; i--) {
+          const p = walls[1].points[i];
+          d += `L${worldToScreenX(p.x).toFixed(1)} ${worldToScreenY(p.y).toFixed(1)}`;
+        }
+        d += 'Z';
         backNodes.push(
           svgEl('path', {
             d,
-            fill: 'none',
-            stroke,
-            'stroke-width': g.role === 'wall' ? 1.5 : 1.1,
-            ...(dash ? { 'stroke-dasharray': dash } : {}),
+            fill: 'rgba(14, 116, 144, 0.045)',
+            stroke: 'none',
           }),
         );
-      } else if (g.kind === 'circle') {
-        const cx = worldToScreenX(g.center.x);
-        const cy = worldToScreenY(g.center.y);
-        const r = Math.max(2, g.radiusMm * cam.scale);
-        backNodes.push(
-          svgEl('circle', {
-            cx: cx.toFixed(1),
-            cy: cy.toFixed(1),
-            r: r.toFixed(1),
-            fill: 'rgba(4, 120, 87, 0.05)',
-            stroke: '#047857',
-            'stroke-width': 1.2,
-            'stroke-dasharray': '3.5 3',
-          }),
-        );
-      } else if (g.kind === 'ray') {
-        const x1 = worldToScreenX(g.from.x);
-        const y1 = worldToScreenY(g.from.y);
-        const x2 = worldToScreenX(g.to.x);
-        const y2 = worldToScreenY(g.to.y);
-        const color =
-          g.role === 'force' ? '#B45309' : g.role === 'end' ? '#4338CA' : '#1D4ED8';
-        const markerId =
-          g.role === 'force' ? mForceId : g.role === 'end' ? mEndId : mStartId;
+      }
 
-        frontNodes.push(
-          svgEl('line', {
-            x1: x1.toFixed(1),
-            y1: y1.toFixed(1),
-            x2: x2.toFixed(1),
-            y2: y2.toFixed(1),
-            stroke: color,
-            'stroke-width': 1.8,
-            'marker-end': `url(#${markerId})`,
-          }),
-        );
-        if (g.label) {
-          frontNodes.push(
-            svgEl(
-              'text',
-              {
-                x: (x2 + 6).toFixed(1),
-                y: (y2 + 4).toFixed(1),
-                'font-size': 12,
-                'font-family': 'var(--spine-font-sans, system-ui, sans-serif)',
-                'font-weight': 600,
-                fill: color,
-              },
-              g.label,
-            ),
+      for (const g of result.guides) {
+        if (g.kind === 'polyline') {
+          if (g.points.length < 2) continue;
+          let d = '';
+          g.points.forEach((p, idx) => {
+            d += `${idx === 0 ? 'M' : 'L'}${worldToScreenX(p.x).toFixed(1)} ${worldToScreenY(p.y).toFixed(1)}`;
+          });
+          const stroke =
+            g.role === 'wall' ? '#0E7490' : g.role === 'axis' ? '#9C9FA8' : '#8A8D96';
+          const dash = g.dashed ? (g.role === 'wall' ? '6 4' : '4 4') : '';
+          backNodes.push(
+            svgEl('path', {
+              d,
+              fill: 'none',
+              stroke,
+              'stroke-width': g.role === 'wall' ? 1.5 : 1.1,
+              ...(dash ? { 'stroke-dasharray': dash } : {}),
+            }),
           );
+        } else if (g.kind === 'circle') {
+          const cx = worldToScreenX(g.center.x);
+          const cy = worldToScreenY(g.center.y);
+          const r = Math.max(2, g.radiusMm * cam.scale);
+          const isOrbit = g.role === 'orbit';
+          backNodes.push(
+            svgEl('circle', {
+              cx: cx.toFixed(1),
+              cy: cy.toFixed(1),
+              r: r.toFixed(1),
+              fill: isOrbit ? 'none' : 'rgba(4, 120, 87, 0.05)',
+              stroke: isOrbit ? '#7C3AED' : '#047857',
+              'stroke-width': isOrbit ? 1.1 : 1.2,
+              'stroke-dasharray': isOrbit ? '4 4' : '3.5 3',
+              opacity: isOrbit ? 0.45 : 0.9,
+            }),
+          );
+        } else if (g.kind === 'ray' && !g.handle && !g.draggableId) {
+          // Static non-draggable construction ray
+          const x1 = worldToScreenX(g.from.x);
+          const y1 = worldToScreenY(g.from.y);
+          const x2 = worldToScreenX(g.to.x);
+          const y2 = worldToScreenY(g.to.y);
+          const color =
+            g.role === 'force' ? '#B45309' : g.role === 'end' ? '#4338CA' : '#1D4ED8';
+          const markerId =
+            g.role === 'force' ? mForceId : g.role === 'end' ? mEndId : mStartId;
+
+          frontNodes.push(
+            svgEl('line', {
+              x1: x1.toFixed(1),
+              y1: y1.toFixed(1),
+              x2: x2.toFixed(1),
+              y2: y2.toFixed(1),
+              stroke: color,
+              'stroke-width': 1.8,
+              'marker-end': `url(#${markerId})`,
+            }),
+          );
+        } else if (g.kind === 'point' && !g.handle && !g.draggableId && g.role !== 'junction') {
+          const sx = worldToScreenX(g.pos.x);
+          const sy = worldToScreenY(g.pos.y);
+          if (g.role === 'apex') {
+            const aG = svgEl('g', { transform: `translate(${sx.toFixed(1)} ${sy.toFixed(1)})` });
+            aG.append(
+              svgEl('polygon', {
+                points: '0,-5.5 5.5,0 0,5.5 -5.5,0',
+                fill: '#FFFFFF',
+                stroke: '#7C3AED',
+                'stroke-width': 1.8,
+              }),
+            );
+            frontNodes.push(aG);
+          } else {
+            const ptColor = g.role === 'start' ? '#111214' : '#52555E';
+            const pG = svgEl('g', { transform: `translate(${sx.toFixed(1)} ${sy.toFixed(1)})` });
+            pG.append(
+              svgEl('circle', {
+                r: g.role === 'start' ? 4.4 : 3.6,
+                fill: '#FFFFFF',
+                stroke: ptColor,
+                'stroke-width': 2,
+              }),
+            );
+            frontNodes.push(pG);
+          }
         }
-      } else if (g.kind === 'point') {
+      }
+    }
+
+    // Clickable G0/G1/G2/G3 junction badges (shown whenever guides OR handles are active)
+    if (overlays.guides || overlays.handles) {
+      let autoJIdx = 1;
+      for (const g of result.guides) {
+        if (g.kind !== 'point' || g.role !== 'junction') continue;
+        const jLinkIdx = typeof g.junctionLinkIndex === 'number' ? g.junctionLinkIndex : autoJIdx;
+        autoJIdx++;
         const sx = worldToScreenX(g.pos.x);
         const sy = worldToScreenY(g.pos.y);
+        const badgeColor = junctionColorForLabel(g.label);
+        const isOpen = openJunctionLinkIndex === jLinkIdx;
+        const isHovered = hoveredJunctionLinkIndex === jLinkIdx;
+        const ext = findJunctionExteriorOffset(g.pos, jLinkIdx);
 
-        if (g.draggableId) {
-          const isActive = interaction?.kind === 'handle' && interaction.id === g.draggableId;
-          const handleG = svgEl('g', {
-            class: 'spine-draggable-handle',
-            transform: `translate(${sx.toFixed(1)} ${sy.toFixed(1)})`,
-            'data-draggable-id': g.draggableId,
-          });
-          handleG.append(
-            svgEl('circle', { r: 19, fill: 'transparent' }),
-            svgEl('circle', {
-              r: isActive ? 15 : 13,
-              fill: isActive ? 'rgba(29, 78, 216, 0.18)' : 'rgba(29, 78, 216, 0.1)',
-              stroke: 'none',
-            }),
-            svgEl('circle', {
-              class: 'spine-handle-ring',
-              r: 7.2,
-              fill: '#FFFFFF',
-              stroke: '#1D4ED8',
-              'stroke-width': isActive ? 2.8 : 2.2,
-            }),
-            svgEl('circle', {
-              r: 2.6,
-              fill: '#1D4ED8',
-            }),
-          );
-          if (g.label) {
-            handleG.append(createPillLabel(13, -10, g.label, '#1D4ED8'));
-          }
-          frontNodes.push(handleG);
-        } else if (g.role === 'junction') {
-          const badgeColor = junctionColorForLabel(g.label);
-          const jG = svgEl('g', {
-            transform: `translate(${sx.toFixed(1)} ${sy.toFixed(1)})`,
-          });
-          jG.append(
-            svgEl('circle', {
-              r: 4.8,
-              fill: '#FFFFFF',
-              stroke: badgeColor,
-              'stroke-width': 2.2,
-            }),
-          );
-          if (g.label) {
-            jG.append(createPillLabel(9, -12, g.label, badgeColor));
-          }
-          frontNodes.push(jG);
-        } else if (g.role === 'apex') {
-          const aG = svgEl('g', { transform: `translate(${sx.toFixed(1)} ${sy.toFixed(1)})` });
-          aG.append(
-            svgEl('polygon', {
-              points: '0,-5.5 5.5,0 0,5.5 -5.5,0',
-              fill: '#FFFFFF',
-              stroke: '#7C3AED',
-              'stroke-width': 1.8,
-            }),
-          );
-          if (g.label) {
-            aG.append(
-              svgEl(
-                'text',
-                {
-                  x: 9,
-                  y: 4,
-                  'font-size': 12,
-                  fill: '#7C3AED',
-                  'font-weight': 600,
-                },
-                g.label,
-              ),
-            );
-          }
-          frontNodes.push(aG);
-        } else {
-          const ptColor = g.role === 'start' ? '#111214' : '#52555E';
-          const pG = svgEl('g', { transform: `translate(${sx.toFixed(1)} ${sy.toFixed(1)})` });
-          pG.append(
-            svgEl('circle', {
-              r: g.role === 'start' ? 4.4 : 3.6,
-              fill: '#FFFFFF',
-              stroke: ptColor,
-              'stroke-width': 2,
-            }),
-          );
-          if (g.label) {
-            pG.append(
-              svgEl(
-                'text',
-                {
-                  x: 8,
-                  y: 14,
-                  'font-size': 12,
-                  fill: '#52555E',
-                },
-                g.label,
-              ),
-            );
-          }
-          frontNodes.push(pG);
-        }
+        const anchorGlyph =
+          g.junctionAnchored === true ? ' ⚓' : g.junctionAnchored === false ? ' ≠' : '';
+        const pillText = `${g.label || 'G2'}${anchorGlyph}`;
+        const pillW = Math.max(38, Math.round(pillText.length * 7.4 + 14));
+        const pillH = 22;
+
+        // Place pill center along exterior offset so it clears the curve
+        const pillCx = ext.x * 1.45;
+        const pillCy = ext.y * 1.45;
+        const pillX = pillCx - pillW * 0.5;
+        const pillY = pillCy - pillH * 0.5;
+
+        const jG = svgEl('g', {
+          class: `spine-junction-pill${isOpen ? ' is-open' : ''}${isHovered ? ' is-hovered' : ''}`,
+          transform: `translate(${sx.toFixed(1)} ${sy.toFixed(1)})`,
+          'data-junction-link': jLinkIdx,
+        });
+        jG.style.cursor = 'pointer';
+
+        jG.append(
+          // Generous touch/pointer hit zone on the joint itself
+          svgEl('circle', { r: 16, fill: 'transparent' }),
+          // Delicate leader line to badge
+          svgEl('line', {
+            x1: 0,
+            y1: 0,
+            x2: (pillCx * 0.65).toFixed(1),
+            y2: (pillCy * 0.65).toFixed(1),
+            stroke: badgeColor,
+            'stroke-width': 1,
+            opacity: 0.45,
+          }),
+          // Joint node halo when open/hovered
+          ...(isOpen || isHovered
+            ? [
+                svgEl('circle', {
+                  r: 10,
+                  fill: hexToRgba(badgeColor, isOpen ? 0.18 : 0.11),
+                }),
+              ]
+            : []),
+          svgEl('circle', {
+            r: 5,
+            fill: isOpen ? badgeColor : '#FFFFFF',
+            stroke: badgeColor,
+            'stroke-width': 2.2,
+          }),
+          // Clickable rounded pill (rx=10)
+          svgEl('rect', {
+            x: pillX.toFixed(1),
+            y: pillY.toFixed(1),
+            width: pillW,
+            height: pillH,
+            rx: 10,
+            fill: isOpen ? badgeColor : 'rgba(255, 255, 255, 0.96)',
+            stroke: badgeColor,
+            'stroke-width': isOpen || isHovered ? 1.8 : 1.25,
+          }),
+          svgEl(
+            'text',
+            {
+              x: pillCx.toFixed(1),
+              y: (pillCy + 4.2).toFixed(1),
+              'text-anchor': 'middle',
+              'font-size': 12,
+              'font-family': 'ui-monospace, SFMono-Regular, Menlo, monospace',
+              'font-weight': 700,
+              fill: isOpen ? '#FFFFFF' : badgeColor,
+            },
+            pillText,
+          ),
+        );
+
+        frontNodes.push(jG);
       }
     }
 
     guideBackLayer.replaceChildren(...backNodes);
     guideFrontLayer.replaceChildren(...frontNodes);
+  }
+
+  function renderProtractorFeedback(
+    h: ResolvedHandle,
+    geom: HandleScreenGeom,
+    isDragging: boolean,
+  ): SVGElement[] {
+    const nodes: SVGElement[] = [];
+    const r = 24;
+    const baseRad =
+      isDragging && interaction?.kind === 'handle' && interaction.id === h.id
+        ? (interaction.frozenBaseAngleRad ?? h.baseAngleRad ?? 0)
+        : (h.baseAngleRad ?? 0);
+    const curRad = geom.angWorld;
+    const dAng = wrapAngle(curRad - baseRad);
+
+    // Subtle full dashed protractor ring or cone limits
+    if (typeof h.coneHalfAngleDeg === 'number' && h.coneHalfAngleDeg > 0 && h.coneHalfAngleDeg < 180) {
+      const coneRad = h.coneHalfAngleDeg * DEG;
+      const aMin = baseRad - coneRad;
+      const aMax = baseRad + coneRad;
+      const xMin = geom.ax + Math.cos(aMin) * r;
+      const yMin = geom.ay - Math.sin(aMin) * r;
+      const xMax = geom.ax + Math.cos(aMax) * r;
+      const yMax = geom.ay - Math.sin(aMax) * r;
+      const largeCone = coneRad * 2 > Math.PI ? 1 : 0;
+      nodes.push(
+        svgEl('path', {
+          d: `M${xMin.toFixed(1)} ${yMin.toFixed(1)} A${r} ${r} 0 ${largeCone} 0 ${xMax.toFixed(1)} ${yMax.toFixed(1)}`,
+          fill: 'none',
+          stroke: 'rgba(17, 18, 20, 0.28)',
+          'stroke-width': 1.2,
+          'stroke-dasharray': '3 3',
+        }),
+        svgEl('line', {
+          x1: (geom.ax + Math.cos(aMin) * (r - 4)).toFixed(1),
+          y1: (geom.ay - Math.sin(aMin) * (r - 4)).toFixed(1),
+          x2: (geom.ax + Math.cos(aMin) * (r + 5)).toFixed(1),
+          y2: (geom.ay - Math.sin(aMin) * (r + 5)).toFixed(1),
+          stroke: '#8A8D96',
+          'stroke-width': 1.2,
+        }),
+        svgEl('line', {
+          x1: (geom.ax + Math.cos(aMax) * (r - 4)).toFixed(1),
+          y1: (geom.ay - Math.sin(aMax) * (r - 4)).toFixed(1),
+          x2: (geom.ax + Math.cos(aMax) * (r + 5)).toFixed(1),
+          y2: (geom.ay - Math.sin(aMax) * (r + 5)).toFixed(1),
+          stroke: '#8A8D96',
+          'stroke-width': 1.2,
+        }),
+      );
+    } else {
+      nodes.push(
+        svgEl('circle', {
+          cx: geom.ax.toFixed(1),
+          cy: geom.ay.toFixed(1),
+          r,
+          fill: 'none',
+          stroke: 'rgba(17, 18, 20, 0.22)',
+          'stroke-width': 1.1,
+          'stroke-dasharray': '3 3',
+        }),
+      );
+    }
+
+    // 0-degree reference tick along baseRad
+    const rx0 = geom.ax + Math.cos(baseRad) * (r - 6);
+    const ry0 = geom.ay - Math.sin(baseRad) * (r - 6);
+    const rx1 = geom.ax + Math.cos(baseRad) * (r + 6);
+    const ry1 = geom.ay - Math.sin(baseRad) * (r + 6);
+    nodes.push(
+      svgEl('line', {
+        x1: rx0.toFixed(1),
+        y1: ry0.toFixed(1),
+        x2: rx1.toFixed(1),
+        y2: ry1.toFixed(1),
+        stroke: '#8A8D96',
+        'stroke-width': 1.3,
+      }),
+    );
+
+    // Tinted sector wedge + dashed arc from baseRad to curRad
+    if (Math.abs(dAng) > 0.015) {
+      const xStart = geom.ax + Math.cos(baseRad) * r;
+      const yStart = geom.ay - Math.sin(baseRad) * r;
+      const xEnd = geom.ax + Math.cos(curRad) * r;
+      const yEnd = geom.ay - Math.sin(curRad) * r;
+      // In screen y-down space, +dAng (math CCW) is SVG sweep=0
+      const sweep = dAng >= 0 ? 0 : 1;
+      const largeArc = Math.abs(dAng) > Math.PI ? 1 : 0;
+
+      nodes.push(
+        svgEl('path', {
+          d: `M${geom.ax.toFixed(1)} ${geom.ay.toFixed(1)} L${xStart.toFixed(1)} ${yStart.toFixed(1)} A${r} ${r} 0 ${largeArc} ${sweep} ${xEnd.toFixed(1)} ${yEnd.toFixed(1)} Z`,
+          fill: hexToRgba(h.color, 0.08),
+          stroke: 'none',
+        }),
+        svgEl('path', {
+          d: `M${xStart.toFixed(1)} ${yStart.toFixed(1)} A${r} ${r} 0 ${largeArc} ${sweep} ${xEnd.toFixed(1)} ${yEnd.toFixed(1)}`,
+          fill: 'none',
+          stroke: h.color,
+          'stroke-width': 1.5,
+          'stroke-dasharray': '3.5 2.5',
+        }),
+      );
+    }
+
+    return nodes;
+  }
+
+  function renderScalarRailFeedback(
+    h: ResolvedHandle,
+    geom: HandleScreenGeom,
+    isDragging: boolean,
+  ): SVGElement[] {
+    const nodes: SVGElement[] = [];
+    const activeDrag =
+      isDragging && interaction?.kind === 'handle' && interaction.id === h.id ? interaction : null;
+    const originWorld = activeDrag ? activeDrag.frozenAnchor : (h.railOrigin ?? h.anchor);
+    const axisWorld = activeDrag
+      ? unitVec2(activeDrag.frozenRailAxis, h.railAxis ?? { x: 1, y: 0 })
+      : unitVec2(h.railAxis, { x: 1, y: 0 });
+
+    const ox = worldToScreenX(originWorld.x);
+    const oy = worldToScreenY(originWorld.y);
+    // Screen unit axis (remember y-flip)
+    const rx = axisWorld.x;
+    const ry = -axisWorld.y;
+    const px = -ry;
+    const py = rx;
+
+    const halfPx = clamp((h.railHalfSpanMm ?? 22) * cam.scale, 28, 128);
+    const isOneSidedForce = h.kind === 'vector';
+    const xA = isOneSidedForce ? ox : ox - rx * halfPx;
+    const yA = isOneSidedForce ? oy : oy - ry * halfPx;
+    const xB = ox + rx * halfPx;
+    const yB = oy + ry * halfPx;
+
+    nodes.push(
+      // Dashed guide rail
+      svgEl('line', {
+        x1: xA.toFixed(1),
+        y1: yA.toFixed(1),
+        x2: xB.toFixed(1),
+        y2: yB.toFixed(1),
+        stroke: h.color,
+        'stroke-width': 1.35,
+        'stroke-dasharray': '4 3',
+        opacity: 0.72,
+      }),
+      // End caps
+      svgEl('line', {
+        x1: (xA - px * 4).toFixed(1),
+        y1: (yA - py * 4).toFixed(1),
+        x2: (xA + px * 4).toFixed(1),
+        y2: (yA + py * 4).toFixed(1),
+        stroke: h.color,
+        'stroke-width': 1.35,
+        opacity: 0.72,
+      }),
+      svgEl('line', {
+        x1: (xB - px * 4).toFixed(1),
+        y1: (yB - py * 4).toFixed(1),
+        x2: (xB + px * 4).toFixed(1),
+        y2: (yB + py * 4).toFixed(1),
+        stroke: h.color,
+        'stroke-width': 1.35,
+        opacity: 0.72,
+      }),
+      // Neutral origin tick (0 mark)
+      svgEl('line', {
+        x1: (ox - px * 5.5).toFixed(1),
+        y1: (oy - py * 5.5).toFixed(1),
+        x2: (ox + px * 5.5).toFixed(1),
+        y2: (oy + py * 5.5).toFixed(1),
+        stroke: '#111214',
+        'stroke-width': 1.5,
+        opacity: 0.55,
+      }),
+      svgEl('circle', {
+        cx: ox.toFixed(1),
+        cy: oy.toFixed(1),
+        r: 2.5,
+        fill: '#FFFFFF',
+        stroke: h.color,
+        'stroke-width': 1.3,
+      }),
+    );
+
+    // Connecting line from rail origin to current diamond position
+    if (!isOneSidedForce && Math.hypot(geom.tipX - ox, geom.tipY - oy) > 2) {
+      nodes.push(
+        svgEl('line', {
+          x1: ox.toFixed(1),
+          y1: oy.toFixed(1),
+          x2: geom.tipX.toFixed(1),
+          y2: geom.tipY.toFixed(1),
+          stroke: h.color,
+          'stroke-width': 1.7,
+          opacity: 0.45,
+        }),
+      );
+    }
+
+    return nodes;
+  }
+
+  function renderHandles(): void {
+    if (!overlays.handles || resolvedHandles.length === 0) {
+      handleLayer.replaceChildren();
+      handleFeedbackLayer.replaceChildren();
+      return;
+    }
+
+    const activeId = interaction?.kind === 'handle' ? interaction.id : null;
+    const handleNodes: SVGElement[] = [];
+    const feedbackNodes: SVGElement[] = [];
+
+    // Order rays before point handles so rings/diamonds sit cleanly on top of ray stems
+    const ordered = [...resolvedHandles].sort((a, b) => {
+      const rank = (h: ResolvedHandle) => (h.guideKind === 'ray' ? 0 : h.kind === 'scalar' ? 1 : 2);
+      return rank(a) - rank(b);
+    });
+
+    for (const h of ordered) {
+      const geom = getHandleScreenGeom(h);
+      const isDragging = activeId === h.id;
+      const isHovered = hoveredHandleId === h.id && activeId === null;
+      const isEngaged = isDragging || isHovered;
+
+      if (h.kind === 'position') {
+        const g = svgEl('g', {
+          class: `spine-draggable-handle spine-handle-position${isDragging ? ' is-dragging' : ''}${isHovered ? ' is-hovered' : ''}`,
+          transform: `translate(${geom.tipX.toFixed(1)} ${geom.tipY.toFixed(1)})`,
+          'data-draggable-id': h.id,
+          'data-handle-kind': h.kind,
+        });
+
+        g.append(
+          svgEl('circle', { r: 20, fill: 'transparent' }),
+          svgEl('circle', {
+            r: isEngaged ? 15 : 12,
+            fill: hexToRgba(h.color, isDragging ? 0.2 : isHovered ? 0.14 : 0.08),
+            stroke: 'none',
+          }),
+          svgEl('circle', {
+            class: 'spine-handle-ring',
+            r: 7,
+            fill: '#FFFFFF',
+            stroke: h.color,
+            'stroke-width': isEngaged ? 2.8 : 2.2,
+          }),
+          svgEl('circle', {
+            r: 2.5,
+            fill: h.color,
+          }),
+        );
+        handleNodes.push(g);
+
+        if (isEngaged) {
+          // Crosshair ticks + subtle reference drop-line + floating value pill
+          const cx = geom.tipX;
+          const cy = geom.tipY;
+          const tickIn = 10;
+          const tickOut = 15;
+          feedbackNodes.push(
+            svgEl('line', { x1: cx - tickOut, y1: cy, x2: cx - tickIn, y2: cy, stroke: h.color, 'stroke-width': 1.25, opacity: 0.7 }),
+            svgEl('line', { x1: cx + tickIn, y1: cy, x2: cx + tickOut, y2: cy, stroke: h.color, 'stroke-width': 1.25, opacity: 0.7 }),
+            svgEl('line', { x1: cx, y1: cy - tickOut, x2: cx, y2: cy - tickIn, stroke: h.color, 'stroke-width': 1.25, opacity: 0.7 }),
+            svgEl('line', { x1: cx, y1: cy + tickIn, x2: cx, y2: cy + tickOut, stroke: h.color, 'stroke-width': 1.25, opacity: 0.7 }),
+          );
+
+          if (h.railOrigin) {
+            const ox = worldToScreenX(h.railOrigin.x);
+            const oy = worldToScreenY(h.railOrigin.y);
+            feedbackNodes.push(
+              svgEl('line', {
+                x1: ox.toFixed(1),
+                y1: oy.toFixed(1),
+                x2: cx.toFixed(1),
+                y2: cy.toFixed(1),
+                stroke: 'rgba(17, 18, 20, 0.26)',
+                'stroke-width': 1.15,
+                'stroke-dasharray': '3.5 3',
+              }),
+            );
+          } else if (Math.abs(h.pos.y) > 2) {
+            const baseY = worldToScreenY(0);
+            feedbackNodes.push(
+              svgEl('line', {
+                x1: cx.toFixed(1),
+                y1: cy.toFixed(1),
+                x2: cx.toFixed(1),
+                y2: baseY.toFixed(1),
+                stroke: 'rgba(17, 18, 20, 0.24)',
+                'stroke-width': 1.15,
+                'stroke-dasharray': '3.5 3',
+              }),
+            );
+          }
+
+          if (h.valueText) {
+            const pillText =
+              isDragging && interaction?.kind === 'handle' && interaction.shiftKey && h.id === 'corridor-bend-length'
+                ? `${h.valueText} · L bloccata`
+                : h.valueText;
+            feedbackNodes.push(createFloatingValuePill(cx, cy, pillText, h.color));
+          }
+        }
+      } else if (h.kind === 'angle' || h.kind === 'vector') {
+        const g = svgEl('g', {
+          class: `spine-draggable-handle spine-handle-${h.kind}${h.dormant ? ' is-dormant' : ''}${isDragging ? ' is-dragging' : ''}${isHovered ? ' is-hovered' : ''}`,
+          'data-draggable-id': h.id,
+          'data-handle-kind': h.kind,
+          opacity: h.dormant && !isEngaged ? 0.55 : 1,
+        });
+
+        const shaftEndX = geom.tipX - geom.ux * 7;
+        const shaftEndY = geom.tipY - geom.uy * 7;
+        const rotDeg = Math.atan2(geom.uy, geom.ux) * RAD_TO_DEG;
+
+        // Shaft from anchor to kite notch
+        g.append(
+          svgEl('line', {
+            x1: geom.ax.toFixed(1),
+            y1: geom.ay.toFixed(1),
+            x2: shaftEndX.toFixed(1),
+            y2: shaftEndY.toFixed(1),
+            stroke: h.color,
+            'stroke-width': isEngaged ? 2.2 : 1.8,
+            ...(h.dormant ? { 'stroke-dasharray': '4 3' } : {}),
+            'pointer-events': 'none',
+          }),
+        );
+
+        // Tip grip assembly (halo + 12x10 kite arrowhead + r=20 hit zone)
+        const tipG = svgEl('g', {
+          transform: `translate(${geom.tipX.toFixed(1)} ${geom.tipY.toFixed(1)})`,
+        });
+        tipG.append(
+          svgEl('circle', { r: 20, fill: 'transparent' }),
+          svgEl('circle', {
+            r: isEngaged ? 15 : 12,
+            fill: hexToRgba(h.color, isDragging ? 0.18 : isHovered ? 0.13 : 0.07),
+            stroke: 'none',
+          }),
+          svgEl('path', {
+            class: 'spine-handle-ring',
+            d: 'M0,0 L-12,-5 L-9,0 L-12,5 Z',
+            transform: `rotate(${rotDeg.toFixed(1)})`,
+            fill: h.dormant ? '#FFFFFF' : h.color,
+            stroke: h.dormant ? h.color : '#FFFFFF',
+            'stroke-width': h.dormant ? 1.8 : 1.1,
+            'stroke-linejoin': 'round',
+          }),
+        );
+        g.append(tipG);
+        handleNodes.push(g);
+
+        if (isEngaged) {
+          if (h.kind === 'vector' && h.railAxis) {
+            feedbackNodes.push(...renderScalarRailFeedback(h, geom, isDragging));
+          } else {
+            feedbackNodes.push(...renderProtractorFeedback(h, geom, isDragging));
+          }
+
+          if (h.valueText) {
+            const snapTag =
+              isDragging && interaction?.kind === 'handle' && interaction.shiftKey
+                ? h.railAxis
+                  ? ' · fine'
+                  : ' · 5°'
+                : '';
+            feedbackNodes.push(
+              createFloatingValuePill(geom.tipX, geom.tipY, `${h.valueText}${snapTag}`, h.color),
+            );
+          }
+        }
+      } else {
+        // scalar diamond (◇)
+        const axisWorld = unitVec2(h.railAxis, { x: 1, y: 0 });
+        const rx = axisWorld.x;
+        const ry = -axisWorld.y;
+        const px = -ry;
+        const py = rx;
+
+        const g = svgEl('g', {
+          class: `spine-draggable-handle spine-handle-scalar${isDragging ? ' is-dragging' : ''}${isHovered ? ' is-hovered' : ''}`,
+          transform: `translate(${geom.tipX.toFixed(1)} ${geom.tipY.toFixed(1)})`,
+          'data-draggable-id': h.id,
+          'data-handle-kind': h.kind,
+        });
+
+        g.append(
+          svgEl('circle', { r: 20, fill: 'transparent' }),
+          // Faint 16px axis tick-stub hinting slide direction at rest
+          svgEl('line', {
+            x1: (-rx * 9).toFixed(1),
+            y1: (-ry * 9).toFixed(1),
+            x2: (rx * 9).toFixed(1),
+            y2: (ry * 9).toFixed(1),
+            stroke: h.color,
+            'stroke-width': 1.35,
+            opacity: isEngaged ? 0.65 : 0.35,
+          }),
+          svgEl('line', {
+            x1: (-rx * 9 - px * 2.5).toFixed(1),
+            y1: (-ry * 9 - py * 2.5).toFixed(1),
+            x2: (-rx * 9 + px * 2.5).toFixed(1),
+            y2: (-ry * 9 + py * 2.5).toFixed(1),
+            stroke: h.color,
+            'stroke-width': 1.2,
+            opacity: isEngaged ? 0.65 : 0.35,
+          }),
+          svgEl('line', {
+            x1: (rx * 9 - px * 2.5).toFixed(1),
+            y1: (ry * 9 - py * 2.5).toFixed(1),
+            x2: (rx * 9 + px * 2.5).toFixed(1),
+            y2: (ry * 9 + py * 2.5).toFixed(1),
+            stroke: h.color,
+            'stroke-width': 1.2,
+            opacity: isEngaged ? 0.65 : 0.35,
+          }),
+          svgEl('circle', {
+            r: isEngaged ? 15 : 12,
+            fill: hexToRgba(h.color, isDragging ? 0.18 : isHovered ? 0.12 : 0.06),
+            stroke: 'none',
+          }),
+          svgEl('polygon', {
+            class: 'spine-handle-ring',
+            points: '0,-6.5 6.5,0 0,6.5 -6.5,0',
+            fill: '#FFFFFF',
+            stroke: h.color,
+            'stroke-width': isEngaged ? 2.6 : 2,
+            'stroke-linejoin': 'round',
+          }),
+          svgEl('circle', {
+            r: 1.8,
+            fill: h.color,
+          }),
+        );
+        handleNodes.push(g);
+
+        if (isEngaged) {
+          feedbackNodes.push(...renderScalarRailFeedback(h, geom, isDragging));
+          if (h.valueText) {
+            const fineTag =
+              isDragging && interaction?.kind === 'handle' && interaction.shiftKey
+                ? ' · fine'
+                : '';
+            feedbackNodes.push(
+              createFloatingValuePill(geom.tipX, geom.tipY, `${h.valueText}${fineTag}`, h.color),
+            );
+          }
+        }
+      }
+    }
+
+    handleLayer.replaceChildren(...handleNodes);
+    handleFeedbackLayer.replaceChildren(...feedbackNodes);
+  }
+
+  function renderHintBar(): void {
+    handlesToggleBtn.classList.toggle('is-active', overlays.handles);
+    handlesToggleBtn.setAttribute('aria-pressed', String(overlays.handles));
+
+    let text = '';
+    let isActiveHint = false;
+
+    if (interaction?.kind === 'handle') {
+      const h = handleMap.get(interaction.id);
+      if (h) {
+        isActiveHint = true;
+        const valPrefix = h.valueText ? `${h.valueText} · ` : '';
+        if (h.kind === 'scalar') {
+          text = `${valPrefix}Shift: fine 0.3×${h.resetValue !== undefined ? ' · 2×clic: ripristina' : ''}`;
+        } else if (h.kind === 'angle' && !h.railAxis) {
+          text = `${valPrefix}Shift: scatti 5°${h.resetValue !== undefined ? ' · 2×clic: azzera' : ''}`;
+        } else {
+          text = `${valPrefix}${h.hint}`;
+        }
+      }
+    } else if (hoveredHandleId !== null) {
+      const h = handleMap.get(hoveredHandleId);
+      if (h) {
+        isActiveHint = true;
+        text = h.hint;
+      }
+    } else if (hoveredJunctionLinkIndex !== null) {
+      isActiveHint = true;
+      text = `Clicca per modificare la giunzione del tratto ${hoveredJunctionLinkIndex + 1} (G0–G3 / aggancio)`;
+    } else if (hoveredLinkIndex !== null && hoveredLinkIndex !== selectedLinkIndex) {
+      isActiveHint = true;
+      text = `Clicca sul tratto ${hoveredLinkIndex + 1} per selezionarlo`;
+    } else if (!overlays.handles) {
+      text = 'Maniglie nascoste';
+    } else {
+      const hasPos = resolvedHandles.some((h) => h.kind === 'position');
+      const hasDir = resolvedHandles.some((h) => h.kind === 'angle' || h.kind === 'vector');
+      const hasScalar = resolvedHandles.some((h) => h.kind === 'scalar');
+      const parts: string[] = [];
+      if (hasPos) parts.push('○ Posizione');
+      if (hasDir) parts.push('➤ Direzione');
+      if (hasScalar) parts.push('◇ Curvatura');
+      text = parts.length > 0 ? parts.join(' · ') : '○ Posizione · ➤ Direzione · ◇ Curvatura';
+    }
+
+    hintBar.classList.toggle('is-active-hint', isActiveHint);
+    hintTextEl.classList.toggle('is-active', isActiveHint);
+    hintTextEl.classList.toggle('is-idle', !isActiveHint);
+    hintTextEl.textContent = text;
+  }
+
+  function resolveFallbackPopoverState(linkIndex: number): SpineJunctionPopoverState | null {
+    const boundaries = result.metadata.linkBoundaries as
+      | Array<{
+          linkIndex: number;
+          label?: string;
+          joinContinuity: 'G0' | 'G1' | 'G2' | 'G3';
+          anchoredToJoin?: boolean;
+          prevThetaRad?: number;
+          prevKappaRadMm?: number;
+          prevDkappaDsRadMm2?: number;
+        }>
+      | undefined;
+    if (!Array.isArray(boundaries)) return null;
+    const b = boundaries.find((item) => item.linkIndex === linkIndex);
+    if (!b) return null;
+    const prevSummary =
+      typeof b.prevThetaRad === 'number' && typeof b.prevKappaRadMm === 'number'
+        ? `θ ${formatSigned(b.prevThetaRad * RAD_TO_DEG, 1)}° · κ ${formatSigned(b.prevKappaRadMm * RAD_MM_TO_DEG_PER_CM, 1)} °/cm`
+        : undefined;
+    return {
+      linkIndex,
+      linkLabel: b.label || `Tratto ${linkIndex + 1}`,
+      prevLinkLabel: `Tratto ${linkIndex}`,
+      joinContinuity: b.joinContinuity,
+      anchorGraphToJoin: Boolean(b.anchoredToJoin),
+      cornerTurnDeg: 0,
+      incomingSummary: prevSummary,
+    };
+  }
+
+  function findJunctionWorldPos(linkIndex: number): Vec2 | null {
+    for (const g of result.guides) {
+      if (g.kind === 'point' && g.role === 'junction' && g.junctionLinkIndex === linkIndex) {
+        return g.pos;
+      }
+    }
+    const boundaries = result.metadata.linkBoundaries as
+      | Array<{ linkIndex: number; pos: Vec2 }>
+      | undefined;
+    if (Array.isArray(boundaries)) {
+      const b = boundaries.find((item) => item.linkIndex === linkIndex);
+      if (b) return b.pos;
+    }
+    return null;
+  }
+
+  function closeJunctionPopover(): void {
+    if (openJunctionLinkIndex === null) return;
+    openJunctionLinkIndex = null;
+    popoverEl.hidden = true;
+    renderGuides();
+  }
+
+  function renderJunctionPopover(): void {
+    if (openJunctionLinkIndex === null) {
+      popoverEl.hidden = true;
+      return;
+    }
+
+    const state =
+      getJunctionPopoverState?.(openJunctionLinkIndex) ??
+      resolveFallbackPopoverState(openJunctionLinkIndex);
+    const jWorld = findJunctionWorldPos(openJunctionLinkIndex);
+
+    if (!state || !jWorld) {
+      openJunctionLinkIndex = null;
+      popoverEl.hidden = true;
+      return;
+    }
+
+    const canEdit = typeof onUpdateJunction === 'function';
+    popTitleEl.textContent = `Giunzione T${state.linkIndex} → T${state.linkIndex + 1}`;
+    popSubEl.textContent = `${state.prevLinkLabel} → ${state.linkLabel}`;
+
+    for (const [lvl, btn] of popContBtns) {
+      const active = state.joinContinuity === lvl;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+      btn.disabled = !canEdit;
+    }
+
+    const isG0 = state.joinContinuity === 'G0';
+    popCornerWrap.hidden = !isG0;
+    if (isG0) {
+      if (document.activeElement !== popCornerSlider) {
+        popCornerSlider.value = String(Math.round(state.cornerTurnDeg));
+      }
+      popCornerVal.textContent = `${formatSigned(state.cornerTurnDeg, 0)}°`;
+      popCornerSlider.disabled = !canEdit;
+    }
+
+    popAnchorBtn.classList.toggle('is-active', state.anchorGraphToJoin);
+    popAnchorBtn.setAttribute('aria-pressed', String(state.anchorGraphToJoin));
+    popAnchorBtn.disabled = !canEdit;
+
+    popFreeBtn.classList.toggle('is-active', !state.anchorGraphToJoin);
+    popFreeBtn.setAttribute('aria-pressed', String(!state.anchorGraphToJoin));
+    popFreeBtn.disabled = !canEdit;
+
+    if (state.incomingSummary) {
+      popTelemetryEl.hidden = false;
+      popTelemetryEl.textContent = state.incomingSummary;
+    } else {
+      popTelemetryEl.hidden = true;
+      popTelemetryEl.textContent = '';
+    }
+
+    popSelectLinkBtn.disabled = !canEdit && typeof onSelectLink !== 'function';
+    popoverEl.hidden = false;
+
+    // Edge-clamp popover strictly inside .spine-viewport-frame
+    const jx = worldToScreenX(jWorld.x);
+    const jy = worldToScreenY(jWorld.y);
+    const popW = popoverEl.offsetWidth || 240;
+    const popH = popoverEl.offsetHeight || 210;
+    let left = jx + 18;
+    if (left + popW > vpW - 10) {
+      left = jx - popW - 18;
+    }
+    left = clamp(left, 10, Math.max(10, vpW - popW - 10));
+    const top = clamp(jy - 28, 44, Math.max(44, vpH - popH - 46));
+    popoverEl.style.left = `${Math.round(left)}px`;
+    popoverEl.style.top = `${Math.round(top)}px`;
   }
 
   function renderHud(hoverPt: SpineTelemetryPoint | null): void {
@@ -1523,7 +2746,6 @@ export function mountSpineCanvasView(
     if (absK > 1e-4) {
       const radiusMm = 1 / absK;
       const radiusPx = radiusMm * cam.scale;
-      // Left normal in world y-up: (-sin θ, cos θ). Center = P + (1/kappa) * normal.
       const nx = -Math.sin(hoverPt.thetaRad);
       const ny = Math.cos(hoverPt.thetaRad);
       const cxWorld = hoverPt.x + (1 / hoverPt.kappa) * nx;
@@ -1563,7 +2785,6 @@ export function mountSpineCanvasView(
           }),
         );
       } else {
-        // Nearly straight: draw short local normal ray capped gracefully
         const dirSign = hoverPt.kappa >= 0 ? 1 : -1;
         const capLen = 56;
         const rx = sx + -Math.sin(hoverPt.thetaRad) * dirSign * capLen;
@@ -1583,7 +2804,6 @@ export function mountSpineCanvasView(
       }
     }
 
-    // Live tangent arrow at hover point (world (cos θ, sin θ) -> screen (cos θ, -sin θ))
     const tanLen = 30;
     const tx = sx + Math.cos(hoverPt.thetaRad) * tanLen;
     const ty = sy - Math.sin(hoverPt.thetaRad) * tanLen;
@@ -1615,16 +2835,17 @@ export function mountSpineCanvasView(
     const hoverPt = hu !== null ? interpolateTelemetry(result.telemetry, hu) : null;
     renderOsculating(hoverPt);
     renderHud(hoverPt);
-    thetaStrip.strip.renderHover(hu, result.telemetry, thetaDegSeries);
-    kappaStrip.strip.renderHover(hu, result.telemetry, kappaDegCmSeries);
-    dkappaStrip.strip.renderHover(hu, result.telemetry, dkappaDegCm2Series);
+    thetaStrip?.strip.renderHover(hu, result.telemetry, thetaDegSeries);
+    kappaStrip?.strip.renderHover(hu, result.telemetry, kappaDegCmSeries);
+    dkappaStrip?.strip.renderHover(hu, result.telemetry, dkappaDegCm2Series);
   }
 
   function renderTelemetryData(): void {
+    if (!showTelemetryStrips) return;
     const inflectionUs = result.inflections.map((inf) => inf.u);
-    thetaStrip.strip.renderData(result.telemetry, thetaDegSeries, 'ink', []);
-    kappaStrip.strip.renderData(result.telemetry, kappaDegCmSeries, 'signed-kappa', inflectionUs);
-    dkappaStrip.strip.renderData(result.telemetry, dkappaDegCm2Series, 'teal', []);
+    thetaStrip?.strip.renderData(result.telemetry, thetaDegSeries, 'ink', []);
+    kappaStrip?.strip.renderData(result.telemetry, kappaDegCmSeries, 'signed-kappa', inflectionUs);
+    dkappaStrip?.strip.renderData(result.telemetry, dkappaDegCm2Series, 'teal', []);
   }
 
   function renderViewport(): void {
@@ -1632,10 +2853,14 @@ export function mountSpineCanvasView(
     renderGrid();
     renderDkappaComb();
     renderCurvatureComb();
+    renderActiveLinkAndHits();
     renderSpine();
     renderInflections();
     renderGuides();
+    renderHandles();
     renderScaleBar();
+    renderHintBar();
+    renderJunctionPopover();
     renderHoverElements();
   }
 
@@ -1667,23 +2892,98 @@ export function mountSpineCanvasView(
     return bestU;
   }
 
-  // --- Pointer & Wheel Events ---
+  // --- Pointer, Double-Click, Keyboard & Wheel Events ---
   const onPointerDown = (ev: PointerEvent) => {
     if (ev.button !== 0) return;
     const target = ev.target as Element | null;
-    const handleEl = target?.closest('[data-draggable-id]');
-    if (handleEl && svg.contains(handleEl)) {
-      const id = handleEl.getAttribute('data-draggable-id');
-      if (id) {
+
+    // 1. Check clickable G0-G3 junction pills first
+    const junctionEl = target?.closest('[data-junction-link]');
+    if (junctionEl && svg.contains(junctionEl)) {
+      const idx = Number(junctionEl.getAttribute('data-junction-link'));
+      if (Number.isFinite(idx)) {
         ev.preventDefault();
         ev.stopPropagation();
-        interaction = { kind: 'handle', id, pointerId: ev.pointerId };
-        svg.setPointerCapture(ev.pointerId);
-        svg.classList.add('is-dragging-handle');
+        openJunctionLinkIndex = openJunctionLinkIndex === idx ? null : idx;
         renderGuides();
+        renderJunctionPopover();
         return;
       }
     }
+
+    // Clicking anywhere else on the canvas closes open junction popover
+    if (openJunctionLinkIndex !== null) {
+      closeJunctionPopover();
+    }
+
+    // 2. Check direct-on-sign draggable handles
+    const handleEl = target?.closest('[data-draggable-id]');
+    if (overlays.handles && handleEl && svg.contains(handleEl)) {
+      const id = handleEl.getAttribute('data-draggable-id');
+      const h = id ? handleMap.get(id) : undefined;
+      if (id && h) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const local = clientToLocalPx(ev);
+        const startWorldPos = screenToWorld(local.x, local.y);
+
+        // Lock camera during & after handle drag (never auto-refit on drag or release)
+        cameraUserMoved = true;
+
+        // Suppress osculating circle immediately
+        if (localHoverU !== null) {
+          localHoverU = null;
+          onHoverU?.(null);
+        }
+
+        const drag: HandleDragInteraction = {
+          kind: 'handle',
+          id,
+          handleKind: h.kind,
+          pointerId: ev.pointerId,
+          startWorldPos,
+          lastRawWorld: startWorldPos,
+          accumDelta: { x: 0, y: 0 },
+          lastEffectiveWorld: startWorldPos,
+          frozenAnchor: { ...h.anchor },
+          frozenRailAxis: h.railAxis ? { ...h.railAxis } : undefined,
+          initialValue: h.initialValue,
+          frozenBaseAngleRad: h.baseAngleRad,
+          paramKeys: h.paramKeys,
+          shiftKey: ev.shiftKey,
+          altKey: ev.altKey,
+          moved: false,
+        };
+        interaction = drag;
+        svg.setPointerCapture(ev.pointerId);
+        svg.classList.add('is-dragging-handle');
+        notifyActiveHandle({ id, paramKeys: h.paramKeys, dragging: true });
+
+        onDragHandle?.(id, startWorldPos, {
+          id,
+          phase: 'start',
+          worldPos: startWorldPos,
+          startWorldPos,
+          deltaWorld: { x: 0, y: 0 },
+          frozenAnchor: drag.frozenAnchor,
+          frozenRailAxis: drag.frozenRailAxis,
+          initialValue: drag.initialValue,
+          frozenBaseAngleRad: drag.frozenBaseAngleRad,
+          shiftKey: ev.shiftKey,
+          altKey: ev.altKey,
+        });
+
+        renderHandles();
+        renderHintBar();
+        renderHoverElements();
+        return;
+      }
+    }
+
+    // 3. Check clickable link segments (click selects link, drag pans canvas seamlessly)
+    const linkEl = target?.closest('[data-link-index]');
+    const pendingLinkIndex =
+      linkEl && svg.contains(linkEl) ? Number(linkEl.getAttribute('data-link-index')) : null;
 
     ev.preventDefault();
     interaction = {
@@ -1693,6 +2993,9 @@ export function mountSpineCanvasView(
       startClientY: ev.clientY,
       startCx: cam.cx,
       startCy: cam.cy,
+      pendingLinkIndex:
+        pendingLinkIndex !== null && Number.isFinite(pendingLinkIndex) ? pendingLinkIndex : null,
+      moved: false,
     };
     svg.setPointerCapture(ev.pointerId);
     svg.classList.add('is-panning');
@@ -1704,25 +3007,156 @@ export function mountSpineCanvasView(
     if (interaction && ev.pointerId === interaction.pointerId) {
       ev.preventDefault();
       if (interaction.kind === 'handle') {
-        const w = screenToWorld(local.x, local.y);
-        const snapped: Vec2 = {
-          x: Math.round(w.x * 10) / 10,
-          y: Math.round(w.y * 10) / 10,
-        };
-        onDragHandle?.(interaction.id, snapped);
+        const rawWorld = screenToWorld(local.x, local.y);
+        const stepX = rawWorld.x - interaction.lastRawWorld.x;
+        const stepY = rawWorld.y - interaction.lastRawWorld.y;
+        interaction.lastRawWorld = rawWorld;
+        interaction.shiftKey = ev.shiftKey;
+        interaction.altKey = ev.altKey;
+
+        if (
+          Math.hypot(rawWorld.x - interaction.startWorldPos.x, rawWorld.y - interaction.startWorldPos.y) *
+            cam.scale >
+          1.5
+        ) {
+          interaction.moved = true;
+        }
+
+        let effectiveWorld: Vec2;
+        let deltaWorld: Vec2;
+
+        if (
+          interaction.handleKind === 'scalar' ||
+          (interaction.handleKind === 'vector' && interaction.frozenRailAxis)
+        ) {
+          // Incremental Shift 0.3x fine precision (zero jump when toggling Shift mid-drag)
+          const mult = ev.shiftKey ? 0.3 : 1;
+          interaction.accumDelta.x += stepX * mult;
+          interaction.accumDelta.y += stepY * mult;
+          deltaWorld = { x: interaction.accumDelta.x, y: interaction.accumDelta.y };
+          effectiveWorld = {
+            x: interaction.startWorldPos.x + deltaWorld.x,
+            y: interaction.startWorldPos.y + deltaWorld.y,
+          };
+        } else if (
+          (interaction.handleKind === 'angle' || interaction.handleKind === 'vector') &&
+          !interaction.frozenRailAxis &&
+          ev.shiftKey
+        ) {
+          // Shift snaps rotational angle / vector direction to clean 5-degree steps
+          const baseRad = interaction.frozenBaseAngleRad ?? 0;
+          const dx = rawWorld.x - interaction.frozenAnchor.x;
+          const dy = rawWorld.y - interaction.frozenAnchor.y;
+          const r = Math.max(1e-3, Math.hypot(dx, dy));
+          const relDeg = wrapAngle(Math.atan2(dy, dx) - baseRad) * RAD_TO_DEG;
+          const snappedRad = baseRad + Math.round(relDeg / 5) * 5 * DEG;
+          effectiveWorld = {
+            x: interaction.frozenAnchor.x + Math.cos(snappedRad) * r,
+            y: interaction.frozenAnchor.y + Math.sin(snappedRad) * r,
+          };
+          deltaWorld = {
+            x: effectiveWorld.x - interaction.startWorldPos.x,
+            y: effectiveWorld.y - interaction.startWorldPos.y,
+          };
+        } else {
+          effectiveWorld = {
+            x: Math.round(rawWorld.x * 100) / 100,
+            y: Math.round(rawWorld.y * 100) / 100,
+          };
+          deltaWorld = {
+            x: effectiveWorld.x - interaction.startWorldPos.x,
+            y: effectiveWorld.y - interaction.startWorldPos.y,
+          };
+        }
+
+        interaction.lastEffectiveWorld = effectiveWorld;
+
+        onDragHandle?.(interaction.id, effectiveWorld, {
+          id: interaction.id,
+          phase: 'move',
+          worldPos: effectiveWorld,
+          startWorldPos: interaction.startWorldPos,
+          deltaWorld,
+          frozenAnchor: interaction.frozenAnchor,
+          frozenRailAxis: interaction.frozenRailAxis,
+          initialValue: interaction.initialValue,
+          frozenBaseAngleRad: interaction.frozenBaseAngleRad,
+          shiftKey: ev.shiftKey,
+          altKey: ev.altKey,
+        });
+
+        renderHandles();
+        renderHintBar();
         return;
       }
+
       if (interaction.kind === 'pan') {
         const dx = ev.clientX - interaction.startClientX;
         const dy = ev.clientY - interaction.startClientY;
-        if (Math.hypot(dx, dy) > 2) {
+        if (Math.hypot(dx, dy) > 4) {
+          interaction.moved = true;
           cameraUserMoved = true;
         }
-        cam.cx = interaction.startCx - dx / cam.scale;
-        cam.cy = interaction.startCy + dy / cam.scale;
-        renderViewport();
+        if (interaction.moved) {
+          cam.cx = interaction.startCx - dx / cam.scale;
+          cam.cy = interaction.startCy + dy / cam.scale;
+          renderViewport();
+        }
         return;
       }
+    }
+
+    // Idle hover hit-testing: handles -> junctions -> links -> spine osculating hover
+    const target = ev.target as Element | null;
+    const handleEl = overlays.handles ? target?.closest('[data-draggable-id]') : null;
+    const nextHandleId =
+      handleEl && svg.contains(handleEl) ? handleEl.getAttribute('data-draggable-id') : null;
+
+    const junctionEl = nextHandleId ? null : target?.closest('[data-junction-link]');
+    const rawJIdx =
+      junctionEl && svg.contains(junctionEl)
+        ? Number(junctionEl.getAttribute('data-junction-link'))
+        : null;
+    const nextJunctionIdx = rawJIdx !== null && Number.isFinite(rawJIdx) ? rawJIdx : null;
+
+    const linkEl =
+      nextHandleId || nextJunctionIdx !== null ? null : target?.closest('[data-link-index]');
+    const rawLIdx =
+      linkEl && svg.contains(linkEl) ? Number(linkEl.getAttribute('data-link-index')) : null;
+    const nextLinkIdx = rawLIdx !== null && Number.isFinite(rawLIdx) ? rawLIdx : null;
+
+    const handleChanged = nextHandleId !== hoveredHandleId;
+    const junctionChanged = nextJunctionIdx !== hoveredJunctionLinkIndex;
+    const linkChanged = nextLinkIdx !== hoveredLinkIndex;
+
+    hoveredHandleId = nextHandleId;
+    hoveredJunctionLinkIndex = nextJunctionIdx;
+    hoveredLinkIndex = nextLinkIdx;
+
+    if (handleChanged) {
+      const h = nextHandleId ? handleMap.get(nextHandleId) : undefined;
+      notifyActiveHandle(h ? { id: h.id, paramKeys: h.paramKeys, dragging: false } : null);
+      renderHandles();
+    }
+    if (junctionChanged) {
+      renderGuides();
+    }
+    if (linkChanged) {
+      renderActiveLinkAndHits();
+    }
+    if (handleChanged || junctionChanged || linkChanged) {
+      renderHintBar();
+    }
+
+    if (hoveredHandleId !== null || hoveredJunctionLinkIndex !== null) {
+      if (localHoverU !== null) {
+        localHoverU = null;
+        renderHoverElements();
+        onHoverU?.(null);
+      } else if (handleChanged || junctionChanged) {
+        renderHoverElements();
+      }
+      return;
     }
 
     const nextHover = findNearestHoverU(local.x, local.y);
@@ -1730,6 +3164,8 @@ export function mountSpineCanvasView(
       localHoverU = nextHover;
       renderHoverElements();
       onHoverU?.(nextHover);
+    } else if (handleChanged || junctionChanged) {
+      renderHoverElements();
     }
   };
 
@@ -1738,21 +3174,115 @@ export function mountSpineCanvasView(
     if (svg.hasPointerCapture(ev.pointerId)) {
       svg.releasePointerCapture(ev.pointerId);
     }
-    const wasHandle = interaction.kind === 'handle';
+    const prev = interaction;
     interaction = null;
     svg.classList.remove('is-panning', 'is-dragging-handle');
-    if (wasHandle) {
-      renderGuides();
+
+    if (prev.kind === 'handle') {
+      const deltaWorld: Vec2 = {
+        x: prev.lastEffectiveWorld.x - prev.startWorldPos.x,
+        y: prev.lastEffectiveWorld.y - prev.startWorldPos.y,
+      };
+      onDragHandle?.(prev.id, prev.lastEffectiveWorld, {
+        id: prev.id,
+        phase: 'end',
+        worldPos: prev.lastEffectiveWorld,
+        startWorldPos: prev.startWorldPos,
+        deltaWorld,
+        frozenAnchor: prev.frozenAnchor,
+        frozenRailAxis: prev.frozenRailAxis,
+        initialValue: prev.initialValue,
+        frozenBaseAngleRad: prev.frozenBaseAngleRad,
+        shiftKey: ev.shiftKey,
+        altKey: ev.altKey,
+      });
+      notifyActiveHandle(null);
+      renderHandles();
+      renderHintBar();
+      renderHoverElements();
+      return;
+    }
+
+    if (prev.kind === 'pan' && !prev.moved && prev.pendingLinkIndex !== null) {
+      selectedLinkIndex = prev.pendingLinkIndex;
+      onSelectLink?.(prev.pendingLinkIndex);
+      renderActiveLinkAndHits();
+      renderHintBar();
+    }
+  };
+
+  const onDoubleClick = (ev: MouseEvent) => {
+    if (!overlays.handles) return;
+    const target = ev.target as Element | null;
+    const handleEl = target?.closest('[data-draggable-id]');
+    if (!handleEl || !svg.contains(handleEl)) return;
+    const id = handleEl.getAttribute('data-draggable-id');
+    const h = id ? handleMap.get(id) : undefined;
+    if (h && h.resetValue !== undefined) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      cameraUserMoved = true;
+      onResetHandle?.(h.id, h.resetValue);
     }
   };
 
   const onPointerLeave = () => {
     if (interaction) return;
+    let changed = false;
+    if (hoveredHandleId !== null) {
+      hoveredHandleId = null;
+      notifyActiveHandle(null);
+      renderHandles();
+      changed = true;
+    }
+    if (hoveredJunctionLinkIndex !== null) {
+      hoveredJunctionLinkIndex = null;
+      renderGuides();
+      changed = true;
+    }
+    if (hoveredLinkIndex !== null) {
+      hoveredLinkIndex = null;
+      renderActiveLinkAndHits();
+      changed = true;
+    }
+    if (changed) {
+      renderHintBar();
+    }
     if (localHoverU !== null) {
       localHoverU = null;
       renderHoverElements();
       onHoverU?.(null);
     }
+  };
+
+  const onDocumentPointerDown = (ev: PointerEvent) => {
+    if (openJunctionLinkIndex === null) return;
+    const target = ev.target as Node | null;
+    if (!target) return;
+    if (popoverEl.contains(target)) return;
+    if (target instanceof Element && target.closest('[data-junction-link]') && svg.contains(target)) {
+      return;
+    }
+    closeJunctionPopover();
+  };
+
+  const onWindowKeyDown = (ev: KeyboardEvent) => {
+    if (ev.key === 'Escape' && openJunctionLinkIndex !== null) {
+      closeJunctionPopover();
+    }
+  };
+
+  const onHandlesToggleClick = () => {
+    overlays = { ...overlays, handles: !overlays.handles };
+    if (!overlays.handles && hoveredHandleId !== null) {
+      hoveredHandleId = null;
+      notifyActiveHandle(null);
+    }
+    renderGuides();
+    renderHandles();
+    renderHintBar();
+    renderHoverElements();
+    onToggleHandles?.(overlays.handles);
   };
 
   const zoomAt = (factor: number, anchorPx: Vec2) => {
@@ -1787,16 +3317,21 @@ export function mountSpineCanvasView(
   svg.addEventListener('pointerup', endInteraction);
   svg.addEventListener('pointercancel', endInteraction);
   svg.addEventListener('pointerleave', onPointerLeave);
+  svg.addEventListener('dblclick', onDoubleClick);
   svg.addEventListener('wheel', onWheel, { passive: false });
   zoomInBtn.addEventListener('click', onZoomIn);
   zoomOutBtn.addEventListener('click', onZoomOut);
   fitBtn.addEventListener('click', onFitClick);
+  handlesToggleBtn.addEventListener('click', onHandlesToggleClick);
+  popCloseBtn.addEventListener('click', closeJunctionPopover);
+  document.addEventListener('pointerdown', onDocumentPointerDown);
+  window.addEventListener('keydown', onWindowKeyDown);
 
   // Responsive viewport sizing
   const measureViewport = () => {
     const rect = frame.getBoundingClientRect();
     const nextW = Math.max(240, Math.round(rect.width));
-    const nextH = Math.max(280, Math.round(rect.height));
+    const nextH = Math.max(240, Math.round(rect.height));
     if (nextW !== vpW || nextH !== vpH) {
       vpW = nextW;
       vpH = nextH;
@@ -1817,8 +3352,9 @@ export function mountSpineCanvasView(
   const initialRect = frame.getBoundingClientRect();
   if (initialRect.width > 0 && initialRect.height > 0) {
     vpW = Math.max(240, Math.round(initialRect.width));
-    vpH = Math.max(280, Math.round(initialRect.height));
+    vpH = Math.max(240, Math.round(initialRect.height));
   }
+  refreshHandleCache();
   recomputeTelemetrySeries();
   fitCamera();
   renderTelemetryData();
@@ -1830,6 +3366,7 @@ export function mountSpineCanvasView(
         patch.hoverU !== undefined &&
         patch.result === undefined &&
         patch.overlays === undefined &&
+        patch.selectedLinkIndex === undefined &&
         patch.autoFit !== true;
 
       if (patch.hoverU !== undefined) {
@@ -1844,17 +3381,35 @@ export function mountSpineCanvasView(
       if (patch.overlays !== undefined) {
         overlays = { ...overlays, ...patch.overlays };
       }
+      if (patch.selectedLinkIndex !== undefined) {
+        selectedLinkIndex = patch.selectedLinkIndex;
+      }
       if (patch.result !== undefined) {
         paradigmChanged = patch.result.paradigmId !== result.paradigmId;
         result = patch.result;
+        if (
+          patch.selectedLinkIndex === undefined &&
+          typeof result.metadata.selectedLinkIndex === 'number'
+        ) {
+          selectedLinkIndex = result.metadata.selectedLinkIndex as number;
+        }
+        refreshHandleCache();
         recomputeTelemetrySeries();
         renderTelemetryData();
       }
 
-      if (patch.autoFit || paradigmChanged) {
+      if (paradigmChanged) {
+        openJunctionLinkIndex = null;
+        popoverEl.hidden = true;
+        hoveredHandleId = null;
+        hoveredJunctionLinkIndex = null;
+        hoveredLinkIndex = null;
+        notifyActiveHandle(null);
+      }
+
+      // Strictly refit ONLY on explicit autoFit or paradigm change — NEVER on handle drag/release!
+      if (patch.autoFit === true || paradigmChanged) {
         cameraUserMoved = false;
-        fitCamera();
-      } else if (!cameraUserMoved && interaction?.kind !== 'handle' && patch.result !== undefined) {
         fitCamera();
       }
 
@@ -1878,13 +3433,18 @@ export function mountSpineCanvasView(
       svg.removeEventListener('pointerup', endInteraction);
       svg.removeEventListener('pointercancel', endInteraction);
       svg.removeEventListener('pointerleave', onPointerLeave);
+      svg.removeEventListener('dblclick', onDoubleClick);
       svg.removeEventListener('wheel', onWheel);
       zoomInBtn.removeEventListener('click', onZoomIn);
       zoomOutBtn.removeEventListener('click', onZoomOut);
       fitBtn.removeEventListener('click', onFitClick);
-      thetaStrip.destroy();
-      kappaStrip.destroy();
-      dkappaStrip.destroy();
+      handlesToggleBtn.removeEventListener('click', onHandlesToggleClick);
+      popCloseBtn.removeEventListener('click', closeJunctionPopover);
+      document.removeEventListener('pointerdown', onDocumentPointerDown);
+      window.removeEventListener('keydown', onWindowKeyDown);
+      thetaStrip?.destroy();
+      kappaStrip?.destroy();
+      dkappaStrip?.destroy();
       container.replaceChildren();
     },
   };

@@ -114,6 +114,10 @@ export interface ChainLinkBoundary {
   thetaDeg: number;
   kappaRadMm: number;
   dkappaDsRadMm2: number;
+  /** Incoming state at the end of link `linkIndex - 1` (before any G0 turn). */
+  prevThetaRad?: number;
+  prevKappaRadMm?: number;
+  prevDkappaDsRadMm2?: number;
 }
 
 export interface DerivativeChainResult extends PureSpineResult {
@@ -495,6 +499,7 @@ function resolveStartDkappaRadMm2(
 
 export function generateDerivativeChainSpine(
   raw: Partial<DerivativeChainParams> = {},
+  selectedLinkIndex = 0,
 ): DerivativeChainResult {
   const startAngleDeg = finiteOr(raw.startAngleDeg, DEFAULT_DERIVATIVE_CHAIN_PARAMS.startAngleDeg);
   const rawLinks =
@@ -1011,6 +1016,9 @@ export function generateDerivativeChainSpine(
         thetaDeg: entryTheta * RAD_TO_DEG,
         kappaRadMm: entryKappa,
         dkappaDsRadMm2: entryDkappa,
+        prevThetaRad: prevTheta,
+        prevKappaRadMm: prevKappa,
+        prevDkappaDsRadMm2: prevDkappa,
       });
 
       const hasAngleJump = Math.abs(wrapAngle(entryTheta - prevTheta)) > 1 * DEG;
@@ -1034,30 +1042,142 @@ export function generateDerivativeChainSpine(
     new Set(cornerIndices.filter((idx) => idx > 0 && idx < telemetry.length - 1)),
   ).sort((a, b) => a - b);
 
-  // Construction guides: start origin + start ray + G0/G1/G2/G3 junction badges
+  // Construction guides & direct-on-sign handles for derivative-graph-chain
+  const activeIdx = clamp(Math.floor(selectedLinkIndex), 0, normalizedLinks.length - 1);
   const th0 = startAngleDeg * DEG;
   const rayLen = Math.min(24, Math.max(10, totalL * 0.24));
+  const fmtSigned = (v: number, decimals = 0): string => {
+    const clean = Math.abs(v) < Math.pow(10, -(decimals + 1)) ? 0 : v;
+    const sign = clean > 0 ? '+' : '';
+    return `${sign}${clean.toFixed(decimals)}`;
+  };
+
   const guides: SpineConstructionGuide[] = [
     {
       kind: 'point',
       pos: { x: 0, y: 0 },
-      label: `Partenza (${Math.round(startAngleDeg)}°)`,
       role: 'start',
+      linkIndex: 0,
     },
     {
       kind: 'ray',
       from: { x: 0, y: 0 },
       to: { x: Math.cos(th0) * rayLen, y: Math.sin(th0) * rayLen },
-      label: 'Direzione iniziale',
       role: 'start',
+      draggableId: 'chain-start-angle',
+      linkIndex: 0,
+      handle: {
+        id: 'chain-start-angle',
+        kind: 'angle',
+        color: '#1D4ED8',
+        baseAngleRad: 0,
+        initialValue: startAngleDeg,
+        paramKeys: ['startAngleDeg'],
+        valueText: `θ₀ ${Math.round(startAngleDeg)}°`,
+        hint: `Ruota l’angolo di partenza della catena (${Math.round(startAngleDeg)}° · Shift aggancia a 5°)`,
+      },
     },
   ];
+
+  // Clickable G0/G1/G2/G3 junction badges + direct G0 corner turn arrow handles
   for (const b of linkBoundaries) {
     guides.push({
       kind: 'point',
       pos: { ...b.pos },
       label: b.joinContinuity,
       role: 'junction',
+      junctionLinkIndex: b.linkIndex,
+      junctionAnchored: Boolean(b.anchoredToJoin),
+      linkIndex: b.linkIndex,
+    });
+
+    if (b.joinContinuity === 'G0') {
+      const linkObj = normalizedLinks[b.linkIndex];
+      const cornerVal = finiteOr(linkObj?.cornerTurnDeg, 0);
+      const entryRad = b.thetaDeg * DEG;
+      const cornerRayLen = 16;
+      guides.push({
+        kind: 'ray',
+        from: { ...b.pos },
+        to: {
+          x: b.pos.x + Math.cos(entryRad) * cornerRayLen,
+          y: b.pos.y + Math.sin(entryRad) * cornerRayLen,
+        },
+        role: 'force',
+        draggableId: `chain-corner-${b.linkIndex}`,
+        linkIndex: b.linkIndex,
+        handle: {
+          id: `chain-corner-${b.linkIndex}`,
+          kind: 'angle',
+          color: '#BE123C',
+          baseAngleRad: b.prevThetaRad ?? 0,
+          initialValue: cornerVal,
+          resetValue: 0,
+          paramKeys: ['cornerTurnDeg'],
+          valueText: `Spigolo ${fmtSigned(cornerVal, 0)}°`,
+          hint: `Ruota lo spigolo G0 del tratto ${b.linkIndex + 1} (${fmtSigned(cornerVal, 0)}° · Shift 5° · doppio clic azzera)`,
+        },
+      });
+    }
+  }
+
+  // Selected link direct handles: length (along exit tangent) & amplitude scale (along mid normal)
+  const activeLink = normalizedLinks[activeIdx];
+  const activePts = telemetry.filter((pt) => pt.linkIndex === activeIdx);
+  if (activeLink && activePts.length >= 2) {
+    const endPt = activePts[activePts.length - 1];
+    const endT: Vec2 = { x: Math.cos(endPt.thetaRad), y: Math.sin(endPt.thetaRad) };
+    const isInterior = activeIdx < normalizedLinks.length - 1;
+    const lenPos: Vec2 = isInterior
+      ? { x: endPt.x - endT.x * 6, y: endPt.y - endT.y * 6 }
+      : { x: endPt.x, y: endPt.y };
+
+    guides.push({
+      kind: 'point',
+      pos: lenPos,
+      draggableId: 'chain-link-length',
+      linkIndex: activeIdx,
+      handle: {
+        id: 'chain-link-length',
+        kind: 'scalar',
+        color: '#1D4ED8',
+        railOrigin: lenPos,
+        railAxis: endT,
+        railHalfSpanMm: 20,
+        initialValue: activeLink.lengthMm,
+        paramKeys: ['lengthMm'],
+        valueText: `T${activeIdx + 1} · ${Math.round(activeLink.lengthMm)} mm`,
+        hint: `Trascina lungo il tratto ${activeIdx + 1} per variarne la lunghezza (${Math.round(activeLink.lengthMm)} mm)`,
+      },
+    });
+
+    const midPt = activePts[Math.floor(activePts.length * 0.5)];
+    const midPos: Vec2 = { x: midPt.x, y: midPt.y };
+    const midN: Vec2 = { x: -Math.sin(midPt.thetaRad), y: Math.cos(midPt.thetaRad) };
+    const scaleOff = clamp(activeLink.scale * 10, -25, 25);
+    const scalePos: Vec2 = {
+      x: midPos.x + midN.x * scaleOff,
+      y: midPos.y + midN.y * scaleOff,
+    };
+
+    guides.push({
+      kind: 'point',
+      pos: scalePos,
+      draggableId: 'chain-link-scale',
+      linkIndex: activeIdx,
+      handle: {
+        id: 'chain-link-scale',
+        kind: 'scalar',
+        color: '#0E7490',
+        railOrigin: midPos,
+        railAxis: midN,
+        railHalfSpanMm: 25,
+        initialValue: activeLink.scale,
+        resetValue: 1,
+        paramKeys: ['scale'],
+        valueText: `Scala ×${activeLink.scale.toFixed(2)}`,
+        hint: `Trascina lateralmente per scalare l’ampiezza del tratto ${activeIdx + 1} (×${activeLink.scale.toFixed(2)} · doppio clic ripristina 1.0)`,
+      },
     });
   }
 
@@ -1079,6 +1199,7 @@ export function generateDerivativeChainSpine(
     {
       params: normalizedParams,
       linkCount: normalizedLinks.length,
+      selectedLinkIndex: activeIdx,
       cornerCount: uniqueCorners.length,
       linkBoundaries,
       maxAbsKappaDegPerCm: maxAbsKappaRadMm * RAD_MM_TO_DEG_PER_CM,
