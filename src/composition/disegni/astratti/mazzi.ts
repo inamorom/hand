@@ -36,9 +36,25 @@ const nodo = (nome: string, quante: number | { fisso: number; caso: number; inte
       da: 0,
       a: 0,
       direzione: { ordine: grafico([[0, daGradi], [1, aGradi]]), caso },
+      // Spento (forza 0): un ritocco lo accende per piegare tutto il ventaglio da una parte.
+      passaggi: [{ tipo: 'tira-verso-un-lato', valori: { verso: 90, forza: 0 } }],
     },
   ],
 });
+
+/** Legature: linee che partono con un tratto dritto verso +x (così si attaccano senza girare). */
+const legatura = (giri: number, largo: number, alto: number, passo: number, coda = 1.5): PuntoForma[] => {
+  const punti: PuntoForma[] = [
+    { x: 0, y: 0 },
+    { x: coda, y: 0, continuita: 'spigolo' },
+  ];
+  const n = Math.round(giri * 10);
+  for (let i = 1; i <= n; i++) {
+    const t = (i / 10) * Math.PI * 2;
+    punti.push({ x: coda + largo - largo * Math.cos(t), y: -alto * Math.sin(t) + (passo * i) / 10 });
+  }
+  return punti;
+};
 
 /** Il legaccio: una molla di giri ellittici attorno alla vita del mazzo legato. */
 const molla = (giri: number, largo: number, alto: number, passo: number): PuntoForma[] => {
@@ -56,7 +72,6 @@ const TESTE: Array<[string, number]> = [
   ['Scoppio', 5],
   ['Ricciolo', 4],
   ['Goccia', 4],
-  ['Lampo', 3],
   ['Forcella', 3],
   ['Pastorale', 3],
   ['Occhiolino', 2],
@@ -149,22 +164,57 @@ export const MAZZI: Libreria = {
   // --- Steli -----------------------------------------------------------------
 
   Stelo: lineaPiegata('Stelo', 5, 0, fasce([0.4, 0.8, 1, 1.2, 1.4])),
-  'Nodo del mazzo': nodo('Nodo del mazzo', { fisso: 9, caso: 2, intero: true }, -48, 48, 3),
+  // La base sfalsata: una linea che non lascia segno, lunga 12 mm; gli steli partono a distanze irregolari.
+  'Base sfalsata': {
+    tipo: 'linea',
+    nome: 'Base sfalsata',
+    penna: { penna: 'nessuna' },
+    forma: {
+      punti: [
+        { x: 0, y: 0 },
+        { x: 12, y: 0 },
+      ],
+    },
+    inizio: false,
+    fine: false,
+    aperture: [
+      {
+        etichetta: 'ventaglio',
+        quante: { fisso: 9, caso: 2, intero: true },
+        da: 0,
+        a: 100,
+        irregolarita: 70,
+        direzione: { ordine: grafico([[0, 142], [1, 38]]), caso: 4 },
+        passaggi: [{ tipo: 'tira-verso-un-lato', valori: { verso: 90, forza: 0 } }],
+      },
+    ],
+  },
 
   // 1 · Ventaglio: un nodo in basso, steli a ventaglio (più lunghi in mezzo, più piegati ai lati),
   // in cima a ognuno un gesto scelto a caso.
   Ventaglio: {
     tipo: 'oggetto',
     nome: 'Ventaglio',
-    parti: [{ id: 'nodo', oggetto: 'Nodo del mazzo', angolo: 90 }],
+    parti: [
+      {
+        id: 'nodo',
+        oggetto: 'Base sfalsata',
+        x: -6,
+        // Il seme piega tutto il ventaglio da una parte: verso da 0° (destra) a 180° (sinistra), forza a caso.
+        ritocchi: {
+          'aperture/ventaglio/passaggi/tira-verso-un-lato/verso': { fisso: 90, caso: 90 },
+          'aperture/ventaglio/passaggi/tira-verso-un-lato/forza': { fisso: 0.3, caso: 0.22 },
+        },
+      },
+    ],
     regole: [
       {
         nome: 'steli',
         dove: { parte: 'nodo', etichetta: 'ventaglio' },
         cosa: 'Stelo',
         ritocchi: {
-          'passaggi/allunga/di': { ordine: grafico([[0, 3.6], [0.5, 6.4], [1, 3.9]]), caso: 0.9 },
-          'passaggi/piega/gradi': { ordine: grafico([[0, -38], [0.5, 0], [1, 38]]), caso: 10 },
+          'passaggi/allunga/di': { ordine: grafico([[0, 3.6], [0.5, 6.4], [1, 3.9]]), caso: 1.1 },
+          'passaggi/piega/gradi': { ordine: grafico([[0, 38], [0.5, 0], [1, -38]]), caso: 12 },
           'passaggi/tremolio/mm': { fisso: 0.5, caso: 0.3 },
           'passaggi/tremolio/onda': 22,
         },
@@ -178,10 +228,41 @@ export const MAZZI: Libreria = {
     ],
   },
 
-  // 2 · Mazzo annidato: pochi steli lunghi; in cima a ognuno un mazzolino; in cima ai suoi
-  // steli corti uno scoppio di raggi. Lo stesso nodo a ventaglio a due livelli.
-  'Nodo del mazzolino': nodo('Nodo del mazzolino', { fisso: 5, caso: 1, intero: true }, -42, 42, 6),
+  // 2 · Mazzo annidato: pochi steli lunghi; in cima a ognuno, a caso, un mazzolino, un ricciolo,
+  // un viticcio o niente; il mazzolino in cima ai suoi steli può avere un mazzolino più piccolo,
+  // e quello un puntino con raggi. La profondità (1–3 mazzi uno dentro l'altro) la sceglie il caso, ramo per ramo.
+  'Nodo del mazzolino': nodo('Nodo del mazzolino', { fisso: 5, caso: 1.4, intero: true }, -42, 42, 7),
+  'Nodo del mazzetto': nodo('Nodo del mazzetto', { fisso: 4, caso: 1, intero: true }, -36, 36, 8),
   'Stelo corto': lineaPiegata('Stelo corto', 1.3, 0, fasce([0.5, 1, 1.5])),
+  'Stelo cortissimo': lineaPiegata('Stelo cortissimo', 0.7, 0, fasce([0.5, 1, 1.5])),
+  'Ricciolo piccolo': lineaPiegata('Ricciolo piccolo', 1.2, 560, grafico([[0, 0.1], [0.35, 0.6], [1, 3.2]])),
+  // Il mazzetto: il mazzo più piccolo, steli di 7 mm, in cima puntini con pochi raggi o niente.
+  Mazzetto: {
+    tipo: 'oggetto',
+    nome: 'Mazzetto',
+    parti: [{ id: 'nodo', oggetto: 'Nodo del mazzetto' }],
+    regole: [
+      {
+        nome: 'steli',
+        dove: { parte: 'nodo', etichetta: 'ventaglio' },
+        cosa: 'Stelo cortissimo',
+        ritocchi: {
+          'passaggi/allunga/di': { fisso: 0.7, caso: 0.2 },
+          'passaggi/piega/gradi': { ordine: grafico([[0, -25], [1, 25]]), caso: 10 },
+        },
+      },
+      {
+        nome: 'teste',
+        dove: { parte: 'steli', etichetta: 'fine' },
+        cosa: { caso: [['Scoppio', 2], ['Bottone', 3], [null, 2]] },
+        ritocchi: {
+          'parte/punto/aperture/corona/quante': { fisso: 5, caso: 1.5, intero: true },
+          'regole/raggi/come/distanza': { fisso: 1, caso: 0.2 },
+          'regole/raggi/cosa/passaggi/allunga/di': { fisso: 0.16, caso: 0.05 },
+        },
+      },
+    ],
+  },
   Mazzolino: {
     tipo: 'oggetto',
     nome: 'Mazzolino',
@@ -192,19 +273,19 @@ export const MAZZI: Libreria = {
         dove: { parte: 'nodo', etichetta: 'ventaglio' },
         cosa: 'Stelo corto',
         ritocchi: {
-          'passaggi/allunga/di': { ordine: grafico([[0, 1.0], [0.5, 1.5], [1, 1.0]]), caso: 0.25 },
-          'passaggi/piega/gradi': { ordine: grafico([[0, -30], [1, 30]]), caso: 8 },
+          'passaggi/allunga/di': { ordine: grafico([[0, 1.0], [0.5, 1.5], [1, 1.0]]), caso: 0.3 },
+          'passaggi/piega/gradi': { ordine: grafico([[0, -30], [1, 30]]), caso: 12 },
         },
       },
       {
         nome: 'teste',
         dove: { parte: 'steli', etichetta: 'fine' },
-        cosa: { caso: [['Scoppio', 6], ['Bottone', 2], ['Ricciolo', 1]] },
+        cosa: { caso: [['Mazzetto', 2], ['Ricciolo piccolo', 3], ['Bottone', 2], ['Scoppio', 1], [null, 2]] },
         ritocchi: {
+          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
           'parte/punto/aperture/corona/quante': { fisso: 7, caso: 2, intero: true },
           'regole/raggi/come/distanza': { fisso: 1.2, caso: 0.3 },
           'regole/raggi/cosa/passaggi/allunga/di': { turno: [0.22, 0.14], caso: 0.05 },
-          'passaggi/allunga/di': 1.4,
         },
       },
     ],
@@ -229,60 +310,138 @@ export const MAZZI: Libreria = {
       {
         nome: 'mazzolini',
         dove: { parte: 'steli', etichetta: 'fine' },
-        cosa: 'Mazzolino',
+        cosa: { caso: [['Mazzolino', 6], ['Ricciolo', 2], ['Viticcio a tre onde', 1], [null, 1]] },
+        ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
       },
     ],
   },
 
-  // 3 · Mazzo legato: gli steli partono larghi da una base, si stringono alla vita e si
-  // riaprono più larghi in alto; un legaccio a molla tiene la vita.
-  'Base del mazzo': {
+  // 3 · Mazzo legato: tutto parte dalla vita, un punto vuoto. Sotto, gambi a ventaglio stretto
+  // (lunghezza e curva a caso); sopra, steli a ventaglio largo; attorno alla vita una legatura
+  // scelta a caso (molla, anello, otto), larga e un po' storta. L'altezza della vita è un Valore
+  // con nome (`vita`): la lunghezza dei gambi sotto; legatura e steli stanno sempre alla vita.
+  Vita: {
     tipo: 'linea',
-    nome: 'Base del mazzo',
+    nome: 'Vita',
     penna: { penna: 'nessuna' },
     forma: {
       punti: [
-        { x: 0, y: 0 },
-        { x: 16, y: 0 },
+        { x: -6, y: 0 },
+        { x: 6, y: 0 },
       ],
     },
     inizio: false,
     fine: false,
-    aperture: [{ etichetta: 'piedi', quante: { fisso: 9, caso: 2, intero: true }, da: 0, a: 100, irregolarita: 30, direzione: 90 }],
+    aperture: [
+      // La legatura parte dal capo sinistro della vita (6 mm prima del centro) e la circonda.
+      { etichetta: 'legatura', quante: 1, da: 0, a: 0, direzione: 0, giunto: { stacco: true, distanza: 0 } },
+      // I gambi sotto: un ventaglio stretto che guarda in giù, largo a caso.
+      {
+        etichetta: 'sotto',
+        quante: { fisso: 7, caso: 2, intero: true },
+        da: 50,
+        a: 50,
+        direzione: { ordine: grafico([[0, -68], [1, -112]]), caso: 6 },
+      },
+      {
+        etichetta: 'sopra',
+        quante: { fisso: 7, caso: 2, intero: true },
+        da: 50,
+        a: 50,
+        direzione: { ordine: grafico([[0, 32], [1, 148]]), caso: 6 },
+        passaggi: [{ tipo: 'tira-verso-un-lato', valori: { verso: 90, forza: 0 } }],
+      },
+    ],
   },
-  // Lo stelo legato: parte dritto, gira verso il centro, va dritto fino alla vita (a circa 25 mm),
-  // poi gira dall'altra parte più del doppio e si riapre in fuori. Quanto gira lo dice l'ordine.
-  'Stelo legato': lineaPiegata('Stelo legato', 7, 0, fasce([0.6, 0.6, 0, -0.7, -1.4, -0.9, -0.2, 0, 0, 0])),
-  Legaccio: {
+  Gambo: {
     tipo: 'linea',
-    nome: 'Legaccio',
-    forma: { punti: molla(3.2, 2.6, 0.9, 1.1) },
+    nome: 'Gambo',
+    forma: {
+      punti: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+    },
+    passaggi: [
+      // «vita» (quanto è alta la vita, in 10 mm) e «varia» (± per ogni gambo) si moltiplicano.
+      { tipo: 'allunga', valori: { di: 2.5 } },
+      { tipo: 'allunga', nome: 'varia', valori: { di: 1 } },
+      { tipo: 'piega', valori: { gradi: 0 }, grafici: { lungo: fasce([1, 1, 0.6, -0.4]) } },
+      { tipo: 'tremolio', valori: { mm: 0.3, onda: 18 } },
+    ],
+  },
+  Molla: { tipo: 'linea', nome: 'Molla', forma: { punti: legatura(2.2, 5.5, 2.2, 2.4, 0.8) } },
+  Anello: { tipo: 'linea', nome: 'Anello', forma: { punti: legatura(1.15, 6, 2.6, 1.2, 0.5) } },
+  Otto: {
+    tipo: 'linea',
+    nome: 'Otto',
+    forma: {
+      punti: [
+        { x: 0, y: 0 },
+        { x: 2, y: 0, continuita: 'spigolo' },
+        { x: 5, y: 1.8 },
+        { x: 8, y: 0 },
+        { x: 11, y: -1.8 },
+        { x: 14, y: 0 },
+        { x: 11, y: 1.8 },
+        { x: 8, y: 0 },
+        { x: 5, y: -1.8 },
+        { x: 2.5, y: -0.6 },
+      ],
+    },
   },
   'Mazzo legato': {
     tipo: 'oggetto',
     nome: 'Mazzo legato',
+    valori: {
+      vita: { valore: { fisso: 2.6, caso: 1 }, a: ['regole/sotto/cosa/passaggi/allunga/di'] },
+    },
     parti: [
-      { id: 'base', oggetto: 'Base del mazzo' },
-      // La molla parte dal suo primo punto (a sinistra): 2,6 mm prima del centro, attorno alla vita.
-      { id: 'legaccio', oggetto: 'Legaccio', x: 5.4, y: 25.5 },
+      {
+        id: 'vita',
+        oggetto: 'Vita',
+        ritocchi: {
+          'aperture/sopra/passaggi/tira-verso-un-lato/verso': { fisso: 90, caso: 90 },
+          'aperture/sopra/passaggi/tira-verso-un-lato/forza': { fisso: 0.2, caso: 0.2 },
+          'aperture/sotto/direzione': { ordine: grafico([[0, -75], [1, -105]]), caso: 9 },
+        },
+      },
     ],
     regole: [
       {
-        nome: 'steli',
-        dove: { parte: 'base', etichetta: 'piedi' },
-        cosa: 'Stelo legato',
+        nome: 'legatura',
+        dove: { parte: 'vita', etichetta: 'legatura' },
+        cosa: { caso: [['Molla', 2], ['Anello', 2], ['Otto', 2]] },
+        come: { rispettoA: 'foglio', angolo: { fisso: 0, caso: 12 }, distanza: 0 },
         ritocchi: {
-          // Gli steli ai lati girano di più, quelli in mezzo quasi niente; i due lati girano opposti.
-          'passaggi/piega/gradi': { ordine: grafico([[0, -95], [1, 95]]), caso: 6 },
-          'passaggi/allunga/di': { fisso: 7, caso: 0.6 },
-          'passaggi/tremolio/mm': { fisso: 0.35, caso: 0.15 },
-          'passaggi/tremolio/onda': 20,
+          'passaggi/allunga/di': { fisso: 1, caso: 0.25 },
+          'passaggi/di-lato/di': { fisso: 1, caso: 0.35 },
+        },
+      },
+      {
+        nome: 'sotto',
+        dove: { parte: 'vita', etichetta: 'sotto' },
+        cosa: 'Gambo',
+        ritocchi: {
+          'passaggi/varia/di': { fisso: 1, caso: 0.35 },
+          'passaggi/piega/gradi': { fisso: 0, caso: 45 },
+        },
+      },
+      {
+        nome: 'steli',
+        dove: { parte: 'vita', etichetta: 'sopra' },
+        cosa: 'Stelo',
+        ritocchi: {
+          'passaggi/allunga/di': { ordine: grafico([[0, 3.4], [0.5, 5.6], [1, 3.4]]), caso: 1 },
+          'passaggi/piega/gradi': { ordine: grafico([[0, -40], [1, 40]]), caso: 12 },
+          'passaggi/tremolio/mm': { fisso: 0.4, caso: 0.2 },
+          'passaggi/tremolio/onda': 22,
         },
       },
       {
         nome: 'teste',
         dove: { parte: 'steli', etichetta: 'fine' },
-        cosa: { caso: [['Scoppio', 5], ['Ricciolo', 4], ['Lampo', 2], ['Forcella', 3], ['Bottone', 3], ['Goccia', 1]] },
+        cosa: { caso: [['Ricciolo', 4], ['Goccia', 3], ['Pastorale', 2], ['Bottone', 2], ['Scoppio', 1], [null, 2]] },
         ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
       },
     ],
@@ -290,7 +449,40 @@ export const MAZZI: Libreria = {
 
   // 4 · Mazzo che pende: steli tutti da una parte, tirati giù dal peso sempre di più
   // dal primo all'ultimo; in cima gesti che pendono. Il seme sceglie il lato.
-  'Nodo storto': nodo('Nodo storto', { fisso: 8, caso: 2, intero: true }, -25, 60, 5),
+  'Nodo storto': nodo('Nodo storto', { fisso: 9, caso: 1.5, intero: true }, -25, 60, 5),
+  // Il ricciolo grande: almeno uno per mazzo, sul gambo che pende di più.
+  'Ricciolo grande': lineaPiegata('Ricciolo grande', 6, 900, grafico([[0, 0.15], [0.4, 0.5], [1, 3.4]])),
+  // Il pendaglio: un filo che cade e una catena di gocce e riccioli piccoli appesi uno sotto l'altro.
+  'Filo che pende': {
+    tipo: 'linea',
+    nome: 'Filo che pende',
+    forma: {
+      punti: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+    },
+    passaggi: [
+      { tipo: 'allunga', valori: { di: 0.9 } },
+      { tipo: 'tira-verso-un-lato', valori: { verso: -90, forza: 1.2 } },
+    ],
+  },
+  'Goccia piccola': lineaPiegata('Goccia piccola', 0.8, 330, fasce([0.05, 0.3, 1.2, 1.8, 1.8, 1.2, 0.3, 0.05])),
+  Pendaglio: {
+    tipo: 'oggetto',
+    nome: 'Pendaglio',
+    parti: [{ id: 'filo', oggetto: 'Filo che pende' }],
+    regole: [
+      {
+        nome: 'perle',
+        dove: { etichetta: 'fine' },
+        cosa: { caso: [['Goccia piccola', 4], ['Ricciolo piccolo', 2], ['Bottone', 1]] },
+        volte: { fisso: 3, caso: 1.4, intero: true },
+        come: { stacco: true, rispettoA: 'foglio', angolo: { fisso: -90, caso: 15 }, distanza: { fisso: 1.4, caso: 0.4 } },
+        ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
+      },
+    ],
+  },
   'Stelo che pende': {
     tipo: 'linea',
     nome: 'Stelo che pende',
@@ -324,9 +516,15 @@ export const MAZZI: Libreria = {
         },
       },
       {
+        nome: 'grande',
+        dove: { parte: 'steli', etichetta: 'fine', quali: 'ultima' },
+        cosa: 'Ricciolo grande',
+        ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 2]] } },
+      },
+      {
         nome: 'teste',
         dove: { parte: 'steli', etichetta: 'fine' },
-        cosa: { caso: [['Goccia', 4], ['Scoppio', 3], ['Pastorale', 3], ['Ricciolo', 2], ['Bottone', 2]] },
+        cosa: { caso: [['Pendaglio', 4], ['Goccia', 2], ['Scoppio', 2], ['Pastorale', 2], ['Ricciolo', 2], ['Bottone', 1]] },
         ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 2]] } },
       },
     ],
@@ -348,11 +546,12 @@ export const MAZZI: Libreria = {
 
   // 5 · Mazzo che si divide: tre steli; ognuno in cima si apre in due, e ognuno di quei due
   // ancora in due, sempre più corti (una catena: la stessa regola rifatta su ciò che ha appena attaccato).
-  'Nodo a due': nodo('Nodo a due', 2, -30, 30, 9),
+  'Nodo a due': nodo('Nodo a due', 2, -24, 24, 9),
+  'Stelo del ramo': lineaPiegata('Stelo del ramo', 5, 0, fasce([0.3, 1, 1.4, 1, 0.3])),
   Ramo: {
     tipo: 'oggetto',
     nome: 'Ramo',
-    parti: [{ id: 'stelo', oggetto: 'Stelo' }],
+    parti: [{ id: 'stelo', oggetto: 'Stelo del ramo' }],
     regole: [{ nome: 'nodo', dove: { parte: 'stelo', etichetta: 'fine' }, cosa: 'Nodo a due' }],
   },
   'Nodo a tre': nodo('Nodo a tre', { fisso: 3, caso: 1, intero: true }, -35, 35, 6),
@@ -368,14 +567,17 @@ export const MAZZI: Libreria = {
         volte: { fisso: 3.6, caso: 0.5, intero: true },
         ritocchi: {
           'parte/stelo/passaggi/allunga/di': { ordine: grafico([[0, 3.2], [1, 1.2]]), caso: 0.35 },
-          'parte/stelo/passaggi/piega/gradi': { fisso: 0, caso: 30 },
+          // Rami curvi: ognuno gira fino a 38° da una parte o dall'altra.
+          'parte/stelo/passaggi/piega/gradi': { fisso: 0, caso: 38 },
           'parte/stelo/passaggi/tremolio/mm': { fisso: 0.3, caso: 0.2 },
+          // Quanti rami in cima: 2–3 all'inizio della catena, 1–2 alla fine (dividersi diventa raro).
+          'regole/nodo/cosa/aperture/ventaglio/quante': { ordine: grafico([[0, 2.4], [1, 1.2]]), caso: 0.55, intero: true },
         },
       },
       {
         nome: 'teste',
         dove: { parte: 'rami', etichetta: 'ventaglio' },
-        cosa: { caso: [['Bottone', 4], ['Ricciolo', 3], ['Scoppio', 2], ['Goccia', 2], [null, 2]] },
+        cosa: { caso: [['Bottone', 3], ['Ricciolo', 3], ['Scoppio', 1], ['Goccia', 2], [null, 7]] },
         ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
       },
     ],

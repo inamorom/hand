@@ -82,19 +82,19 @@ export const PRATI: Libreria = {
     ],
   }),
 
-  // Puntini staccati: due o quattro puntini in fila, ognuno un po' più lontano.
-  'Puntini staccati': testa({
+  // Trattini staccati: due o quattro trattini di 4–6 mm in fila, staccati, che vanno in su.
+  'Trattini staccati': testa({
     tipo: 'oggetto',
-    nome: 'Puntini staccati',
-    parti: [{ id: 'primo', oggetto: 'Puntino', ritocchi: { 'aperture/corona/quante': 1, 'aperture/corona/direzione': { fisso: 0, caso: 25 } } }],
+    nome: 'Trattini staccati',
+    parti: [{ id: 'primo', oggetto: 'Tacca', ritocchi: { 'passaggi/allunga/di': { fisso: 0.5, caso: 0.1 } } }],
     regole: [
       {
         nome: 'su',
-        dove: { parte: 'primo', etichetta: 'corona' },
-        cosa: 'Puntino',
+        dove: { parte: 'primo', etichetta: 'fine' },
+        cosa: 'Tacca',
         volte: { fisso: 2, caso: 1.4, intero: true },
-        come: { stacco: true, distanza: { passi: { da: 2.4, passo: 1.4 }, caso: 0.5 } },
-        ritocchi: { 'aperture/corona/quante': 1, 'aperture/corona/direzione': { fisso: 0, caso: 30 } },
+        come: { stacco: true, distanza: { fisso: 1.8, caso: 0.5 }, angolo: { fisso: 0, caso: 22 } },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 0.5, caso: 0.12 } },
       },
     ],
   }),
@@ -154,7 +154,7 @@ export const PRATI: Libreria = {
           caso: [
             ['Coroncina', 4],
             ['Occhietto', 4],
-            ['Puntini staccati', 3],
+            ['Trattini staccati', 3],
             ['Spirale a spigolo', 3],
             ['Riccio', 2],
             ['Ciuffo', 2],
@@ -165,6 +165,8 @@ export const PRATI: Libreria = {
       },
     ],
   },
+
+  // --- Composizioni ----------------------------------------------------------
 
   // --- Composizioni ----------------------------------------------------------
   'Terra di gesti': terra('Terra di gesti', 140, 20, 5),
@@ -186,18 +188,38 @@ export const PRATI: Libreria = {
         },
       },
     ],
-    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 1, tentativi: 20 } }],
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 1.5, tentativi: 20 } }],
   },
 
-  // 2 · Prato a file: tre terre sfalsate una dietro l'altra; davanti steli alti e radi, dietro bassi e fitti.
-  'Terra di fila': terra('Terra di fila', 130, 13, 4),
+  // 2 · Prato a file: tre terre una dietro l'altra, ognuna ondeggia a caso (tremolio della terra
+  // senza inchiostro), con la sua piega; davanti pochi steli alti, dietro di più e bassi.
+  'Terra di fila': {
+    ...terra('Terra di fila', 130, 9, 2),
+    passaggi: [{ tipo: 'tremolio', valori: { mm: 0, onda: 45 } }],
+  },
   'Prato a file': {
     tipo: 'oggetto',
     nome: 'Prato a file',
     parti: [
-      { id: 'davanti', oggetto: 'Terra di fila', ritocchi: { 'aperture/cespo/quante': { fisso: 6, caso: 2, intero: true } } },
-      { id: 'mezzo', oggetto: 'Terra di fila', x: 9, y: 22, ritocchi: { 'aperture/cespo/quante': { fisso: 9, caso: 2, intero: true } } },
-      { id: 'dietro', oggetto: 'Terra di fila', x: 3, y: 44, ritocchi: { 'aperture/cespo/quante': { fisso: 15, caso: 3, intero: true } } },
+      {
+        id: 'davanti',
+        oggetto: 'Terra di fila',
+        ritocchi: { 'aperture/cespo/quante': { fisso: 6, caso: 2, intero: true }, 'passaggi/tremolio/mm': { fisso: 4, caso: 2 } },
+      },
+      {
+        id: 'mezzo',
+        oggetto: 'Terra di fila',
+        x: 14,
+        y: 24,
+        ritocchi: { 'aperture/cespo/quante': { fisso: 8, caso: 2, intero: true }, 'passaggi/tremolio/mm': { fisso: 6, caso: 3 } },
+      },
+      {
+        id: 'dietro',
+        oggetto: 'Terra di fila',
+        x: -6,
+        y: 46,
+        ritocchi: { 'aperture/cespo/quante': { fisso: 10, caso: 2, intero: true }, 'passaggi/tremolio/mm': { fisso: 5, caso: 3 } },
+      },
     ],
     regole: [
       {
@@ -205,9 +227,10 @@ export const PRATI: Libreria = {
         dove: { parte: 'dietro', etichetta: 'cespo' },
         cosa: 'Gambo',
         ritocchi: {
-          'parte/fusto/passaggi/allunga/di': { fisso: 1.6, caso: 0.9 },
-          'parte/fusto/passaggi/piega/gradi': { fisso: 0, caso: 18 },
-          'regole/testa/scelta': { caso: [['Puntini staccati', 3], ['Ciuffo', 3], ['Spirale a spigolo', 1]] },
+          'parte/fusto/passaggi/allunga/di': { fisso: 1.8, caso: 1.2, tendenza: -0.3 },
+          // La fila dietro pende a sinistra.
+          'parte/fusto/passaggi/piega/gradi': { fisso: 22, caso: 14 },
+          'regole/testa/scelta': { caso: [['Trattini staccati', 3], ['Ciuffo', 3], ['Spirale a spigolo', 1]] },
           'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
         },
       },
@@ -216,8 +239,9 @@ export const PRATI: Libreria = {
         dove: { parte: 'mezzo', etichetta: 'cespo' },
         cosa: { caso: [['Gambo', 5], [null, 1]] },
         ritocchi: {
-          'parte/fusto/passaggi/allunga/di': { fisso: 4, caso: 1.8 },
-          'parte/fusto/passaggi/piega/gradi': { fisso: 0, caso: 25 },
+          'parte/fusto/passaggi/allunga/di': { fisso: 3.6, caso: 2.6, tendenza: -0.4 },
+          // La fila di mezzo pende a destra.
+          'parte/fusto/passaggi/piega/gradi': { fisso: -20, caso: 18 },
           'regole/testa/scelta': { caso: [['Coroncina', 3], ['Occhietto', 2], ['Spirale a spigolo', 1]] },
           'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
         },
@@ -227,27 +251,37 @@ export const PRATI: Libreria = {
         dove: { parte: 'davanti', etichetta: 'cespo' },
         cosa: 'Gambo',
         ritocchi: {
-          'parte/fusto/passaggi/allunga/di': { fisso: 6.5, caso: 3, tendenza: 0.3 },
-          'parte/fusto/passaggi/piega/gradi': { fisso: 0, caso: 30 },
+          'parte/fusto/passaggi/allunga/di': { fisso: 6, caso: 3.8, tendenza: 0.3 },
+          'parte/fusto/passaggi/piega/gradi': { fisso: 0, caso: 40 },
           'regole/testa/scelta': { caso: [['Riccio', 3], ['Occhietto', 3], ['Coroncina', 2]] },
           'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
         },
       },
     ],
-    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 1.5, tentativi: 20 } }],
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 2.5, tentativi: 24 } }],
   },
 
-  // 3 · Prato al vento: gli steli escono sempre più inclinati e si piegano tutti a destra,
-  // un grafico per ordine dice quanto: a sinistra appena, a destra molto.
-  'Terra al vento': terra('Terra al vento', 140, 22, 4, 60),
-  'Prato al vento': {
+  // 3 · Prato al vento: tutti gli steli si piegano dalla stessa parte; una raffica (grafico per
+  // ordine che sale, cala e risale) li piega di più in un punto. Il verso del vento è a caso
+  // (tutto il prato specchiato o no) e la terra invisibile si incurva a caso.
+  'Terra al vento': {
+    ...terra('Terra al vento', 10, 22, 4, 60),
+    passaggi: [
+      { tipo: 'allunga', valori: { di: 14 } },
+      { tipo: 'piega', valori: { gradi: 0 }, grafici: { lungo: fasce([1, 0.4, -0.6, -1, 0.3, 1]) } },
+    ],
+  },
+  'Vento a destra': {
     tipo: 'oggetto',
-    nome: 'Prato al vento',
+    nome: 'Vento a destra',
     parti: [
       {
         id: 'terra',
         oggetto: 'Terra al vento',
-        ritocchi: { 'aperture/cespo/direzione': { ordine: grafico([[0, 86], [1, 62]]), caso: 5 } },
+        ritocchi: {
+          'aperture/cespo/direzione': { ordine: grafico([[0, 86], [1, 64]]), caso: 5 },
+          'passaggi/piega/gradi': { fisso: 0, caso: 30 },
+        },
       },
     ],
     regole: [
@@ -256,20 +290,54 @@ export const PRATI: Libreria = {
         dove: { parte: 'terra', etichetta: 'cespo' },
         cosa: 'Gambo',
         ritocchi: {
-          'parte/fusto/passaggi/allunga/di': { fisso: 4.5, caso: 2.8, tendenza: -0.3 },
-          'parte/fusto/passaggi/piega/gradi': { ordine: grafico([[0, -15], [0.5, -40], [1, -80]]), caso: 10 },
-          'regole/testa/scelta': { caso: [['Riccio', 3], ['Occhietto', 3], ['Ciuffo', 2], ['Puntini staccati', 2]] },
+          // Più alti verso il centro.
+          'parte/fusto/passaggi/allunga/di': { ordine: grafico([[0, 3], [0.5, 6.5], [1, 3.5]]), caso: 2, tendenza: -0.2 },
+          // La raffica: piano, forte, piano, di nuovo forte.
+          'parte/fusto/passaggi/piega/gradi': {
+            ordine: grafico([[0, -12], [0.3, -30], [0.5, -85], [0.7, -30], [1, -60]]),
+            caso: 10,
+          },
+          'regole/testa/scelta': { caso: [['Riccio', 3], ['Occhietto', 3], ['Ciuffo', 2], ['Trattini staccati', 2]] },
           // Tutte le teste girano dalla parte del vento.
           'regole/testa/cosa/oggetto/specchiato': true,
           'regole/testa/come/angolo': { fisso: -20, caso: 10 },
         },
       },
     ],
-    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 1, tentativi: 16 } }],
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 2, tentativi: 24 } }],
+  },
+  // Lo stesso prato girato di mezzo giro e specchiato: il vento soffia a sinistra.
+  'Vento a sinistra': {
+    tipo: 'oggetto',
+    nome: 'Vento a sinistra',
+    specchiato: true,
+    parti: [{ id: 'vento', oggetto: 'Vento a destra', angolo: 180 }],
+    regole: [],
+  },
+  'Punto del vento': {
+    tipo: 'linea',
+    nome: 'Punto del vento',
+    penna: { penna: 'nessuna' },
+    forma: {
+      punti: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+      ],
+    },
+    inizio: false,
+    fine: false,
+    aperture: [{ etichetta: 'qui', quante: 1, da: 0, a: 0, direzione: 0 }],
+  },
+  // Il verso del vento è scelto a caso, una volta per tutto il prato.
+  'Prato al vento': {
+    tipo: 'oggetto',
+    nome: 'Prato al vento',
+    parti: [{ id: 'punto', oggetto: 'Punto del vento' }],
+    regole: [{ nome: 'vento', dove: { parte: 'punto', etichetta: 'qui' }, cosa: { caso: [['Vento a destra', 1], ['Vento a sinistra', 1]] } }],
   },
 
-  // 4 · Prato rado: poche cose grandi ogni tanto, e tra loro tante cose minuscole.
-  // Le minuscole sono gli stessi gambi a grandezza 0,3 ± 0,1 (scritta qui apposta, come Valore).
+  // 4 · Prato rado: tanta erba corta e, scelti a caso pesato, pochi steli grandi.
+  // Tutto 1:1: l'erba è corta perché è fatta di linee corte (allunga), non rimpicciolita.
   'Terra rada': terra('Terra rada', 150, 34, 6, 90),
   'Corona larga': testa({
     tipo: 'oggetto',
@@ -309,16 +377,31 @@ export const PRATI: Libreria = {
   'Gambo grande': {
     tipo: 'oggetto',
     nome: 'Gambo grande',
-    parti: [{ id: 'fusto', oggetto: 'Fusto', ritocchi: { 'passaggi/allunga/di': { fisso: 7, caso: 2 }, 'passaggi/piega/gradi': { fisso: 0, caso: 35 } } }],
+    parti: [{ id: 'fusto', oggetto: 'Fusto', ritocchi: { 'passaggi/allunga/di': { fisso: 7, caso: 2.5 }, 'passaggi/piega/gradi': { fisso: 0, caso: 35 } } }],
     regole: [
       {
         nome: 'testa',
         dove: { parte: 'fusto', etichetta: 'fine' },
         cosa: { caso: [['Corona larga', 3], ['Occhio largo', 2], ['Spirale larga', 2]] },
         come: { stacco: { caso: [[false, 2], [true, 1]] }, distanza: 1.8 },
-        ritocchi: {
-          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
-        },
+        ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
+      },
+    ],
+  },
+  // L'erba: tre fili corti, 1:1.
+  'Filo d\'erba': lineaPiegata('Filo d\'erba', 1.2, 0, fasce([0.2, 0.6, 1, 1.6])),
+  'Erba a ricciolo': lineaPiegata('Erba a ricciolo', 1.6, 330, fasce([0.05, 0.1, 0.2, 0.6, 1.6, 2.6, 2.8])),
+  'Erba a forcella': {
+    tipo: 'oggetto',
+    nome: 'Erba a forcella',
+    parti: [{ id: 'filo', oggetto: 'Filo d\'erba', ritocchi: { 'passaggi/allunga/di': { fisso: 0.9, caso: 0.3 } } }],
+    regole: [
+      {
+        nome: 'punte',
+        dove: { parte: 'filo', etichetta: 'fine' },
+        cosa: 'Tacca',
+        come: { continuita: 'spigolo', angolo: { fisso: 30, caso: 10 } },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 0.6, caso: 0.2 }, 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
       },
     ],
   },
@@ -328,52 +411,94 @@ export const PRATI: Libreria = {
     parti: [{ id: 'terra', oggetto: 'Terra rada' }],
     regole: [
       {
-        nome: 'grandi',
-        dove: { parte: 'terra', etichetta: 'cespo', quali: { ogni: 11, da: 4 } },
-        cosa: 'Gambo grande',
-        ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
-      },
-      {
-        nome: 'minuscole',
+        nome: 'prato',
         dove: { parte: 'terra', etichetta: 'cespo' },
-        cosa: { caso: [['Gambo', 6], ['Puntini staccati', 2], [null, 2]] },
+        cosa: { caso: [['Gambo grande', 1.1], ['Filo d\'erba', 4], ['Erba a ricciolo', 3], ['Erba a forcella', 2], [null, 1.2]] },
         ritocchi: {
-          'oggetto/grandezza': { fisso: 0.3, caso: 0.1 },
-          'parte/fusto/passaggi/allunga/di': { fisso: 2.5, caso: 2, tendenza: -0.3 },
-          'parte/fusto/passaggi/piega/gradi': { fisso: 0, caso: 40 },
+          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
+          'passaggi/allunga/di': { fisso: 1.3, caso: 0.6 },
+          'passaggi/piega/gradi': { fisso: 0, caso: 50 },
+        },
+      },
+    ],
+    // I grandi non si toccano: se due grandi si avvicinano, il secondo torna erba.
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 8, tentativi: 16 } }],
+  },
+
+  // 5 · Prato in colline: una catena di 1–3 gobbe senza inchiostro, ognuna con la sua curva;
+  // da ogni gobba gli steli escono a ventaglio, più lunghi in cima e più corti ai piedi.
+  Gobba: {
+    ...terra('Gobba', 10, 11, 3, 70),
+    fine: { etichetta: 'valle' },
+    passaggi: [
+      { tipo: 'allunga', valori: { di: 8 } },
+      { tipo: 'piega', valori: { gradi: -100 }, grafici: { lungo: fasce([0.4, 0.9, 1.4, 1.4, 0.9, 0.4]) } },
+    ],
+  },
+  Collinetta: {
+    tipo: 'oggetto',
+    nome: 'Collinetta',
+    fuori: ['valle'],
+    parti: [
+      {
+        id: 'gobba',
+        oggetto: 'Gobba',
+        ritocchi: {
+          'passaggi/allunga/di': { fisso: 9.5, caso: 2.5 },
+          'passaggi/piega/gradi': { fisso: -80, caso: 25 },
+          'aperture/cespo/quante': { fisso: 9, caso: 2, intero: true },
+        },
+      },
+    ],
+    regole: [
+      {
+        nome: 'steli',
+        dove: { parte: 'gobba', etichetta: 'cespo' },
+        cosa: { caso: [['Gambo', 8], [null, 1]] },
+        ritocchi: {
+          'parte/fusto/passaggi/allunga/di': { ordine: grafico([[0, 0.8], [0.5, 4.2], [1, 0.8]]), caso: 0.8 },
+          'parte/fusto/passaggi/piega/gradi': { fisso: 0, caso: 55 },
+          'regole/testa/scelta': {
+            caso: [['Coroncina', 3], ['Occhietto', 2], ['Trattini staccati', 1], ['Spirale a spigolo', 2], ['Riccio', 2]],
+          },
           'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
         },
       },
     ],
-    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 0.6, tentativi: 16 } }],
-  },
-
-  // 5 · Prato in collina: la terra (sempre senza inchiostro) è un arco; gli steli escono
-  // perpendicolari, così il prato si apre a ventaglio. Più alti in cima, più bassi ai piedi.
-  'Collina': {
-    ...terra('Collina', 10, 26, 5, 70),
-    passaggi: [
-      { tipo: 'allunga', valori: { di: 17 } },
-      { tipo: 'piega', valori: { gradi: -110 }, grafici: { lungo: fasce([0.4, 0.8, 1.3, 1.5, 1.3, 0.8, 0.4]) } },
-    ],
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 2, tentativi: 8 } }],
   },
   'Prato in collina': {
     tipo: 'oggetto',
     nome: 'Prato in collina',
-    parti: [{ id: 'terra', oggetto: 'Collina', angolo: 55 }],
+    parti: [{ id: 'prima', oggetto: 'Collinetta', angolo: 40 }],
     regole: [
       {
-        nome: 'steli',
-        dove: { parte: 'terra', etichetta: 'cespo' },
-        cosa: { caso: [['Gambo', 8], [null, 1]] },
+        nome: 'altre',
+        dove: { parte: 'prima', etichetta: 'valle' },
+        cosa: { caso: [['Collinetta', 3], [null, 1]] },
+        volte: { fisso: 1.5, caso: 1, intero: true },
+        // La valle è un angolo della terra: non lascia segno.
+        come: { continuita: 'spigolo', angolo: { fisso: 80, caso: 15 } },
+      },
+    ],
+  },
+
+  // 6 · Prato appeso (strano): lo stesso prato di gesti girato sottosopra, come radici o
+  // frange che pendono da un soffitto invisibile; le teste girano tutte dallo stesso lato.
+  'Prato appeso': {
+    tipo: 'oggetto',
+    nome: 'Prato appeso',
+    parti: [
+      {
+        id: 'prato',
+        oggetto: 'Prato di gesti',
+        angolo: 180,
         ritocchi: {
-          'parte/fusto/passaggi/allunga/di': { ordine: grafico([[0, 0.7], [0.5, 5.5], [1, 0.7]]), caso: 0.6 },
-          'parte/fusto/passaggi/piega/gradi': { fisso: 0, caso: 20 },
-          'regole/testa/scelta': { caso: [['Coroncina', 3], ['Occhietto', 2], ['Puntini staccati', 2], ['Spirale a spigolo', 2], ['Riccio', 1]] },
-          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
+          'regole/steli/cosa/parte/fusto/passaggi/allunga/di': { ordine: grafico([[0, 1.5], [0.25, 6], [0.5, 2], [0.75, 7.5], [1, 1.5]]), caso: 1.5 },
+          'regole/steli/cosa/regole/testa/cosa/oggetto/specchiato': { caso: [[true, 5], [false, 1]] },
         },
       },
     ],
-    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 1, tentativi: 16 } }],
+    regole: [],
   },
 };
