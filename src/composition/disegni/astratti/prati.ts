@@ -51,6 +51,32 @@ const crinale = (nome: string, punti: Array<[number, number]>): Oggetto => ({
   regole: [],
 });
 
+/** Uno stelo fatto di trattini legati a spigolo, sempre più corti; in cima un gesto a spigolo. */
+function catenaASpigoli(nome: string, angolo: { turno: number[] }, casoAngolo: number): Oggetto {
+  return {
+    tipo: 'oggetto',
+    nome,
+    parti: [{ id: 'primo', oggetto: 'Tacca' }],
+    regole: [
+      {
+        nome: 'su',
+        dove: { parte: 'primo', etichetta: 'fine' },
+        cosa: 'Tacca',
+        volte: 5,
+        come: { continuita: 'spigolo', angolo: { ...angolo, caso: casoAngolo } },
+        ritocchi: { 'passaggi/allunga/di': { ordine: grafico([[0, 1.3], [1, 0.45]]), caso: 0.2 } },
+      },
+      {
+        nome: 'testa',
+        dove: { parte: 'su', etichetta: 'fine', quali: 'ultima' },
+        cosa: { caso: [['Spirale a spigolo', 3], ['Ciuffo', 2], ['Scintille', 2], [null, 1]] },
+        come: { continuita: 'spigolo', angolo: { fisso: 0, caso: 50 } },
+        ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
+      },
+    ],
+  };
+}
+
 const testa = <T extends object>(x: T): T & { etichette: string[] } => ({ ...x, etichette: ['testa'] });
 
 export const PRATI: Libreria = {
@@ -711,6 +737,84 @@ export const PRATI: Libreria = {
         ritocchi: {
           'parte/fusto/passaggi/allunga/di': { fisso: 4.2, caso: 2.8, tendenza: -0.3 },
           'parte/fusto/passaggi/piega/gradi': { fisso: 0, caso: 35 },
+        },
+      },
+    ],
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 2, tentativi: 16 } }],
+  },
+
+  // --- Giro 6 ------------------------------------------------------------------
+
+  // 10 · Anelli: due o tre prati ad anello di misure diverse, sparsi su un campo senza inchiostro,
+  // che non si toccano. Ogni anello ha un giro a caso (12–24 × 10 mm di terra), lo stesso numero
+  // dice quanti steli ha; "di lato" lo schiaccia a caso in un'ellisse.
+  Anello: {
+    tipo: 'oggetto',
+    nome: 'Anello',
+    etichette: ['anello'],
+    valori: {
+      giro: { valore: { fisso: 14, caso: 7 }, a: ['parte/terra/passaggi/allunga/di', 'parte/terra/aperture/fuori/quante'] },
+    },
+    parti: [{ id: 'terra', oggetto: 'Terra ad anello', ritocchi: { 'passaggi/di-lato/di': { fisso: 0.78, caso: 0.2 } } }],
+    regole: [
+      {
+        nome: 'raggi',
+        dove: { parte: 'terra', etichetta: 'fuori' },
+        cosa: { caso: [['Gambo', 8], [null, 1]] },
+        ritocchi: {
+          'parte/fusto/passaggi/allunga/di': {
+            ordine: grafico([[0, 1.4], [0.17, 3.2], [0.33, 1.4], [0.5, 2.8], [0.67, 1.4], [0.83, 3.4], [1, 1.4]]),
+            anello: true,
+            caso: 0.6,
+          },
+          'parte/fusto/passaggi/piega/gradi': { fisso: 0, caso: 40 },
+          'regole/testa/scelta': { caso: [['Coroncina', 3], ['Riccio', 2], ['Occhietto', 2], ['Spirale a spigolo', 2], ['Scintille', 1]] },
+          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
+        },
+      },
+    ],
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'testa', margine: 2.5, tentativi: 6 } }],
+  },
+  Campo: {
+    ...terra('Campo', 330, 3, 0.6, 30),
+    aperture: [{ etichetta: 'centri', quante: { fisso: 2.6, caso: 0.55, intero: true }, da: 0, a: 100, irregolarita: 50, direzione: 90 }],
+  },
+  Anelli: {
+    tipo: 'oggetto',
+    nome: 'Anelli',
+    parti: [{ id: 'campo', oggetto: 'Campo' }],
+    regole: [
+      {
+        nome: 'anelli',
+        dove: { parte: 'campo', etichetta: 'centri' },
+        cosa: 'Anello',
+        // Ogni anello parte un po' sopra o sotto il campo, girato a caso.
+        come: { stacco: true, distanza: { fisso: 0, caso: 25 }, angolo: { fisso: 0, caso: 180 } },
+      },
+    ],
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'anello', margine: 0, tentativi: 4 } }],
+  },
+
+  // 11 · Prato a spigoli: niente curve negli steli. Ogni stelo è una catena di trattini legati a
+  // spigolo, sempre più corti verso l'alto: a zig-zag, a scala (angoli retti) o a fulmine (torna
+  // quasi indietro). In cima, gesti a spigolo anche loro: spirali quadre, ciuffi, scintille.
+  'Stelo a zig': catenaASpigoli('Stelo a zig', { turno: [38, -38] }, 14),
+  'Stelo a scala': catenaASpigoli('Stelo a scala', { turno: [90, -90] }, 4),
+  'Stelo a fulmine': catenaASpigoli('Stelo a fulmine', { turno: [130, -130] }, 8),
+  'Terra a spigoli': terra('Terra a spigoli', 150, 15, 3, 70),
+  'Prato a spigoli': {
+    tipo: 'oggetto',
+    nome: 'Prato a spigoli',
+    parti: [{ id: 'terra', oggetto: 'Terra a spigoli' }],
+    regole: [
+      {
+        nome: 'steli',
+        dove: { parte: 'terra', etichetta: 'cespo' },
+        cosa: { caso: [['Stelo a zig', 3], ['Stelo a scala', 3], ['Stelo a fulmine', 1], [null, 1]] },
+        ritocchi: {
+          'parte/primo/passaggi/allunga/di': { fisso: 1.6, caso: 1.2, tendenza: -0.3 },
+          'regole/su/volte': { fisso: 5, caso: 2, intero: true },
+          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
         },
       },
     ],

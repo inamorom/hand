@@ -338,4 +338,111 @@ export const COSTELLAZIONI: Libreria = {
     ],
     passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'scoppio', margine: 0.8, tentativi: 20 } }],
   },
+
+  // --- 5 · Vortice a bracci ----------------------------------------------------
+  // Da un centro vuoto partono 2–4 bracci (numero a caso), ognuno una spirale di gesti
+  // come il Vortice, più corta e girata dalla stessa parte: le spirali si intrecciano.
+  'Centro dei bracci': vuota('Centro dei bracci', [[0, 0], [0.3, 0]], [
+    {
+      etichetta: 'braccio',
+      quante: { fisso: 3, caso: 1.4, intero: true },
+      da: 50,
+      a: 50,
+      direzione: { ordine: grafico([[0, 0], [1, 360]]), anello: true, caso: 15 },
+    },
+  ]),
+  'Spirale del braccio': {
+    ...lineaPiegata('Spirale del braccio', 20, 300, fasce([2.4, 1.5, 0.95, 0.6, 0.4, 0.3])),
+    penna: { penna: 'nessuna' },
+    inizio: false,
+    fine: false,
+    aperture: [
+      { etichetta: 'gesto', quante: { fisso: 14, caso: 3, intero: true }, da: 10, a: 100, irregolarita: 40, direzione: { fisso: -12, caso: 8 } },
+    ],
+  },
+  Braccio: {
+    tipo: 'oggetto',
+    nome: 'Braccio',
+    parti: [{ id: 'spirale', oggetto: 'Spirale del braccio', ritocchi: { 'passaggi/allunga/di': { fisso: 19, caso: 3 }, 'passaggi/piega/gradi': { fisso: 300, caso: 60 } } }],
+    regole: [
+      {
+        nome: 'gesti',
+        dove: { parte: 'spirale', etichetta: 'gesto' },
+        cosa: { caso: [['Arco', 3], ['Virgola', 3], ['Ricciolo', 2], ['Onda', 2], ['Tacca', 2], ['Occhiello', 1]] },
+        come: { stacco: true, distanza: { fisso: 1.5, caso: 0.8 } },
+        ritocchi: {
+          'passaggi/allunga/di': { ordine: grafico([[0, 0.6], [1, 2]]), caso: 0.2 },
+          'oggetto/specchiato': { caso: [[true, 1], [false, 2]] },
+        },
+      },
+    ],
+  },
+  'Vortice a bracci': {
+    tipo: 'oggetto',
+    nome: 'Vortice a bracci',
+    parti: [{ id: 'centro', oggetto: 'Centro dei bracci' }],
+    regole: [
+      {
+        nome: 'bracci',
+        dove: { parte: 'centro', etichetta: 'braccio' },
+        cosa: 'Braccio',
+        come: { stacco: true, distanza: { fisso: 7, caso: 2 } },
+      },
+    ],
+  },
+
+  // --- 6 · Pioggia di semi -------------------------------------------------------
+  // Da un punto in alto partono traiettorie invisibili a ventaglio verso il basso, di
+  // lunghezza a caso; lungo ognuna cadono gesti: fitti e corti vicino al punto, radi e
+  // lunghi lontano (tre gruppi di aperture sempre più radi, lunghezza per ordine).
+  Traiettoria: {
+    ...lineaPiegata('Traiettoria', 9, 0),
+    penna: { penna: 'nessuna' },
+    inizio: false,
+    fine: false,
+    aperture: [
+      { etichetta: 'seme', quante: { fisso: 3, caso: 1, intero: true }, da: 10, a: 32, irregolarita: 60, direzione: { fisso: 0, caso: 60 } },
+      { etichetta: 'seme', quante: { fisso: 2, caso: 1, intero: true }, da: 38, a: 66, irregolarita: 60, direzione: { fisso: 0, caso: 70 } },
+      { etichetta: 'seme', quante: 1, da: 75, a: 100, irregolarita: 60, direzione: { fisso: 0, caso: 80 } },
+    ],
+  },
+  Scia: {
+    tipo: 'oggetto',
+    nome: 'Scia',
+    parti: [{ id: 'via', oggetto: 'Traiettoria', ritocchi: { 'passaggi/allunga/di': { fisso: 8, caso: 3.5 }, 'passaggi/piega/gradi': { fisso: 0, caso: 45 } } }],
+    regole: [
+      {
+        nome: 'semi',
+        dove: { parte: 'via', etichetta: 'seme' },
+        cosa: { caso: [['Tacca', 3], ['Virgola', 3], ['Arco', 2], ['Occhiello', 2], ['Ricciolo', 1], [null, 1]] },
+        come: { stacco: true, distanza: 0 },
+        ritocchi: {
+          'passaggi/allunga/di': { ordine: grafico([[0, 0.3], [1, 1.9]]), caso: 0.15 },
+          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
+        },
+      },
+    ],
+  },
+  'Bocca della pioggia': vuota('Bocca della pioggia', [[0, 0], [0.3, 0]], [
+    {
+      etichetta: 'scia',
+      quante: { fisso: 8, caso: 2, intero: true },
+      da: 50,
+      a: 50,
+      direzione: { ordine: grafico([[0, -150], [1, -30]]), caso: 8 },
+    },
+  ]),
+  'Pioggia di semi': {
+    tipo: 'oggetto',
+    nome: 'Pioggia di semi',
+    parti: [{ id: 'bocca', oggetto: 'Bocca della pioggia' }],
+    regole: [
+      {
+        nome: 'scie',
+        dove: { parte: 'bocca', etichetta: 'scia' },
+        cosa: 'Scia',
+        come: { stacco: true, distanza: 6 },
+      },
+    ],
+  },
 };

@@ -760,7 +760,8 @@ export const MAZZI: Libreria = {
   // 8 · Mazzo che si avvita: steli a ventaglio che girano sempre di più, dal primo (quasi dritto)
   // all'ultimo (si arrotola una volta e mezza); tutti nello stesso verso, come un vortice. Il seme sceglie il verso.
   'Stelo che si avvita': lineaPiegata('Stelo che si avvita', 6, 0, grafico([[0, 0.2], [0.5, 0.6], [1, 2.6]])),
-  'Nodo del vortice': nodo('Nodo del vortice', { fisso: 9, caso: 2, intero: true }, -55, 50, 5),
+  // Almeno 10 steli, fino a 13: con pochi steli il vortice non si legge.
+  'Nodo del vortice': nodo('Nodo del vortice', { fisso: 11.5, caso: 1.5, intero: true }, -55, 50, 5),
   'Vortice coricato': {
     tipo: 'oggetto',
     nome: 'Vortice coricato',
@@ -795,6 +796,95 @@ export const MAZZI: Libreria = {
       },
     ],
     regole: [],
+  },
+
+  // --- Giro 6 ------------------------------------------------------------------
+
+  // 9 · Due vortici: dalla stessa base due mazzi che si avvitano in versi opposti, aperti
+  // verso fuori (±38°, a caso ±8°): i riccioli si guardano in mezzo, gli steli dritti vanno ai lati.
+  'Base dei vortici': {
+    tipo: 'linea',
+    nome: 'Base dei vortici',
+    penna: { penna: 'nessuna' },
+    forma: {
+      punti: [
+        { x: 0, y: 0 },
+        { x: 0.2, y: 0 },
+      ],
+    },
+    inizio: false,
+    fine: false,
+    aperture: [{ etichetta: 'attacco', quante: 2, da: 0, a: 0, direzione: 90 }],
+  },
+  'Due vortici': {
+    tipo: 'oggetto',
+    nome: 'Due vortici',
+    parti: [{ id: 'base', oggetto: 'Base dei vortici' }],
+    regole: [
+      {
+        nome: 'vortici',
+        dove: { parte: 'base', etichetta: 'attacco' },
+        cosa: 'Vortice coricato',
+        come: { stacco: true, distanza: 0 },
+        singoli: {
+          1: { 'oggetto/specchiato': false, 'giunto/angolo': { fisso: -38, caso: 8 } },
+          2: { 'oggetto/specchiato': true, 'giunto/angolo': { fisso: 38, caso: 8 } },
+        },
+        ritocchi: { 'parte/nodo/aperture/ventaglio/quante': { fisso: 8, caso: 1.5, intero: true } },
+      },
+    ],
+  },
+
+  // 10 · Mazzo che rimbalza: ogni stelo è una palla che rimbalza: un arco, poi a spigolo un arco
+  // più corto, poi uno ancora più corto (3–4 rimbalzi), e in fondo un puntino. I rimbalzi a destra
+  // del mazzo vanno a destra, quelli a sinistra a sinistra.
+  Arco: lineaPiegata('Arco', 3, -160),
+  'Nodo del rimbalzo': nodo('Nodo del rimbalzo', { fisso: 6, caso: 1.5, intero: true }, -50, 50, 5),
+  Rimbalzo: {
+    tipo: 'oggetto',
+    nome: 'Rimbalzo',
+    parti: [
+      {
+        id: 'primo',
+        oggetto: 'Arco',
+        ritocchi: {
+          'passaggi/allunga/di': { fisso: 3.4, caso: 0.8 },
+          'passaggi/piega/gradi': { fisso: -120, caso: 25 },
+        },
+      },
+    ],
+    regole: [
+      {
+        nome: 'salti',
+        dove: { etichetta: 'fine' },
+        cosa: 'Arco',
+        volte: { fisso: 3.2, caso: 0.8, intero: true },
+        // Al rimbalzo la linea riparte in su: uno spigolo di circa 150°.
+        come: { continuita: 'spigolo', angolo: { fisso: 150, caso: 14 } },
+        ritocchi: {
+          'passaggi/allunga/di': { ordine: grafico([[0, 1.9], [1, 0.7]]), caso: 0.2 },
+          'passaggi/piega/gradi': { fisso: -165, caso: 15 },
+        },
+      },
+      {
+        nome: 'punto',
+        dove: { parte: 'salti', etichetta: 'fine' },
+        cosa: { caso: [['Bottone', 3], ['Ricciolo piccolo', 1], [null, 1]] },
+      },
+    ],
+  },
+  'Mazzo che rimbalza': {
+    tipo: 'oggetto',
+    nome: 'Mazzo che rimbalza',
+    parti: [{ id: 'nodo', oggetto: 'Nodo del rimbalzo', angolo: 90 }],
+    regole: [
+      {
+        nome: 'rimbalzi',
+        dove: { parte: 'nodo', etichetta: 'ventaglio' },
+        cosa: 'Rimbalzo',
+        ritocchi: { 'oggetto/specchiato': { ordine: [[0.5, false], [1, true]] } },
+      },
+    ],
   },
 };
 

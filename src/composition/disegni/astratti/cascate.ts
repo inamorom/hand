@@ -581,4 +581,101 @@ export const CASCATE: Libreria = {
       },
     ],
   },
+
+  // --- 9 · Fontana nel vento (giro 6) --------------------------------------------------------
+  // La Fontana con un vento: un secondo «tira verso un lato» sui getti. Verso e forza del vento
+  // sono valori con un nome: letti una volta per fontana, uguali per tutti i suoi getti.
+  'Getto nel vento': {
+    tipo: 'linea',
+    nome: 'Getto nel vento',
+    forma: { punti: [{ x: 0, y: 0 }, { x: 10, y: 0 }] },
+    passaggi: [
+      { tipo: 'allunga', valori: { di: 6 } },
+      { tipo: 'piega', valori: { gradi: 0 } },
+      PESO(0.9),
+    ],
+  },
+  'Fontana nel vento': {
+    tipo: 'oggetto',
+    nome: 'Fontana nel vento',
+    valori: {
+      // Verso dove spinge il vento (0° = destra, 180° = sinistra) e quanto: tutto il ventaglio si piega.
+      vento: { valore: { fisso: 90, caso: 75 }, a: ['giunto/passaggi/vento/verso'] },
+      forza: { valore: { fisso: 0.5, caso: 0.25 }, a: ['giunto/passaggi/vento/forza'] },
+    },
+    parti: [
+      {
+        id: 'bocca',
+        oggetto: 'Puntino',
+        ritocchi: {
+          'aperture/corona/quante': { fisso: 8, caso: 2, intero: true },
+          'aperture/corona/direzione': { ordine: grafico([[0, 55], [1, 125]]), caso: 8 },
+        },
+      },
+    ],
+    regole: [
+      {
+        nome: 'getti',
+        dove: { parte: 'bocca', etichetta: 'corona' },
+        cosa: 'Getto nel vento',
+        // Il vento sul giunto: ogni getto parte girato verso il vento.
+        come: { stacco: true, distanza: 2.5, passaggi: [{ tipo: 'tira-verso-un-lato', nome: 'vento', valori: { verso: 90, forza: 0 } }] },
+        ritocchi: {
+          'passaggi/allunga/di': { ordine: grafico([[0, 6], [0.5, 11], [1, 6]]), caso: 1.5 },
+          'passaggi/piega/gradi': { ordine: grafico([[0, -100], [0.5, 0], [1, 100]]), caso: 25 },
+          'passaggi/tira-verso-un-lato/forza': { fisso: 1.6, caso: 0.4 },
+        },
+      },
+      {
+        nome: 'ricadute',
+        dove: { parte: 'getti', etichetta: 'fine' },
+        cosa: { caso: [['Coroncina', 3], ['Ricciolino', 2], ['Ansa piccola', 2], ['Goccia', 2], [null, 1]] },
+        come: { stacco: { caso: [[true, 1], [false, 1]] }, distanza: 1.2 },
+        ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
+      },
+    ],
+  },
+
+  // --- 10 · Coriandoli (giro 6) ----------------------------------------------------------------
+  // Niente fili: da una linea in alto che non lascia segno cadono gesti staccati, ognuno a una
+  // quota diversa (la distanza del giunto, a caso) e girato a caso. Al centro cadono più in basso
+  // (per ordine). I coriandoli non si toccano.
+  'Cielo': {
+    tipo: 'linea',
+    nome: 'Cielo',
+    penna: { penna: 'nessuna' },
+    forma: { punti: [{ x: 0, y: 0 }, { x: 110, y: 0 }] },
+    inizio: false,
+    fine: false,
+    aperture: [{ etichetta: 'ganci', quante: { fisso: 17, caso: 4, intero: true }, da: 0, a: 100, irregolarita: 70, direzione: -90 }],
+  },
+  'C ansa': { ...lineaPiegata('C ansa', 3.2, 360, fasce([0.15, 0.5, 2.3, 1.7, 1.3, 0.9, 0.7, 0.7, 0.9, 1.3, 1.1, 0.2])), etichette: ['coriandolo'] },
+  'C ricciolo': { ...lineaPiegata('C ricciolo', 2.6, 480, fasce([0.05, 0.1, 0.2, 0.4, 0.7, 1.1, 1.7, 2.5, 3.4, 4.4])), etichette: ['coriandolo'] },
+  'C onda': { ...lineaPiegata('C onda', 2.6, 110, fasce([0.6, 1.2, 0.6, -0.6, -1.2, -0.6])), etichette: ['coriandolo'] },
+  'C giro': { ...lineaPiegata('C giro', 1.9, 330, fasce([0.7, 1, 1.1, 1.1, 1, 0.9])), etichette: ['coriandolo'] },
+  'C scoppio': { tipo: 'oggetto', nome: 'C scoppio', etichette: ['coriandolo'], parti: [{ id: 'c', oggetto: 'Coroncina' }], regole: [] },
+  Coriandoli: {
+    tipo: 'oggetto',
+    nome: 'Coriandoli',
+    parti: [{ id: 'cielo', oggetto: 'Cielo' }],
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'coriandolo', margine: 1, tentativi: 16 } }],
+    regole: [
+      {
+        nome: 'cadono',
+        dove: { parte: 'cielo', etichetta: 'ganci' },
+        cosa: { caso: [['C ansa', 3], ['C ricciolo', 3], ['C onda', 2], ['C giro', 2], ['C scoppio', 2], [null, 1]] },
+        come: {
+          stacco: true,
+          // Quanto in basso cade: a caso, e più in basso al centro.
+          distanza: { ordine: grafico([[0, 15], [0.5, 70], [1, 15]]), caso: 28 },
+          // Girato come capita.
+          rispettoA: 'foglio',
+          angolo: { fisso: -90, caso: 180 },
+        },
+        ritocchi: {
+          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
+        },
+      },
+    ],
+  },
 };

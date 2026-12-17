@@ -530,7 +530,7 @@ export const NASTRI: Libreria = {
     },
     inizio: false,
     fine: false,
-    aperture: [{ etichetta: 'giro', quante: { fisso: 10, caso: 1, intero: true }, da: 0, a: 92, irregolarita: 15, direzione: { fisso: 0, caso: 8 } }],
+    aperture: [{ etichetta: 'giro', quante: { fisso: 15, caso: 1, intero: true }, da: 0, a: 95, irregolarita: 8, direzione: { fisso: 0, caso: 5 } }],
   },
   'Corona di nastro': {
     tipo: 'oggetto',
@@ -538,7 +538,7 @@ export const NASTRI: Libreria = {
     parti: [
       { id: 'cerchio', oggetto: 'Cerchio' },
       // La forma del cerchio parte dal suo punto a destra: il centro è 40 mm a sinistra.
-      { id: 'giu', oggetto: 'Raggio', x: -40, angolo: -90, ritocchi: { 'passaggi/allunga/di': 4.2 } },
+      { id: 'giu', oggetto: 'Raggio', x: -40, angolo: -90, ritocchi: { 'passaggi/allunga/di': 3.9 } },
       { id: 'cuore', oggetto: 'Puntino', x: -40, ritocchi: { 'aperture/corona/quante': { fisso: 6, caso: 1, intero: true }, 'aperture/corona/direzione': ATTORNO(12) } },
     ],
     regole: [
@@ -547,9 +547,11 @@ export const NASTRI: Libreria = {
         dove: { parte: 'cerchio', etichetta: 'giro' },
         cosa: 'Passo di nastro',
         ritocchi: {
-          'regole/piega/cosa/passaggi/allunga/di': { fisso: 3.2, caso: 0.5 },
-          'parte/tratto/passaggi/allunga/di': { fisso: 1.3, caso: 0.2 },
-          'parte/tratto/passaggi/piega/gradi': { fisso: 15, caso: 8 },
+          // Giro 6: 14–16 passi fitti, solo pieghe aperte, quasi si toccano: la corona si legge.
+          'regole/piega/scelta': { caso: APERTE.map(([n, p]) => [`${n} · nastro`, p]) },
+          'regole/piega/cosa/passaggi/allunga/di': { fisso: 2.4, caso: 0.4 },
+          'parte/tratto/passaggi/allunga/di': { fisso: 0.9, caso: 0.15 },
+          'parte/tratto/passaggi/piega/gradi': { fisso: 12, caso: 6 },
           // Le pieghe girano verso l'esterno della corona.
           'oggetto/specchiato': true,
         },
@@ -570,7 +572,8 @@ export const NASTRI: Libreria = {
         ritocchi: { 'regole/piega/cosa/passaggi/allunga/di': { fisso: 2.6, caso: 0.5 }, 'oggetto/specchiato': { turno: [false, true] } },
       },
     ],
-    passaggi: DISTANZA(2, 3, 14),
+    // Solo le teste: le pieghe della corona devono stare vicine.
+    passaggi: [{ tipo: 'non-si-toccano', nome: 'teste distanti', valori: { etichetta: 'testa', margine: 3, tentativi: 14 } }],
   },
 
   // --- 7 · Mazzo di nastri ------------------------------------------------------------
@@ -624,5 +627,56 @@ export const NASTRI: Libreria = {
       },
     ],
     passaggi: DISTANZA(3, 4, 14),
+  },
+
+  // --- 8 · Nastro che sboccia (giro 6) ------------------------------------------------
+  // Un nastro solo, una linea sola senza staccare la penna: sale in diagonale facendo 4–6
+  // passi di nastro (pieghe di Gio a caso, sempre più piccole, lato a turno), poi nelle
+  // ultime pieghe sboccia: 2–4 pieghe aperte di fila che invece si fanno sempre più grandi.
+  Sboccio: {
+    tipo: 'oggetto',
+    nome: 'Sboccio',
+    etichette: ['testa'],
+    specchiato: VERSO,
+    parti: [{ id: 'collo', oggetto: 'Collo' }],
+    regole: [
+      {
+        nome: 'petali',
+        dove: { parte: 'collo', etichetta: 'fine' },
+        cosa: { caso: APERTE },
+        volte: { fisso: 3, caso: 1.2, intero: true },
+        ritocchi: {
+          'passaggi/allunga/di': { ordine: grafico([[0, 2.4], [1, 4]]), caso: 0.3 },
+          'passaggi/piega/gradi': { fisso: 250, caso: 30 },
+          'oggetto/specchiato': { caso: [[false, 5], [true, 1]] },
+        },
+      },
+    ],
+  },
+  'Nastro che sboccia': {
+    tipo: 'oggetto',
+    nome: 'Nastro che sboccia',
+    parti: [{ id: 'ingresso', oggetto: 'Ingresso (ricalco)', angolo: 20, ritocchi: { 'passaggi/allunga/di': { fisso: 3, caso: 0.6 } } }],
+    regole: [
+      {
+        nome: 'pieghe',
+        dove: { parte: 'ingresso', etichetta: 'fine' },
+        cosa: 'Passo di nastro',
+        volte: { fisso: 5, caso: 1.4, intero: true },
+        come: { passaggi: [{ tipo: 'tira-verso-un-lato', valori: { verso: 50, forza: 0.75 } }] },
+        ritocchi: {
+          'regole/piega/cosa/passaggi/allunga/di': { ordine: grafico([[0, 5], [1, 2.4]]), caso: 0.5 },
+          'parte/tratto/passaggi/allunga/di': { ordine: grafico([[0, 2.2], [1, 1.2]]), caso: 0.3 },
+          'oggetto/specchiato': { turno: [false, true] },
+        },
+      },
+      {
+        nome: 'sboccio',
+        dove: { parte: 'pieghe', etichetta: 'fine', quali: 'ultima' },
+        cosa: 'Sboccio',
+        come: { passaggi: [{ tipo: 'tira-verso-un-lato', valori: { verso: 70, forza: 0.6 } }] },
+      },
+    ],
+    passaggi: DISTANZA(3, 3, 20),
   },
 };
