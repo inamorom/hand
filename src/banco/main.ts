@@ -21,6 +21,7 @@ import {
   nuovaLinea,
   nuovaPresa,
   valutaBanco,
+  valutaForma,
   valutaPezzo,
   type Cosa,
   type ModoScelta,
@@ -227,7 +228,7 @@ interface Pezzo {
   html: () => string;
 }
 
-const LINEE: FormaPezzo[] = ['dritta', 'arco', 'onda', 'occhiello', 'gomito', 'ricciolo', 'puntino'];
+const LINEE: FormaPezzo[] = ['dritta', 'arco', 'onda', 'tondo', 'occhiello', 'gomito', 'ricciolo', 'puntino'];
 const APERTURE: TipoAperture[] = ['corona', 'fila', 'capo'];
 const QUALI_TUTTI: QualiPezzo[] = ['tutte', 'pari', 'dispari', 'ogni3', 'prima', 'ultima'];
 const GIUNTI: GiuntoPezzo[] = ['stacco', 'spigolo', 'liscio', 'curvatura'];
@@ -574,7 +575,108 @@ function disegnaLavagna(): void {
   const l = lavagna ? pezzoLineaA(lavagna) : null;
   if (!l) { el.hidden = true; lavagna = null; return; }
   el.hidden = false;
-  el.innerHTML = `<div class="vivo-grande">${miniPezzo(l, 150, 120, stato.seme)}</div><div>${striscia(l, 'gira')}${striscia(l, 'larg')}</div><button class="mini chiudi" data-testid="chiudi-lavagna">${I.togli}</button>`;
+  el.innerHTML = `<div class="colonna"><div class="vivo-grande">${miniPezzo(l, 150, 110, stato.seme)}</div>${tavolettaForma(l)}</div><div>${striscia(l, 'gira')}${striscia(l, 'larg')}</div><button class="mini chiudi" data-testid="chiudi-lavagna">${I.togli}</button>`;
+}
+
+// La tavoletta della forma: i punti della linea prima che si allunghi e si pieghi.
+// Si trascinano; un clic cambia la continuità (◆ spigolo, ● liscio, ◎ liscio in curvatura);
+// doppio clic sul fondo aggiunge un punto nel tratto più vicino, sul punto lo toglie.
+const FW = 170, FH = 120, FX0 = -2, FX1 = 12, FY = 6;
+const fx = (x: number) => ((x - FX0) / (FX1 - FX0)) * FW;
+const fy = (y: number) => FH / 2 - (y / FY) * (FH / 2);
+const puntiDi = (l: PezzoLinea): NonNullable<PezzoLinea['punti']> => l.punti?.length ? l.punti.map((p) => ({ ...p })) : [{ x: 0, y: 0, continuita: 'liscio-in-curvatura' }, { x: 10, y: 0, continuita: 'liscio-in-curvatura' }];
+const CONT_P = ['spigolo', 'liscio', 'liscio-in-curvatura'] as const;
+
+function tavolettaForma(l: PezzoLinea): string {
+  const pts = puntiDi(l);
+  let curva = '';
+  try {
+    const r = valutaForma(pts);
+    curva = r.tratti.map((t) => t.punti.map((p, i) => `${i ? 'L' : 'M'}${fx(p.x).toFixed(1)} ${fy(p.y).toFixed(1)}`).join('')).join('');
+  } catch { /* forma non valida: si vedono solo i punti */ }
+  const scheletro = pts.map((p, i) => `${i ? 'L' : 'M'}${fx(p.x).toFixed(1)} ${fy(p.y).toFixed(1)}`).join('');
+  const segno = (p: (typeof pts)[number], i: number) => {
+    const x = fx(p.x), y = fy(p.y), c = p.continuita ?? 'liscio-in-curvatura';
+    const f = c === 'spigolo' ? `<path d="M${x} ${y - 6}l6 6-6 6-6-6z" fill="#111214"/>`
+      : c === 'liscio' ? `<circle cx="${x}" cy="${y}" r="5.5" fill="#111214"/>`
+      : `<circle cx="${x}" cy="${y}" r="6" fill="#fff" stroke="#111214" stroke-width="2"/><circle cx="${x}" cy="${y}" r="2" fill="#111214"/>`;
+    return `<g class="nodo" data-punto="${i}" data-testid="punto-${i}">${f}</g>`;
+  };
+  return `<svg class="graf forma-pad" data-forma="1" viewBox="0 0 ${FW} ${FH}" width="${FW}" height="${FH}">
+    <rect width="${FW}" height="${FH}" fill="#fafaf9"/><path d="${scheletro}" stroke="#d6d3d1" stroke-dasharray="3 3" fill="none"/>
+    <path d="${curva}" stroke="#111214" stroke-width="1.6" fill="none"/>${pts.map(segno).join('')}</svg>`;
+}
+
+let puntoPreso: { i: number; x: number; y: number; prima: string; mosso: boolean } | null = null;
+
+function avviaForma(): void {
+  const el = document.querySelector<HTMLElement>('#lavagna')!;
+  const mm = (svg: SVGSVGElement, e: MouseEvent) => {
+    const r = svg.getBoundingClientRect();
+    return {
+      x: +(FX0 + ((e.clientX - r.left) / r.width) * (FX1 - FX0)).toFixed(2),
+      y: +(-(((e.clientY - r.top) / r.height) * FH - FH / 2) / (FH / 2) * FY).toFixed(2),
+    };
+  };
+  el.addEventListener('pointerdown', (e) => {
+    const n = (e.target as Element).closest<SVGGElement>('[data-punto]');
+    if (!n) return;
+    e.preventDefault();
+    e.stopPropagation();
+    puntoPreso = { i: +n.dataset.punto!, x: e.clientX, y: e.clientY, prima: JSON.stringify(stato), mosso: false };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!puntoPreso || !lavagna) return;
+    if (!puntoPreso.mosso && Math.hypot(e.clientX - puntoPreso.x, e.clientY - puntoPreso.y) < 3) return;
+    puntoPreso.mosso = true;
+    const l = pezzoLineaA(lavagna)!;
+    const pts = puntiDi(l);
+    const svg = el.querySelector<SVGSVGElement>('[data-forma]')!;
+    const q = mm(svg, e);
+    pts[puntoPreso.i] = { ...pts[puntoPreso.i], x: Math.max(FX0, Math.min(FX1, q.x)), y: Math.max(-FY, Math.min(FY, q.y)) };
+    l.punti = pts;
+    ridisegnaPresto();
+  });
+  window.addEventListener('pointerup', () => {
+    if (!puntoPreso) return;
+    if (puntoPreso.mosso) storia.push(puntoPreso.prima);
+    else if (lavagna) {
+      const i = puntoPreso.i;
+      cambia(() => {
+        const l = pezzoLineaA(lavagna!)!;
+        const pts = puntiDi(l);
+        pts[i].continuita = CONT_P[(CONT_P.indexOf(pts[i].continuita ?? 'liscio-in-curvatura') + 1) % 3];
+        l.punti = pts;
+      });
+    }
+    puntoPreso = null;
+  });
+  el.addEventListener('dblclick', (e) => {
+    const t = e.target as Element;
+    const svg = t.closest<SVGSVGElement>('[data-forma]');
+    if (!svg || !lavagna) return;
+    const n = t.closest<SVGGElement>('[data-punto]');
+    cambia(() => {
+      const l = pezzoLineaA(lavagna!)!;
+      const pts = puntiDi(l);
+      if (n) {
+        if (pts.length > 2) pts.splice(+n.dataset.punto!, 1);
+      } else {
+        // Il punto nuovo va nel tratto più vicino.
+        const q = mm(svg, e);
+        let migliore = 1, dist = Infinity;
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1], b = pts[i];
+          const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy || 1;
+          const t2 = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / L));
+          const d = Math.hypot(a.x + t2 * dx - q.x, a.y + t2 * dy - q.y);
+          if (d < dist) { dist = d; migliore = i; }
+        }
+        pts.splice(migliore, 0, { x: q.x, y: q.y, continuita: 'liscio-in-curvatura' });
+      }
+      l.punti = pts;
+    });
+  });
 }
 
 let nodoPreso: { k: 'gira' | 'larg'; i: number; x: number; y: number; prima: string; mosso: boolean } | null = null;
@@ -638,7 +740,7 @@ function avviaLavagna(): void {
       });
     }
     const az = t.closest<HTMLElement>('[data-azzera]');
-    if (az && lavagna) cambia(() => { const l = pezzoLineaA(lavagna!)!; delete l[az.dataset.azzera as 'gira' | 'larg']; });
+    if (az && lavagna) cambia(() => { const l = pezzoLineaA(lavagna!)!; delete l[az.dataset.azzera as 'gira' | 'larg' | 'punti']; });
     if (t.closest('.chiudi')) { lavagna = null; disegnaLavagna(); }
   });
   el.addEventListener('dblclick', (e) => {
@@ -770,6 +872,7 @@ function avvia(): void {
   disegnaCassetto();
   disegna();
   avviaLavagna();
+  avviaForma();
 
   const banco = document.querySelector<HTMLElement>('#banco')!;
   banco.addEventListener('pointerdown', (e) => {

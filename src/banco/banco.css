@@ -145,3 +145,6 @@ body[data-preso] .casella:not(.attende), body[data-preso] .riga.nuova:not(:has(.
 
 #inchiostro.scelta { background: var(--inchiostro); color: var(--carta); }
 #foglio canvas { display: block; }
+
+#lavagna .colonna { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.forma-pad { cursor: crosshair; }

@@ -4,10 +4,10 @@
  * ogni immagine viene da `valuta`.
  */
 
-import { fasce, grafico, valuta, type Giunto, type Grafico, type Gruppo, type Libreria, type Linea, type Num, type Quali, type Regola, type Risultato, type Scelta } from '../core/grammatica';
+import { fasce, grafico, valuta, type PuntoForma, type Giunto, type Grafico, type Gruppo, type Libreria, type Linea, type Num, type Quali, type Regola, type Risultato, type Scelta } from '../core/grammatica';
 import { CORONE, FIORI, NASTRO } from '../composition/disegni';
 
-export type FormaPezzo = 'dritta' | 'arco' | 'occhiello' | 'gomito' | 'onda' | 'ricciolo' | 'puntino';
+export type FormaPezzo = 'dritta' | 'arco' | 'tondo' | 'occhiello' | 'gomito' | 'onda' | 'ricciolo' | 'puntino';
 export type TipoAperture = 'corona' | 'fila' | 'capo';
 export type QualiPezzo = 'tutte' | 'pari' | 'dispari' | 'ogni3' | 'prima' | 'ultima';
 export type GiuntoPezzo = 'stacco' | 'spigolo' | 'liscio' | 'curvatura';
@@ -32,6 +32,8 @@ export interface PezzoLinea {
   /** "Dove gira" e "spessore" disegnati a mano (grafici con continuità per punto). */
   gira?: Grafico;
   larg?: Grafico;
+  /** Punti di forma messi a mano (mm, prima di "allunga" e "piega"), con la continuità a ogni punto. */
+  punti?: PuntoForma[];
   /** Le prese di questa linea: un pezzo può avere i suoi pezzi attaccati (annidamento). */
   prese?: Presa[];
 }
@@ -80,7 +82,10 @@ export interface Stato {
 export const FORME: Record<FormaPezzo, { lung: number; piega: number; lungo?: Grafico }> = {
   dritta: { lung: 2, piega: 0 },
   arco: { lung: 2.5, piega: 100 },
-  occhiello: { lung: 3, piega: 360, lungo: fasce([0.05, 0.3, 1.2, 1.3, 1.3, 1.2, 1.1, 1.2, 1.3, 1.2, 0.3, 0.05]) },
+  // Il giro tondo, uguale da capo a fondo.
+  tondo: { lung: 3, piega: 360, lungo: fasce([0.05, 0.3, 1.2, 1.3, 1.3, 1.2, 1.1, 1.2, 1.3, 1.2, 0.3, 0.05]) },
+  // L'occhiello di Gio non è un cerchio: gira stretto, poi largo, poi di nuovo stretto e torna (tavola 7b, "Occhiello lungo").
+  occhiello: { lung: 3, piega: 360, lungo: fasce([0.05, 0.2, 2.0, 2.2, 0.6, 0.2, 0.3, 1.2, 2.6, 1.4, 0.2, 0.05]) },
   onda: { lung: 2.8, piega: 190, lungo: fasce([0.1, 0.6, 1.0, 0.7, -0.2, -0.9, -1.2, -0.8, 0.1, 0.9, 1.5, 1.7]) },
   // Il gomito del nastro di Gio (tavola 7b): tre giri stretti, quasi spigoli.
   gomito: { lung: 3, piega: 360, lungo: fasce([0.05, 0.2, 2.6, 0.5, 0.2, 2.4, 0.6, 0.1, 0.3, 2.9, 0.2, 0.05]) },
@@ -144,7 +149,7 @@ export function lineaDi(nome: string, p: PezzoLinea, aperture: Gruppo[] = [], ca
   return {
     tipo: 'linea',
     nome,
-    forma: { punti: [{ x: 0, y: 0 }, { x: 10, y: 0 }] },
+    forma: { punti: p.punti?.length ? p.punti : [{ x: 0, y: 0 }, { x: 10, y: 0 }] },
     passaggi: [
       { tipo: 'allunga', valori: { di: lung } },
       { tipo: 'piega', valori: { gradi: piega }, grafici: lungo ? { lungo } : undefined },
@@ -276,6 +281,11 @@ export function valutaBanco(s: Stato, salvati: Libreria): Risultato {
 }
 
 /** Un pezzo da solo, per le anteprime del cassetto e delle caselle. */
+/** Solo la forma dei punti, senza allunga e piega: per la lavagnetta. */
+export function valutaForma(punti: PuntoForma[]): Risultato {
+  return valuta({ f: { tipo: 'linea', nome: 'f', forma: { punti } } }, 'f');
+}
+
 export function valutaPezzo(c: Cosa, salvati: Libreria, seme = 1): Risultato {
   if (c.k === 'niente') return valuta({ p: { tipo: 'oggetto', nome: 'p', parti: [], regole: [] } }, 'p');
   if (c.k === 'oggetto') return valuta({ ...OGGETTI_DI_GIO, ...salvati }, c.nome, { seme: `p${seme}` });
