@@ -56,17 +56,6 @@ const legatura = (giri: number, largo: number, alto: number, passo: number, coda
   return punti;
 };
 
-/** Il legaccio: una molla di giri ellittici attorno alla vita del mazzo legato. */
-const molla = (giri: number, largo: number, alto: number, passo: number): PuntoForma[] => {
-  const punti: PuntoForma[] = [];
-  const n = Math.round(giri * 8);
-  for (let i = 0; i <= n; i++) {
-    const t = (i / 8) * Math.PI * 2;
-    punti.push({ x: largo * Math.cos(t + Math.PI), y: alto * Math.sin(t + Math.PI) + (passo * i) / 8 });
-  }
-  return punti;
-};
-
 /** I gesti in cima agli steli, con il loro peso nella scelta a caso. */
 const TESTE: Array<[string, number]> = [
   ['Scoppio', 5],
