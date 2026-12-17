@@ -658,4 +658,141 @@ export const MAZZI: Libreria = {
       },
     ],
   },
+
+  // --- Giro 4 ------------------------------------------------------------------
+
+  // 6 · Due che pendono: due mazzi che pendono uno verso l'altro, su una terra invisibile
+  // lunga 135 mm; la distanza cambia a caso (±12%), così a volte si intrecciano appena, a volte si sfiorano.
+  'Terra dei due': {
+    tipo: 'linea',
+    nome: 'Terra dei due',
+    penna: { penna: 'nessuna' },
+    forma: {
+      punti: [
+        { x: 0, y: 0 },
+        { x: 135, y: 0 },
+      ],
+    },
+    inizio: false,
+    fine: false,
+    aperture: [{ etichetta: 'attacco', quante: 2, da: 0, a: 100, irregolarita: 24, direzione: { fisso: 90, caso: 8 } }],
+  },
+  'Due che pendono': {
+    tipo: 'oggetto',
+    nome: 'Due che pendono',
+    parti: [{ id: 'terra', oggetto: 'Terra dei due' }],
+    regole: [
+      {
+        nome: 'mazzi',
+        dove: { parte: 'terra', etichetta: 'attacco' },
+        cosa: 'Mazzo coricato',
+        come: { stacco: true, distanza: 0, angolo: 0 },
+        // Quello a sinistra è specchiato e pende a destra; quello a destra pende a sinistra.
+        singoli: { 1: { 'oggetto/specchiato': true }, 2: { 'oggetto/specchiato': false } },
+        ritocchi: {
+          // Più pesanti del mazzo che pende: le punte ricadono più giù.
+          'regole/steli/cosa/passaggi/tira-verso-un-lato/forza': { ordine: grafico([[0, 0.1], [1, 1.1]]), caso: 0.15 },
+          'regole/steli/cosa/passaggi/allunga/di': { ordine: grafico([[0, 3.5], [1, 7]]), caso: 0.9 },
+        },
+      },
+    ],
+  },
+
+  // 7 · Mazzo esploso: dallo stesso punto steli in tutte le direzioni (360°). Solo quelli che
+  // guardano in su portano una testa; quelli in giù sono fili nudi che ondeggiano e finiscono nel vuoto.
+  'Nodo esploso': {
+    tipo: 'linea',
+    nome: 'Nodo esploso',
+    penna: { penna: 'nessuna' },
+    forma: {
+      punti: [
+        { x: 0, y: 0 },
+        { x: 0.2, y: 0 },
+      ],
+    },
+    inizio: false,
+    fine: false,
+    aperture: [
+      { etichetta: 'su', quante: { fisso: 7, caso: 2, intero: true }, da: 0, a: 0, direzione: { ordine: grafico([[0, 15], [1, 165]]), caso: 7 } },
+      { etichetta: 'giu', quante: { fisso: 8, caso: 3, intero: true }, da: 0, a: 0, direzione: { ordine: grafico([[0, 190], [1, 350]]), caso: 9 } },
+    ],
+  },
+  'Filo nudo': lineaPiegata('Filo nudo', 3, 0, fasce([1, 0.4, -0.6, -1, 0.2, 1])),
+  'Mazzo esploso': {
+    tipo: 'oggetto',
+    nome: 'Mazzo esploso',
+    parti: [{ id: 'nodo', oggetto: 'Nodo esploso' }],
+    regole: [
+      {
+        nome: 'alti',
+        dove: { parte: 'nodo', etichetta: 'su' },
+        cosa: 'Stelo',
+        ritocchi: {
+          'passaggi/allunga/di': { ordine: grafico([[0, 3], [0.5, 6], [1, 3]]), caso: 1.2 },
+          'passaggi/piega/gradi': { ordine: grafico([[0, -50], [1, 50]]), caso: 15 },
+          'passaggi/tremolio/mm': { fisso: 0.4, caso: 0.2 },
+        },
+      },
+      {
+        nome: 'bassi',
+        dove: { parte: 'nodo', etichetta: 'giu' },
+        cosa: { caso: [['Filo nudo', 6], [null, 1]] },
+        // Partono staccati dal centro: attorno al nodo resta un piccolo vuoto.
+        come: { stacco: true, distanza: { fisso: 2.5, caso: 1 } },
+        ritocchi: {
+          'passaggi/allunga/di': { fisso: 3, caso: 1.6, tendenza: -0.3 },
+          'passaggi/piega/gradi': { fisso: 0, caso: 70 },
+          'passaggi/tremolio/mm': { fisso: 0.5, caso: 0.3 },
+          'passaggi/tremolio/onda': 14,
+        },
+      },
+      {
+        nome: 'teste',
+        dove: { parte: 'alti', etichetta: 'fine' },
+        cosa: { caso: [['Scoppio', 3], ['Ricciolo', 3], ['Goccia', 2], ['Pastorale', 2], ['Forcella', 1]] },
+        ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
+      },
+    ],
+  },
+
+  // 8 · Mazzo che si avvita: steli a ventaglio che girano sempre di più, dal primo (quasi dritto)
+  // all'ultimo (si arrotola una volta e mezza); tutti nello stesso verso, come un vortice. Il seme sceglie il verso.
+  'Stelo che si avvita': lineaPiegata('Stelo che si avvita', 6, 0, grafico([[0, 0.2], [0.5, 0.6], [1, 2.6]])),
+  'Nodo del vortice': nodo('Nodo del vortice', { fisso: 9, caso: 2, intero: true }, -55, 50, 5),
+  'Vortice coricato': {
+    tipo: 'oggetto',
+    nome: 'Vortice coricato',
+    parti: [{ id: 'nodo', oggetto: 'Nodo del vortice' }],
+    regole: [
+      {
+        nome: 'steli',
+        dove: { parte: 'nodo', etichetta: 'ventaglio' },
+        cosa: 'Stelo che si avvita',
+        ritocchi: {
+          'passaggi/allunga/di': { ordine: grafico([[0, 7.5], [1, 4.5]]), caso: 0.8 },
+          'passaggi/piega/gradi': { ordine: grafico([[0, 25], [0.6, 240], [1, 520]]), caso: 35 },
+          'passaggi/tremolio/mm': { fisso: 0.3, caso: 0.2 },
+        },
+      },
+      {
+        nome: 'teste',
+        dove: { parte: 'steli', etichetta: 'fine' },
+        cosa: { caso: [['Bottone', 3], ['Scoppio piccolo', 1], [null, 4]] },
+      },
+    ],
+  },
+  'Mazzo che si avvita': {
+    tipo: 'oggetto',
+    nome: 'Mazzo che si avvita',
+    parti: [
+      {
+        id: 'vortice',
+        oggetto: 'Vortice coricato',
+        angolo: 90,
+        ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
+      },
+    ],
+    regole: [],
+  },
 };
+

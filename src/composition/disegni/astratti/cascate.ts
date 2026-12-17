@@ -454,4 +454,127 @@ export const CASCATE: Libreria = {
       },
     ],
   },
+
+  // --- 6 · Goccia che sboccia (giro 4) ---------------------------------------------------
+  // La goccia che si sdoppia, più audace: scende, si apre largo, e all'ultima generazione
+  // il peso si rovescia: i rami risalgono come un candelabro e finiscono in anse grandi.
+  'Forcella larga': {
+    ...lineaPiegata('Forcella larga', 2, 0, fasce([0.5, 1, 0.5])),
+    fine: false,
+    aperture: [{ etichetta: 'rami', quante: 2, da: 100, a: 100, direzione: { turno: [55, -55], caso: 15 } }],
+  },
+  'Goccia che sboccia': {
+    tipo: 'oggetto',
+    nome: 'Goccia che sboccia',
+    parti: [
+      {
+        id: 'radice',
+        oggetto: 'Forcella larga',
+        angolo: -90,
+        ritocchi: { 'passaggi/allunga/di': { fisso: 3.6, caso: 1 }, 'passaggi/piega/gradi': { fisso: 0, caso: 25 } },
+      },
+    ],
+    regole: [
+      // Tre generazioni: le prime due cadono, la terza sale (il verso del peso cambia per generazione).
+      ...[
+        { da: 'radice', fermati: 0, lungo: 3, gradi: 20, verso: -90, forza: 0.25 },
+        { da: 'g1', fermati: 1, lungo: 2.4, gradi: 40, verso: -90, forza: 0.15 },
+        { da: 'g2', fermati: 2, lungo: 3, gradi: 25, verso: 90, forza: 0.8 },
+      ].map(
+        (g, i): Regola => ({
+          nome: `g${i + 1}`,
+          dove: { parte: g.da, etichetta: 'rami' },
+          cosa: { caso: [['Forcella larga', 10], [null, g.fermati]] },
+          ritocchi: {
+            'passaggi/allunga/di': { fisso: g.lungo, caso: 0.6 },
+            'passaggi/piega/gradi': { fisso: g.gradi, caso: 20 },
+          },
+          come: { passaggi: [{ tipo: 'tira-verso-un-lato', valori: { verso: g.verso, forza: { fisso: g.forza, caso: 0.1 } } }] },
+          singoli: Object.fromEntries(Array.from({ length: 2 ** (i + 1) }, (_, j) => [j + 1, { 'oggetto/specchiato': j % 2 === 1 }])),
+        }),
+      ),
+      {
+        nome: 'fiori',
+        dove: { parte: 'g3', etichetta: 'rami' },
+        // In punta anse grandi, a volte un ricciolo, a volte niente.
+        cosa: { caso: [['Ansa', 4], ['Ricciolo', 2], [null, 1]] },
+        ritocchi: {
+          'passaggi/allunga/di': { fisso: 2, caso: 0.6 },
+          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
+        },
+      },
+    ],
+  },
+
+  // --- 7 · Fontana (giro 4) --------------------------------------------------------------
+  // Da un punto in basso partono getti verso l'alto; il peso li piega e li fa ricadere.
+  // I getti di mezzo salgono di più (per ordine); dove ricadono si apre qualcosa.
+  Getto: {
+    tipo: 'linea',
+    nome: 'Getto',
+    forma: { punti: [{ x: 0, y: 0 }, { x: 10, y: 0 }] },
+    passaggi: [{ tipo: 'allunga', valori: { di: 6 } }, { tipo: 'piega', valori: { gradi: 0 } }, PESO(0.9)],
+  },
+  Fontana: {
+    tipo: 'oggetto',
+    nome: 'Fontana',
+    parti: [
+      {
+        id: 'bocca',
+        oggetto: 'Puntino',
+        ritocchi: {
+          'aperture/corona/quante': { fisso: 9, caso: 3, intero: true },
+          // Il ventaglio verso l'alto: quanto è aperto cambia da fontana a fontana.
+          'aperture/corona/direzione': { ordine: grafico([[0, 55], [1, 125]]), caso: 8 },
+        },
+      },
+    ],
+    regole: [
+      {
+        nome: 'getti',
+        dove: { parte: 'bocca', etichetta: 'corona' },
+        cosa: 'Getto',
+        come: { stacco: true, distanza: 2.5 },
+        ritocchi: {
+          'passaggi/allunga/di': { ordine: grafico([[0, 6], [0.5, 11], [1, 6]]), caso: 1.5 },
+          // Il getto gira verso l'esterno (lato del ventaglio, per ordine) e il peso lo fa ricadere.
+          'passaggi/piega/gradi': { ordine: grafico([[0, -100], [0.5, 0], [1, 100]]), caso: 25 },
+          'passaggi/tira-verso-un-lato/forza': { fisso: 1.6, caso: 0.4 },
+        },
+      },
+      {
+        nome: 'ricadute',
+        dove: { parte: 'getti', etichetta: 'fine' },
+        cosa: { caso: [['Coroncina', 3], ['Ricciolino', 2], ['Ansa piccola', 2], ['Goccia', 2], [null, 1]] },
+        come: { stacco: { caso: [[true, 1], [false, 1]] }, distanza: 1.2 },
+        ritocchi: { 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
+      },
+    ],
+  },
+
+  // --- 8 · Gomitolo che si scioglie (giro 4) ------------------------------------------------
+  // Una linea sola, senza steli: solo giri, anse e onde, uno attaccato alla fine dell'altro.
+  // In alto piccoli e stretti, in basso sempre più larghi (a passi): il gomitolo si srotola cadendo.
+  'Giro tondo': lineaPiegata('Giro tondo', 3, 360, fasce([0.2, 1, 1.2, 1.2, 1.2, 1, 0.2])),
+  'Gomitolo che si scioglie': {
+    tipo: 'oggetto',
+    nome: 'Gomitolo che si scioglie',
+    parti: [{ id: 'capo', oggetto: 'Serpe', angolo: -90, ritocchi: { 'passaggi/allunga/di': 1.5, 'passaggi/piega/gradi': { fisso: 0, caso: 60 } } }],
+    regole: [
+      {
+        nome: 'giri',
+        dove: { parte: 'capo', etichetta: 'fine' },
+        cosa: { caso: [['Giro tondo', 3], ['Ansa', 3]] },
+        volte: { fisso: 11, caso: 3, intero: true },
+        // Un po' di peso a ogni nodo: il gomitolo si srotola verso il basso.
+        come: { passaggi: [PESO(0.35)] },
+        ritocchi: {
+          'passaggi/allunga/di': { passi: { da: 1.4, passo: 0.35, max: 5.5 }, caso: 0.3 },
+          // Ogni pezzo gira di un giro intero (o di niente, la serpe) più o meno: la linea vaga un po'.
+          'passaggi/piega/gradi': { fisso: 360, caso: 25 },
+          'oggetto/specchiato': { caso: [[true, 1], [false, 1]] },
+        },
+      },
+    ],
+  },
 };

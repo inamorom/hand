@@ -57,9 +57,9 @@ const conGemma = (nome: string): Linea => ({
 });
 const GEMMATE: Array<[string, number]> = PIEGHE.map(([n, peso]) => [`${n} con gemma`, peso]);
 // "Non si toccano" sulle pieghe e sulle teste.
-const DISTANZA = (margine: number, testa = 3) => [
-  { tipo: 'non-si-toccano', nome: 'pieghe distanti', valori: { etichetta: 'piega', margine, tentativi: 48 } },
-  { tipo: 'non-si-toccano', nome: 'teste distanti', valori: { etichetta: 'testa', margine: testa, tentativi: 48 } },
+const DISTANZA = (margine: number, testa = 3, tentativi = 48) => [
+  { tipo: 'non-si-toccano', nome: 'pieghe distanti', valori: { etichetta: 'piega', margine, tentativi } },
+  { tipo: 'non-si-toccano', nome: 'teste distanti', valori: { etichetta: 'testa', margine: testa, tentativi } },
 ];
 
 export const NASTRI: Libreria = {
@@ -419,5 +419,160 @@ export const NASTRI: Libreria = {
       },
     ],
     passaggi: DISTANZA(3.5),
+  },
+
+  // =====================================================================================
+  // Giro 4: tre modi nuovi di comporre fiori col nastro.
+  // =====================================================================================
+
+  // Raggio: una linea che non lascia segno; porta il nastro lontano dal centro.
+  Raggio: { ...lineaPiegata('Raggio', 3, 0), penna: { penna: 'nessuna' } },
+
+  // --- 5 · Terra di nastro ------------------------------------------------------------
+  // Un nastro lungo va da sinistra a destra e fa da terra; dalle gemme delle sue pieghe
+  // crescono, verso l'alto, fiori fatti di nastro (stelo di 1–2 passi e testa di nastro).
+  // Fiori e pieghe non si toccano.
+  'Fiore in piedi': {
+    tipo: 'oggetto',
+    nome: 'Fiore in piedi',
+    parti: [
+      {
+        id: 'f',
+        oggetto: 'Nastro che fiorisce',
+        angolo: -80,
+        ritocchi: {
+          'regole/pieghe/volte': 1,
+          'regole/pieghe/cosa/regole/piega/cosa/passaggi/allunga/di': { fisso: 2.4, caso: 0.5 },
+          'regole/testa/scelta': { caso: [['Testa di nastro', 3], ['Ciuffo', 1]] },
+          'regole/testa/cosa/valori/misura': { fisso: 4.2, caso: 1 },
+        },
+      },
+    ],
+    regole: [],
+  },
+  'Terra di nastro': {
+    tipo: 'oggetto',
+    nome: 'Terra di nastro',
+    parti: [{ id: 'ingresso', oggetto: 'Ingresso (ricalco)', angolo: 10, ritocchi: { 'passaggi/allunga/di': 3 } }],
+    regole: [
+      {
+        nome: 'pieghe',
+        dove: { parte: 'ingresso', etichetta: 'fine' },
+        cosa: 'Passo con gemma',
+        volte: { fisso: 7, caso: 1.4, intero: true },
+        come: { passaggi: [{ tipo: 'tira-verso-un-lato', valori: { verso: 0, forza: 0.8 } }] },
+        ritocchi: {
+          'regole/piega/cosa/passaggi/allunga/di': { fisso: 4, caso: 1 },
+          'parte/tratto/passaggi/allunga/di': { fisso: 2, caso: 0.5 },
+        },
+      },
+      {
+        nome: 'fiori',
+        dove: { parte: 'pieghe', etichetta: 'gemma' },
+        cosa: { caso: [['Fiore in piedi', 2], [null, 3]] },
+        // I fiori crescono in su, qualunque sia il verso della piega.
+        come: { stacco: true, distanza: 3, rispettoA: 'foglio', angolo: { fisso: 90, caso: 18 } },
+      },
+    ],
+    passaggi: DISTANZA(3, 5, 14),
+  },
+
+  // --- 6 · Corona di nastro -----------------------------------------------------------
+  // Un fiore enorme: il nastro gira in tondo attorno a un cuore. Ogni passo di nastro parte
+  // girato di 36° rispetto al precedente (angolo "a passi", misurato sul fiore), così dieci
+  // passi fanno il giro; le pieghe, scelte a caso, rendono il tondo irregolare. Nel mezzo uno
+  // scoppietto; sotto, uno stelo di nastro.
+  'Corona di nastro': {
+    tipo: 'oggetto',
+    nome: 'Corona di nastro',
+    parti: [
+      { id: 'raggio', oggetto: 'Raggio', ritocchi: { 'passaggi/allunga/di': { fisso: 3.6, caso: 0.4 } } },
+      { id: 'giu', oggetto: 'Raggio', angolo: -90, ritocchi: { 'passaggi/allunga/di': { fisso: 3.9, caso: 0.2 } } },
+      { id: 'cuore', oggetto: 'Puntino', ritocchi: { 'aperture/corona/quante': { fisso: 7, caso: 1.5, intero: true }, 'aperture/corona/direzione': ATTORNO(12) } },
+    ],
+    regole: [
+      {
+        nome: 'nastro',
+        dove: { parte: 'raggio', etichetta: 'fine' },
+        cosa: 'Passo di nastro',
+        volte: 10,
+        come: { rispettoA: 'oggetto', angolo: { passi: { da: 90, passo: 36 }, caso: 6 } },
+        ritocchi: {
+          'regole/piega/cosa/passaggi/allunga/di': { fisso: 3, caso: 0.6 },
+          'parte/tratto/passaggi/allunga/di': { fisso: 1.6, caso: 0.3 },
+          'parte/tratto/passaggi/piega/gradi': { fisso: 0, caso: 12 },
+          'oggetto/specchiato': VERSO,
+        },
+      },
+      {
+        nome: 'petali del cuore',
+        dove: { parte: 'cuore', etichetta: 'corona' },
+        cosa: petalo(1),
+        come: { stacco: true, distanza: 2.6 },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 2.4, caso: 0.5 }, 'oggetto/specchiato': VERSO },
+      },
+      {
+        nome: 'stelo',
+        dove: { parte: 'giu', etichetta: 'fine' },
+        cosa: 'Passo di nastro',
+        volte: { fisso: 3, caso: 1, intero: true },
+        come: { passaggi: [{ tipo: 'tira-verso-un-lato', valori: { verso: 270, forza: 0.8 } }] },
+        ritocchi: { 'regole/piega/cosa/passaggi/allunga/di': { fisso: 2.6, caso: 0.5 }, 'oggetto/specchiato': { turno: [false, true] } },
+      },
+    ],
+    passaggi: DISTANZA(2.5, 3),
+  },
+
+  // --- 7 · Mazzo di nastri ------------------------------------------------------------
+  // Da un punto escono a ventaglio 5–7 nastri; ognuno fa 2–4 passi (pieghe a caso, sempre più
+  // piccole) e finisce con una testa di nastro, un ciuffo o niente. I nastri non si toccano.
+  'Nastro del mazzo': {
+    tipo: 'oggetto',
+    nome: 'Nastro del mazzo',
+    parti: [{ id: 'tratto', oggetto: 'Tratto', ritocchi: { 'passaggi/allunga/di': { fisso: 2.5, caso: 0.8 }, 'passaggi/piega/gradi': { fisso: 0, caso: 20 } } }],
+    regole: [
+      {
+        nome: 'pieghe',
+        dove: { parte: 'tratto', etichetta: 'fine' },
+        cosa: 'Passo di nastro',
+        volte: { fisso: 3, caso: 1.4, intero: true },
+        // Ogni nastro tiene la sua direzione (quella del ventaglio).
+        come: { rispettoA: 'oggetto', angolo: { fisso: 0, caso: 12 } },
+        ritocchi: {
+          'regole/piega/cosa/passaggi/allunga/di': { ordine: grafico([[0, 3.6], [1, 2.2]]), caso: 0.4 },
+          'oggetto/specchiato': { turno: [false, true] },
+        },
+      },
+      {
+        nome: 'testa',
+        dove: { parte: 'pieghe', etichetta: 'fine', quali: 'ultima' },
+        cosa: { caso: [['Testa di nastro', 3], ['Ciuffo', 2], [null, 1]] },
+        ritocchi: { 'valori/misura': { fisso: 4.4, caso: 1 } },
+      },
+    ],
+  },
+  'Mazzo di nastri': {
+    tipo: 'oggetto',
+    nome: 'Mazzo di nastri',
+    parti: [
+      {
+        id: 'punto',
+        oggetto: 'Puntino',
+        angolo: 90,
+        ritocchi: {
+          'aperture/corona/quante': { fisso: 5, caso: 1.4, intero: true },
+          'aperture/corona/direzione': { ordine: grafico([[0, -65], [1, 65]]), caso: 8 },
+        },
+      },
+    ],
+    regole: [
+      {
+        nome: 'nastri',
+        dove: { parte: 'punto', etichetta: 'corona' },
+        cosa: 'Nastro del mazzo',
+        come: { stacco: true, distanza: 2 },
+      },
+    ],
+    passaggi: DISTANZA(3, 4, 14),
   },
 };

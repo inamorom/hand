@@ -1,0 +1,310 @@
+/**
+ * CAMPI E COSTELLAZIONI: composizioni senza terra e senza stelo. Ricordano i
+ * fiori solo per il gesto (corone, scoppi, riccioli, ventagli), sparsi su un
+ * campo, attorno a un vuoto o in costellazione.
+ *
+ * Ogni composizione è una regola: semi diversi = composizioni diverse della
+ * stessa famiglia. Tutto 1:1 (nessuna grandezza): le cose piccole sono fatte
+ * con linee corte, le grandi con linee lunghe.
+ */
+
+import { fasce, grafico, type Libreria, type Linea, type Oggetto } from '../../../core/grammatica';
+import { PEZZI, lineaPiegata } from '../pezzi';
+
+/** Una linea che non lascia segno: serve solo a portare aperture. */
+const vuota = (nome: string, punti: Array<[number, number]>, aperture: Linea['aperture']): Linea => ({
+  tipo: 'linea',
+  nome,
+  penna: { penna: 'nessuna' },
+  forma: { punti: punti.map(([x, y]) => ({ x, y })) },
+  inizio: false,
+  fine: false,
+  aperture,
+});
+
+const con = <T extends object>(x: T, etichetta: string): T & { etichette: string[] } => ({ ...x, etichette: [etichetta] });
+
+/** Una corona fatta di `gesto` staccati attorno a un puntino. */
+const corona = (nome: string, gesto: string, quante: number, casoQuante: number, distanza: number, lunga: number, casoLunga: number, gradi: number): Oggetto =>
+  con(
+    {
+      tipo: 'oggetto',
+      nome,
+      parti: [
+        {
+          id: 'puntino',
+          oggetto: 'Puntino',
+          ritocchi: {
+            'aperture/corona/quante': { fisso: quante, caso: casoQuante, intero: true },
+            'aperture/corona/direzione': { ordine: grafico([[0, 0], [1, 360]]), anello: true, caso: 8 },
+          },
+        },
+      ],
+      regole: [
+        {
+          nome: 'raggi',
+          dove: { parte: 'puntino', etichetta: 'corona' },
+          cosa: { caso: [[gesto, 8], [null, 1]] },
+          come: { stacco: true, distanza: { fisso: distanza, caso: distanza * 0.3 } },
+          ritocchi: {
+            'passaggi/allunga/di': { fisso: lunga, caso: casoLunga },
+            'passaggi/piega/gradi': { fisso: gradi, caso: 25 },
+          },
+        },
+      ],
+    } as Oggetto,
+    'stella',
+  );
+
+export const COSTELLAZIONI: Libreria = {
+  ...PEZZI,
+
+  // --- Gesti (linee corte) ---------------------------------------------------
+  Tacca: lineaPiegata('Tacca', 0.5, 0),
+  Arco: lineaPiegata('Arco', 0.6, 70),
+  Virgola: lineaPiegata('Virgola', 0.7, 160, fasce([0.2, 0.5, 1.2, 2.2])),
+  Occhiello: lineaPiegata('Occhiello', 1.2, 330, fasce([0.2, 0.6, 1.2, 1.3, 1.2, 1.4, 1.8])),
+  Ricciolo: lineaPiegata('Ricciolo', 1.4, 520, fasce([0.1, 0.25, 0.5, 0.8, 1.2, 1.8, 2.6])),
+  Onda: lineaPiegata('Onda', 1, 60, fasce([1, -1, 1, -1])),
+
+  // Corone diverse: raggi dritti, archi, virgole, occhielli.
+  'Corona di tacche': corona('Corona di tacche', 'Tacca', 9, 4, 1.2, 0.5, 0.25, 0),
+  'Corona di archi': corona('Corona di archi', 'Arco', 6, 2, 1.5, 0.5, 0.2, 60),
+  'Corona di virgole': corona('Corona di virgole', 'Virgola', 5, 2, 1.4, 0.5, 0.2, 150),
+  'Corona di occhielli': corona('Corona di occhielli', 'Occhiello', 4, 2, 1.6, 0.7, 0.25, 320),
+  'Puntino solo': con({ ...(PEZZI.Puntino as Linea), nome: 'Puntino solo', aperture: [] }, 'stella'),
+
+  // Una stella: una corona scelta a caso pesato.
+  Stella: {
+    tipo: 'oggetto',
+    nome: 'Stella',
+    parti: [{ id: 'qui', oggetto: 'Punto vuoto' }],
+    regole: [
+      {
+        nome: 'corona',
+        dove: { parte: 'qui', etichetta: 'qui' },
+        cosa: {
+          caso: [
+            ['Corona di tacche', 4],
+            ['Corona di archi', 3],
+            ['Corona di virgole', 3],
+            ['Corona di occhielli', 2],
+            ['Puntino solo', 1],
+          ],
+        },
+      },
+    ],
+  },
+  'Punto vuoto': vuota('Punto vuoto', [[0, 0], [0.3, 0]], [{ etichetta: 'qui', quante: 1, da: 50, a: 50, direzione: 0 }]),
+
+  // Salto: un tratto invisibile che porta una stella lontano dall'asse.
+  Salto: {
+    ...lineaPiegata('Salto', 2.5, 0),
+    penna: { penna: 'nessuna' },
+  },
+  // Filo: un tratto visibile, lungo e appena curvo, che lega una stella all'altra.
+  Filo: lineaPiegata('Filo', 2.2, 0),
+  // Coppia: due stelle legate da un filo che non le tocca (staccato ai due capi).
+  Coppia: {
+    tipo: 'oggetto',
+    nome: 'Coppia',
+    parti: [{ id: 'filo', oggetto: 'Filo', ritocchi: { 'passaggi/allunga/di': { fisso: 2.2, caso: 0.8 }, 'passaggi/piega/gradi': { fisso: 0, caso: 30 } } }],
+    regole: [
+      { nome: 'prima', dove: { parte: 'filo', etichetta: 'inizio' }, cosa: 'Stella', come: { stacco: true, distanza: 1.5 } },
+      { nome: 'seconda', dove: { parte: 'filo', etichetta: 'fine' }, cosa: 'Stella', come: { stacco: true, distanza: 1.5 } },
+    ],
+  },
+
+  'Asse della costellazione': vuota('Asse della costellazione', [[0, 0], [130, 0]], [
+    {
+      etichetta: 'astro',
+      quante: { fisso: 20, caso: 5, intero: true },
+      da: 0,
+      a: 100,
+      irregolarita: 90,
+      direzione: { turno: [90, -90], caso: 50 },
+    },
+  ]),
+
+  // 1 · Costellazione: stelle con corone tutte diverse, lanciate a distanza a caso da un asse
+  // invisibile, tengono le distanze (non si toccano); una su quattro è legata da un filo.
+  Costellazione: {
+    tipo: 'oggetto',
+    nome: 'Costellazione',
+    parti: [{ id: 'asse', oggetto: 'Asse della costellazione' }],
+    regole: [
+      {
+        nome: 'lancio',
+        dove: { parte: 'asse', etichetta: 'astro' },
+        cosa: 'Salto',
+        ritocchi: {
+          'passaggi/allunga/di': { fisso: 2.6, caso: 2.4 },
+        },
+      },
+      {
+        nome: 'stelle',
+        dove: { parte: 'lancio', etichetta: 'fine' },
+        cosa: { caso: [['Stella', 4], ['Coppia', 1]] },
+        come: { stacco: true, distanza: 0, angolo: { fisso: 0, caso: 180 } },
+      },
+    ],
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'stella', margine: 2, tentativi: 30 } }],
+  },
+
+  // --- 2 · Campo a griglia ---------------------------------------------------
+  // Una riga invisibile di celle irregolari; il gesto è scelto a caso pesato, ma i pesi
+  // cambiano per ordine da sinistra a destra (bande), e la lunghezza segue un grafico.
+  'Cella sinistra': con(
+    {
+      tipo: 'oggetto',
+      nome: 'Cella sinistra',
+      parti: [{ id: 'qui', oggetto: 'Punto vuoto' }],
+      regole: [{ nome: 'g', dove: { parte: 'qui', etichetta: 'qui' }, cosa: { caso: [['Corona di tacche', 4], ['Tacca', 3], ['Arco', 1], [null, 1]] } }],
+    } as Oggetto,
+    'cella',
+  ),
+  'Cella centro': con(
+    {
+      tipo: 'oggetto',
+      nome: 'Cella centro',
+      parti: [{ id: 'qui', oggetto: 'Punto vuoto' }],
+      regole: [{ nome: 'g', dove: { parte: 'qui', etichetta: 'qui' }, cosa: { caso: [['Corona di archi', 3], ['Virgola', 3], ['Onda', 2], [null, 1]] } }],
+    } as Oggetto,
+    'cella',
+  ),
+  'Cella destra': con(
+    {
+      tipo: 'oggetto',
+      nome: 'Cella destra',
+      parti: [{ id: 'qui', oggetto: 'Punto vuoto' }],
+      regole: [{ nome: 'g', dove: { parte: 'qui', etichetta: 'qui' }, cosa: { caso: [['Ricciolo', 3], ['Corona di occhielli', 3], ['Occhiello', 2], ['Virgola', 1], [null, 1]] } }],
+    } as Oggetto,
+    'cella',
+  ),
+  'Riga del campo': vuota('Riga del campo', [[0, 0], [130, 0]], [
+    { etichetta: 'cella', quante: { fisso: 9, caso: 2, intero: true }, da: 0, a: 100, irregolarita: 45, direzione: { fisso: 90, caso: 40 } },
+  ]),
+  'Riga di celle': {
+    tipo: 'oggetto',
+    nome: 'Riga di celle',
+    parti: [{ id: 'riga', oggetto: 'Riga del campo' }],
+    regole: [
+      {
+        nome: 'celle',
+        dove: { parte: 'riga', etichetta: 'cella' },
+        cosa: { ordine: [[0, 'Cella sinistra'], [0.34, 'Cella centro'], [0.67, 'Cella destra']] },
+      },
+    ],
+  },
+  'Colonna del campo': vuota('Colonna del campo', [[0, 0], [0, -100]], [
+    { etichetta: 'riga', quante: { fisso: 7, caso: 1, intero: true }, da: 0, a: 100, irregolarita: 40, direzione: { fisso: 90, caso: 4 } },
+  ]),
+  // 2 · Campo: righe irregolari una sotto l'altra; da sinistra a destra i gesti passano
+  // da tacche a archi e onde a riccioli e occhielli. Ogni riga scivola un po' di lato.
+  Campo: {
+    tipo: 'oggetto',
+    nome: 'Campo',
+    parti: [{ id: 'colonna', oggetto: 'Colonna del campo' }],
+    regole: [
+      {
+        nome: 'righe',
+        dove: { parte: 'colonna', etichetta: 'riga' },
+        cosa: 'Riga di celle',
+        come: { rispettoA: 'foglio', angolo: { fisso: 0, caso: 4 }, distanza: { fisso: 0, caso: 6 }, stacco: true },
+      },
+    ],
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'stella', margine: 1, tentativi: 16 } }],
+  },
+
+  // --- 3 · Vortice -----------------------------------------------------------
+  // Una spirale invisibile che parte lontano dal centro (il centro resta vuoto) e si apre;
+  // lungo la spirale gesti che guardano in fuori, sempre più lunghi verso l'esterno.
+  'Spirale vuota': {
+    ...lineaPiegata('Spirale vuota', 32, 900, fasce([2.6, 2, 1.5, 1.2, 1, 0.85, 0.75, 0.65])),
+    penna: { penna: 'nessuna' },
+    inizio: false,
+    fine: false,
+    aperture: [
+      { etichetta: 'gesto', quante: { fisso: 44, caso: 8, intero: true }, da: 3, a: 100, irregolarita: 45, direzione: { fisso: -22, caso: 10 } },
+    ],
+  },
+  Vortice: {
+    tipo: 'oggetto',
+    nome: 'Vortice',
+    parti: [{ id: 'spirale', oggetto: 'Spirale vuota', ritocchi: { 'passaggi/piega/gradi': { fisso: 820, caso: 160 } } }],
+    regole: [
+      {
+        nome: 'gesti',
+        dove: { parte: 'spirale', etichetta: 'gesto' },
+        cosa: { caso: [['Arco', 3], ['Virgola', 3], ['Ricciolo', 2], ['Onda', 2], ['Tacca', 2], ['Occhiello', 1]] },
+        come: { stacco: true, distanza: { fisso: 1.5, caso: 0.8 } },
+        ritocchi: {
+          'passaggi/allunga/di': { ordine: grafico([[0, 0.3], [1, 2.1]]), caso: 0.2 },
+          'oggetto/specchiato': { caso: [[true, 1], [false, 2]] },
+        },
+      },
+    ],
+  },
+
+  // --- 4 · Seme che esplode --------------------------------------------------
+  // Un nodo da cui partono raggi di lunghezza a caso; in punta a ogni raggio un secondo
+  // scoppio, staccato, di trattini più corti a ventaglio (esplode una volta sola).
+  'Nodo di scoppio': vuota('Nodo di scoppio', [[0, 0], [0.3, 0]], [
+    { etichetta: 'scoppio', quante: { fisso: 4, caso: 1.4, intero: true }, da: 50, a: 50, direzione: { ordine: grafico([[0, -60], [1, 60]]), caso: 12 } },
+  ]),
+  Scoppietto: con(
+    {
+      tipo: 'oggetto',
+      nome: 'Scoppietto',
+      parti: [{ id: 'nodo', oggetto: 'Nodo di scoppio' }],
+      regole: [
+        {
+          nome: 'schegge',
+          dove: { parte: 'nodo', etichetta: 'scoppio' },
+          cosa: { caso: [['Tacca', 4], ['Arco', 2], ['Virgola', 1]] },
+          come: { stacco: true, distanza: { fisso: 1.8, caso: 0.6 } },
+          ritocchi: { 'passaggi/allunga/di': { fisso: 0.55, caso: 0.25 }, 'oggetto/specchiato': { caso: [[true, 1], [false, 1]] } },
+        },
+      ],
+    } as Oggetto,
+    'scoppio',
+  ),
+  Raggio: lineaPiegata('Raggio', 2, 0, fasce([0.3, 1, 1.4])),
+  'Cuore del seme': {
+    ...(PEZZI.Puntino as Linea),
+    nome: 'Cuore del seme',
+    aperture: [
+      {
+        etichetta: 'corona',
+        quante: { fisso: 11, caso: 4, intero: true },
+        da: 50,
+        a: 50,
+        direzione: { ordine: grafico([[0, 0], [1, 360]]), anello: true, caso: 10 },
+      },
+    ],
+  },
+  'Seme che esplode': {
+    tipo: 'oggetto',
+    nome: 'Seme che esplode',
+    parti: [{ id: 'cuore', oggetto: 'Cuore del seme' }],
+    regole: [
+      {
+        nome: 'raggi',
+        dove: { parte: 'cuore', etichetta: 'corona' },
+        cosa: { caso: [['Raggio', 6], [null, 1]] },
+        come: { stacco: true, distanza: { fisso: 2.5, caso: 1 } },
+        ritocchi: {
+          'passaggi/allunga/di': { fisso: 2.8, caso: 2.2 },
+          'passaggi/piega/gradi': { fisso: 0, caso: 50 },
+        },
+      },
+      {
+        nome: 'scoppi',
+        dove: { parte: 'raggi', etichetta: 'fine' },
+        cosa: { caso: [['Scoppietto', 5], ['Corona di tacche', 2], [null, 1]] },
+        come: { stacco: true, distanza: { fisso: 1.2, caso: 0.4 } },
+      },
+    ],
+    passaggi: [{ tipo: 'non-si-toccano', valori: { etichetta: 'scoppio', margine: 0.8, tentativi: 20 } }],
+  },
+};
