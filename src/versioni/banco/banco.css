@@ -1,0 +1,228 @@
+/* BANCO · cinque banchi in fila. Carta bianca, inchiostro nero, testo ≥ 12 px. Tutto dentro .banco. */
+.banco { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #eceef1; font-size: 13.5px; color: #111214; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+.banco .banco-testa { display: flex; align-items: center; gap: 6px; padding: 5px 10px; background: #fff; border-bottom: 1px solid #d9dce1; min-height: 40px; flex: none; }
+.banco .banco-apri { font-size: 12.5px; color: #5b616b; display: inline-flex; gap: 4px; align-items: center; }
+.banco .banco-apri select { max-width: 170px; font-weight: 600; color: #111214; }
+.banco .banco-icona-tasto { all: unset; cursor: pointer; min-width: 26px; height: 26px; display: inline-grid; place-items: center; border-radius: 6px; border: 1px solid #d9dce1; background: #fff; font-size: 15px; }
+.banco .banco-icona-tasto:hover:not(:disabled) { border-color: #111214; }
+.banco .banco-icona-tasto:disabled { opacity: 0.35; cursor: default; }
+.banco .banco-interruttore { all: unset; cursor: pointer; font-size: 12.5px; padding: 3px 8px; border-radius: 12px; border: 1px solid #d9dce1; color: #5b616b; }
+.banco .banco-interruttore.acceso { background: #111214; color: #fff; border-color: #111214; }
+.banco .banco-seme { width: 64px; }
+.banco .banco-zoom { display: inline-flex; gap: 2px; margin-left: 6px; }
+.banco .banco-inmano { display: flex; align-items: center; gap: 5px; margin-left: 12px; min-width: 0; overflow: hidden; }
+.banco .banco-mano-in { font-size: 12px; color: #8a9099; text-transform: uppercase; letter-spacing: .05em; }
+.banco .banco-mano { display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 6px; background: #fff; border: 2px solid var(--cosa); box-shadow: 0 1px 0 rgba(0,0,0,.05); white-space: nowrap; }
+.banco .banco-mano small { font-size: 12px; color: var(--cosa); font-weight: 700; }
+.banco .banco-mano b { font-size: 15px; }
+.banco .banco-strada { all: unset; cursor: pointer; font-size: 12.5px; color: #5b616b; text-decoration: underline dotted; white-space: nowrap; }
+.banco .banco-sep { color: #9aa1ad; }
+
+/* La striscia dei banchi */
+.banco .banco-striscia { display: flex; align-items: stretch; gap: 0; padding: 8px 10px 0; flex: none; }
+.banco .banco-striscia-carta { all: unset; box-sizing: border-box; cursor: pointer; flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; grid-template-rows: 62px auto; column-gap: 8px; padding: 6px 8px 6px; background: #f7f8fa; border: 1px solid #d9dce1; border-bottom: none; border-radius: 9px 9px 0 0; position: relative; opacity: .8; transition: opacity .1s; }
+.banco .banco-striscia-carta:hover { opacity: 1; background: #fff; }
+.banco .banco-striscia-carta.davanti { background: #fff; opacity: 1; border-color: #111214; border-width: 2px; z-index: 2; margin-bottom: -1px; }
+.banco .banco-striscia-carta.davanti::after { content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 3px; background: #fff; }
+.banco .banco-striscia-quadro { grid-column: 1 / 3; display: grid; place-items: center; height: 62px; overflow: hidden; background: #fff; border-radius: 5px; }
+.banco .banco-striscia-quadro canvas { border-radius: 3px; }
+.banco .banco-striscia-nome { font-weight: 700; font-size: 14px; display: inline-flex; gap: 6px; align-items: center; padding-top: 3px; }
+.banco .banco-striscia-nome kbd { font: 600 12px ui-monospace, monospace; border: 1px solid #c4c8cf; border-radius: 4px; padding: 0 4px; color: #6b717b; background: #fff; }
+.banco .banco-striscia-cosa { font-size: 12px; color: #5b616b; padding-top: 4px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; gap: 5px; align-items: center; justify-content: flex-end; }
+.banco .banco-striscia-cosa i { width: 8px; height: 8px; border-radius: 2px; background: var(--cosa); display: inline-block; flex: none; }
+.banco .banco-freccia { align-self: center; color: #9aa1ad; font-size: 15px; padding: 0 5px; white-space: nowrap; margin-top: -14px; }
+.banco .banco-freccia.raster { font-size: 12px; color: #5b616b; display: inline-flex; flex-direction: column; align-items: center; }
+.banco .banco-file { display: flex; align-items: center; gap: 6px; font: 700 12px ui-monospace, monospace; color: #5b616b; }
+.banco .banco-file-foglio { background: #fff; border: 1px solid #c4c8cf; box-shadow: 2px 2px 0 #dfe2e6; padding: 2px; clip-path: polygon(0 0, 85% 0, 100% 15%, 100% 100%, 0 100%); }
+.banco .banco-file-foglio img { display: block; object-fit: contain; }
+
+/* Il corpo: attrezzi a sinistra, foglio grande, cassetto della scheda completa */
+.banco .banco-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 372px minmax(0, 1fr); background: #fff; border-top: 2px solid #111214; }
+.banco .banco-corpo.con-cassetto { grid-template-columns: 372px minmax(0, 1fr) 430px; }
+.banco .banco-sinistra { overflow: auto; border-right: 1px solid #d9dce1; background: #fbfbfc; }
+.banco .banco-centro { position: relative; min-width: 0; min-height: 0; display: flex; }
+.banco .banco-centro-pezzo { flex: 1; min-width: 0; min-height: 0; }
+.banco .banco-cassetto { overflow: auto; border-left: 1px solid #d9dce1; background: #fff; display: flex; flex-direction: column; }
+.banco .banco-cassetto-testa { display: flex; align-items: center; padding: 6px 10px; border-bottom: 1px solid #d9dce1; position: sticky; top: 0; background: #fff; z-index: 3; }
+.banco .banco-cassetto .scheda { overflow: visible; border: none; }
+.banco:not(.mostra-chi) .banco-cassetto .chi, .banco:not(.mostra-chi) .banco-cassetto .indirizzo { display: none; }
+.banco .banco-problemi { position: absolute; left: 10px; right: 10px; bottom: 8px; background: #fff5f4; border: 1px solid #f1c4bf; color: #b42318; border-radius: 6px; padding: 5px 10px; font-size: 12.5px; max-height: 64px; overflow: auto; z-index: 4; }
+
+/* Il foglio */
+.banco .banco-foglio { position: relative; overflow: hidden; background: #fff; touch-action: none; }
+.banco .banco-foglio-svg { position: absolute; inset: 0; display: block; cursor: default; }
+.banco .banco-foglio-svg.sposta { cursor: grabbing; }
+.banco .banco-tela { position: absolute; inset: 0; pointer-events: none; }
+.banco .banco-vista-tratto.aspetta .banco-tela { opacity: .35; }
+.banco .banco-scala { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: #5b616b; display: flex; flex-direction: column; gap: 2px; pointer-events: none; }
+.banco .banco-scala-barra { height: 4px; border: 1px solid #5b616b; border-top: none; }
+.banco .banco-tempo { position: absolute; right: 12px; bottom: 10px; font-size: 12px; color: #5b616b; background: rgba(255,255,255,.85); padding: 2px 6px; border-radius: 4px; }
+.banco .banco-ink { fill: #111214; }
+.banco .banco-ink.sbiadito { fill: #111214; opacity: .28; }
+.banco .banco-spina { fill: none; stroke: #f08c00; opacity: .9; stroke-linecap: round; }
+.banco .banco-costruzione { fill: none; stroke: #9aa1ad; }
+.banco .banco-presa { fill: none; stroke: transparent; stroke-linecap: round; cursor: pointer; }
+.banco .banco-presa:hover { stroke: rgba(240, 140, 0, 0.22); }
+.banco .banco-alone { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.banco .banco-fantasma { fill: none; stroke: #3b5bdb; opacity: .75; stroke-linecap: round; }
+.banco .banco-ingombro { fill: none; stroke: #3b5bdb; opacity: .35; }
+.banco .banco-inizio { fill: #2f9e44; }
+.banco .banco-forma-base { fill: none; stroke: #9aa1ad; }
+.banco .banco-pettine { stroke: #7c3aed; opacity: .5; }
+.banco .banco-pettine-bordo { fill: none; stroke: #7c3aed; opacity: .8; }
+.banco .banco-apertura { cursor: pointer; }
+.banco .banco-apertura circle { fill: #fff; stroke: #0e8f83; }
+.banco .banco-apertura text { fill: #0e8f83; font-weight: 700; pointer-events: none; }
+.banco .banco-apertura.piena circle { fill: #d9f2ef; }
+.banco .banco-apertura.accesa circle { fill: #0e8f83; }
+.banco .banco-apertura.accesa text { fill: #fff; }
+.banco .banco-apertura:hover circle { stroke: #111214; }
+.banco .banco-apertura-filo { stroke: #0e8f83; opacity: .5; }
+.banco .banco-giunto { fill: #fff; stroke: #d6336c; cursor: pointer; }
+.banco .banco-giunto.stacco { fill: #fde3ec; }
+.banco .banco-giunto.acceso, .banco .banco-giunto:hover { fill: #d6336c; }
+.banco .banco-maniglia { cursor: grab; }
+.banco .banco-maniglia circle, .banco .banco-maniglia rect { fill: #fff; stroke: #111214; stroke-width: 0.35px; vector-effect: non-scaling-stroke; }
+.banco .banco-maniglia text { pointer-events: none; fill: #111214; }
+.banco .banco-maniglia:hover circle, .banco .banco-maniglia:hover rect, .banco .banco-maniglia.accesa circle, .banco .banco-maniglia.accesa rect, .banco .banco-maniglia.scelta rect { fill: #ffe08a; }
+.banco .banco-maniglia.lunghezza circle { fill: #111214; }
+.banco .banco-maniglia.lunghezza:hover circle, .banco .banco-maniglia.lunghezza.accesa circle { fill: #f08c00; }
+.banco .banco-maniglia.gira circle { stroke: #7c3aed; }
+.banco .banco-maniglia.nodo.gira circle { stroke: #7c3aed; }
+.banco .banco-maniglia.nodo.spessore circle { stroke: #0b7285; }
+.banco .banco-maniglia.parte rect { stroke: #3b5bdb; }
+.banco .banco-maniglia * { vector-effect: non-scaling-stroke; }
+.banco .banco-maniglia circle, .banco .banco-maniglia rect { stroke-width: 1.4px; }
+.banco .banco-leva-filo { stroke: #9aa1ad; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+.banco .banco-grafico-sul-segno { fill: none; opacity: .75; }
+.banco .banco-grafico-sul-segno.gira { stroke: #7c3aed; }
+.banco .banco-grafico-sul-segno.spessore { stroke: #0b7285; }
+.banco .banco-grafico-nome { pointer-events: none; font-family: inherit; }
+.banco .banco-grafico-nome.gira { fill: #7c3aed; }
+.banco .banco-grafico-nome.spessore { fill: #0b7285; }
+.banco .banco-nodo-filo.gira { stroke: #7c3aed; opacity: .5; }
+.banco .banco-nodo-filo.spessore { stroke: #0b7285; opacity: .5; }
+
+/* Gli attrezzi */
+.banco .banco-attrezzi { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 40px; }
+.banco .banco-sez { background: #fff; border: 1px solid #e1e4e8; border-left: 4px solid var(--cosa); border-radius: 7px; padding: 7px 9px 9px; display: flex; flex-direction: column; gap: 5px; }
+.banco .banco-sez h3 { font-size: 12.5px; text-transform: uppercase; letter-spacing: .05em; color: #5b616b; font-weight: 700; }
+.banco .banco-sez h4, .banco .banco-blocco h4 { font-size: 12.5px; font-weight: 700; margin: 2px 0; }
+.banco .banco-nome-cosa { display: flex; align-items: center; gap: 8px; padding: 4px 2px; border-left: 4px solid var(--cosa); padding-left: 8px; }
+.banco .banco-nome-cosa .banco-riga { flex: 1; border: none; }
+.banco .banco-nome-cosa .banco-riga { grid-template-columns: 0 38px 1fr; }
+.banco .banco-nome-cosa .banco-riga .banco-segno { visibility: hidden; }
+.banco .banco-nome-cosa .banco-riga-ctrl input { width: 100%; min-width: 0; font-weight: 600; }
+.banco .banco-tipo { font-size: 12px; font-weight: 800; color: var(--cosa); text-transform: uppercase; letter-spacing: .05em; }
+.banco .banco-unoauno { font: 700 12px ui-monospace, monospace; border: 1.5px solid #3b5bdb; color: #3b5bdb; border-radius: 4px; padding: 0 4px; }
+.banco .banco-riga { display: grid; grid-template-columns: 12px minmax(84px, 112px) minmax(0, 1fr); align-items: center; gap: 2px 6px; padding: 3px 0; border-top: 1px solid #f0f1f3; border-radius: 4px; }
+.banco .banco-riga.larga { grid-template-columns: 12px 1fr; }
+.banco .banco-riga.larga .banco-riga-ctrl { grid-column: 1 / 3; }
+.banco .banco-riga:hover, .banco .banco-riga.acceso { background: #fff8e1; }
+.banco .banco-riga.ferma { opacity: .5; }
+.banco .banco-riga-nome { font-size: 13px; line-height: 1.2; }
+.banco .banco-riga.scritta .banco-riga-nome { font-weight: 650; }
+.banco .banco-riga-ctrl { min-width: 0; display: flex; align-items: center; gap: 6px; }
+.banco .banco-riga-ctrl .cursore { width: 100%; min-width: 60px; }
+.banco .banco-riga-ctrl .valore-riga { flex-wrap: wrap; }
+.banco .banco-riga-ctrl .valore .cursore { width: 92px; }
+.banco .banco-riga-ctrl .valore .campo-n { width: 50px; }
+.banco .banco-riga-ctrl .grafico-box { max-width: none; width: 100%; }
+.banco .banco-sopra { grid-column: 2 / 4; font-size: 12px; color: #8a4b00; background: #fff4e0; border-radius: 4px; padding: 1px 6px; }
+.banco .banco-num { font-size: 12px; font-variant-numeric: tabular-nums; min-width: 40px; text-align: right; color: #5b616b; }
+.banco .banco-segno { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #c4c8cf; display: inline-block; cursor: context-menu; }
+.banco .banco-segno.scritto { background: #111214; border-color: #111214; }
+.banco .banco-segno.guidato { background: conic-gradient(#e8590c 0 50%, #fff 0); border-color: #e8590c; }
+.banco .banco-segno.ereditato { background: #fff; border-color: #3b5bdb; border-width: 2.5px; }
+.banco .banco-muto { font-size: 12px; color: #8a9099; }
+.banco .banco-avviso { font-size: 12px; color: #b42318; }
+.banco .banco-spunta { font-size: 12.5px; display: inline-flex; gap: 4px; align-items: center; color: #5b616b; }
+.banco .banco-piu > summary { font-size: 12.5px; color: #5b616b; cursor: pointer; padding: 3px 0; }
+.banco .banco-piu[open] { display: flex; flex-direction: column; gap: 4px; }
+.banco .banco-scelte { display: flex; gap: 6px; flex-wrap: wrap; }
+.banco .banco-scelte.linee { max-height: 150px; overflow: auto; }
+.banco .banco-carta { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 4px; border: 1px solid #e1e4e8; border-radius: 6px; background: #fff; font-size: 12px; max-width: 86px; text-align: center; }
+.banco .banco-carta span { max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.banco .banco-carta:hover { border-color: #111214; }
+.banco .banco-carta.scelta { border: 2px solid #111214; background: #fffbea; }
+.banco .banco-carta.nuova { justify-content: center; color: #5b616b; border-style: dashed; min-height: 48px; padding: 4px 10px; }
+.banco .banco-carta.piccola { flex-direction: row; max-width: none; gap: 5px; padding: 2px 6px; }
+.banco .banco-carta.piccola span { max-width: 90px; }
+.banco .banco-peso { color: #e8590c; font-size: 12px; }
+.banco .banco-niente { font-size: 16px; color: #9aa1ad; width: 30px; text-align: center; }
+.banco .banco-niente.grande { font-size: 22px; height: 30px; line-height: 30px; }
+.banco .banco-tessere { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.banco .banco-tessera { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; padding: 3px 2px 4px; border: 1px solid #e1e4e8; border-radius: 6px; background: #fff; font-size: 12px; text-align: center; line-height: 1.15; }
+.banco .banco-tessera:hover { border-color: #3b5bdb; background: #f3f5ff; }
+.banco .banco-tessera.scelta { border: 2px solid #111214; background: #fffbea; font-weight: 650; }
+.banco .banco-punto-scelto { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; font-size: 12.5px; }
+.banco .banco-chips { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.banco .banco-chip { all: unset; cursor: pointer; font-size: 12.5px; padding: 2px 8px; border-radius: 11px; border: 1px solid #d9dce1; background: #fff; white-space: nowrap; }
+.banco .banco-chip:hover { border-color: #111214; }
+.banco .banco-chip.scelta { background: #111214; color: #fff; border-color: #111214; }
+.banco .banco-chip.gruppo { border-color: #8fd3cc; }
+.banco .banco-chip.gruppo.scelta { background: #0e8f83; border-color: #0e8f83; }
+.banco .banco-chip.giunto { border-color: #f1a9c1; }
+.banco .banco-chip.giunto.scelta { background: #d6336c; border-color: #d6336c; }
+.banco .banco-chip.nuovo { border-style: dashed; color: #5b616b; }
+.banco .banco-tasto { all: unset; cursor: pointer; font-size: 12.5px; padding: 3px 10px; border-radius: 6px; border: 1px solid #c4c8cf; background: #fff; white-space: nowrap; }
+.banco .banco-tasto:hover { border-color: #111214; }
+.banco .banco-tasto.acceso { background: #111214; color: #fff; border-color: #111214; }
+.banco .banco-tasto.grande { font-size: 13.5px; padding: 5px 14px; font-weight: 650; }
+.banco .banco-tasto.rompi.acceso { background: #b42318; border-color: #b42318; }
+.banco .banco-link { all: unset; cursor: pointer; font-size: 12.5px; color: #3b5bdb; text-decoration: underline; }
+.banco .banco-link.rosso { color: #b42318; }
+.banco .banco-tutto { all: unset; cursor: pointer; font-size: 12.5px; color: #3b5bdb; text-decoration: underline; padding: 4px 2px; }
+.banco .banco-frase { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 7px; padding: 4px 6px; border: 1px solid #e1e4e8; border-radius: 6px; background: #fff; font-size: 12.5px; width: 100%; }
+.banco .banco-frase:hover { border-color: #e8590c; }
+.banco .banco-frase.scelta { border: 2px solid #e8590c; background: #fff7f0; }
+.banco .banco-frase-nome { font-weight: 700; color: #e8590c; min-width: 54px; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.banco .banco-frase-dove { color: #0e8f83; white-space: nowrap; }
+.banco .banco-frase-dove small { color: #5b616b; font-size: 12px; }
+.banco .banco-frase-come { color: #d6336c; font-weight: 700; }
+.banco .banco-frase-cosa { display: inline-flex; gap: 3px; align-items: center; margin-left: auto; }
+.banco .banco-frase-cand { display: inline-flex; flex-direction: column; align-items: center; }
+.banco .banco-frase-cand small { font-size: 12px; color: #e8590c; line-height: 1; }
+.banco .banco-frase-volte { font-weight: 700; color: #e8590c; }
+.banco .banco-frase-corta { all: unset; cursor: pointer; font-size: 12.5px; color: #e8590c; }
+.banco .banco-regola-aperta { border: 2px solid #e8590c; border-radius: 7px; padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; background: #fffdfb; }
+.banco .banco-blocco { display: flex; flex-direction: column; gap: 4px; border-top: 1px dashed #e1e4e8; padding-top: 4px; }
+.banco .banco-blocco.giunto h4 { color: #d6336c; }
+.banco .banco-composer { border: 2px dashed #3b5bdb; border-radius: 7px; padding: 7px; display: flex; flex-direction: column; gap: 6px; background: #f7f8ff; }
+.banco .banco-composer-riga { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.banco .banco-composer-n { font-size: 12.5px; color: #5b616b; min-width: 76px; }
+.banco .banco-composer .campo-testo { width: 160px; }
+.banco .banco-parte { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; border-top: 1px solid #f0f1f3; padding-top: 4px; }
+.banco .banco-parte .banco-riga { grid-template-columns: 12px 44px 1fr; border: none; width: 100%; }
+.banco .banco-famiglia h4 { font-size: 12.5px; color: #5b616b; font-weight: 650; }
+.banco .banco-famiglie { display: flex; flex-wrap: wrap; column-gap: 0; row-gap: 2px; }
+.banco .banco-famiglia { box-sizing: border-box; width: calc(var(--n) * 33.333%); padding-right: 4px; }
+.banco .banco-famiglia h4 { margin: 4px 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.banco .banco-penne { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 4px; }
+.banco .banco-penna { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; border: 1px solid #e1e4e8; border-radius: 6px; padding: 2px; background: #fff; font-size: 12px; min-width: 0; }
+.banco .banco-penna span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.banco .banco-penna img { width: 100%; height: auto; display: block; }
+.banco .banco-penna:hover { border-color: #111214; }
+.banco .banco-penna.scelta { border: 2px solid #111214; background: #fffbea; font-weight: 700; }
+.banco .banco-carte { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.banco .banco-grana { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; font-size: 12px; border: 1px solid #e1e4e8; border-radius: 6px; padding: 2px; text-align: center; line-height: 1.1; }
+.banco .banco-grana img { width: 100%; height: auto; border-radius: 3px; }
+.banco .banco-grana.scelta { border: 2px solid #111214; font-weight: 700; }
+.banco .banco-toni { display: flex; gap: 4px; flex-wrap: wrap; }
+.banco .banco-tono { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px 2px 3px; border-radius: 12px; border: 1px solid #d9dce1; }
+.banco .banco-tono::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: var(--tono); border: 1px solid #b8bec8; }
+.banco .banco-tono.scelta { border: 2px solid #111214; font-weight: 700; }
+.banco .banco-uscita { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px; background: #eceef1; min-height: 0; }
+.banco .banco-uscita figure { margin: 0; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.banco .banco-uscita figcaption { font-size: 13px; display: flex; gap: 6px; align-items: baseline; }
+.banco .banco-uscita-quadro { flex: 1; min-height: 0; display: grid; place-items: center; background: repeating-conic-gradient(#e3e5e8 0 25%, #f4f5f7 0 50%) 0 0 / 16px 16px; border-radius: 6px; overflow: hidden; }
+.banco .banco-uscita-img, .banco .banco-uscita-tela { max-width: calc(100% - 20px); max-height: calc(100% - 20px); box-shadow: 0 1px 6px rgba(0,0,0,.18); }
+.banco .banco-mini { display: block; }
+.banco [hidden] { display: none !important; }
+.banco .banco-nome-regola { width: 120px; font-weight: 600; }
+.banco .banco-chi { display: none; grid-column: 2 / -1; font-size: 12px; color: #4338ca; line-height: 1.3; }
+.banco.mostra-chi .banco-chi { display: block; }
+.banco .banco-chi.chi-gio { color: #1d4ed8; }
+.banco .banco-chi.chi-foto { color: #4338ca; }
+.banco .banco-chi.chi-agente { color: #7c3aed; }
+.banco .banco-chi-frase { color: #5b616b; }

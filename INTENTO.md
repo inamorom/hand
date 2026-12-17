@@ -4,7 +4,7 @@
 >
 > **Come si aggiorna:**
 > - **Parte 1 (Mappa dell'Intento):** è viva — Gio, Claude o Antigravity possono aggiornarla o correggere eventuali interpretazioni sbagliate di ciò che Gio intendeva.
-> - **Parti 2 e 3 (Citazioni Letterali `#1..#64`):** riportano **parola per parola** i messaggi originali di Gio senza riscritture né correzioni ortografiche (inclusi refusi e passaggi EN/IT).
+> - **Parti 2 e 3 (Citazioni Letterali `#1..#79`):** riportano **parola per parola** i messaggi originali di Gio senza riscritture né correzioni ortografiche (inclusi refusi e passaggi EN/IT).
 > - **Nota di trasparenza sulle risposte numerate (`#2`, `#20`, `#23`, `#41`):** alcune risposte di Gio rispondevano a domande numerate dell'agente il cui testo originale è andato perso durante la compattazione automatica della sessione. Qui sotto riportiamo le risposte letterali di Gio **senza inventare o ricostruire a memoria** le domande mancanti.
 
 ---
@@ -16,10 +16,11 @@
 | **A. Visione unificata & 4 Parti** | Un sistema per disegnare fiori, forme astratte e poi trasformare la propria scrittura in font, basato su **una sola logica di flusso continuo**: tratti collegati logicamente tra loro (come le lettere del corsivo). Studio visivo **astratto bianco/nero** prima del compositore botanico a colori; calligrafia con **meno priorità adesso** (`#1, #10, #11, #23`). | Un'unica spina matematica condivisa in `src/core/` (`CubicBezier[] + SocketFrame + 1D ParamEnvelope` in arco fisico `s`) per tutte e 4 le parti (`src/pen/`, `src/core/objects.ts`, `src/composition/`, `src/calligraphy/`). Default studio `#111214` su `#FFFFFF` (`abstract-bw-study`). |
 | **B. Parte 1 — Il Tratto (Penne, Realismo & "Rompere")** | Passare da una curva vettoriale a un tratto raster/penna **estremamente realistico** (fineliner, marker, brush, STABILO woody dry/wet, Bic, gessi), su **carta parametrica**, con **tante varianti**, ricerca SOTA, confronto visivo con foto/scansioni reali diviso per famiglia/penna, visibilità chiara dei passaggi vettore→raster e di tutte le variabili, e **libertà di parametrizzare sempre tutto fino a poter "rompere" le penne e renderle innaturali** (`#1, #15–#20, #31, #41–#44`). | 30 strategie in `src/pen/` + 5 carte in `paper.ts` + 5 proposte `A–E` (`engineProposals.ts`) + pipeline esplorabile (`pipeline.html`) + 100% dei `57 PenParams` + `7 WobbleConfig` + toggle `"Break the Pen (Unnatural)"` / `Mutate` in `trattoLab.ts`. *(Nota: resta da fare il confronto visivo rigoroso su PNG post-calibrazione e sugli scan Fase 0.)* |
 | **C. Variabili lungo la linea & Continuità nei grafici** | Controllare variabili della linea (es. spessore, inclinazione penna) tramite un **grafico lungo o sopra la linea**, sia manualmente che non manualmente, su un tratto singolo **e attraverso più tratti collegati** impostando la continuità ai punti di giunzione; **zoom** per vedere i dettagli; scegliere **sempre** il tipo di continuità tra i punti in ogni editor grafico (`#26, #29, #30`). | `src/core/envelopes.ts` + `envelopeEditor.ts` con modalità per nodo (`step ■`, `C0 ◆`, `C1 ● + maniglie`, `C2 ◎`), per segmento (`auto`, `linear`, `smooth`, `step`), raccordo tra segmenti in mm fisici `s` (`Free / C0 / C1 / C2`) e Macro Zoom in `camera.ts`. |
-| **D. Parte 2 — Oggetti, Aperture, Annidamento, Curve & Comportamenti** | Lavorare per **linee e giunti**; piazzare **punti lungo la curva senza deformare la geometria pura** (con continuità controllata dietro e dopo ogni punto/estremo); **annidare oggetti liberamente** (`A + A = B` con nomi scelti da Gio); **nessun rimpicciolimento automatico** alle ripetizioni; metadati sulle aperture (es. `A` ha `5` aperture, `C` si collega solo alle pari); variazione tra istanze (es. wobble dei punti); **scelta parametrica / casuale dell'oggetto alla connessione**; architettura flessibile per aggiungere comportamenti ai nodi; **curve generate in modi diversi** oltre Bézier incluse **equazioni matematiche con vettori**; teoria rigorosa su curve/continuità/curvatura (2 video di Freya Holmér SoME + altre risorse/libri); fedeltà ai **4 disegni reali su carta** caricati il 15/12/2026 (`#2, #4, #50, #52–#55, #57`). | `src/core/objects.ts` (scala `1:1` default, aperture numerate `#1..#N`, `PortSelectorRule`, `ConnectionObjectChoice`: `single \| weighted-random \| cycle \| by-progress` + `null` skip), `src/core/curveGenerators.ts` (8 famiglie + parser sicuro `compileMathExpr`), `src/core/nodeBehaviors.ts` (8 plugin), `docs/references/curve-theory.md` e `docs/references/curve-generation-research.md`. **UI Oggetti (`Wave 2`) in pausa in attesa di semplificazione UX / review di Claude.** Foto reali su Drive [`HAND / foto_disegni`](https://drive.google.com/drive/folders/1mH-0BpOD9pajOfcgMp_FpifEFlIRy_pb). |
+| **D. Parte 2 — Oggetti, Aperture, Annidamento, Curve & Comportamenti** | Lavorare per **linee e giunti**; piazzare **punti lungo la curva senza deformare la geometria pura** (con continuità controllata dietro e dopo ogni punto/estremo); **annidare oggetti liberamente** (`A + A = B` con nomi scelti da Gio); **nessun rimpicciolimento automatico** alle ripetizioni; metadati sulle aperture (es. `A` ha `5` aperture, `C` si collega solo alle pari); variazione tra istanze (es. wobble dei punti); **scelta parametrica / casuale dell'oggetto alla connessione**; architettura flessibile per aggiungere comportamenti ai nodi; **curve generate in modi diversi** oltre Bézier incluse **equazioni matematiche con vettori**; teoria rigorosa su curve/continuità/curvatura (2 video di Freya Holmér SoME + altre risorse/libri); fedeltà ai **4 disegni reali su carta** caricati il 15/12/2026; riprodurre **anche gli altri disegni** con parametri scelti con intelligenza: qualcosa di **elegante, molto potente, senza soluzioni ad hoc**; i fiori sono **pezzi attaccati uno dopo l'altro in punti precisi** (stelo, poi un pezzo, poi un altro), e fiori diversi possono **seguire le stesse regole** mentre un altro fiore della stessa pagina ne usa di **separate** (`#2, #4, #50, #52–#55, #57, #66–#73`). | `src/core/objects.ts` (scala `1:1` default, aperture numerate `#1..#N`, `PortSelectorRule`, `ConnectionObjectChoice`: `single \| weighted-random \| cycle \| by-progress` + `null` skip), `src/core/curveGenerators.ts` (8 famiglie + parser sicuro `compileMathExpr`), `src/core/nodeBehaviors.ts` (8 plugin), `docs/references/curve-theory.md` e `docs/references/curve-generation-research.md`. **UI Oggetti (`Wave 2`) in pausa in attesa di semplificazione UX / review di Claude.** Foto reali su Drive [`HAND / foto_disegni`](https://drive.google.com/drive/folders/1mH-0BpOD9pajOfcgMp_FpifEFlIRy_pb). |
 | **E. Parte 3 & Parte 4 — Compositore & Grafia/Font** | **Compositore:** mettere più oggetti in scena con regole tra loro (es. crescita da un punto e non-sovrapposizione delle teste dei fiori), da sviluppare meglio in seguito rispetto alle regole astratte dei tratti. **Grafia/Font:** priorità più bassa adesso rispetto a Tratto e Oggetti, ma avere pronti i **PDF per catturare la grafia** (`#1, #11, #23, #27`). | `src/composition/` (`Gambo_S`, `composeMeadow` non-sovrapposto, preset astratto default) e `tools/capture/generate_handwriting_pdfs.py` + `tools/font/build_test_font.py` (kit A4 Fase 0/1 pronto per quando Gio stampa e scansiona). |
-| **F. UI, Color-Code, Hardware & Archivi** | Interazione visuale **diretta su tela** e/o a **nodi tipo Grasshopper / Scratch**, ma **chiara, leggibile e comoda da personalizzare** (a differenza di `ui_preview_deck`); **vista color-code dedicata** con gamma ampia multi-colore attivabile su richiesta per distinguere ciò che ha chiesto Gio da ciò che propone l'agente e capirne il perché; **software da computer** per adesso (Mac/desktop senza installazioni su iPad, iPad Air + Apple Pencil magnetica solo se apribile senza casini); **GitHub leggero** e Google Drive per archivi/media pesanti (`#4, #7, #22–#25, #39, #45–#50`). | App Web/Vite build single-file (`trattoLab` + `gh-pages`), `Provenance View` X-Ray a 7 colori in `provenance.ts` spenta di default (`[data-testid="toggle-provenance-xray"]`), supporto passivo `PointerEvent` browser, GitHub senza binari + Drive [`HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U) e archivi storici in `Computer → Il mio laptop / Desktop`. |
+| **F. UI, Color-Code, Hardware & Archivi** | Interazione visuale **diretta su tela** e/o a **nodi tipo Grasshopper / Scratch**, ma **chiara, leggibile e comoda da personalizzare** (a differenza di `ui_preview_deck`); **vista color-code dedicata** con gamma ampia multi-colore attivabile su richiesta per distinguere ciò che ha chiesto Gio da ciò che propone l'agente e capirne il perché; **software da computer** per adesso (Mac/desktop senza installazioni su iPad, iPad Air + Apple Pencil magnetica solo se apribile senza casini); **GitHub leggero** e Google Drive per archivi/media pesanti; dal 16/12/2026 **i nodi sono l'ideale e il clic sul disegno non dispiace**, ma serve **una logica ferrea su quali variabili gestire, come e dove**, e si deve capire come si collegano le cose (`#4, #7, #22–#25, #39, #45–#50, #65`). | App Web/Vite build single-file (`trattoLab` + `gh-pages`), `Provenance View` X-Ray a 7 colori in `provenance.ts` spenta di default (`[data-testid="toggle-provenance-xray"]`), supporto passivo `PointerEvent` browser, GitHub senza binari + Drive [`HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U) e archivi storici in `Computer → Il mio laptop / Desktop`. |
 | **G. Collaborazione Gio ↔ Antigravity ↔ Claude** | **Gio non è uno sviluppatore:** trattare le sue idee tecniche come semplici proposte e dirgli apertamente se c'è una soluzione migliore; lavorarci insieme in modo **ordinato e senza complicazioni inutili** (`#1, #3, #33, #34, #51, #58–#64`). | **Un solo file stato/decisioni (`PIANO.md`) + `INTENTO.md`** (voce di Gio), **codice sempre tramite PR rivista prima del merge**, foto/scansioni/render solo in Google Drive **`HAND`**, nessun file sparso o numerato. |
+| **H. Spina parametrica pura, libertà esplicita & controllo diretto (17/12/2026)** | Controllare la forma pura della spina tramite **regole parametriche** (non solo piazzando punti Bézier dall'inizio alla fine), **partendo dal solo punto di partenza** (velocità di curvatura, inclinazione, grafici su catene per controllare *"the rate of change of the rate of change"*), **esplorando in profondità anche paradigmi oltre il punto di partenza**, **senza wobble né jaggedness per ora**; **regola d'oro di libertà esplicita: mai forzare l'utente su nessuna scelta** (es. ereditarietà vs valori indipendenti nei giunti); **UI il più intuitiva possibile con controllo diretto sui grafici e controllo totale direttamente sul segno** (su computer, con Undo/Redo), **chiarezza immediata al primo colpo d'occhio** senza esporre troppe cose insieme, e **includere sempre i messaggi originali letterali di Gio** (`#80, #84, #86, #88, #89, #91, #92`). | 8 paradigmi di spina pura registrati in `CurveGeneratorRegistry` (`src/core/spineRules.ts`, `src/core/spineChains.ts`: 4 dal punto di partenza + 4 oltre la partenza, `anchorGraphToJoin` esplicito e override su ogni giunto `G0–G3`) + `Spine Lab` (`src/spine/*`, layout Atelier pulito a 2 colonne, 1 curva singola di default, maniglie e pin etichettati in italiano, Graph Studio ampio con schizzo a mano libera e *Sblocca nel Grafico Libero*, `Parametri` e `Vista ▾` su richiesta, `Ctrl+Z` Undo/Redo) + trascrizione letterale `#80–#92` in `INTENTO.md`. |
 
 ---
 
@@ -65,6 +66,49 @@
 
 - **`[#57]`** *(scelta parametrica / casuale dell'oggetto alla connessione)*:
   > i also want the choiche at the connection to be parametric i can be able to choose randomly what object
+
+- **`[#75]`** *(16/12/2026, 11:25 UTC, quindi prima di `[#65]`; ha il numero 75 perché è stato trascritto dopo. Risposte `1–3` alle tre domande della guida del compositore sul piano: quali uscite servono, come guidare il disegno, che posto hanno i fiori)*:
+  > 1. non pensiamo troppo ora all'output a patto che non sia fondamentale pensarci ora, ma mi immagino dei raster/ pdf/ svg... niente di troppo coomplicato per ora
+  > 2. questa domanda mi sembra che non hai capito bene l'intento del progetto
+  > 3. ribadisco che forse non hai tutte le info di cui hai bisogno
+
+- **`[#65]`** *(16/12/2026, dopo aver provato la pagina dell'anemone nelle tre interfacce: nodi e clic sul disegno, e la richiesta di una logica ferrea sulle variabili)*:
+  > quello a nodi mi sembra l'ideale ma anche il click sul disegno non mi dispiace, ti dico che ancora è molto poco chiaro tutto non riesco a capire che valori hai deciso di valorizzare in che modo si collegano le cose vorrei ci fosse una logica ferrea su quali variabili gestire e come e dove
+
+- **`[#66]`** *(16/12/2026, riprodurre anche gli altri disegni con parametri scelti con intelligenza: elegante, potente, senza soluzioni ad hoc; architettura dei parametri affidata a un thread dedicato)*:
+  > cerca di riprodurre anche gli altri miei disegni, però devi essere inteligente su che parametri inserire e far controllare l'obbiettivo è avere qualcosa di elegante e non con soluzioni ad hoc ma molto potente, fai gestire questa strategizazzione di arhitettura ad un fable
+
+- **`[#67]`** *(16/12/2026, la grammatica unica si progetta ricostruendo i disegni inviati)*:
+  > nel progettare la grammatica unica fagli ricosturire i miei disegni che ho inviato
+
+- **`[#68]`** *(16/12/2026, in due fasi: prima la ricostruzione, poi regole più semplici e facilità d'uso)*:
+  > faglielo fare in fasi, un primo tentativo di riocstruzione e poi uno di ottimizzazione delle regole/ semplicità d'uso
+
+- **`[#76]`** *(16/12/2026, 15:30 UTC, quindi tra `[#68]` e `[#69]`; ha il numero 76 perché è stato trascritto dopo: prima di tutto vedere i propri disegni con la grammatica separata, in bozza)*:
+  > mi fai vedere i miei disegni prima separandone la grammatica in bozza?
+
+- **`[#69]`–`[#73]`** *(16/12/2026, 15:41–15:46 UTC: Gio corregge la lettura dei fiori disegnando a mano sopra le tavole della bozza della grammatica. Le quattro tavole annotate sono in [`HAND / tavole_annotate_da_Gio`](https://drive.google.com/drive/folders/1d9xga9NYfzvcm8Vhes7J6_fHFGsL2RTv). L'abbinamento tra frase e tavola segue l'ordine di invio. Le descrizioni tra parentesi sono degli agenti, non di Gio.)*
+  - `[#69]` *([tavola della cascata](https://drive.google.com/file/d/1PJMwHjlCLH4Ksr6l1EhftiM0fnL0-zzq/view): un fiore ripassato in rosso in tre pezzi numerati 1, 2, 3, con due pallini blu dove un pezzo finisce e comincia il successivo)*:
+    > quello me lo immagino cosi
+  - `[#70]` *([tavola della cascata](https://drive.google.com/file/d/1E-RwE-eF0ZW9IMnn93vm8UN1vSHu1fLN/view): ripassata la linea lunga, poi un pallino blu sul puntino e i tre baffi)*:
+    > e questo è l'altro fiore della pagina
+  - `[#71]` *([tavola della cascata](https://drive.google.com/file/d/1erP2lKBI9QVZd7Qtqzj2GCMtfc9ELXEl/view): ripassato il fiore di sinistra)*:
+    > quesot è l'latro fiore ma uguale rispetto al primo che ti ho mandat perlomeno segue le stesse regole, le vedi? me le riesci a ridisegnare?
+  - `[#72]` *([tavola del prato](https://drive.google.com/file/d/1gWo3Gi4R2FAsd7rf8obSea3j4AtZ3Ioy/view): ripassato il fiore alto, stelo e testa)*:
+    > qui si vede ancora piu evidente
+  - `[#73]` *(in risposta al proprio `[#70]`)*:
+    > questo usa delle regole separate dagli altri non so se hai notato
+- **`[#74]`** *(16/12/2026, 16:50 UTC: la regola del nastro della foto `23.14_#2`, dopo aver visto i nastri ridisegnati dalla regola)*:
+  > La regola del nastro è che non si intersecano le linee molto. C'è una spazialità, una sorta di offset tra le linee ben ragionato. Meno l'ordine specifico delle piegature, che in realtà è randomico.
+
+- **`[#77]`** *(16/12/2026, 16:51 UTC: chiede fiori nuovi, inventati con la stessa grammatica)*:
+  > Prova a inventarti altri 5 fiori.
+
+- **`[#78]`, `[#79]`** *(16/12/2026, 17:01 UTC: giudizio sui cinque fiori inventati dal thread dell'architettura)*:
+  - `[#78]`:
+    > non mi piacciono falli più astratti
+  - `[#79]`:
+    > divertiti di più perlomeno
 
 ---
 
@@ -122,6 +166,35 @@
 
 - **`[#30]`** *(allegato screenshot dell'editor grafico `upload/75aab6de-3c2a-414d-902c-4b92ffca225a/image.png`)*:
   > here let me specify the kind of continuity between the points, do this always when giving me graph editors
+
+---
+
+### Tema 4b · Spina parametrica pura, libertà esplicita, controllo diretto su grafici e segno, e chiarezza UI *(17/12/2026 · `#80–#92`; i numeri `#65–#79` sono riservati ai messaggi del 16/12/2026 trascritti da Claude nella PR #7)*
+
+- **`[#80]`** *(17/12/2026 — regole parametriche per la spina pura dal solo punto di partenza, grafici per derivate / rate of change of rate of change sulle catene, esplorazione di altri paradigmi, zero wobble/jaggedness per ora)*:
+  > Ask Claude to commit whatever he did. and Get an opinion and continue developing what you did yesterday. The point of the work yesterday was to get the editor more elegant, but I want you today only you to getting on working on giving me more options for the paths in general. I don't want to control the shape of the object on it to Bézier curves or curves in general. I want that to be some parametric rules too. What I'm imagining is that we will have straight slash bendy paths and we need to control that. So you can control the rate at which the curve curves and we can have graphs for that. So each chain you can control the rate of change of the rate of change of the curve that grows. My way of thinking behind this is that I don't want to be able only to put some points to control the curve because it forces me to think already from the start to the end altogether, while I just want to be able to control everything from the starting point. So other than again developing this thing that I have just described to you, so parameters at the start that define the way that it how fast it grows, how it leans and whatever. Right now I don't know the parameters that might be controlled. I I want to have other options, so explore this topic. Explore different way to control not only the ones that are bounded by the starting point. So do whatever just the wobble and jaggedness are not factors that I care about right now. Those are not important to this part of the work because it's not the point. We can control them later, they are easy parameters to control. We have to define the spine to these settings.
+
+- **`[#82]`** *(17/12/2026 — riscontro sul lavoro grammaticale di Claude del 16/12)*:
+  > I have not checked the UI work of Claude yesterday, but the direction was suggested by me, the grammatical rules. I gave him some flowers of my drawings and I divided them for him. The work he did yesterday seemed correct to me because he was able to reconstruct a lot of different flowers and other things in a very precise way. But I do not know if the grammar behind it is correct. I just know that it looked right, so I didn't check. Consider this. I didn't check the UI. I just checked the results he gave me and the other flowers. I noticed that there are some errors. It's not perfect, but it was really, really close to what I intended.
+
+- **`[#84]`** *(17/12/2026 — risposta alle 3 domande su unità, ereditarietà nei giunti e altri paradigmi; regola fondamentale di libertà esplicita: mai forzare l'utente)*:
+  > For the number one question, do whatever you want. For number two, give me explicit decision over this, always too, never force me into anything. That's a big rule of this program, that you should be free in what I choose to do. No, I don't imagine any other paradigms, but do whatever. Have fun and develop all of them independently and in depth. I don't know, is Claude working? Can you get a response from him? I have no clue what he did yesterday, as I told you.
+
+- **`[#86]`** *(17/12/2026 — apprezzamento per tutti gli 8 paradigmi, richiesta di UI più intuitiva possibile, controllo diretto sui grafici e totale direttamente sul segno, serie di passaggi di ottimizzazione con revisori)*:
+  > ti dico, mi piacciono tutti molto, approfondiscili nella ui con l'obbiettivo di renderla la piu intuitiva possibile, dammi controllo diretto sui grafici e ragiona qual'è il modo migliore di permettermi di controllare i grafici e fai lo stesso ragioamento per cercare di darmi controllo totale direttamente sul segno... attualmente non è molto chirao come posso controllare queste cose, fai una serie di passaggi di ottimizzazione con dei revisori
+
+- **`[#88]`** *(17/12/2026 — risposta alle 2 domande su dispositivo principale [1: computer vs iPad] e Undo/Redo [2: Annulla/Ripeti])*:
+  > 1. computer
+  > 2. yes
+
+- **`[#89]`** *(17/12/2026 — feedback decisivo sulla chiarezza al primo colpo d'occhio: troppi elementi esposti insieme, non è subito chiaro su cosa si lavora e dove mettere le mani)*:
+  > ti dico che di primo acchitto non è mai chiaro su cosa sto lavorando ci sono troppe cose gia esposte e non so dove andare a mettere le mani
+
+- **`[#91]`, `[#92]`** *(17/12/2026 — promemoria di includere sempre i messaggi originali letterali di Gio in `INTENTO.md`)*:
+  - `[#91]`:
+    > As always, we need to include what I told you.
+  - `[#92]`:
+    > By that I mean you need to include the original messages where I explained to you how I want to do stuff.
 
 ---
 
@@ -257,7 +330,7 @@
 
 ---
 
-## Parte 3 — Registro Cronologico dei Brevi Messaggi Operativi di Sessione (`#1..#64`)
+## Parte 3 — Registro Cronologico dei Brevi Messaggi Operativi di Sessione (`#1..#79`)
 
 Per completezza e tracciabilità integrale, qui ci sono tutti i restanti messaggi brevi di coordinamento, domande rapide e UI scambiati nella conversazione *(più la nota su `[#61]`)*:
 
@@ -282,3 +355,8 @@ Per completezza e tracciabilità integrale, qui ci sono tutti i restanti messagg
 - **`[#51]`**: `don't forget to use the swarm!!!!`
 - **`[#56]`**: `some photos are not rendering`
 - *(Nota su **`[#61]`** — messaggio scritto da Claude e inoltrato da Gio)*: chiedeva di caricare le foto su Drive (`HAND / foto_disegni`, fatto!) e proponeva file numerati in `docs/collab/`, proposta poi scartata da Gio in `[#62]` e sostituita dal flusso ordinato `PIANO.md + PR + Drive HAND` in `[#63]`.
+- **`[#81]`** *(17/12/2026)*: `use the swarm skill to delegop this`
+- **`[#83]`** *(17/12/2026)*: `got any questions for me?`
+- **`[#85]`** *(17/12/2026)*: `dove posso provare le cose?`
+- **`[#87]`** *(17/12/2026)*: `posso darti una mano?`
+- **`[#90]`** *(17/12/2026)*: `did you commit? can Claude look at your work?`

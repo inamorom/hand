@@ -1,0 +1,801 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Rete di impronte del modello degli oggetti > annidamento · un oggetto fatto di oggetti, tre livelli, 1:1 1`] = `
+[
+  {
+    "aperture": 25,
+    "attacchi": "76681ee35856e1c4",
+    "disegno": "ebd23de0ae82d3ee",
+    "giunti": 20,
+    "libere": "8b1fbb708df387ac",
+    "seme": "a",
+    "tratti": 21,
+  },
+  {
+    "aperture": 25,
+    "attacchi": "76681ee35856e1c4",
+    "disegno": "ebd23de0ae82d3ee",
+    "giunti": 20,
+    "libere": "8b1fbb708df387ac",
+    "seme": "b",
+    "tratti": 21,
+  },
+  {
+    "aperture": 25,
+    "attacchi": "76681ee35856e1c4",
+    "disegno": "ebd23de0ae82d3ee",
+    "giunti": 20,
+    "libere": "8b1fbb708df387ac",
+    "seme": "c",
+    "tratti": 21,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > aperture · punti lungo la linea a lati alterni, tutte le etichette "ramo" 1`] = `
+[
+  {
+    "aperture": 17,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "21387470d67a9776",
+    "giunti": 5,
+    "libere": "eeadd4ca46f520d7",
+    "seme": "a",
+    "tratti": 6,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "21387470d67a9776",
+    "giunti": 5,
+    "libere": "eeadd4ca46f520d7",
+    "seme": "b",
+    "tratti": 6,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "21387470d67a9776",
+    "giunti": 5,
+    "libere": "eeadd4ca46f520d7",
+    "seme": "c",
+    "tratti": 6,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > comportamenti · piega verso un lato e taglio a metà sui rami 1`] = `
+[
+  {
+    "aperture": 17,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "bef425a216ea4fb9",
+    "giunti": 5,
+    "libere": "274960156d0e9f31",
+    "seme": "a",
+    "tratti": 6,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "bef425a216ea4fb9",
+    "giunti": 5,
+    "libere": "274960156d0e9f31",
+    "seme": "b",
+    "tratti": 6,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "bef425a216ea4fb9",
+    "giunti": 5,
+    "libere": "274960156d0e9f31",
+    "seme": "c",
+    "tratti": 6,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > giunto · C1, con un angolo di 25° 1`] = `
+[
+  {
+    "aperture": 17,
+    "attacchi": "85b59164265b5a9e",
+    "disegno": "d08328178f0dadf0",
+    "giunti": 6,
+    "libere": "e8e52f4f0fc21916",
+    "seme": "a",
+    "tratti": 7,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "85b59164265b5a9e",
+    "disegno": "d08328178f0dadf0",
+    "giunti": 6,
+    "libere": "e8e52f4f0fc21916",
+    "seme": "b",
+    "tratti": 7,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "85b59164265b5a9e",
+    "disegno": "d08328178f0dadf0",
+    "giunti": 6,
+    "libere": "e8e52f4f0fc21916",
+    "seme": "c",
+    "tratti": 7,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > giunto · G0, con un angolo di 25° 1`] = `
+[
+  {
+    "aperture": 17,
+    "attacchi": "cbe2c45fd967599d",
+    "disegno": "e3a6f7c9415a4b1d",
+    "giunti": 6,
+    "libere": "407180a384516bbc",
+    "seme": "a",
+    "tratti": 7,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "cbe2c45fd967599d",
+    "disegno": "e3a6f7c9415a4b1d",
+    "giunti": 6,
+    "libere": "407180a384516bbc",
+    "seme": "b",
+    "tratti": 7,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "cbe2c45fd967599d",
+    "disegno": "e3a6f7c9415a4b1d",
+    "giunti": 6,
+    "libere": "407180a384516bbc",
+    "seme": "c",
+    "tratti": 7,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > giunto · G1, con un angolo di 25° 1`] = `
+[
+  {
+    "aperture": 17,
+    "attacchi": "160315e2ca2087a1",
+    "disegno": "40fb2bce7234d116",
+    "giunti": 6,
+    "libere": "e8e52f4f0fc21916",
+    "seme": "a",
+    "tratti": 7,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "160315e2ca2087a1",
+    "disegno": "40fb2bce7234d116",
+    "giunti": 6,
+    "libere": "e8e52f4f0fc21916",
+    "seme": "b",
+    "tratti": 7,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "160315e2ca2087a1",
+    "disegno": "40fb2bce7234d116",
+    "giunti": 6,
+    "libere": "e8e52f4f0fc21916",
+    "seme": "c",
+    "tratti": 7,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > giunto · G2, con un angolo di 25° 1`] = `
+[
+  {
+    "aperture": 17,
+    "attacchi": "d406822ed7441b27",
+    "disegno": "b07fa5617a3ee66f",
+    "giunti": 6,
+    "libere": "ba1d68e8a5ea6b1f",
+    "seme": "a",
+    "tratti": 7,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "d406822ed7441b27",
+    "disegno": "b07fa5617a3ee66f",
+    "giunti": 6,
+    "libere": "ba1d68e8a5ea6b1f",
+    "seme": "b",
+    "tratti": 7,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "d406822ed7441b27",
+    "disegno": "b07fa5617a3ee66f",
+    "giunti": 6,
+    "libere": "ba1d68e8a5ea6b1f",
+    "seme": "c",
+    "tratti": 7,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > giunto · continuità dei valori (spessore) attraverso il giunto 1`] = `
+[
+  {
+    "aperture": 7,
+    "attacchi": "e8c2c27b384475cb",
+    "disegno": "fc269fdf781506f5",
+    "giunti": 1,
+    "libere": "c7bc1e31a0244c20",
+    "seme": "a",
+    "tratti": 2,
+  },
+  {
+    "aperture": 7,
+    "attacchi": "e8c2c27b384475cb",
+    "disegno": "fc269fdf781506f5",
+    "giunti": 1,
+    "libere": "c7bc1e31a0244c20",
+    "seme": "b",
+    "tratti": 2,
+  },
+  {
+    "aperture": 7,
+    "attacchi": "e8c2c27b384475cb",
+    "disegno": "fc269fdf781506f5",
+    "giunti": 1,
+    "libere": "c7bc1e31a0244c20",
+    "seme": "c",
+    "tratti": 2,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > giunto · spazio di 4 mm con il raccordo disegnato 1`] = `
+[
+  {
+    "aperture": 7,
+    "attacchi": "ed68b73e4c6a8d4a",
+    "disegno": "fbf01cee760a7b0d",
+    "giunti": 1,
+    "libere": "459c7c8eb0583e47",
+    "seme": "a",
+    "tratti": 3,
+  },
+  {
+    "aperture": 7,
+    "attacchi": "ed68b73e4c6a8d4a",
+    "disegno": "fbf01cee760a7b0d",
+    "giunti": 1,
+    "libere": "459c7c8eb0583e47",
+    "seme": "b",
+    "tratti": 3,
+  },
+  {
+    "aperture": 7,
+    "attacchi": "ed68b73e4c6a8d4a",
+    "disegno": "fbf01cee760a7b0d",
+    "giunti": 1,
+    "libere": "459c7c8eb0583e47",
+    "seme": "c",
+    "tratti": 3,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > giunto · stacco di penna con 3 mm di spazio vuoto 1`] = `
+[
+  {
+    "aperture": 17,
+    "attacchi": "7a7b2d578c6bd10e",
+    "disegno": "efdbdf6597f33c8e",
+    "giunti": 5,
+    "libere": "c7b3c109872cbd84",
+    "seme": "a",
+    "tratti": 6,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "7a7b2d578c6bd10e",
+    "disegno": "efdbdf6597f33c8e",
+    "giunti": 5,
+    "libere": "c7b3c109872cbd84",
+    "seme": "b",
+    "tratti": 6,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "7a7b2d578c6bd10e",
+    "disegno": "efdbdf6597f33c8e",
+    "giunti": 5,
+    "libere": "c7b3c109872cbd84",
+    "seme": "c",
+    "tratti": 6,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > libreria di partenza · obj-A 1`] = `
+[
+  {
+    "aperture": 7,
+    "attacchi": "725f6a2b9b0b7b14",
+    "disegno": "c66c07b4c6ba6a34",
+    "giunti": 0,
+    "libere": "3b478d1e8fa36006",
+    "seme": "a",
+    "tratti": 1,
+  },
+  {
+    "aperture": 7,
+    "attacchi": "725f6a2b9b0b7b14",
+    "disegno": "3b011c90de3ffce0",
+    "giunti": 0,
+    "libere": "1a46fc3c41f91bb5",
+    "seme": "b",
+    "tratti": 1,
+  },
+  {
+    "aperture": 7,
+    "attacchi": "725f6a2b9b0b7b14",
+    "disegno": "de2595a7a03e5a80",
+    "giunti": 0,
+    "libere": "c7c3ee12920d7d82",
+    "seme": "c",
+    "tratti": 1,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > libreria di partenza · obj-B 1`] = `
+[
+  {
+    "aperture": 12,
+    "attacchi": "2b57e44076a8298d",
+    "disegno": "06e134d69d3a1e5c",
+    "giunti": 1,
+    "libere": "d582f617e1bb90d8",
+    "seme": "a",
+    "tratti": 2,
+  },
+  {
+    "aperture": 12,
+    "attacchi": "2b57e44076a8298d",
+    "disegno": "d5cd476438a7d881",
+    "giunti": 1,
+    "libere": "d806f3cba594c5bd",
+    "seme": "b",
+    "tratti": 2,
+  },
+  {
+    "aperture": 12,
+    "attacchi": "2b57e44076a8298d",
+    "disegno": "f6ba82b1fb3ba692",
+    "giunti": 1,
+    "libere": "5361477c328bae0f",
+    "seme": "c",
+    "tratti": 2,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > libreria di partenza · obj-C 1`] = `
+[
+  {
+    "aperture": 4,
+    "attacchi": "725f6a2b9b0b7b14",
+    "disegno": "0b410954ad86611d",
+    "giunti": 0,
+    "libere": "45c15aa0350212a3",
+    "seme": "a",
+    "tratti": 1,
+  },
+  {
+    "aperture": 4,
+    "attacchi": "725f6a2b9b0b7b14",
+    "disegno": "49aa09dbf49ed69a",
+    "giunti": 0,
+    "libere": "2bcaf172f6ea680a",
+    "seme": "b",
+    "tratti": 1,
+  },
+  {
+    "aperture": 4,
+    "attacchi": "725f6a2b9b0b7b14",
+    "disegno": "873c6e65196b27cb",
+    "giunti": 0,
+    "libere": "9a12c24d0490cf72",
+    "seme": "c",
+    "tratti": 1,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > libreria di partenza · obj-D 1`] = `
+[
+  {
+    "aperture": 22,
+    "attacchi": "94eabd4459c76baa",
+    "disegno": "d776f23b2c8e699b",
+    "giunti": 6,
+    "libere": "71c6a21bc8e1ca5d",
+    "seme": "a",
+    "tratti": 7,
+  },
+  {
+    "aperture": 22,
+    "attacchi": "c70e20870d848813",
+    "disegno": "4a047e269ec0cf44",
+    "giunti": 6,
+    "libere": "88b7b6b576a8daaf",
+    "seme": "b",
+    "tratti": 7,
+  },
+  {
+    "aperture": 22,
+    "attacchi": "cbd1727858896b63",
+    "disegno": "c19531c1db4980e3",
+    "giunti": 6,
+    "libere": "5204452a65e31336",
+    "seme": "c",
+    "tratti": 7,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > regola · elenco di numeri 1, 3, 6 1`] = `
+[
+  {
+    "aperture": 13,
+    "attacchi": "fc55c4b4cce0466e",
+    "disegno": "ac4288a0259c3e90",
+    "giunti": 3,
+    "libere": "2d4d638a28983cfa",
+    "seme": "a",
+    "tratti": 4,
+  },
+  {
+    "aperture": 13,
+    "attacchi": "fc55c4b4cce0466e",
+    "disegno": "ac4288a0259c3e90",
+    "giunti": 3,
+    "libere": "2d4d638a28983cfa",
+    "seme": "b",
+    "tratti": 4,
+  },
+  {
+    "aperture": 13,
+    "attacchi": "fc55c4b4cce0466e",
+    "disegno": "ac4288a0259c3e90",
+    "giunti": 3,
+    "libere": "2d4d638a28983cfa",
+    "seme": "c",
+    "tratti": 4,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > regola · solo la fine (ruolo), poi le libere rimaste 1`] = `
+[
+  {
+    "aperture": 17,
+    "attacchi": "4a1ed2c103437296",
+    "disegno": "51558e5e350a3ff2",
+    "giunti": 6,
+    "libere": "2e7fb70f6029fc30",
+    "seme": "a",
+    "tratti": 7,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "4a1ed2c103437296",
+    "disegno": "51558e5e350a3ff2",
+    "giunti": 6,
+    "libere": "2e7fb70f6029fc30",
+    "seme": "b",
+    "tratti": 7,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "4a1ed2c103437296",
+    "disegno": "51558e5e350a3ff2",
+    "giunti": 6,
+    "libere": "2e7fb70f6029fc30",
+    "seme": "c",
+    "tratti": 7,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > regola · solo le dispari 1`] = `
+[
+  {
+    "aperture": 15,
+    "attacchi": "bd38b746c91920fd",
+    "disegno": "128a5194d755b199",
+    "giunti": 4,
+    "libere": "c0c5e295fe0e8a3a",
+    "seme": "a",
+    "tratti": 5,
+  },
+  {
+    "aperture": 15,
+    "attacchi": "bd38b746c91920fd",
+    "disegno": "128a5194d755b199",
+    "giunti": 4,
+    "libere": "c0c5e295fe0e8a3a",
+    "seme": "b",
+    "tratti": 5,
+  },
+  {
+    "aperture": 15,
+    "attacchi": "bd38b746c91920fd",
+    "disegno": "128a5194d755b199",
+    "giunti": 4,
+    "libere": "c0c5e295fe0e8a3a",
+    "seme": "c",
+    "tratti": 5,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > regola · solo le interne, solo a sinistra 1`] = `
+[
+  {
+    "aperture": 9,
+    "attacchi": "b7bf9a04fbaadc7a",
+    "disegno": "f0c1ccfe2da49b39",
+    "giunti": 1,
+    "libere": "13b7081c9c4cdd01",
+    "seme": "a",
+    "tratti": 2,
+  },
+  {
+    "aperture": 9,
+    "attacchi": "b7bf9a04fbaadc7a",
+    "disegno": "f0c1ccfe2da49b39",
+    "giunti": 1,
+    "libere": "13b7081c9c4cdd01",
+    "seme": "b",
+    "tratti": 2,
+  },
+  {
+    "aperture": 9,
+    "attacchi": "b7bf9a04fbaadc7a",
+    "disegno": "f0c1ccfe2da49b39",
+    "giunti": 1,
+    "libere": "13b7081c9c4cdd01",
+    "seme": "c",
+    "tratti": 2,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > regola · solo le pari, attaccate per la fine 1`] = `
+[
+  {
+    "aperture": 13,
+    "attacchi": "3c3dfeb0a30932ec",
+    "disegno": "5db3b28df8186619",
+    "giunti": 3,
+    "libere": "154d2496ac847d15",
+    "seme": "a",
+    "tratti": 4,
+  },
+  {
+    "aperture": 13,
+    "attacchi": "3c3dfeb0a30932ec",
+    "disegno": "5db3b28df8186619",
+    "giunti": 3,
+    "libere": "154d2496ac847d15",
+    "seme": "b",
+    "tratti": 4,
+  },
+  {
+    "aperture": 13,
+    "attacchi": "3c3dfeb0a30932ec",
+    "disegno": "5db3b28df8186619",
+    "giunti": 3,
+    "libere": "154d2496ac847d15",
+    "seme": "c",
+    "tratti": 4,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > scelta · a caso con pesi, anche "niente" 1`] = `
+[
+  {
+    "aperture": 9,
+    "attacchi": "2ea9466bec74d611",
+    "disegno": "c2b6d7d3e613b6e5",
+    "giunti": 1,
+    "libere": "ed13d871bf839ca8",
+    "seme": "a",
+    "tratti": 2,
+  },
+  {
+    "aperture": 11,
+    "attacchi": "30bc5246fc30273c",
+    "disegno": "20381ded22e14048",
+    "giunti": 3,
+    "libere": "177ee50a1d6d4bf9",
+    "seme": "b",
+    "tratti": 4,
+  },
+  {
+    "aperture": 15,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "b7d93cd4beb89624",
+    "giunti": 5,
+    "libere": "4e52e6e97a1c9888",
+    "seme": "c",
+    "tratti": 6,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > scelta · a turno 1`] = `
+[
+  {
+    "aperture": 13,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "b92ab81f655ffc39",
+    "giunti": 5,
+    "libere": "fb345a606c1dfcca",
+    "seme": "a",
+    "tratti": 6,
+  },
+  {
+    "aperture": 13,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "b92ab81f655ffc39",
+    "giunti": 5,
+    "libere": "fb345a606c1dfcca",
+    "seme": "b",
+    "tratti": 6,
+  },
+  {
+    "aperture": 13,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "b92ab81f655ffc39",
+    "giunti": 5,
+    "libere": "fb345a606c1dfcca",
+    "seme": "c",
+    "tratti": 6,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > scelta · per posizione lungo la linea 1`] = `
+[
+  {
+    "aperture": 13,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "019fa86127ef3670",
+    "giunti": 5,
+    "libere": "958e1dc600cbac9a",
+    "seme": "a",
+    "tratti": 6,
+  },
+  {
+    "aperture": 13,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "019fa86127ef3670",
+    "giunti": 5,
+    "libere": "958e1dc600cbac9a",
+    "seme": "b",
+    "tratti": 6,
+  },
+  {
+    "aperture": 13,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "019fa86127ef3670",
+    "giunti": 5,
+    "libere": "958e1dc600cbac9a",
+    "seme": "c",
+    "tratti": 6,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > variazione · a caso su lunghezza, piega, lato, tremolio, spessore (sulla regola) 1`] = `
+[
+  {
+    "aperture": 17,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "89e495cd7bc3c442",
+    "giunti": 5,
+    "libere": "1b0d8dacf982d7d8",
+    "seme": "a",
+    "tratti": 6,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "46a2a1ba22fc838b",
+    "giunti": 5,
+    "libere": "07551bdcf7fb603f",
+    "seme": "b",
+    "tratti": 6,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "d014bc7e66d1bb57",
+    "giunti": 5,
+    "libere": "794906023127d5a2",
+    "seme": "c",
+    "tratti": 6,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > variazione · sull’oggetto stesso, la regola ne sostituisce una voce 1`] = `
+[
+  {
+    "aperture": 17,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "4e67c1b3c59c0e55",
+    "giunti": 5,
+    "libere": "0d13ce7c318f6f21",
+    "seme": "a",
+    "tratti": 6,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "2c114e5794f8e66b",
+    "giunti": 5,
+    "libere": "11a435b829aa35ea",
+    "seme": "b",
+    "tratti": 6,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "af4996a35a0537fa",
+    "giunti": 5,
+    "libere": "9791e84653fd3d06",
+    "seme": "c",
+    "tratti": 6,
+  },
+]
+`;
+
+exports[`Rete di impronte del modello degli oggetti > variazione · un po’ di più a ogni copia, e grandezza scelta a mano 1`] = `
+[
+  {
+    "aperture": 17,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "c76679b7d90311bb",
+    "giunti": 5,
+    "libere": "ead9c1429d06788d",
+    "seme": "a",
+    "tratti": 6,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "c76679b7d90311bb",
+    "giunti": 5,
+    "libere": "ead9c1429d06788d",
+    "seme": "b",
+    "tratti": 6,
+  },
+  {
+    "aperture": 17,
+    "attacchi": "6bf4364ed1bd3dab",
+    "disegno": "c76679b7d90311bb",
+    "giunti": 5,
+    "libere": "ead9c1429d06788d",
+    "seme": "c",
+    "tratti": 6,
+  },
+]
+`;

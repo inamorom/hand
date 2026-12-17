@@ -58,11 +58,11 @@ Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric 
 ```text
 inamorom/hand/
 ├── CLAUDE.md                                # Auto-loaded project rules & PR workflow
-├── INTENTO.md                               # Gio's organized creative intent & literal messages (#1..#64)
+├── INTENTO.md                               # Gio's organized creative intent & literal messages (#1..#74)
 ├── PIANO.md                                 # Single living plan (where we are, decisions, open questions)
 ├── README.md                                # Quickstart, scripts, and system overview
 ├── index.html                               # Vite SPA shell (100% offline, 0 external CDNs)
-├── prove.html                               # [S1] Shell of the trial page (dev: /prove.html; `npm run build:prove` -> dist-prove/)
+├── prove.html                               # [S1/S2] Shell of the trial page (dev: /prove.html; `npm run build:prove` -> dist-prove/)
 ├── package.json                             # Vite + Vitest + TypeScript + polygon-clipping
 ├── docs/
 │   ├── handoff/                             # Reserved slot if Gio adds extra local excerpts
@@ -83,9 +83,12 @@ inamorom/hand/
 │   │   ├── curveGenerators.ts               # [Wave 1] Extensible 8-family registry + compileMathExpr
 │   │   ├── nodeBehaviors.ts                 # [Wave 1] Extensible 8-behavior node plugin registry ([S2] applied by objects.ts as steps on a line: `behaviors`)
 │   │   ├── pieces.ts                        # [S1/S2] Base pieces as pure helpers over objects.ts (line, dot, ring of openings, attach-to-self, line families, line behaviours)
+│   │   ├── grammatica/                      # [S2] The one grammar (INTENTO #65): Linea, Gruppo di aperture, Giunto, Regola, Oggetto; one Valore; addresses;
+│   │   │                                    # one precedence; open step registry with four places. Outputs `Stroke`. Replaces objects.ts + pieces.ts (next PR)
+│   │   │                                    # variabili.ts: the map of every variable with who wanted it (Gio #N, photos, or the agent and why)
 │   │   ├── prng.ts                          # Deterministic seeded PRNG + 1D/2D fBm
 │   │   ├── stroke.ts                        # PEN_ID_REGISTRY & Segno JSON serialization
-│   │   └── index.ts                         # [S2] Single entry point: objects, pieces, curveGenerators and nodeBehaviors are all re-exported
+│   │   └── index.ts                         # [S2] Single entry point: objects, pieces, curveGenerators, nodeBehaviors and `grammatica` (namespace) are all re-exported
 │   ├── pen/
 │   │   ├── presets.ts                       # All 30 parametric instrument presets
 │   │   ├── dynamics.ts                      # Landmark-anchored Plamondon Sigma-Lognormal + envelopes + Break bounds
@@ -101,8 +104,10 @@ inamorom/hand/
 │   ├── composition/                         # Botanical Gambo_S, Fiore, Strict Non-Overlapping Meadow
 │   │                                        # Solver, and 10 preset scenes (default: abstract-bw-study)
 │   │                                        # nestedChain.ts: [S2] 1:1 module sizes of the Studio nested chain (rule 7)
-│   ├── prove/                               # [S1] Trial page (NOT the Studio): Gio's anemone from base pieces in three trial
-│   │                                        # interfaces (direct click, blocks, nodes) sharing one state + one control list (campi.ts)
+│   │                                        # disegni/: [S2] Gio's drawings written as data for the grammar (cascade, meadow flower, anemones, dandelion, ribbon); index.ts lists them with who chose their numbers
+│   ├── prove/                               # [S2] Trial page (NOT the Studio): the map of each of Gio's drawings on the one grammar (#65).
+│   │                                        # modello.ts = the one list of variables (cards, rows, map; no DOM); nodi.ts (node map), disegno.ts (click on the drawing),
+│   │                                        # scheda.ts (the card), valoreUi.ts + graficoUi.ts (one control for every Valore, graphs with per-knot/per-span continuity)
 │   └── studio/                              # 6-tab offline Atelier Studio UI (`>=12px` typography)
 │       ├── app.ts                           # Header, Global Paper Bar, Monochrome/Slate, __HAND_APP__
 │       ├── camera.ts                        # Macro Microscope Zoom (0.75x–12x), Pan, 48px/mm re-eval
@@ -111,7 +116,7 @@ inamorom/hand/
 │       └── views/                           # trattoLab (with 100% params + Break Mode), envelopeEditor,
 │                                            # experimentMatrix, proposalsView, calligraphyView, compositionView, notesView
 │                                            # (Wave 2 PAUSED: objectsView.ts not created yet)
-├── tests/                                   # Vitest suites (scene-fingerprints + helpers/fingerprint.ts, prove-pieces, one-model, core, envelopes, object-nesting,
+├── tests/                                   # Vitest suites (scene-fingerprints + helpers/fingerprint.ts, prove-mappa, prove-pieces, one-model, object-fingerprints, grammatica, grammatica-disegni, grammatica-impronte, core, envelopes, object-nesting,
 │                                            # curve-generators, pen-vector, pen-texture, pen-hyperreal,
 │                                            # pen-explorations, calligraphy-composition)
 └── tools/
@@ -159,7 +164,7 @@ npm test                     # Vitest (all suites, incl. scene fingerprints; fon
 npm run test:update          # Re-record fingerprints after an INTENDED drawing change (explain why in the PR)
 npm run build                # Multi-file production build -> dist/
 npm run build:single         # Self-contained offline single HTML -> dist-single/index.html
-npm run build:prove          # S1 trial page as one self-contained HTML -> dist-prove/prove.html
+npm run build:prove          # Trial page (map of the drawings) as one self-contained HTML -> dist-prove/prove.html
 
 # 3. Optional Python tools (separate venv recommended, never commit binaries)
 python3 tools/font/build_test_font.py --input contours.json --output out.otf
