@@ -19,8 +19,6 @@ import { PEZZI, fasce, lineaPiegata } from '../pezzi';
 const A_CASO: { caso: Array<[boolean, number]> } = { caso: [[true, 1], [false, 1]] };
 /** Specchiato raro, 1 volta su 5: Gio (#74) dice che è a caso l'ordine delle pieghe, non il verso. */
 const DI_RADO: { caso: Array<[boolean, number]> } = { caso: [[true, 1], [false, 4]] };
-/** Il ritmo del ricalco: un occhiello grande, uno piccolo, a turno, più o meno. */
-const GRANDE_PICCOLO = { turno: [1, 0.55], caso: 0.12 };
 /** Le nove pieghe di Gio, tutte con lo stesso peso. */
 const PIEGHE = Object.keys(NASTRO).filter((n) => /^(Occhiello|Gomito) \d \(ricalco\)$/.test(n));
 const UNA_PIEGA = { caso: PIEGHE.map((n): [string, number] => [n, 1]) };
@@ -31,7 +29,7 @@ const getto = (lato: number): Regola => ({
   dove: { parte: 'stelo', etichetta: 'fine' },
   cosa: UNA_PIEGA,
   volte: { fisso: 2, caso: 0.6, intero: true },
-  come: { continuita: { turno: ['spigolo', 'liscio', 'liscio'] }, angolo: { fisso: lato * 55, caso: 12 } },
+  come: { continuita: { turno: ['spigolo', 'liscio', 'liscio'] }, angolo: { fisso: lato * 70, caso: 12 } },
   ritocchi: { 'oggetto/grandezza': { posizione: [[0, 0.42], [1, 0.32]], caso: 0.05 }, 'oggetto/specchiato': A_CASO },
 });
 /** In fondo a un getto, quasi sempre, un puntino staccato. */
@@ -39,7 +37,7 @@ const gocciaInCima = (g: number): Regola => ({
   nome: `goccia ${g}`,
   dove: { parte: `getto ${g}`, etichetta: 'fine', quali: 'ultima' },
   cosa: { caso: [['Puntino', 3], [null, 1]] },
-  come: { stacco: true, distanza: { fisso: 3, caso: 0.8 } },
+  come: { stacco: true, distanza: { fisso: 1.5, caso: 0.4 } },
   ritocchi: { 'aperture/corona/quante': 0 },
 });
 
@@ -75,7 +73,15 @@ export const FIORI_DI_NASTRO: Libreria = {
     penna: 'nessuna',
     inizio: false,
     fine: false,
-    aperture: [{ etichetta: 'tappa', quante: 11, da: 9, a: 100, irregolarita: 20 }],
+    aperture: [{ etichetta: 'tappa', quante: 14, da: 7, a: 100, irregolarita: 20 }],
+  },
+
+  Anellino: {
+    ...lineaPiegata('Anellino', 6, 320),
+    penna: 'nessuna',
+    inizio: false,
+    fine: false,
+    aperture: [{ etichetta: 'tappa', quante: 4, da: 25, a: 100, irregolarita: 15 }],
   },
 
   // --- 1 · Corolla di pieghe: il puntino dell'anemone, e dalla sua corona catene corte di
@@ -98,24 +104,24 @@ export const FIORI_DI_NASTRO: Libreria = {
         nome: 'petali',
         dove: { parte: 'puntino', etichetta: 'corona' },
         cosa: UNA_PIEGA,
-        come: { stacco: true, distanza: { fisso: 7, caso: 1.5 } },
+        come: { stacco: true, distanza: { fisso: 9, caso: 1.5 } },
         ritocchi: { 'oggetto/grandezza': { fisso: 0.55, caso: 0.1 }, 'oggetto/specchiato': A_CASO },
       },
       {
         nome: 'punte',
         dove: { parte: 'petali', etichetta: 'fine' },
-        cosa: { caso: [...UNA_PIEGA.caso, [null, 12]] },
+        cosa: { caso: [...UNA_PIEGA.caso, [null, 20]] },
         ritocchi: { 'oggetto/grandezza': { fisso: 0.36, caso: 0.06 }, 'oggetto/specchiato': A_CASO },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 4, tentativi: 40 },
+    nonSiToccano: { linee: true, margineMm: 4.5, tentativi: 80 },
   },
 
   // --- 2 · Rosetta: un vuoto, e un nastro solo che gli gira attorno, pieghe grandi e piccole a
   // turno. L'anello che lo guida non ha inchiostro: si vedono solo le pieghe.
-  Rosetta: {
+  'Rosetta dritta': {
     tipo: 'oggetto',
-    nome: 'Rosetta',
+    nome: 'Rosetta dritta',
     parti: [
       { id: 'avvio', oggetto: 'Piega a caso', x: 0, y: -32, ritocchi: { 'regole/piega/cosa/oggetto/grandezza': 0.36 } },
       { id: 'anello', oggetto: 'Anello', x: 0, y: -32 },
@@ -126,13 +132,27 @@ export const FIORI_DI_NASTRO: Libreria = {
         dove: { parte: 'avvio', etichetta: 'fine' },
         arrivaA: { parte: 'anello', etichetta: 'tappa', entroMm: 9 },
         cosa: UNA_PIEGA,
-        volte: 11,
+        volte: 14,
         come: { continuita: { caso: [['liscio', 7], ['spigolo', 1]] }, angolo: { turno: [140, -140], caso: 40 } },
         // Grande e piccolo a turno, come nel ricalco; il verso si gira di rado.
         ritocchi: { 'oggetto/grandezza': { turno: [0.4, 0.24], caso: 0.04 }, 'oggetto/specchiato': DI_RADO },
       },
     ],
     nonSiToccano: { linee: true, margineMm: 5, tentativi: 40 },
+  },
+  // La stessa rosetta, girata a caso: un centro che non si vede, con una sola apertura che
+  // guarda da una parte qualunque. Così ogni seme parte da un punto diverso del giro.
+  Rosetta: {
+    tipo: 'oggetto',
+    nome: 'Rosetta',
+    parti: [
+      {
+        id: 'verso',
+        oggetto: 'Centro vuoto',
+        ritocchi: { 'aperture/corona/quante': 1, 'aperture/corona/direzione': { fisso: 0, caso: 180 } },
+      },
+    ],
+    regole: [{ nome: 'rosetta', dove: { parte: 'verso', etichetta: 'corona' }, cosa: 'Rosetta dritta', come: { stacco: true, distanza: 0, angolo: 0 } }],
   },
 
   // --- 3 · Fontana: uno stelo che ondeggia; in cima si apre in tre nastri corti, uno a
@@ -146,11 +166,11 @@ export const FIORI_DI_NASTRO: Libreria = {
         id: 'stelo',
         oggetto: 'Stelo a tre',
         angolo: 90,
-        ritocchi: { 'passaggi/allunga/di': { fisso: 5.5, caso: 1.2 }, 'oggetto/specchiato': A_CASO },
+        ritocchi: { 'passaggi/allunga/di': { fisso: 4.5, caso: 1 }, 'oggetto/specchiato': A_CASO },
       },
     ],
     regole: [...[-1, 0, 1].map(getto), ...[1, 2, 3].map(gocciaInCima)],
-    nonSiToccano: { linee: true, margineMm: 4.5, tentativi: 40 },
+    nonSiToccano: { linee: true, margineMm: 5, tentativi: 80 },
   },
 
   // --- 4 · Petali e raggi: la corona del puntino, a turno una piega del nastro e due raggi
@@ -158,7 +178,7 @@ export const FIORI_DI_NASTRO: Libreria = {
   'Petalo di nastro': {
     tipo: 'oggetto',
     nome: 'Petalo di nastro',
-    parti: [{ id: 'piega', oggetto: 'Piega a caso', ritocchi: { 'regole/piega/cosa/oggetto/grandezza': { fisso: 0.5, caso: 0.08 } } }],
+    parti: [{ id: 'piega', oggetto: 'Piega a caso', ritocchi: { 'regole/piega/cosa/oggetto/grandezza': { fisso: 0.56, caso: 0.06 } } }],
     regole: [],
   },
   // Un raggio che, se non trova posto tra i petali, non c'è.
@@ -183,7 +203,7 @@ export const FIORI_DI_NASTRO: Libreria = {
         id: 'puntino',
         oggetto: 'Puntino',
         ritocchi: {
-          'aperture/corona/quante': { fisso: 9, caso: 1.5, intero: true },
+          'aperture/corona/quante': { fisso: 11, caso: 1.4, intero: true },
           'aperture/corona/direzione': { posizione: [[0, 0], [1, 360]], anello: true, caso: 6 },
         },
       },
@@ -210,10 +230,12 @@ export const FIORI_DI_NASTRO: Libreria = {
         id: 'stelo',
         oggetto: 'Stelo mosso',
         x: 0,
-        y: -62,
+        y: -58,
         angolo: 90,
         ritocchi: { 'passaggi/allunga/di': { fisso: 5.2, caso: 0.6 }, 'passaggi/piega/gradi': { fisso: 20, caso: 12 }, 'oggetto/specchiato': A_CASO },
       },
+      // Un anellino senza inchiostro attorno al centro dell'alone: il nodo gli gira attorno.
+      { id: 'anellino', oggetto: 'Anellino', x: 0, y: -11 },
       {
         id: 'centro',
         oggetto: 'Centro vuoto',
@@ -228,8 +250,9 @@ export const FIORI_DI_NASTRO: Libreria = {
       {
         nome: 'nodo',
         dove: { parte: 'stelo', etichetta: 'fine' },
+        arrivaA: { parte: 'anellino', etichetta: 'tappa', entroMm: 6 },
         cosa: UNA_PIEGA,
-        volte: { fisso: 3, caso: 0.6, intero: true },
+        volte: 4,
         ritocchi: { 'oggetto/grandezza': { fisso: 0.5, caso: 0.06 }, 'oggetto/specchiato': DI_RADO },
       },
       {
@@ -240,33 +263,34 @@ export const FIORI_DI_NASTRO: Libreria = {
         ritocchi: { 'passaggi/allunga/di': { fisso: 0.3, caso: 0.12 } },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 2.5, tentativi: 20 },
+    nonSiToccano: { linee: true, margineMm: 4, tentativi: 30 },
   },
 
-  // --- Guide senza inchiostro per il nastro a grandezza piena: dieci tappe, una ogni 20 mm
-  // circa, quanto avanza una piega di Gio a 1:1 (come la Strada del Nastro).
+  // --- Guide senza inchiostro per il nastro lungo. Una piega a grandezza g avanza circa
+  // 20 mm × g; qui le pieghe vanno a turno 0,8 e 0,45 (in media ~12,5 mm a piega), quindi
+  // 24 tappe su un perimetro di ~330 mm: un giro di ~57 mm di raggio, largo il doppio delle pieghe.
   'Guida anello': {
-    ...lineaPiegata('Guida anello', 22, 330),
+    ...lineaPiegata('Guida anello', 33, 330),
     penna: 'nessuna',
     inizio: false,
     fine: false,
-    aperture: [{ etichetta: 'tappa', quante: 10, da: 9, a: 100, irregolarita: 20 }],
+    aperture: [{ etichetta: 'tappa', quante: 24, da: 4, a: 100, irregolarita: 15 }],
   },
   'Guida a cuore': {
-    ...lineaPiegata('Guida a cuore', 21, 300, fasce([1.6, 1.2, 0.6, 1.4, 2.2, 1.4, 0.6, 1.2, 1.6])),
+    ...lineaPiegata('Guida a cuore', 33, 310, fasce([1.6, 1.2, 0.6, 1.4, 2.2, 1.4, 0.6, 1.2, 1.6])),
     penna: 'nessuna',
     inizio: false,
     fine: false,
-    aperture: [{ etichetta: 'tappa', quante: 10, da: 9, a: 100, irregolarita: 20 }],
+    aperture: [{ etichetta: 'tappa', quante: 24, da: 4, a: 100, irregolarita: 15 }],
   },
   'Guida a lobi': {
-    ...lineaPiegata('Guida a lobi', 23, 340, fasce([2, 1.4, 0.5, 1.6, 2.2, 0.8, 0.4, 1.8, 2, 0.7])),
+    ...lineaPiegata('Guida a lobi', 34, 335, fasce([2, 1.4, 0.5, 1.6, 2.2, 0.8, 0.4, 1.8, 2, 0.7])),
     penna: 'nessuna',
     inizio: false,
     fine: false,
-    aperture: [{ etichetta: 'tappa', quante: 10, da: 9, a: 100, irregolarita: 20 }],
+    aperture: [{ etichetta: 'tappa', quante: 24, da: 4, a: 100, irregolarita: 15 }],
   },
-  // La guida è scelta a caso, e anche la sua grandezza e il suo verso: il seme cambia tutta la sagoma.
+  // La guida è scelta a caso, e anche la sua grandezza e il suo verso: il seme cambia la sagoma.
   'Guida a caso': {
     tipo: 'oggetto',
     nome: 'Guida a caso',
@@ -276,62 +300,70 @@ export const FIORI_DI_NASTRO: Libreria = {
         nome: 'forma',
         dove: { parte: 'seme', etichetta: 'fine' },
         cosa: { caso: [['Guida anello', 1], ['Guida a cuore', 1], ['Guida a lobi', 1]] },
-        ritocchi: { 'oggetto/grandezza': { fisso: 1, caso: 0.18 }, 'oggetto/specchiato': A_CASO },
+        ritocchi: { 'oggetto/grandezza': { fisso: 1, caso: 0.1 }, 'oggetto/specchiato': A_CASO },
       },
     ],
   },
 
-  // --- 6 · Nastro in fiore: il nastro di Gio a grandezza piena (1:1) è lui stesso il fiore,
-  // senza stelo né puntino. Pieghe grandi e piccole a turno, girate di rado; la guida che
-  // non si vede (anello, cuore o lobi, a caso) dà la sagoma, che cambia da un seme all'altro.
+  // --- 6 · Nastro in fiore: il nastro lungo di Gio, pieghe grandi e piccole a turno, girate di
+  // rado, gira attorno a un vuoto largo il doppio delle pieghe, senza stelo né puntino. La guida
+  // che non si vede (anello, cuore o lobi, a caso) dà la sagoma, che cambia da un seme all'altro.
   'Nastro in fiore': {
     tipo: 'oggetto',
     nome: 'Nastro in fiore',
     parti: [
-      { id: 'ingresso', oggetto: 'Ingresso (ricalco)', angolo: -20, ritocchi: { 'oggetto/grandezza': 0.6 } },
-      { id: 'guida', oggetto: 'Guida a caso', x: 29, y: 0 },
+      // L'ingresso di Gio, piccolo e più piegato: entra nel giro invece di fare da stelo.
+      { id: 'ingresso', oggetto: 'Ingresso (ricalco)', angolo: -60, ritocchi: { 'oggetto/grandezza': 0.35, 'passaggi/piega/gradi': 110 } },
+      { id: 'guida', oggetto: 'Guida a caso', x: 15, y: -1 },
     ],
     regole: [
       {
         nome: 'giro',
         dove: { parte: 'ingresso', etichetta: 'fine' },
-        arrivaA: { parte: 'guida', etichetta: 'tappa', entroMm: 8 },
+        arrivaA: { parte: 'guida', etichetta: 'tappa', entroMm: 6 },
         cosa: UNA_PIEGA,
-        volte: 10,
+        volte: 24,
         come: { continuita: { caso: [['liscio', 8], ['spigolo', 1]] }, angolo: { turno: [143, -143], caso: 25 } },
-        ritocchi: { 'oggetto/grandezza': GRANDE_PICCOLO, 'oggetto/specchiato': DI_RADO },
+        ritocchi: { 'oggetto/grandezza': { turno: [0.8, 0.45], caso: 0.06 }, 'oggetto/specchiato': DI_RADO },
       },
       {
         nome: 'coda',
         dove: { parte: 'giro', etichetta: 'fine', quali: 'ultima' },
         cosa: 'Coda (ricalco)',
-        ritocchi: { 'passaggi/piega/gradi': { fisso: 27, caso: 60 }, 'oggetto/specchiato': A_CASO },
+        ritocchi: { 'passaggi/piega/gradi': { fisso: 27, caso: 60 }, 'oggetto/grandezza': 0.5, 'oggetto/specchiato': A_CASO },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 6, tentativi: 60 },
+    nonSiToccano: { linee: true, margineMm: 8, tentativi: 60 },
   },
 
-  // --- 7 · Due giri: due nastri a grandezza piena partono dallo stesso punto in versi opposti,
-  // ognuno sulla sua guida a caso, e si tengono a distanza: un fiocco, una corolla a due ali.
+  // --- 7 · Due giri: due nastri uno di fronte all'altro attorno a un vuoto comune (r ≈ 40 mm).
+  // Uno parte a sinistra e passa sopra, l'altro parte a destra e passa sotto.
+  'Guida arco': {
+    ...lineaPiegata('Guida arco', 10.5, -150),
+    penna: 'nessuna',
+    inizio: false,
+    fine: false,
+    aperture: [{ etichetta: 'tappa', quante: 8, da: 12, a: 100, irregolarita: 15 }],
+  },
   'Due giri': {
     tipo: 'oggetto',
     nome: 'Due giri',
     parti: [
-      { id: 'avvio destro', oggetto: 'Seme', angolo: 80 },
-      { id: 'avvio sinistro', oggetto: 'Seme', angolo: 260 },
-      { id: 'guida destra', oggetto: 'Guida a caso', angolo: 80, ritocchi: { 'regole/forma/cosa/oggetto/grandezza': { fisso: 1, caso: 0.12 } } },
-      { id: 'guida sinistra', oggetto: 'Guida a caso', angolo: 260, ritocchi: { 'regole/forma/cosa/oggetto/grandezza': { fisso: 0.8, caso: 0.12 } } },
+      { id: 'avvio sopra', oggetto: 'Seme', x: -40, angolo: 90 },
+      { id: 'guida sopra', oggetto: 'Guida arco', x: -40, angolo: 90 },
+      { id: 'avvio sotto', oggetto: 'Seme', x: 40, angolo: -90 },
+      { id: 'guida sotto', oggetto: 'Guida arco', x: 40, angolo: -90 },
     ],
-    regole: (['destro', 'sinistro'] as const).map(
+    regole: (['sopra', 'sotto'] as const).map(
       (lato): Regola => ({
         nome: `nastro ${lato}`,
         dove: { parte: `avvio ${lato}`, etichetta: 'fine' },
-        arrivaA: { parte: lato === 'destro' ? 'guida destra' : 'guida sinistra', etichetta: 'tappa', entroMm: 10 },
+        arrivaA: { parte: `guida ${lato}`, etichetta: 'tappa', entroMm: 7 },
         cosa: UNA_PIEGA,
-        volte: 7,
-        ritocchi: { 'oggetto/grandezza': GRANDE_PICCOLO, 'oggetto/specchiato': DI_RADO },
+        volte: 8,
+        ritocchi: { 'oggetto/grandezza': { turno: [0.75, 0.45], caso: 0.05 }, 'oggetto/specchiato': DI_RADO },
       }),
     ),
-    nonSiToccano: { linee: true, margineMm: 6, tentativi: 60 },
+    nonSiToccano: { linee: true, margineMm: 8, tentativi: 60 },
   },
 };

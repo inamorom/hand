@@ -23,14 +23,30 @@ const A_CASO: { caso: Array<[boolean, number]> } = { caso: [[true, 1], [false, 1
 // Il nastro di Gio con le distanze più larghe e più tentativi; lo specchio diventa raro,
 // perché "specchiato a caso" non è nelle sue parole (#74): sono le sue pieghe, girate come le ha girate lui.
 const NASTRO_DI_GIO = INVENTATI.Nastro as Oggetto;
-const NASTRO_PULITO: Oggetto = {
+// Meno pieghe (6 invece di 9) e una strada che a ogni seme si incurva in un altro modo (sale, scende, torna).
+const nastroPulito = (nome: string, pieghe: number): Oggetto => ({
   ...NASTRO_DI_GIO,
-  nome: 'Nastro pulito',
-  regole: NASTRO_DI_GIO.regole.map((r) =>
-    r.nome === 'continua' ? { ...r, ritocchi: { ...r.ritocchi, 'oggetto/specchiato': { caso: [[true, 1], [false, 6]] } } } : r,
+  nome,
+  parti: NASTRO_DI_GIO.parti.map((p) =>
+    p.id === 'strada'
+      ? {
+          ...p,
+          ritocchi: {
+            'aperture/tappa/quante': pieghe,
+            'passaggi/allunga/di': { fisso: 11, caso: 2 },
+            'passaggi/piega/gradi': { fisso: 0, caso: 70 },
+          },
+        }
+      : p,
   ),
-  nonSiToccano: { linee: true, margineMm: 4, tentativi: 60 },
-};
+  regole: NASTRO_DI_GIO.regole.map((r) =>
+    r.nome === 'continua'
+      ? { ...r, volte: pieghe, ritocchi: { ...r.ritocchi, 'oggetto/specchiato': { caso: [[true, 1], [false, 6]] } } }
+      : r,
+  ),
+  nonSiToccano: { linee: true, margineMm: 5, tentativi: 60 },
+});
+const NASTRO_PULITO = nastroPulito('Nastro pulito', 6);
 const PIEGHE = Object.keys(INVENTATI).filter((n) => /^(Occhiello|Gomito) \d \(ricalco\)$/.test(n));
 
 /** Le teste: i gesti degli inventati senza il loro stelo, da mettere in cima a qualunque linea. */
@@ -313,12 +329,12 @@ export const LIBERI: Libreria = {
         dove: { parte: 'prima', etichetta: 'nodo' },
         // A turno, non a caso: con "non si toccano" la stella grande perderebbe sempre contro la piccola.
         cosa: { turno: ['Stella', 'Stella', 'Stella grande'] },
-        volte: { fisso: 5, caso: 1.5, intero: true },
-        come: { stacco: true, distanza: { fisso: 2.6, caso: 0.8 }, angolo: { fisso: 0, caso: 60 } },
+        volte: { fisso: 5, caso: 1, intero: true },
+        come: { stacco: true, distanza: { fisso: 2.6, caso: 0.8 }, angolo: { fisso: 0, caso: 30 } },
         ritocchi: { 'oggetto/specchiato': A_CASO },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 4.5, tentativi: 40 },
+    nonSiToccano: { linee: true, margineMm: 4.5, tentativi: 60 },
   },
 
   // ====================================================================================
@@ -366,16 +382,21 @@ export const LIBERI: Libreria = {
         nome: 'destra',
         dove: { parte: 'asta', etichetta: 'fine' },
         // Ogni tanto questo ramo non c'è: l'altro resta solo.
-        cosa: { caso: [['Ramo 1', 4], [null, 1]] },
+        cosa: { caso: [['Ramo 1', 6], [null, 1]] },
         come: { continuita: 'spigolo', angolo: { fisso: -34, caso: 22 } },
         ritocchi: { 'oggetto/specchiato': A_CASO },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 2.5, tentativi: 14 },
+    nonSiToccano: { linee: true, margineMm: 3.5, tentativi: 14 },
   },
   // Il tronco è il gesto grande della cella: un gambo a S lungo da 20 a 60 mm, piegato a caso;
   // regge fino a tre rami, e il punto dove si apre cambia con la sua lunghezza.
-  Tronco: { ...lineaPiegata('Tronco', 4, 30, fasce([0.2, 0.8, 1, 0.7, 0.2, -0.3, -0.8, -1, -0.7, -0.2])), fine: { attacchi: 3 } },
+  // Lungo il tronco due "nodi" in posti a caso: da lì possono uscire rami di lato, anche in basso.
+  Tronco: {
+    ...lineaPiegata('Tronco', 4, 30, fasce([0.2, 0.8, 1, 0.7, 0.2, -0.3, -0.8, -1, -0.7, -0.2])),
+    fine: { attacchi: 3 },
+    aperture: [{ etichetta: 'nodo', quante: 2, da: 22, a: 80, irregolarita: 90 }],
+  },
   'Ramo 3': {
     tipo: 'oggetto',
     nome: 'Ramo 3',
@@ -394,16 +415,16 @@ export const LIBERI: Libreria = {
       {
         nome: 'sinistra',
         dove: { parte: 'asta', etichetta: 'fine' },
-        cosa: 'Ramo 2',
-        come: { continuita: 'spigolo', angolo: { fisso: 30, caso: 12 } },
+        cosa: { caso: [['Ramo 2', 1], ['Ramo 1', 1]] },
+        come: { continuita: 'spigolo', angolo: { fisso: 22, caso: 22 } },
         ritocchi: { 'oggetto/specchiato': A_CASO },
       },
       {
         nome: 'destra',
         dove: { parte: 'asta', etichetta: 'fine' },
         // Il secondo ramo a volte è solo una testa: la pianta si sbilancia.
-        cosa: { caso: [['Ramo 2', 3], ['Ramo 1', 1]] },
-        come: { continuita: 'spigolo', angolo: { fisso: -30, caso: 12 } },
+        cosa: { caso: [['Ramo 2', 1], ['Ramo 1', 1], [null, 1]] },
+        come: { continuita: 'spigolo', angolo: { fisso: -30, caso: 20 } },
         ritocchi: { 'oggetto/specchiato': A_CASO },
       },
       {
@@ -414,8 +435,16 @@ export const LIBERI: Libreria = {
         come: { continuita: 'spigolo', angolo: { fisso: 0, caso: 8 } },
         ritocchi: { 'parte/asta/passaggi/allunga/di': { fisso: 3.4, caso: 1 } },
       },
+      {
+        nome: 'di lato',
+        dove: { parte: 'asta', etichetta: 'nodo' },
+        // Rami laterali, un lato e l'altro a turno, larghi e a volte pendenti in giù.
+        cosa: { caso: [['Ramo 2', 2], ['Ramo 1', 2], [null, 1]] },
+        come: { continuita: 'spigolo', angolo: { turno: [62, -62], caso: 30 } },
+        ritocchi: { 'oggetto/specchiato': A_CASO },
+      },
     ],
-    nonSiToccano: { linee: true, margineMm: 2.5, tentativi: 14 },
+    nonSiToccano: { linee: true, margineMm: 3.5, tentativi: 20 },
   },
   Ramo: {
     tipo: 'oggetto',
@@ -472,13 +501,13 @@ export const LIBERI: Libreria = {
       {
         nome: 'testa',
         dove: { parte: 'gambo', etichetta: 'fine' },
-        cosa: { caso: [['Girandola a viticci', 1], ['Scoppio grande', 1]] },
+        cosa: { caso: [['Girandola a viticci', 1], ['Scoppio grande', 1], ['Testa ricci', 1], ['Testa scintilla', 1]] },
         come: { stacco: true, distanza: 5 },
         ritocchi: { 'oggetto/specchiato': A_CASO },
       },
     ],
   },
-  'Terra del prato': terra('Terra del prato', 8, 'piede', { fisso: 8, caso: 2 }, 0, 100, 30),
+  'Terra del prato': terra('Terra del prato', 8, 'piede', { fisso: 7, caso: 1.4 }, 0, 100, 30),
   // Come la zolla del vento: scritto di lato e posato a 90°, così lo specchio lo ribalta
   // attorno alla verticale e il gigante sta a sinistra o a destra.
   'Prato astratto': {
@@ -494,8 +523,8 @@ export const LIBERI: Libreria = {
     regole: [
       {
         nome: 'gigante',
-        // Uno solo, sul secondo piede: a sinistra o, specchiato, a destra.
-        dove: { parte: 'terra', etichetta: 'piede', quali: [2] },
+        // Uno solo, sul terzo piede: un po' a sinistra o, specchiato, un po' a destra.
+        dove: { parte: 'terra', etichetta: 'piede', quali: [3] },
         cosa: 'Gigante',
         come: { stacco: true, distanza: 0, angolo: { fisso: 90, caso: 10 } },
       },
@@ -521,8 +550,9 @@ export const LIBERI: Libreria = {
         id: 'puntino',
         oggetto: 'Puntino',
         ritocchi: {
-          'aperture/corona/quante': { fisso: 26, caso: 9, intero: true },
-          'aperture/corona/direzione': { posizione: [[0, 0], [1, 560]], caso: 4 },
+          // Un giro solo, con un vuoto dove il più lungo incontra il più corto.
+          'aperture/corona/quante': { fisso: 18, caso: 6, intero: true },
+          'aperture/corona/direzione': { posizione: [[0, 0], [1, 320]], caso: 4 },
         },
       },
     ],
@@ -584,6 +614,34 @@ export const LIBERI: Libreria = {
     ],
     regole: [],
   },
+  // Pochi bracci lunghi che girano tutti insieme, e dentro una corona di trattini corti.
+  'Girandola a bracci': {
+    tipo: 'oggetto',
+    nome: 'Girandola a bracci',
+    parti: [
+      {
+        id: 'puntino',
+        oggetto: 'Puntino',
+        ritocchi: {
+          'aperture/corona/quante': { fisso: 6, caso: 1.4, intero: true },
+          'aperture/corona/direzione': { posizione: [[0, 0], [1, 360]], anello: true, caso: 12 },
+        },
+      },
+    ],
+    regole: [
+      {
+        nome: 'bracci',
+        dove: { parte: 'puntino', etichetta: 'corona' },
+        cosa: 'Viticcio',
+        come: { stacco: true, distanza: { fisso: 3, caso: 0.6 } },
+        ritocchi: {
+          'passaggi/allunga/di': { turno: [3.6, 2.2, 4.4, 2.8], caso: 0.5 },
+          'passaggi/piega/gradi': { fisso: 150, caso: 30 },
+        },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 2, tentativi: 10 },
+  },
   'Girandola a trattini': {
     tipo: 'oggetto',
     nome: 'Girandola a trattini',
@@ -612,7 +670,7 @@ export const LIBERI: Libreria = {
       {
         nome: 'girandola',
         dove: { parte: 'perno', etichetta: 'fine' },
-        cosa: { caso: [['Girandola', 1], ['Girandola fitta', 1], ['Girandola a viticci', 1], ['Girandola a trattini', 1]] },
+        cosa: { caso: [['Girandola', 1], ['Girandola a bracci', 1], ['Girandola a viticci', 1], ['Girandola a trattini', 1]] },
         come: { stacco: true, distanza: 0 },
         ritocchi: { 'oggetto/specchiato': A_CASO },
       },
@@ -722,7 +780,7 @@ export const LIBERI: Libreria = {
           'regole/erba/cosa/passaggi/allunga/di': { fisso: 1.3, caso: 0.5 },
           'regole/erba/cosa/passaggi/piega/gradi': { fisso: -40, caso: 20 },
           // Rasa, ma ogni tanto un filo altissimo con una testa.
-          'regole/erba/scelta': { caso: [["Filo d'erba", 8], ['Erba alta con testa', 1.4], ['Erba col seme', 1]] },
+          'regole/erba/scelta': { caso: [["Filo d'erba", 8], ['Erba col seme', 1]] },
         },
       },
     ],
@@ -736,7 +794,8 @@ export const LIBERI: Libreria = {
       {
         nome: 'testa',
         dove: { parte: 'filo', etichetta: 'fine' },
-        cosa: { caso: TESTE },
+        // Solo teste curve: in cima a un filo che si piega, uno zig-zag sembrava un fulmine.
+        cosa: { caso: [['Testa ricci', 1], ['Testa scintilla', 1]] },
         come: { stacco: true, distanza: 0 },
       },
     ],
@@ -761,9 +820,16 @@ export const LIBERI: Libreria = {
     parti: [{ id: 'terra', oggetto: 'Terra del vento', angolo: -90 }],
     regole: [
       {
+        nome: 'gigante',
+        // Quasi sempre un filo altissimo, in un posto diverso a ogni seme (il quinto o il decimo).
+        dove: { parte: 'terra', etichetta: 'radice', quali: { ogni: 5, da: 5 } },
+        cosa: { caso: [['Erba alta con testa', 3], [null, 2]] },
+        come: { stacco: true, distanza: 0, angolo: { fisso: 95, caso: 5 } },
+      },
+      {
         nome: 'erba',
         dove: { parte: 'terra', etichetta: 'radice' },
-        cosa: { caso: [["Filo d'erba", 6], ['Erba a trattini', 1], ['Erba alta con testa', 0.6], ['Erba col seme', 1]] },
+        cosa: { caso: [["Filo d'erba", 6], ['Erba a trattini', 0.4], ['Erba alta con testa', 0.3], ['Erba col seme', 1]] },
         come: { stacco: true, distanza: 0, angolo: { fisso: 98, caso: 6 } },
         ritocchi: {
           // Più alta nel mezzo, come una zolla.
@@ -825,12 +891,12 @@ export const LIBERI: Libreria = {
       {
         nome: 'raggi',
         dove: { parte: 'puntino', etichetta: 'corona' },
-        cosa: { caso: [['Raggio', 5], ['Viticcio', 1]] },
+        cosa: { caso: [['Raggio', 3], ['Viticcio', 2]] },
         come: { stacco: true, distanza: { fisso: 2.6, caso: 0.8 } },
         ritocchi: {
-          'passaggi/allunga/di': { fisso: 1, caso: 0.5 },
-          'passaggi/piega/gradi': { fisso: 0, caso: 20 },
-          'oggetto/specchiato': A_CASO,
+          // Lunghi e corti a turno, e tutti un po' piegati dalla stessa parte: uno scoppio che gira, non un allium.
+          'passaggi/allunga/di': { turno: [1.2, 0.5, 1.7, 0.8], caso: 0.35 },
+          'passaggi/piega/gradi': { fisso: 35, caso: 25 },
         },
       },
       {
@@ -875,7 +941,7 @@ export const LIBERI: Libreria = {
         ritocchi: {
           'regole/scia/volte': { fisso: 12, caso: 2, intero: true },
           'regole/scoppio/cosa/parte/puntino/aperture/corona/quante': { fisso: 14, caso: 3, intero: true },
-          'regole/scoppio/cosa/regole/raggi/cosa/passaggi/allunga/di': { fisso: 2.2, caso: 0.7 },
+          'regole/scoppio/cosa/regole/raggi/cosa/passaggi/allunga/di': { turno: [2.6, 1.1, 3.2, 1.6], caso: 0.5 },
         },
       },
     ],
@@ -899,8 +965,9 @@ export const LIBERI: Libreria = {
   },
 
   // ====================================================================================
-  // 7 · Nastro fiorito: il nastro di Gio (le sue pieghe, a caso) e, su qualche nodo della
-  // linea, staccato, uno stelo corto con una testa, che cerca il vuoto fuori dal nastro.
+  // 7 · Nastro fiorito: il nastro di Gio reso pulito (distanze 4 mm, specchio raro) e una
+  // testa a ciascun capo: all'inizio un gesto piccolo, in coda uno stelo con la sua testa.
+  // (Giro 1 le metteva sui nodi: finivano dentro le anse e il nastro diventava un groviglio.)
   'Stelo corto': {
     tipo: 'oggetto',
     nome: 'Stelo corto',
@@ -932,14 +999,46 @@ export const LIBERI: Libreria = {
     parti: [{ id: 'nastro', oggetto: 'Nastro pulito' }],
     regole: [
       {
-        nome: 'teste',
-        dove: { parte: 'nastro', etichetta: 'inizio', quali: { ogni: 2, da: 2 } },
-        cosa: { caso: [['Stelo corto', 3], [null, 1]] },
-        // Di traverso al nastro, un lato e l'altro a turno; stelo lungo per uscire dalle anse.
-        come: { stacco: true, distanza: 2, angolo: { turno: [90, -90], caso: 15 } },
+        nome: 'in coda',
+        // Le teste stanno solo ai capi, dove c'è vuoto: il nastro resta il gesto grande e pulito.
+        dove: { parte: 'nastro', etichetta: 'fine' },
+        cosa: 'Stelo corto',
+        come: { stacco: true, distanza: 1.5 },
         ritocchi: { 'oggetto/specchiato': A_CASO },
+      },
+      {
+        nome: 'in testa',
+        dove: { parte: 'nastro', etichetta: 'inizio', quali: 'prima' },
+        cosa: { caso: [['Testa scintilla', 1], ['Testa ventaglio', 1], ['Testa ricci', 1]] },
+        come: { stacco: true, distanza: 1.5 },
       },
     ],
     nonSiToccano: { linee: true, margineMm: 3.5, tentativi: 120 },
+  },
+
+  // ====================================================================================
+  // 8 · Prato sul nastro: il nastro di Gio (pulito, 5 pieghe, linee a 5 mm) è la terra. Dai
+  // nodi tra una piega e l'altra, dove la linea è più dritta e fuori dalle anse, salgono gli
+  // steli con le teste; su un nodo cresce il Gigante. Il nastro regge, i fiori lo abitano.
+  'Nastro di terra': nastroPulito('Nastro di terra', 5),
+  'Prato sul nastro': {
+    tipo: 'oggetto',
+    nome: 'Prato sul nastro',
+    parti: [{ id: 'nastro', oggetto: 'Nastro di terra' }],
+    regole: [
+      {
+        nome: 'gigante',
+        dove: { parte: 'nastro', etichetta: 'fine', quali: [3], soloLibere: false },
+        cosa: 'Gigante',
+        come: { stacco: true, distanza: 2, rispettoA: 'foglio', angolo: { fisso: 90, caso: 10 } },
+      },
+      {
+        nome: 'steli',
+        dove: { parte: 'nastro', etichetta: 'fine', quali: { ogni: 2, da: 1 }, soloLibere: false },
+        cosa: { caso: [['Stelo con testa', 3], [null, 1]] },
+        come: { stacco: true, distanza: 2, rispettoA: 'foglio', angolo: { fisso: 90, caso: 14 } },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 3, tentativi: 80 },
   },
 };
