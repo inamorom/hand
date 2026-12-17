@@ -29,6 +29,7 @@ import { fasce, lineaPiegata } from '../pezzi';
 import { FIORI_DI_NASTRO } from './fiorinastro';
 import { LIBERI } from './liberi';
 import { NASTRI } from './nastri';
+import { SORPRESA } from './sorpresa';
 
 const A_CASO: { caso: Array<[boolean, number]> } = { caso: [[true, 1], [false, 1]] };
 /** Specchiato raro (1 su 5): tiene la mano di Gio, occhielli inclinati dalla stessa parte. */
@@ -103,6 +104,10 @@ export const PAGINE: Libreria = {
   ...LIBERI,
   ...NASTRI,
   ...FIORI_DI_NASTRO,
+  // Dalla sorpresa solo la pioggia e le sue tracce: «Chiocciola» c'è anche nei nastri, e qui resta quella.
+  ...Object.fromEntries(
+    ['Pioggia', 'Traccia pioggia', 'Pioggia diagonale', 'Pioggia cerchio', 'Pioggia scia'].map((n) => [n, SORPRESA[n]]),
+  ),
 
   // ================================================================================
   // 1 · Sopra il nastro: un nastro piccolo (0,75) fa da terra, girato a caso. Sopra, staccate,
@@ -273,9 +278,46 @@ export const PAGINE: Libreria = {
     ],
     nonSiToccano: { linee: true, margineMm: 9, tentativi: 20 },
   },
+
+  // ================================================================================
+  // 5 · Alone e pioggia: un protagonista grande (l'Alone, nodo di nastro con le pieghe piccole
+  // attorno, o il Nastro in fiore) e accanto, partendo da sopra, una Pioggia di pieghe staccate
+  // che scende in diagonale; di rado, lontano, una Fontana sciolta piccola. Molto bianco.
+  'Alone e pioggia': {
+    tipo: 'oggetto',
+    nome: 'Alone e pioggia',
+    parti: [
+      { id: 'perno', oggetto: 'Perno' },
+      { id: 'cielo', oggetto: 'Perno', x: 95, y: 95 },
+      { id: 'lontano', oggetto: 'Perno', x: -95, y: -70 },
+    ],
+    regole: [
+      {
+        nome: 'protagonista',
+        dove: { parte: 'perno', etichetta: 'fine' },
+        cosa: { caso: [['Alone', 3], ['Nastro in fiore', 1]] },
+        come: { stacco: true, distanza: 0, rispettoA: 'foglio', angolo: { fisso: 0, caso: 180 } },
+        ritocchi: { 'oggetto/grandezza': { fisso: 1.35, caso: 0.08 } },
+      },
+      {
+        nome: 'pioggia',
+        dove: { parte: 'cielo', etichetta: 'fine' },
+        cosa: 'Pioggia',
+        come: { stacco: true, distanza: { fisso: 8, caso: 8 }, rispettoA: 'foglio', angolo: { fisso: 0, caso: 30 } },
+      },
+      {
+        nome: 'eco',
+        dove: { parte: 'lontano', etichetta: 'fine' },
+        cosa: { caso: [['Fontana sciolta', 1], [null, 2]] },
+        come: { stacco: true, distanza: { fisso: 10, caso: 10 }, rispettoA: 'foglio', angolo: { fisso: 90, caso: 40 } },
+        ritocchi: { 'oggetto/grandezza': 0.8 },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 9, tentativi: 8 },
+  },
 };
 
 // Le radici che questa pagina usa devono esistere dopo lo spread (nomi uguali: vince l'ultimo).
-for (const n of ['Perno', 'Respiro', 'Nastro pulito', 'Punte', 'Arco', 'Cascata', 'Chiocciola', 'Arco largo', 'Grande del mazzo', 'Stella grande', 'Vortice', 'Girandola a viticci', 'Corolla di pieghe', 'Petali e raggi', 'Rosetta', 'Nastro in fiore', 'Due giri', 'Guida anello', 'Guida a cuore', 'Guida a lobi', 'Seme'] as const) {
+for (const n of ['Perno', 'Respiro', 'Nastro pulito', 'Punte', 'Arco', 'Cascata', 'Chiocciola', 'Arco largo', 'Grande del mazzo', 'Stella grande', 'Vortice', 'Girandola a viticci', 'Corolla di pieghe', 'Petali e raggi', 'Rosetta', 'Nastro in fiore', 'Due giri', 'Guida anello', 'Guida a cuore', 'Guida a lobi', 'Seme', 'Alone', 'Fontana sciolta', 'Pioggia', 'Traccia pioggia'] as const) {
   if (!PAGINE[n]) throw new Error(`Pagine: manca «${n}»`);
 }
