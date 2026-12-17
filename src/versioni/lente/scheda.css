@@ -1,0 +1,175 @@
+/* Copia della pagina di prova (src/prove/prove.css), valida solo dentro la scheda della Lente. */
+.lente {--carta: #ffffff;
+  --inchiostro: #111214;
+  --grigio: #5b616b;
+  --bordo: #d9dce1;
+  --fondo: #f4f5f7;
+  --rosso: #b42318;
+  --linea: #111214;
+  --gruppo: #0e8f83;
+  --giunto: #d6336c;
+  --regola: #e8590c;
+  --oggetto: #3b5bdb;
+  --gio: #1d4ed8;
+  --foto: #4338ca;
+  --agente: #b45309;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  
+  color: var(--inchiostro);}
+.lente-scheda button, .lente-scheda input, .lente-scheda select {font: inherit; color: inherit;}
+.lente-scheda [hidden] {display: none !important;}
+.lente-scheda h1, .lente-scheda h2, .lente-scheda h3, .lente-scheda p {margin: 0;}
+.lente-scheda .spazio {flex: 1;}
+.lente-scheda .nota {color: var(--grigio); font-size: 12.5px; line-height: 1.35;}
+.lente-scheda .unita {color: var(--grigio); font-size: 12.5px; min-width: 14px;}
+.lente-scheda .btn {background: var(--carta); border: 1px solid var(--bordo); border-radius: 6px; padding: 5px 10px; cursor: pointer;}
+.lente-scheda .btn:hover:not(:disabled) {border-color: var(--inchiostro);}
+.lente-scheda .btn:disabled {opacity: 0.45; cursor: default;}
+.lente-scheda .btn.piccolo {padding: 2px 7px; font-size: 12.5px;}
+.lente-scheda .btn.link {border: none; background: none; padding: 0; color: var(--oggetto); text-decoration: underline; text-align: left;}
+.lente-scheda .campo-sel, .lente-scheda .campo-testo, .lente-scheda .campo-n {background: var(--carta); border: 1px solid var(--bordo); border-radius: 5px; padding: 3px 6px; min-height: 26px;}
+.lente-scheda .campo-sel {max-width: 100%;}
+.lente-scheda .campo-n {width: 58px; text-align: right; font-variant-numeric: tabular-nums;}
+.lente-scheda .campo-testo {width: 100%; min-width: 80px;}
+.lente-scheda .campo-sel.azione {font-size: 12.5px; border-style: dashed; max-width: 190px;}
+.lente-scheda .campo-sel:focus-visible, .lente-scheda .campo-testo:focus-visible, .lente-scheda .campo-n:focus-visible, .lente-scheda .btn:focus-visible {outline: 2px solid var(--oggetto); outline-offset: 1px;}
+.lente-scheda .mini {font-size: 12.5px; color: var(--grigio); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;}
+.lente-scheda .cursore {width: 110px; accent-color: var(--inchiostro);}
+.lente-scheda .cursore.corto {width: 56px;}
+.lente-scheda .testa {background: var(--carta); border-bottom: 1px solid var(--bordo); padding: 8px 14px 6px; display: flex; flex-direction: column; gap: 5px;}
+.lente-scheda .testa-riga {display: flex; align-items: center; gap: 10px; flex-wrap: wrap;}
+.lente-scheda .testa h1 {font-size: 16px; font-weight: 700;}
+.lente-scheda .testa h1 span {font-weight: 400; color: var(--grigio);}
+.lente-scheda .frase {color: var(--grigio); font-size: 12.5px;}
+.lente-scheda .seme {width: 84px; min-width: 60px;}
+.lente-scheda .spunta {font-size: 13px; display: inline-flex; align-items: center; gap: 2px; cursor: pointer;}
+.lente-scheda .legenda {display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px;}
+.lente-scheda .legenda-voce {display: inline-flex; align-items: baseline; gap: 5px;}
+.lente-scheda .legenda-colore {width: 10px; height: 10px; border-radius: 2px; display: inline-block; transform: translateY(1px);}
+.lente-scheda .legenda-frase {color: var(--grigio);}
+.lente-scheda .corpo {flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 34%); gap: 8px; padding: 8px;}
+.lente-scheda .sinistra {min-height: 0; display: grid; grid-template-rows: minmax(0, 46fr) minmax(0, 54fr); gap: 8px;}
+.lente-scheda .mappa, .lente-scheda .disegno, .lente-scheda .scheda {background: var(--carta); border: 1px solid var(--bordo); border-radius: 8px; min-height: 0;}
+.lente-scheda .mappa, .lente-scheda .disegno {display: flex; flex-direction: column; overflow: hidden;}
+.lente-scheda .pannello-testa {display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--bordo); flex-wrap: wrap;}
+.lente-scheda .pannello-testa h2 {font-size: 14px;}
+.lente-scheda .mappa-tela {flex: 1; overflow: auto; background: #fbfbfc;}
+.lente-scheda .mappa-svg {display: block;}
+.lente-scheda .mappa-fuori {padding: 5px 10px; border-top: 1px solid var(--bordo); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-height: 12px;}
+.lente-scheda .mappa-fuori:empty {display: none;}
+.lente-scheda .btn.gettone {padding: 1px 8px; font-size: 12.5px; border-left: 4px solid var(--cosa, var(--bordo));}
+.lente-scheda .btn.gettone.scelto {background: #eef1ff; border-color: var(--oggetto);}
+.lente-scheda .scatola-fondo {fill: #fff; stroke: #b9bec7; stroke-width: 1.2;}
+.lente-scheda .scatola-testa {cursor: pointer; outline: none;}
+.lente-scheda .scatola-testa:hover .scatola-fondo, .lente-scheda .scatola-testa:focus-visible .scatola-fondo {stroke: var(--inchiostro);}
+.lente-scheda .scatola.scelta .scatola-fondo {stroke: var(--inchiostro); stroke-width: 2.4; fill: #fffbea;}
+.lente-scheda .scatola.radice .scatola-nome {text-decoration: underline;}
+.lente-scheda .scatola-nome {font-size: 13.5px; font-weight: 650; fill: var(--inchiostro);}
+.lente-scheda .scatola-tipo {font-size: 12px; fill: var(--grigio);}
+.lente-scheda .scatola-riga {font-size: 12px; fill: var(--oggetto); pointer-events: none;}
+.lente-scheda .presa-parte {fill: var(--oggetto); pointer-events: none;}
+.lente-scheda .porta {cursor: pointer; outline: none;}
+.lente-scheda .porta.ferma {cursor: default;}
+.lente-scheda .porta-fondo {fill: transparent;}
+.lente-scheda .porta:not(.ferma):hover .porta-fondo, .lente-scheda .porta:focus-visible .porta-fondo {fill: #e3f5f3;}
+.lente-scheda .porta.scelta .porta-fondo {fill: #c9ece8;}
+.lente-scheda .porta-nome {font-size: 12px; fill: var(--gruppo); font-weight: 600; pointer-events: none;}
+.lente-scheda .porta-punto {fill: #fff; stroke: var(--gruppo); stroke-width: 2;}
+.lente-scheda .filo-parte {fill: none; stroke: var(--oggetto); stroke-width: 1.2; stroke-dasharray: 3 3; opacity: 0.7;}
+.lente-scheda .filo {cursor: pointer; outline: none;}
+.lente-scheda .filo-linea {fill: none; stroke: var(--regola); stroke-width: 1.8;}
+.lente-scheda .filo-linea.niente {stroke-dasharray: 3 3;}
+.lente-scheda .filo-presa {fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke;}
+.lente-scheda .filo-punta {fill: none; stroke: var(--regola); stroke-width: 1.8;}
+.lente-scheda .filo-giunto {fill: #fff; stroke: var(--giunto); stroke-width: 2;}
+.lente-scheda .filo-nome {font-size: 12px; font-weight: 650; fill: var(--regola); paint-order: stroke; stroke: #fbfbfc; stroke-width: 3px;}
+.lente-scheda .filo-peso {font-size: 12px; fill: var(--regola); paint-order: stroke; stroke: #fbfbfc; stroke-width: 3px;}
+.lente-scheda .filo:hover .filo-linea, .lente-scheda .filo:focus-visible .filo-linea, .lente-scheda .filo.scelto .filo-linea {stroke-width: 3.2;}
+.lente-scheda .filo.scelto .filo-giunto {fill: var(--giunto);}
+.lente-scheda .disegno-tela {flex: 1; overflow: auto; background: #e9ebef; display: flex;}
+.lente-scheda .disegno-svg {display: block; margin: auto; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);}
+.lente-scheda .foglio {fill: #ffffff;}
+.lente-scheda .presa {fill: none; stroke: transparent; stroke-linecap: round; cursor: pointer; outline: none;}
+.lente-scheda .presa:hover, .lente-scheda .presa:focus-visible {stroke: rgba(59, 91, 219, 0.18);}
+.lente-scheda .alone {fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0.2;}
+.lente-scheda .alone.toccata {stroke: #ffd43b; opacity: 0.85;}
+.lente-scheda .costruzione {fill: none; stroke: #9aa1ad;}
+.lente-scheda .apertura {cursor: pointer; outline: none;}
+.lente-scheda .apertura circle {fill: #fff; stroke: var(--gruppo);}
+.lente-scheda .apertura-filo {stroke: var(--gruppo); opacity: 0.55;}
+.lente-scheda .apertura.piena circle {fill: #d9f2ef;}
+.lente-scheda .apertura.scelta circle {fill: var(--gruppo);}
+.lente-scheda .apertura.scelta text {fill: #fff;}
+.lente-scheda .apertura text {fill: var(--gruppo); font-weight: 700; pointer-events: none;}
+.lente-scheda .apertura:hover circle, .lente-scheda .apertura:focus-visible circle {stroke: var(--inchiostro);}
+.lente-scheda .giunto {fill: #fff; stroke: var(--giunto); cursor: pointer; outline: none;}
+.lente-scheda .giunto.stacco {fill: #fde3ec;}
+.lente-scheda .giunto.scelto, .lente-scheda .giunto:hover, .lente-scheda .giunto:focus-visible {fill: var(--giunto);}
+.lente-scheda .problemi {color: var(--rosso); font-size: 12.5px; padding: 0 10px; max-height: 96px; overflow: auto;}
+.lente-scheda .problemi:not(:empty) {padding: 6px 10px; border-top: 1px solid #f1c4bf; background: #fff5f4;}
+.lente-scheda .problemi ul {margin: 2px 0 0; padding-left: 18px;}
+.lente-scheda .problema-dove {font-weight: 650;}
+.lente-scheda .scheda {overflow: auto; padding: 0 0 24px;}
+.lente-scheda .scheda-testa {position: sticky; top: 0; z-index: 2; background: var(--carta); border-bottom: 1px solid var(--bordo); border-left: 6px solid var(--cosa); padding: 8px 12px; display: flex; flex-direction: column; gap: 3px;}
+.lente-scheda .scheda-tipo {font-size: 12px; font-weight: 700; color: var(--cosa); text-transform: uppercase; letter-spacing: 0.04em;}
+.lente-scheda .scheda-testa h2 {font-size: 17px;}
+.lente-scheda .scheda-frase {font-size: 13px; color: var(--grigio);}
+.lente-scheda .scheda-copie {font-size: 12.5px; color: var(--grigio);}
+.lente-scheda .scheda-copie.avviso {color: #8a4b00; font-weight: 600;}
+.lente-scheda .scheda-azioni {display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px;}
+.lente-scheda .copia-toccata {margin: 8px 12px 0; padding: 8px 10px; background: #fff9db; border: 1px solid #f1d98a; border-radius: 6px; display: flex; flex-direction: column; gap: 6px; font-size: 13px;}
+.lente-scheda .strade {display: flex; flex-direction: column; gap: 4px;}
+.lente-scheda .btn.strada {text-align: left; font-size: 13px;}
+.lente-scheda .sezione {margin: 10px 12px 0; border: 1px solid var(--bordo); border-left: 4px solid var(--cosa); border-radius: 6px; padding: 6px 10px 8px;}
+.lente-scheda .sezione-testa {display: flex; align-items: center; gap: 8px; flex-wrap: wrap;}
+.lente-scheda .sezione-testa h3 {font-size: 14px;}
+.lente-scheda .sezione-conta {font-size: 12px; color: var(--grigio);}
+.lente-scheda .sezione-corpo {display: flex; flex-direction: column; gap: 6px; margin-top: 4px;}
+.lente-scheda .blocco.con-titolo {border-top: 1px dashed var(--bordo); padding-top: 5px;}
+.lente-scheda .blocco-testa {display: flex; align-items: center; gap: 6px; flex-wrap: wrap;}
+.lente-scheda .blocco-nome {font-weight: 650; font-size: 13.5px;}
+.lente-scheda .btn.blocco-apri {border: none; border-left: 4px solid var(--cosa, var(--bordo)); border-radius: 0; background: none; padding: 1px 6px; font-weight: 650; text-align: left; text-decoration: underline;}
+.lente-scheda .riga {display: grid; grid-template-columns: minmax(96px, 30%) minmax(0, 1fr); column-gap: 8px; row-gap: 2px; padding: 5px 0; border-top: 1px solid #eef0f3; align-items: start;}
+.lente-scheda .blocco > .riga:first-of-type, .lente-scheda .blocco-testa + .riga, .lente-scheda .blocco > .nota + .riga {border-top: none;}
+.lente-scheda .riga-nome {font-size: 13.5px; display: flex; flex-direction: column; gap: 2px; padding-top: 3px;}
+.lente-scheda .riga.scritta .riga-nome > span:first-child {font-weight: 650;}
+.lente-scheda .riga-controllo {min-width: 0;}
+.lente-scheda .riga-stato, .lente-scheda .riga-sotto, .lente-scheda .riga-copia {grid-column: 2; font-size: 12px; color: var(--grigio); display: flex; gap: 6px; flex-wrap: wrap; align-items: center;}
+.lente-scheda .riga-stato-testo {display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap;}
+.lente-scheda .riga-sotto {flex-direction: column; align-items: flex-start; gap: 1px;}
+.lente-scheda .riga-copia {background: #fff9db; border-radius: 4px; padding: 2px 6px; color: var(--inchiostro); gap: 3px;}
+.lente-scheda .stato-qui {color: var(--inchiostro); font-weight: 600;}
+.lente-scheda .riga.ferma .riga-nome, .lente-scheda .riga.ferma .riga-controllo {opacity: 0.5;}
+.lente-scheda .ferma-motivo {color: #8a5a00;}
+.lente-scheda .riga.ritocco {background: #fff7f0; margin: 0 -6px; padding-left: 6px; padding-right: 6px; border-radius: 4px;}
+.lente-scheda .indirizzo {font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #7a808a; overflow-wrap: anywhere;}
+.lente-scheda .chi {font-size: 12px; font-weight: 650; border-radius: 3px; padding: 0 4px; width: fit-content; border: 1px solid currentColor;}
+.lente-scheda .chi-gio {color: var(--gio);}
+.lente-scheda .chi-foto {color: var(--foto);}
+.lente-scheda .chi-agente {color: var(--agente);}
+.lente-scheda .chi-frase {display: none;}
+.lente-scheda .mostra-chi .chi-frase {display: block; font-size: 12px;}
+.lente-scheda .valore {display: flex; flex-direction: column; gap: 4px;}
+.lente-scheda .valore-riga {display: flex; gap: 6px; align-items: center; flex-wrap: wrap;}
+.lente-scheda .valore-fisso, .lente-scheda .valore-turno, .lente-scheda .valore-passi {display: inline-flex; gap: 5px; align-items: center; flex-wrap: wrap;}
+.lente-scheda .valore-turno .campo-testo {width: 150px;}
+.lente-scheda .valore.alla-partenza .campo-n, .lente-scheda .valore-riga.alla-partenza .campo-sel, .lente-scheda .valore.alla-partenza .valore-riga > .campo-sel:not(.modo) {color: #7a808a;}
+.lente-scheda .mini.spento {opacity: 0.45;}
+.lente-scheda .scelta-lista {display: flex; flex-direction: column; gap: 3px; align-items: flex-start;}
+.lente-scheda .scelta-voce {display: flex; gap: 6px; align-items: center; flex-wrap: wrap;}
+.lente-scheda .scelta-n {color: var(--grigio); font-size: 12px; width: 16px;}
+.lente-scheda .percento {font-weight: 700; color: var(--regola); min-width: 38px; text-align: right; font-variant-numeric: tabular-nums;}
+.lente-scheda .piu-tra {gap: 10px;}
+.lente-scheda .grafico-box {display: flex; flex-direction: column; gap: 3px; max-width: 420px;}
+.lente-scheda .grafico {width: 100%; height: auto; border: 1px solid var(--bordo); border-radius: 5px; background: #fff; touch-action: none;}
+.lente-scheda .grafico-sfondo {fill: #fafbfc;}
+.lente-scheda .grafico-tacca {stroke: #e3e6ea; stroke-width: 1;}
+.lente-scheda .grafico-zero {stroke: #9aa1ad; stroke-width: 1;}
+.lente-scheda .grafico-testo {font-size: 12px; fill: var(--grigio);}
+.lente-scheda .grafico-curva {fill: none; stroke: var(--inchiostro); stroke-width: 1.8;}
+.lente-scheda .grafico-curva.vuoto {stroke-dasharray: 4 4; stroke: #9aa1ad;}
+.lente-scheda .grafico-nodo {cursor: grab;}
+.lente-scheda .grafico-presa {fill: #fff; stroke: var(--inchiostro); stroke-width: 1.4;}
+.lente-scheda .grafico-nodo.scelto .grafico-presa {fill: #ffe08a;}
+.lente-scheda .grafico-segno {font-size: 12px; pointer-events: none;}
+.lente-scheda .grafico-riga, .lente-scheda .grafico-azioni {display: flex; gap: 8px; flex-wrap: wrap; align-items: center;}
