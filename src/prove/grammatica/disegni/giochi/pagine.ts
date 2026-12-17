@@ -106,7 +106,7 @@ export const PAGINE: Libreria = {
   ...FIORI_DI_NASTRO,
   // Dalla sorpresa solo la pioggia e le sue tracce: «Chiocciola» c'è anche nei nastri, e qui resta quella.
   ...Object.fromEntries(
-    ['Pioggia', 'Traccia pioggia', 'Pioggia diagonale', 'Pioggia cerchio', 'Pioggia scia'].map((n) => [n, SORPRESA[n]]),
+    ['Pioggia', 'Traccia pioggia', 'Pioggia diagonale', 'Pioggia cerchio', 'Pioggia scia', 'Pioggia corta', 'Traccia pioggia corta', 'Pioggia corta diagonale', 'Pioggia corta cerchio', 'Pioggia corta scia'].map((n) => [n, SORPRESA[n]]),
   ),
 
   // ================================================================================
@@ -288,7 +288,7 @@ export const PAGINE: Libreria = {
     nome: 'Alone e pioggia',
     parti: [
       { id: 'perno', oggetto: 'Perno' },
-      { id: 'cielo', oggetto: 'Perno', x: 95, y: 95 },
+      { id: 'cielo', oggetto: 'Perno', x: 80, y: 70 },
       { id: 'lontano', oggetto: 'Perno', x: -95, y: -70 },
     ],
     regole: [
@@ -302,8 +302,10 @@ export const PAGINE: Libreria = {
       {
         nome: 'pioggia',
         dove: { parte: 'cielo', etichetta: 'fine' },
-        cosa: 'Pioggia',
+        cosa: 'Pioggia corta',
         come: { stacco: true, distanza: { fisso: 8, caso: 8 }, rispettoA: 'foglio', angolo: { fisso: 0, caso: 30 } },
+        // Più corta (era ~240 mm): l'Alone resta il protagonista.
+        ritocchi: { 'oggetto/grandezza': { fisso: 0.55, caso: 0.05 } },
       },
       {
         nome: 'eco',
@@ -318,6 +320,6 @@ export const PAGINE: Libreria = {
 };
 
 // Le radici che questa pagina usa devono esistere dopo lo spread (nomi uguali: vince l'ultimo).
-for (const n of ['Perno', 'Respiro', 'Nastro pulito', 'Punte', 'Arco', 'Cascata', 'Chiocciola', 'Arco largo', 'Grande del mazzo', 'Stella grande', 'Vortice', 'Girandola a viticci', 'Corolla di pieghe', 'Petali e raggi', 'Rosetta', 'Nastro in fiore', 'Due giri', 'Guida anello', 'Guida a cuore', 'Guida a lobi', 'Seme', 'Alone', 'Fontana sciolta', 'Pioggia', 'Traccia pioggia'] as const) {
+for (const n of ['Perno', 'Respiro', 'Nastro pulito', 'Punte', 'Arco', 'Cascata', 'Chiocciola', 'Arco largo', 'Grande del mazzo', 'Stella grande', 'Vortice', 'Girandola a viticci', 'Corolla di pieghe', 'Petali e raggi', 'Rosetta', 'Nastro in fiore', 'Due giri', 'Guida anello', 'Guida a cuore', 'Guida a lobi', 'Seme', 'Alone', 'Fontana sciolta', 'Pioggia', 'Traccia pioggia', 'Pioggia corta'] as const) {
   if (!PAGINE[n]) throw new Error(`Pagine: manca «${n}»`);
 }

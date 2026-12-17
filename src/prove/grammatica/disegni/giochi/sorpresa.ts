@@ -25,12 +25,12 @@ const guida = (nome: string, allunga: number, gradi: number, f: number[], tappe:
 });
 
 /** Una traccia senza inchiostro con le gocce: poche in alcuni tratti, fitte in altri. */
-const traccia = (l: Linea): Linea => ({
+const traccia = (l: Linea, quante = 16): Linea => ({
   ...l,
   penna: 'nessuna',
   inizio: false,
   fine: false,
-  aperture: [{ etichetta: 'goccia', quante: 16, da: 0, a: 100, irregolarita: 75 }],
+  aperture: [{ etichetta: 'goccia', quante, da: 0, a: 100, irregolarita: 75 }],
 });
 
 /** Un petalo del Trifoglio: il nastro va lungo la guida e torna al centro, poi gira a spigolo. */
@@ -130,5 +130,39 @@ export const SORPRESA: Libreria = {
       },
     ],
     nonSiToccano: { linee: true, margineMm: 4, tentativi: 80 },
+  },
+
+  // Pioggia corta, per la pagina "Alone e pioggia" (che la rimpicciolisce a 0,55): meno gocce
+  // (9 invece di 16), più distanti, e gocce più grandi per compensare, così non diventano puntini.
+  'Pioggia corta diagonale': traccia(lineaPiegata('Pioggia corta diagonale', 22, 8, fasce([1, -1, 1])), 9),
+  'Pioggia corta cerchio': traccia(lineaPiegata('Pioggia corta cerchio', 26, 300), 9),
+  'Pioggia corta scia': traccia(lineaPiegata('Pioggia corta scia', 24, 260, fasce([1.6, 1.6, 1, -0.6, -0.8])), 9),
+  'Traccia pioggia corta': {
+    tipo: 'oggetto',
+    nome: 'Traccia pioggia corta',
+    parti: [{ id: 'seme', oggetto: 'Seme' }],
+    regole: [
+      {
+        nome: 'forma',
+        dove: { parte: 'seme', etichetta: 'fine' },
+        cosa: { caso: [['Pioggia corta diagonale', 1], ['Pioggia corta cerchio', 1], ['Pioggia corta scia', 1]] },
+        come: { continuita: 'spigolo', angolo: { fisso: -30, caso: 40 } },
+      },
+    ],
+  },
+  'Pioggia corta': {
+    tipo: 'oggetto',
+    nome: 'Pioggia corta',
+    parti: [{ id: 'traccia', oggetto: 'Traccia pioggia corta' }],
+    regole: [
+      {
+        nome: 'gocce',
+        dove: { parte: 'traccia', etichetta: 'goccia' },
+        cosa: PIU_OCCHIELLI,
+        come: { stacco: true, distanza: { fisso: 0, caso: 22 }, angolo: { fisso: -35, caso: 15 } },
+        ritocchi: { 'oggetto/grandezza': { posizione: [[0, 0.65], [1, 1.45]], caso: 0.25 }, 'oggetto/specchiato': DI_RADO },
+      },
+    ],
+    nonSiToccano: { linee: true, margineMm: 6, tentativi: 80 },
   },
 };
