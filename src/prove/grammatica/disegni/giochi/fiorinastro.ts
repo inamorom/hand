@@ -422,8 +422,8 @@ export const FIORI_DI_NASTRO: Libreria = {
         nome: 'getti',
         dove: { parte: 'centro', etichetta: 'corona' },
         cosa: UNA_PIEGA,
-        // I tre nastri partono un po' lontano dal centro, così il ventaglio si apre subito.
-        come: { stacco: true, distanza: { fisso: 9, caso: 2 } },
+        // I tre nastri partono poco lontano dal centro, a ventaglio.
+        come: { stacco: true, distanza: { fisso: 5, caso: 1 } },
         ritocchi: { 'oggetto/grandezza': { fisso: 0.5, caso: 0.05 }, 'oggetto/specchiato': DI_RADO },
       },
       {
@@ -441,23 +441,23 @@ export const FIORI_DI_NASTRO: Libreria = {
         ritocchi: { 'passaggi/piega/gradi': { fisso: 27, caso: 60 }, 'oggetto/grandezza': 0.45, 'oggetto/specchiato': A_CASO },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 6, tentativi: 80 },
+    nonSiToccano: { linee: true, margineMm: 6, tentativi: 160 },
   },
 
-  // --- 9 · Alone: un nodo di nastro grande (pieghe a 0,8) che gira attorno a un centro, e
-  // attorno, staccate, pieghe piccole al posto dei trattini del soffione. L'alone non è un
+  // --- 9 · Alone: un nodo di nastro grande (quattro pieghe a 0,8) che gira attorno a un centro, e
+  // attorno, staccate, pieghe piccole di misura varia al posto dei trattini del soffione. L'alone non è un
   // cerchio: distanze e direzioni a caso, e dove una piega toccherebbe il nodo non c'è.
   'Anello del nodo': {
     ...lineaPiegata('Anello del nodo', 12, 330),
     penna: 'nessuna',
     inizio: false,
     fine: false,
-    aperture: [{ etichetta: 'tappa', quante: 6, da: 15, a: 100, irregolarita: 15 }],
+    aperture: [{ etichetta: 'tappa', quante: 4, da: 20, a: 100, irregolarita: 15 }],
   },
   'Piega piccola': {
     tipo: 'oggetto',
     nome: 'Piega piccola',
-    parti: [{ id: 'piega', oggetto: 'Piega a caso', ritocchi: { 'regole/piega/cosa/oggetto/grandezza': { fisso: 0.22, caso: 0.05 } } }],
+    parti: [{ id: 'piega', oggetto: 'Piega a caso', ritocchi: { 'regole/piega/cosa/oggetto/grandezza': { fisso: 0.3, caso: 0.12 } } }],
     regole: [],
   },
   Alone: {
@@ -470,7 +470,7 @@ export const FIORI_DI_NASTRO: Libreria = {
         id: 'centro',
         oggetto: 'Centro vuoto',
         ritocchi: {
-          'aperture/corona/quante': { fisso: 15, caso: 3, intero: true },
+          'aperture/corona/quante': { fisso: 13, caso: 3, intero: true },
           'aperture/corona/direzione': { posizione: [[0, 0], [1, 360]], anello: true, caso: 10 },
         },
       },
@@ -481,17 +481,17 @@ export const FIORI_DI_NASTRO: Libreria = {
         dove: { parte: 'avvio', etichetta: 'fine' },
         arrivaA: { parte: 'anello', etichetta: 'tappa', entroMm: 8 },
         cosa: UNA_PIEGA,
-        volte: 6,
+        volte: 4,
         ritocchi: { 'oggetto/grandezza': { fisso: 0.8, caso: 0.08 }, 'oggetto/specchiato': DI_RADO },
       },
       {
         nome: 'alone',
         dove: { parte: 'centro', etichetta: 'corona' },
         cosa: { caso: [['Piega piccola', 3], [null, 1]] },
-        come: { stacco: true, distanza: { fisso: 46, caso: 9 } },
+        come: { stacco: true, distanza: { fisso: 50, caso: 10 } },
         ritocchi: { 'oggetto/specchiato': A_CASO },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 4, tentativi: 40 },
+    nonSiToccano: { linee: true, margineMm: 6, tentativi: 60 },
   },
 };

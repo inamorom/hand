@@ -24,16 +24,25 @@ const guida = (nome: string, allunga: number, gradi: number, f: number[], tappe:
   aperture: [{ etichetta: 'tappa', quante: tappe, da: 4, a: 100, irregolarita: 10 }],
 });
 
+/** Una traccia senza inchiostro con le gocce: poche in alcuni tratti, fitte in altri. */
+const traccia = (l: Linea): Linea => ({
+  ...l,
+  penna: 'nessuna',
+  inizio: false,
+  fine: false,
+  aperture: [{ etichetta: 'goccia', quante: 16, da: 0, a: 100, irregolarita: 75 }],
+});
+
 /** Un petalo del Trifoglio: il nastro va lungo la guida e torna al centro, poi gira a spigolo. */
 const petalo = (i: number): Regola => ({
   nome: `petalo ${i}`,
   dove: i === 1 ? { parte: 'centro', etichetta: 'fine' } : { parte: `petalo ${i - 1}`, etichetta: 'fine', quali: 'ultima' },
   arrivaA: { parte: `guida ${i}`, etichetta: 'tappa', entroMm: 5 },
   cosa: PIU_OCCHIELLI,
-  volte: 9,
+  volte: 5,
   // Al centro la punta, come al triangolo della foto; lungo il petalo il nastro passa liscio.
-  come: { continuita: { turno: ['spigolo', 'liscio', 'liscio', 'liscio', 'liscio', 'liscio', 'liscio', 'liscio', 'liscio'] }, angolo: { fisso: 140, caso: 10 } },
-  ritocchi: { 'oggetto/grandezza': { posizione: [[0, 0.25], [0.5, 0.45], [1, 0.25]], caso: 0.04 }, 'oggetto/specchiato': DI_RADO },
+  come: { continuita: { turno: ['spigolo', 'liscio', 'liscio', 'liscio', 'liscio'] }, angolo: { fisso: 140, caso: 10 } },
+  ritocchi: { 'oggetto/grandezza': { posizione: [[0, 0.3], [0.5, 0.42], [1, 0.3]], caso: 0.04 }, 'oggetto/specchiato': DI_RADO },
 });
 
 export const SORPRESA: Libreria = {
@@ -42,7 +51,7 @@ export const SORPRESA: Libreria = {
 
   // --- 1 · Chiocciola: il nastro si avvolge in una spirale aperta, pieghe sempre più piccole
   // verso il centro; dal centro esce un solo gesto dritto, lungo, a spigolo.
-  'Guida chiocciola': guida('Guida chiocciola', 30, 720, [0.4, 0.6, 0.9, 1.3, 1.8], 20),
+  'Guida chiocciola': guida('Guida chiocciola', 30, 720, [1.8, 1.3, 0.9, 0.6, 0.4], 18),
   'Gesto dritto': lineaPiegata('Gesto dritto', 9, 4),
   Chiocciola: {
     tipo: 'oggetto',
@@ -57,22 +66,23 @@ export const SORPRESA: Libreria = {
         dove: { parte: 'avvio', etichetta: 'fine' },
         arrivaA: { parte: 'guida', etichetta: 'tappa', entroMm: 4 },
         cosa: PIU_OCCHIELLI,
-        volte: 20,
-        ritocchi: { 'oggetto/grandezza': { posizione: [[0, 0.55], [1, 0.2]], caso: 0.04 }, 'oggetto/specchiato': DI_RADO },
+        volte: 18,
+        ritocchi: { 'oggetto/grandezza': { posizione: [[0, 0.2], [1, 0.6]], caso: 0.04 }, 'oggetto/specchiato': DI_RADO },
       },
       {
         nome: 'gesto',
         dove: { parte: 'giro', etichetta: 'fine', quali: 'ultima' },
         cosa: 'Gesto dritto',
-        come: { continuita: 'spigolo', angolo: { fisso: -100, caso: 20 } },
+        // Staccato: il gesto parte dopo l'ultima piega, fuori dalla chiocciola, e non la trafigge.
+        come: { stacco: true, distanza: { fisso: 7, caso: 2 }, angolo: { fisso: 0, caso: 8 } },
       },
     ],
-    nonSiToccano: { linee: true, margineMm: 4, tentativi: 80 },
+    nonSiToccano: { linee: true, margineMm: 6, tentativi: 80 },
   },
 
-  // --- 2 · Trifoglio: un nastro solo fa tre petali grandi, tornando ogni volta allo stesso
+  // --- 2 · Trifoglio (tolto dal foglio al giro 2: resta un groviglio, i lobi non si leggono): un nastro solo fa tre petali grandi, tornando ogni volta allo stesso
   // punto con un giunto a spigolo, come la punta del triangolo della foto.
-  'Guida petalo 1': guida('Guida petalo 1', 13, 300, [0.1, 0.3, 1.2, 2.6, 1.2, 0.3, 0.1], 9),
+  'Guida petalo 1': guida('Guida petalo 1', 20, 300, [0.1, 0.3, 1.2, 2.6, 1.2, 0.3, 0.1], 5),
   Trifoglio: {
     tipo: 'oggetto',
     nome: 'Trifoglio',
@@ -83,17 +93,28 @@ export const SORPRESA: Libreria = {
       { id: 'guida 3', oggetto: 'Guida petalo 1', angolo: 205 },
     ],
     regole: [petalo(1), petalo(2), petalo(3)],
-    nonSiToccano: { linee: true, margineMm: 3.5, tentativi: 80 },
+    nonSiToccano: { linee: true, margineMm: 6, tentativi: 100 },
   },
 
   // --- 3 · Pioggia: pieghe singole sparse lungo una traccia che non si vede, tutte inclinate
   // dalla stessa parte, che tengono le distanze tra loro.
+  // Tre sagome per la pioggia, senza inchiostro: diagonale, cerchio aperto, scia a S.
+  // Gocce molto irregolari lungo la traccia: zone dense e zone vuote.
+  'Pioggia diagonale': traccia(lineaPiegata('Pioggia diagonale', 22, 8, fasce([1, -1, 1]))),
+  'Pioggia cerchio': traccia(lineaPiegata('Pioggia cerchio', 26, 300)),
+  'Pioggia scia': traccia(lineaPiegata('Pioggia scia', 24, 260, fasce([1.6, 1.6, 1, -0.6, -0.8]))),
   'Traccia pioggia': {
-    ...lineaPiegata('Traccia pioggia', 24, 260, fasce([1.6, 1.6, 1, -0.6, -0.8])),
-    penna: 'nessuna',
-    inizio: false,
-    fine: false,
-    aperture: [{ etichetta: 'goccia', quante: 15, da: 0, a: 100, irregolarita: 45 }],
+    tipo: 'oggetto',
+    nome: 'Traccia pioggia',
+    parti: [{ id: 'seme', oggetto: 'Seme' }],
+    regole: [
+      {
+        nome: 'forma',
+        dove: { parte: 'seme', etichetta: 'fine' },
+        cosa: { caso: [['Pioggia diagonale', 1], ['Pioggia cerchio', 1], ['Pioggia scia', 1]] },
+        come: { continuita: 'spigolo', angolo: { fisso: -30, caso: 40 } },
+      },
+    ],
   },
   Pioggia: {
     tipo: 'oggetto',
@@ -105,7 +126,7 @@ export const SORPRESA: Libreria = {
         dove: { parte: 'traccia', etichetta: 'goccia' },
         cosa: PIU_OCCHIELLI,
         come: { stacco: true, distanza: { fisso: 0, caso: 22 }, angolo: { fisso: -35, caso: 15 } },
-        ritocchi: { 'oggetto/grandezza': { turno: [0.45, 0.7, 0.35, 0.9, 0.5], caso: 0.05 }, 'oggetto/specchiato': DI_RADO },
+        ritocchi: { 'oggetto/grandezza': { posizione: [[0, 0.35], [1, 0.95]], caso: 0.2 }, 'oggetto/specchiato': DI_RADO },
       },
     ],
     nonSiToccano: { linee: true, margineMm: 4, tentativi: 80 },
