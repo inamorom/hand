@@ -1,0 +1,202 @@
+/* LENTE · un foglio solo; lo zoom scende di livello. Carta bianca, inchiostro nero. */
+.lente {
+  --destra: 0px;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #ffffff;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 13px;
+  color: #111214;
+  user-select: none;
+}
+.lente *, .lente *::before { box-sizing: border-box; }
+.lente button { font: inherit; color: inherit; }
+.lente [hidden] { display: none !important; }
+
+.lente-foglio { position: absolute; inset: 0; touch-action: none; }
+.lente-tela, .lente-sopra, .lente-raster { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+.lente-raster { transform-origin: 0 0; pointer-events: none; transition: opacity 0.25s; }
+.lente-sopra { pointer-events: none; overflow: visible; }
+.lente-sopra * { pointer-events: auto; }
+.lente-sopra .lente-alone, .lente-sopra .lente-fascia, .lente-sopra .lente-pettine, .lente-sopra .lente-asta, .lente-sopra .lente-filo, .lente-sopra .lente-filo-punta, .lente-sopra .lente-poligono, .lente-sopra .lente-fantasma, .lente-sopra .lente-terra, .lente-sopra .lente-apertura-filo, .lente-sopra .lente-quota line, .lente-sopra .lente-quota text, .lente-sopra .lente-ingombro { pointer-events: none; }
+.lente-tela { cursor: grab; }
+.lente-tela:active { cursor: grabbing; }
+.lente-mondo { transition: none; }
+.lente-d { transition: opacity 0.25s; }
+.lente-d-fondo { fill: transparent; }
+.lente-costruzione { fill: none; stroke: #9aa3b2; stroke-width: 1.1px; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; transition: opacity 0.25s; }
+.lente-costr { transition: opacity 0.25s; }
+/* Un filo di mezzo pixel attorno all'inchiostro: da lontano le linee sottili restano nere, da vicino non si vede. */
+.lente-ink path { transition: opacity 0.2s; stroke-width: 0.6px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.lente-presa-linea { fill: none; stroke: transparent; stroke-width: 14px; stroke-linecap: round; vector-effect: non-scaling-stroke; cursor: pointer; }
+.lente[data-livello='0'] .lente-presa-linea { cursor: zoom-in; }
+.lente-presa-linea:hover { stroke: rgba(59, 91, 219, 0.12); }
+
+/* ---- Aloni, scena ---- */
+.lente-alone { pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.lente-terra { stroke: #e2e5ea; stroke-width: 1; }
+.lente-ingombro { fill: none; stroke: #c9ced6; stroke-width: 1; stroke-dasharray: 3 4; }
+.lente-ingombro.tocca { stroke: #d92d20; stroke-dasharray: none; stroke-width: 1.5; }
+.lente-nome-disegno { cursor: move; }
+.lente-nome-disegno rect { fill: #ffffff; stroke: #d9dce1; }
+.lente-nome-disegno:hover rect { stroke: #111214; }
+.lente-nome-testo { font-size: 13px; font-weight: 600; fill: #111214; }
+.lente-problema-punto { fill: #d92d20; }
+.lente-quota line { stroke: #aab1bd; stroke-width: 1; }
+.lente-quota-testo { font-size: 12px; fill: #7a808a; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.lente-quota-presa { fill: #fff; stroke: #7a808a; cursor: ew-resize; }
+.lente-quota-presa:hover { fill: #111214; }
+
+/* ---- Fiore: la mappa sul disegno ---- */
+.lente-filo { fill: none; stroke: #e8590c; stroke-width: 2; opacity: 0.85; stroke-linecap: round; stroke-linejoin: round; }
+.lente-filo.scelto, .lente-filo.luce { stroke-width: 3.5; opacity: 1; }
+.lente-filo-punta { fill: #e8590c; }
+.lente-filo-presa { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; }
+.lente-giunto { cursor: pointer; }
+.lente-giunto path { fill: #fff; stroke: #d6336c; stroke-width: 2; }
+.lente-giunto.stacco path { fill: #fde3ec; stroke-dasharray: 3 2; }
+.lente-giunto:hover path, .lente-giunto.scelto path, .lente-giunto.luce path { fill: #d6336c; }
+.lente-giunto.grande path { stroke-width: 2.4; }
+.lente-giunto-segno { font-size: 12px; fill: #d6336c; pointer-events: none; font-weight: 700; }
+.lente-giunto.grande:hover .lente-giunto-segno, .lente-giunto.grande.luce .lente-giunto-segno { fill: #fff; }
+.lente-apertura { cursor: pointer; }
+.lente-apertura circle { fill: #fff; stroke: #0e8f83; stroke-width: 1.8; }
+.lente-apertura.libera circle { fill: #e3f5f3; }
+.lente-apertura.scelta circle { fill: #0e8f83; }
+.lente-apertura.scelta .lente-apertura-n { fill: #fff; }
+.lente-apertura:hover circle { stroke: #111214; }
+.lente-apertura-n { font-size: 12px; font-weight: 700; fill: #0e8f83; pointer-events: none; }
+.lente-apertura-filo { stroke: #0e8f83; stroke-width: 0.8; opacity: 0.5; }
+.lente-piu { cursor: pointer; opacity: 0; transition: opacity 0.15s; }
+.lente-sopra:hover .lente-piu { opacity: 0.55; }
+.lente-piu:hover { opacity: 1 !important; }
+.lente-piu circle { fill: #0e8f83; }
+.lente-piu-testo { fill: #fff; font-size: 14px; font-weight: 700; pointer-events: none; }
+.lente-oggetto { fill: #3b5bdb; stroke: #fff; stroke-width: 1.5; cursor: pointer; }
+.lente-oggetto.scelto, .lente-oggetto:hover { fill: #1e3a8a; }
+.lente-etichetta { cursor: pointer; }
+.lente-etichetta rect { fill: rgba(255, 255, 255, 0.94); stroke: #d9dce1; }
+.lente-etichetta rect.segno { fill: var(--c); stroke: none; }
+.lente-etichetta:hover rect:first-child, .lente-etichetta.scelta rect:first-child { stroke: var(--c); stroke-width: 1.6; }
+.lente-etichetta-testo { font-size: 12.5px; fill: #111214; font-weight: 600; pointer-events: none; }
+
+/* ---- Linea: fascia, pettine, maniglie ---- */
+.lente-pettine line { stroke: #8fa3c2; stroke-width: 1; opacity: 0.55; }
+.lente-pettine .busta { fill: none; stroke: #5d7aa8; stroke-width: 1.2; opacity: 0.7; }
+.lente-pettine.luce line, .lente-pettine.luce .busta { stroke: #f08c00; opacity: 1; }
+.lente-fascia { fill: rgba(17, 18, 20, 0.07); stroke: rgba(17, 18, 20, 0.35); stroke-width: 1; stroke-dasharray: 3 3; }
+.lente-fascia.luce { fill: rgba(255, 198, 26, 0.3); stroke: #f08c00; }
+.lente-asta { stroke: #b8bfca; stroke-width: 1; stroke-dasharray: 2 2; }
+.lente-asta.piega { stroke: #8fa3c2; }
+.lente-presa { cursor: grab; }
+.lente-presa circle, .lente-presa rect { fill: #ffffff; stroke: #111214; stroke-width: 1.5; }
+.lente-presa.piega circle { stroke: #3d5a8a; }
+.lente-presa.piega .lente-presa-segno { fill: #3d5a8a; }
+.lente-presa.fantasma circle { stroke-dasharray: 2 2; opacity: 0.7; }
+.lente-presa:hover circle, .lente-presa:hover rect { fill: #ffe08a; }
+.lente-presa.luce circle, .lente-presa.luce rect { fill: #ffc61a; stroke-width: 2.4; }
+.lente-presa-segno { font-size: 12px; fill: #111214; pointer-events: none; font-weight: 700; }
+.lente-presa.lunghezza circle, .lente-presa.giro circle, .lente-presa.giunto-leva circle { fill: #111214; }
+.lente-presa.lunghezza .lente-presa-segno, .lente-presa.giro .lente-presa-segno, .lente-presa.giunto-leva .lente-presa-segno { fill: #fff; }
+.lente-presa.giunto-leva circle { fill: #d6336c; stroke: #d6336c; }
+.lente-presa.lunghezza:hover circle, .lente-presa.giro:hover circle { fill: #3b5bdb; }
+.lente-campata { cursor: pointer; }
+.lente-campata { opacity: 0.55; }
+.lente-campata:hover { opacity: 1; }
+.lente-campata rect { fill: #fff; stroke: #c9ced6; }
+.lente-campata:hover rect { stroke: #111214; }
+.lente-campata-segno { font-size: 12px; fill: #5b616b; pointer-events: none; }
+.lente-poligono { fill: none; stroke: #3b5bdb; stroke-width: 1; stroke-dasharray: 4 3; opacity: 0.6; }
+.lente-presa.forma rect { stroke: #3b5bdb; }
+.lente-fantasma { fill: none; stroke: #3b5bdb; stroke-width: 2; stroke-dasharray: 5 4; opacity: 0.75; }
+
+/* ---- Briciole ---- */
+.lente-briciole { position: absolute; left: 12px; top: 12px; display: flex; align-items: center; gap: 2px; background: rgba(255, 255, 255, 0.95); border: 1px solid #d9dce1; border-radius: 10px; padding: 4px 8px 4px 6px; box-shadow: 0 2px 10px rgba(17, 18, 20, 0.08); z-index: 5; max-width: calc(100% - var(--destra) - 420px); overflow: hidden; }
+.lente-pallini { display: inline-flex; flex-direction: column-reverse; gap: 2px; margin-right: 6px; }
+.lente-pallini i { width: 7px; height: 7px; border-radius: 50%; border: 1.4px solid #111214; display: block; }
+.lente-pallini i.si { background: #111214; }
+.lente-briciola { all: unset; cursor: pointer; display: inline-flex; flex-direction: column; padding: 2px 8px; border-radius: 7px; line-height: 1.15; max-width: 220px; }
+.lente-briciola:hover { background: #f1f3f5; }
+.lente-briciola.qui { background: #111214; color: #fff; }
+.lente-briciola.poi { opacity: 0.38; }
+.lente-briciola-tipo { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.7; }
+.lente-briciola-nome { font-size: 14px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.lente-sep { color: #9aa1ad; font-size: 16px; padding: 0 2px; }
+
+/* ---- Barra in alto a destra ---- */
+.lente-barra { position: absolute; right: calc(var(--destra) + 12px); top: 12px; display: flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.95); border: 1px solid #d9dce1; border-radius: 10px; padding: 4px 6px; box-shadow: 0 2px 10px rgba(17, 18, 20, 0.08); z-index: 5; transition: right 0.25s; }
+.lente-tasto { all: unset; cursor: pointer; min-width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; font-size: 17px; }
+.lente-tasto.testo { font-size: 12.5px; font-weight: 650; padding: 0 6px; }
+.lente-tasto:hover:not(:disabled) { background: #f1f3f5; }
+.lente-tasto:disabled { opacity: 0.3; cursor: default; }
+.lente-barra-sep { width: 1px; height: 22px; background: #e3e6ea; margin: 0 3px; }
+.lente-barra-seme { display: inline-flex; align-items: center; gap: 4px; }
+.lente-barra-icona { font-size: 18px; }
+.lente-seme { width: 64px; border: 1px solid #d9dce1; border-radius: 6px; padding: 3px 6px; font: inherit; }
+.lente-chi { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; cursor: pointer; padding: 0 4px; }
+
+/* ---- Zoom, tratto, forme, avvisi ---- */
+.lente-zoom { position: absolute; left: 12px; bottom: 62px; display: flex; flex-direction: column; gap: 2px; background: rgba(255, 255, 255, 0.95); border: 1px solid #d9dce1; border-radius: 10px; padding: 3px; z-index: 5; }
+.lente-tratto-chip { all: unset; position: absolute; left: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #d9dce1; border-radius: 10px; padding: 7px 12px; cursor: pointer; box-shadow: 0 2px 10px rgba(17, 18, 20, 0.08); z-index: 5; font-size: 13px; }
+.lente-tratto-chip:hover { border-color: #111214; }
+.lente-tratto-icona { font-size: 16px; }
+.lente-forme-posto { position: absolute; left: 12px; top: 94px; transform: translateY(-10px); opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s; z-index: 5; display: flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.97); border: 1px solid #d9dce1; border-radius: 12px; padding: 3px 8px; box-shadow: 0 2px 12px rgba(17, 18, 20, 0.1); max-width: calc(100% - var(--destra) - 24px); }
+.lente-forme-posto.vista { opacity: 1; pointer-events: auto; transform: none; }
+.lente-forme-titolo { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #5b616b; }
+.lente-forme { display: flex; gap: 3px; overflow-x: auto; align-items: flex-end; scrollbar-width: thin; }
+.lente-forme-gruppo { width: 1px; align-self: stretch; background: #e3e6ea; margin: 0 4px; font-size: 0; }
+.lente-forma { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 2px 3px; border-radius: 7px; width: 58px; flex: none; }
+.lente-forma span { font-size: 12px; line-height: 1.1; text-align: center; color: #5b616b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60px; }
+.lente-forma:hover { background: #eef1ff; }
+.lente-forma.scelta { background: #111214; }
+.lente-forma.scelta span { color: #fff; }
+.lente-forma.scelta .lente-mini path { stroke: #fff; }
+.lente-mini path { fill: none; stroke: #111214; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.lente-mini circle { fill: #111214; }
+.lente-problemi { position: absolute; left: 50%; top: 64px; transform: translateX(calc(-50% - var(--destra) / 2)); max-width: 560px; color: #b42318; font-size: 12.5px; background: #fff5f4; border: 1px solid #f1c4bf; border-radius: 8px; padding: 6px 10px; z-index: 4; }
+.lente-problemi:empty { display: none; }
+.lente-avviso { position: absolute; left: 50%; bottom: 82px; transform: translateX(calc(-50% - var(--destra) / 2)); background: #111214; color: #fff; border-radius: 8px; padding: 6px 12px; font-size: 13px; opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 8; white-space: nowrap; }
+.lente-avviso.vista { opacity: 0.92; }
+
+/* ---- Pannelli sopra il foglio ---- */
+.lente-pop { position: absolute; z-index: 9; display: none; }
+.lente-pop.vista { display: block; }
+.lente-pannello { background: #fff; border: 1px solid #d9dce1; border-radius: 12px; box-shadow: 0 8px 30px rgba(17, 18, 20, 0.16); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.lente-pannello-titolo { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #5b616b; display: flex; align-items: center; }
+.lente-pannello-titolo .spazio { flex: 1; }
+.lente-pannello-tratto { width: 640px; max-height: calc(100vh - 160px); overflow: auto; }
+.lente-penne { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.lente-penna { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px; border: 1px solid transparent; border-radius: 8px; padding: 3px; }
+.lente-penna:hover { border-color: #d9dce1; }
+.lente-penna.scelta { border-color: #111214; background: #f8f9fa; }
+.lente-penna span { font-size: 12px; text-align: center; line-height: 1.1; max-width: 92px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lente-provino { width: 92px; height: 40px; border-radius: 4px; background: #fff; }
+.lente-carte { display: flex; gap: 6px; flex-wrap: wrap; }
+.lente-chip { background: #fff; border: 1px solid #d9dce1; border-radius: 16px; padding: 4px 10px; cursor: pointer; font-size: 12.5px; }
+.lente-chip:hover { border-color: #111214; }
+.lente-chip.scelta { background: #111214; color: #fff; border-color: #111214; }
+.lente-tono { all: unset; cursor: pointer; width: 24px; height: 24px; border-radius: 50%; background: var(--t); border: 1px solid #c9ced6; }
+.lente-tono.scelta { outline: 2px solid #111214; outline-offset: 2px; }
+.lente-spunta { font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.lente-pannello-attacca { width: 380px; max-height: 420px; }
+.lente-attacca-azioni { display: flex; gap: 6px; flex-wrap: wrap; }
+.lente-cose { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; overflow-y: auto; max-height: 300px; }
+.lente-cosa { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px; border-radius: 8px; padding: 3px; }
+.lente-cosa.oggetto span { color: #3b5bdb; }
+.lente-cosa:hover { background: #eef1ff; }
+.lente-cosa span { font-size: 12px; line-height: 1.1; text-align: center; max-width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lente-x { all: unset; cursor: pointer; width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; font-size: 18px; }
+.lente-x:hover { background: #f1f3f5; }
+
+/* ---- La scheda: sempre la stessa forma, a destra, solo quando qualcosa è in mano ---- */
+.lente-scheda { position: absolute; right: 0; top: 0; bottom: 0; width: 430px; background: #fff; border-left: 1px solid #d9dce1; box-shadow: -6px 0 24px rgba(17, 18, 20, 0.06); transform: translateX(100%); transition: transform 0.25s; z-index: 7; display: flex; flex-direction: column; user-select: text; }
+.lente-scheda.aperta { transform: none; }
+.lente-scheda > .scheda { flex: 1; min-height: 0; border: none; border-radius: 0; }
+.lente-chiudi { position: absolute; right: 8px; top: 8px; z-index: 3; }
+.lente-scheda .scheda-testa { padding-right: 40px; }
+/* Gli indirizzi e le sigle di chi l'ha voluto si vedono solo con la vista "chi" accesa (regola 4). */
+.lente-scheda .indirizzo, .lente-scheda .chi { display: none; }
+.lente.mostra-chi .lente-scheda .indirizzo, .lente.mostra-chi .lente-scheda .chi { display: inline; }
+.lente-scheda .riga:hover { background: #fffbea; }
