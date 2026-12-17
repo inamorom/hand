@@ -1,0 +1,93 @@
+:root {
+  --carta: #ffffff;
+  --inchiostro: #111214;
+  --legno: #efeae2;
+  --legno-scuro: #d9d1c4;
+  --presa: #c2410c;
+  --evidenza: #c2410c;
+  --attesa: #2563eb;
+  font-family: 'Univers Next', 'Univers', 'Helvetica Neue', Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--legno); color: var(--inchiostro); }
+body[data-preso], body[data-regola] { cursor: grabbing; user-select: none; }
+
+#banco {
+  display: grid;
+  grid-template-columns: 236px 1fr;
+  grid-template-rows: 48px 1fr;
+  height: 100vh;
+  touch-action: none;
+}
+header { grid-column: 1 / 3; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--legno-scuro); }
+.marchio { font-weight: 700; letter-spacing: 0.04em; margin-right: 14px; font-size: 15px; }
+.tasto { background: var(--carta); border: 1px solid var(--legno-scuro); border-radius: 8px; height: 34px; min-width: 40px; display: grid; place-items: center; cursor: pointer; color: var(--inchiostro); }
+.tasto:hover { border-color: var(--inchiostro); }
+#problemi { margin-left: auto; color: #b91c1c; font-size: 13px; }
+
+/* ---------- cassetto ---------- */
+#cassetto { overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; border-right: 1px solid var(--legno-scuro); }
+.fila-cassetto { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: var(--legno-scuro); border-radius: 10px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.08); }
+.pezzo { background: var(--carta); cursor: grab; display: grid; place-items: center; box-shadow: 0 1px 0 rgba(0,0,0,0.15), 0 2px 5px rgba(0,0,0,0.08); transition: transform 0.08s; touch-action: none; }
+.pezzo:hover { transform: translateY(-2px); box-shadow: 0 3px 8px rgba(0,0,0,0.18); }
+.pezzo svg { pointer-events: none; display: block; }
+.pezzo.appena { animation: appena 1.2s ease-out; }
+@keyframes appena { 0% { transform: scale(1.3); box-shadow: 0 0 0 6px var(--attesa); } 100% { transform: none; } }
+
+/* Le sagome: ogni tipo di pezzo ha la sua forma, e la casella che lo accetta ha la stessa forma. */
+.sagoma-linea { border-radius: 26px; width: 100px; height: 60px; }
+.fila-cassetto .sagoma-linea { width: 64px; height: 44px; border-radius: 22px; }
+.fila-cassetto .sagoma-linea svg { width: 60px; height: 38px; }
+.sagoma-aperture { border-radius: 50%; width: 64px; height: 64px; }
+.fila-cassetto .sagoma-aperture { width: 58px; height: 58px; }
+.sagoma-quali { border-radius: 4px 4px 14px 14px; width: 80px; height: 38px; border-top: 4px solid var(--inchiostro); }
+.fila-cassetto .sagoma-quali { width: 96px; height: 34px; }
+.sagoma-giunto { width: 80px; height: 56px; clip-path: polygon(12% 0, 88% 0, 100% 50%, 88% 100%, 12% 100%, 0 50%); }
+.fila-cassetto .sagoma-giunto { width: 64px; height: 46px; }
+.fila-cassetto .sagoma-giunto svg { width: 52px; }
+.sagoma-oggetto { width: 104px; height: 72px; border-radius: 3px; outline: 2px solid var(--inchiostro); outline-offset: -5px; }
+.fila-cassetto .sagoma-oggetto { width: 98px; height: 66px; }
+
+.fantasma { position: fixed; pointer-events: none; z-index: 50; transform: translate(-50%, -50%) scale(1.12) rotate(-3deg); box-shadow: 0 10px 26px rgba(0,0,0,0.28); opacity: 0.95; }
+
+/* ---------- foglio e banco ---------- */
+main { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
+#foglio { margin: 14px 14px 0; background: var(--carta); box-shadow: 0 1px 4px rgba(0,0,0,0.12); min-height: 0; overflow: hidden; }
+#foglio svg { display: block; width: 100%; height: 100%; }
+.errore { color: #b91c1c; padding: 20px; }
+
+#montaggio { display: flex; gap: 16px; align-items: flex-start; padding: 14px; max-height: 44vh; overflow: auto; }
+.base { flex: none; padding-top: 4px; }
+.prese { display: flex; flex-direction: column; gap: 8px; position: relative; padding-left: 14px; border-left: 3px solid var(--inchiostro); }
+.riga { display: flex; align-items: center; gap: 0; position: relative; padding: 4px 30px 4px 0; border-radius: 12px; }
+.riga.accesa { background: rgba(194, 65, 12, 0.08); }
+.aggancio { width: 14px; height: 3px; background: var(--inchiostro); margin-left: -14px; }
+.filo { width: 14px; height: 2px; background: var(--inchiostro); }
+
+.casella { position: relative; display: grid; place-items: center; background: var(--carta); flex: none; }
+.casella.piena { box-shadow: 0 1px 0 rgba(0,0,0,0.15), 0 2px 5px rgba(0,0,0,0.08); }
+.casella[data-scrub] { cursor: ew-resize; }
+.casella.vuota { background: transparent; border: 2px dashed #a8a29e; }
+.casella.vuota.sagoma-giunto, .casella.vuota.sagoma-quali { border: none; background: repeating-linear-gradient(45deg, #ddd6cb 0 4px, transparent 4px 8px); }
+.casella .vivo { pointer-events: none; }
+.casella .vivo svg { display: block; }
+.num { position: absolute; right: 8px; top: 3px; font-size: 11px; font-variant-numeric: tabular-nums; color: #57534e; pointer-events: none; }
+.tacche { position: absolute; left: 18%; right: 18%; bottom: 5px; height: 3px; background: #e7e5e4; border-radius: 2px; pointer-events: none; }
+.tacche span { display: block; height: 100%; background: var(--inchiostro); border-radius: 2px; }
+.sagoma-giunto .tacche { bottom: 7px; }
+
+.casella.attende { outline: 3px solid var(--attesa); outline-offset: 3px; animation: respira 1s ease-in-out infinite; }
+.casella.vuota.attende { border-color: var(--attesa); }
+.casella.sopra { transform: scale(1.08); background: #dbeafe; }
+@keyframes respira { 50% { outline-offset: 6px; } }
+body[data-preso] .casella:not(.attende), body[data-preso] .riga.nuova:not(:has(.attende)) { opacity: 0.35; }
+.riga.nuova .casella.vuota { animation: invito 2.4s ease-in-out infinite; }
+@keyframes invito { 50% { border-color: var(--inchiostro); } }
+
+.mini { position: absolute; border: none; background: transparent; cursor: pointer; padding: 0; line-height: 0; }
+.mini.dado { left: -6px; bottom: -6px; }
+.mini.specchio { right: -6px; bottom: -6px; background: var(--carta); border-radius: 50%; }
+.mini.togli { right: 4px; top: 50%; transform: translateY(-50%); color: #a8a29e; opacity: 0; }
+.riga:hover .mini.togli { opacity: 1; }
+.mini.togli:hover { color: #b91c1c; }
+.num.basso { top: auto; bottom: -16px; right: 4px; }
