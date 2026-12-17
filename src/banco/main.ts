@@ -38,7 +38,7 @@ import {
 } from './modello';
 
 type Tipo = 'linea' | 'aperture' | 'quali' | 'giunto' | 'oggetto' | 'adesivo';
-type Adesivo = 'tremolio' | 'cresce' | 'cala' | 'punta' | 'pancia';
+type Adesivo = 'tremolio' | 'cresce' | 'cala' | 'punta' | 'pancia' | 'distanze';
 
 // ---------------------------------------------------------------- disegno
 
@@ -187,6 +187,7 @@ const I = {
       for (let x = 3; x <= 33; x += 3) d += `L${x} ${12 + (x % 6 ? -amp : amp) * 0.6}`;
       return `<svg viewBox="0 0 36 24" width="34" height="22"><path d="${d}" stroke="#111214" stroke-width="1.6" fill="none" stroke-linejoin="round"/></svg>`;
     }
+    if (a === 'distanze') return '<svg viewBox="0 0 40 24" width="36" height="22"><circle cx="10" cy="12" r="6" fill="none" stroke="#111214" stroke-width="1.5"/><circle cx="30" cy="12" r="6" fill="none" stroke="#111214" stroke-width="1.5"/><path d="M17 12h6M17 9v6M23 9v6" stroke="#c2410c" stroke-width="1.2"/></svg>';
     if (a === 'punta') return '<svg viewBox="0 0 40 24" width="36" height="22"><path d="M3 8.5Q20 10 37 12Q20 14 3 15.5Z" fill="#111214"/></svg>';
     if (a === 'pancia') return '<svg viewBox="0 0 40 24" width="36" height="22"><path d="M3 12Q20 3 37 12Q20 21 3 12Z" fill="#111214"/></svg>';
     const r = a === 'cresce' ? [2.5, 4.5, 7] : [7, 4.5, 2.5];
@@ -249,7 +250,7 @@ function pezziDelCassetto(): Array<{ tipo: Tipo; pezzi: Pezzo[] }> {
     { tipo: 'aperture', pezzi: APERTURE.map((a) => ({ tipo: 'aperture', valore: a, html: () => I.aperture(a) })) },
     { tipo: 'quali', pezzi: QUALI_TUTTI.map((q) => ({ tipo: 'quali', valore: q, html: () => I.quali(q) })) },
     { tipo: 'giunto', pezzi: GIUNTI.map((g) => ({ tipo: 'giunto', valore: g, html: () => I.giunto(g) })) },
-    { tipo: 'adesivo', pezzi: (['tremolio', 'cresce', 'cala', 'punta', 'pancia'] as Adesivo[]).map((a) => ({ tipo: 'adesivo', valore: a, html: () => I.adesivo(a) })) },
+    { tipo: 'adesivo', pezzi: (['tremolio', 'cresce', 'cala', 'punta', 'pancia', 'distanze'] as Adesivo[]).map((a) => ({ tipo: 'adesivo', valore: a, html: () => I.adesivo(a) })) },
     {
       tipo: 'oggetto',
       pezzi: [
@@ -287,7 +288,7 @@ function casellaLinea(p: PezzoLinea, dove: string, accetta: string): string {
   const scrub = p.forma === 'puntino' ? '' : `data-scrub="${dove}" data-assi="xy"`;
   return `<div class="casella sagoma-linea piena" data-accetta="${accetta}" data-dove="${dove}" ${scrub} data-testid="casella-${dove}">
     <div class="vivo">${miniPezzo(p, 96, 56, stato.seme)}</div>
-    <div class="adesivi">${p.tremolio ? `<button class="adesivo-su" data-stacca="${dove}/tremolio" data-testid="adesivo-${dove}-tremolio">${I.adesivo('tremolio', p.tremolio)}</button>` : ''}${p.spessore ? `<button class="adesivo-su" data-stacca="${dove}/spessore" data-testid="adesivo-${dove}-spessore">${I.adesivo(p.spessore)}</button>` : ''}${p.cresce ? `<button class="adesivo-su" data-stacca="${dove}/cresce" data-testid="adesivo-${dove}-cresce">${I.adesivo(p.cresce > 0 ? 'cresce' : 'cala')}</button>` : ''}</div>
+    <div class="adesivi">${p.tremolio ? `<button class="adesivo-su" data-stacca="${dove}/tremolio" data-testid="adesivo-${dove}-tremolio">${I.adesivo('tremolio', p.tremolio)}</button>` : ''}${p.distanze ? `<button class="adesivo-su" data-stacca="${dove}/distanze" data-testid="adesivo-${dove}-distanze">${I.adesivo('distanze')}</button>` : ''}${p.spessore ? `<button class="adesivo-su" data-stacca="${dove}/spessore" data-testid="adesivo-${dove}-spessore">${I.adesivo(p.spessore)}</button>` : ''}${p.cresce ? `<button class="adesivo-su" data-stacca="${dove}/cresce" data-testid="adesivo-${dove}-cresce">${I.adesivo(p.cresce > 0 ? 'cresce' : 'cala')}</button>` : ''}</div>
     ${p.forma === 'puntino' ? '' : `<span class="num">${Math.round(p.lung * 10)} mm · ${Math.round(p.piega)}°</span>${tacche(p.lung, 0.3, 8)}
     <button class="mini grafici-btn ${p.gira || p.larg ? 'pieno' : ''}" data-grafici="${dove}" data-testid="grafici-${dove}">${I.grafici}</button>`}
     ${p.forma === 'puntino' ? '' : `<button class="mini dado" data-dado="${dove}" data-testid="dado-${dove}">${I.dado(p.caso)}</button>
@@ -303,7 +304,7 @@ function rigaPresa(p: Presa, i: string): string {
   const ap = `<div class="casella sagoma-aperture piena" data-accetta="aperture" data-dove="${i}/aperture" ${p.aperture === 'capo' ? '' : `data-scrub="${i}/aperture" data-assi="xy"`} data-testid="casella-${i}/aperture">
     ${p.aperture === 'capo' ? I.aperture('capo') : I.apertureVive(p)}${p.aperture === 'capo' ? '' : `<span class="num">${p.quante}</span>${tacche(p.quante, 1, 48)}
     <span class="maniglia sx" data-scrub="${i}/da" data-testid="da-${i}"></span><span class="maniglia dx" data-scrub="${i}/a" data-testid="a-${i}"></span>`}</div>`;
-  const q = p.aperture === 'capo' ? `<div class="casella sagoma-quali piena" data-scrub="${i}/volte" data-assi="x" data-testid="casella-${i}/volte">${I.catena(p.volte)}<span class="num basso">×${p.volte}</span>${tacche(p.volte, 1, 24)}</div>`
+  const q = p.aperture === 'capo' ? `<div class="casella sagoma-quali piena ${p.volte >= 3 && [p.cosa, ...(p.altre ?? [])].some((c) => c?.k === 'oggetto') ? 'al-limite' : ''}" data-scrub="${i}/volte" data-assi="x" data-testid="casella-${i}/volte">${I.catena(p.volte)}<span class="num basso">×${p.volte}</span>${tacche(p.volte, 1, 24)}</div>`
     : `<div class="casella sagoma-quali piena" data-accetta="quali" data-dove="${i}/quali" data-testid="casella-${i}/quali">${I.quali(p.quali)}</div>`;
   const giuntoNum = p.giunto === 'stacco' ? `<span class="num">${p.distanza.toFixed(1)} mm</span>${tacche(p.distanza, 0, 12)}` : p.giunto === 'spigolo' ? `<span class="num">${Math.round(p.angolo)}°</span>${tacche(p.angolo, -90, 90)}` : '';
   const g = `<div class="casella sagoma-giunto piena" data-accetta="giunto" data-dove="${i}/giunto" ${p.giunto === 'liscio' || p.giunto === 'curvatura' ? '' : `data-scrub="${i}/giunto" data-assi="xy"`} data-testid="casella-${i}/giunto">${I.giunto(p.giunto)}${giuntoNum}</div>`;
@@ -317,7 +318,7 @@ function rigaPresa(p: Presa, i: string): string {
     const altre = p.altre ?? [];
     c = `<div class="mazzo">${altre.length ? `<button class="modo" data-modo="${i}" data-testid="modo-${i}">${I.modo(p.modo ?? 'turno')}</button>` : ''}
       ${[p.cosa, ...altre].map((x, j) => casellaCosa(x, j === 0 ? `${i}/cosa` : `${i}/altra${j - 1}`)).join('')}
-      <div class="casella vuota sagoma-oggetto piccola" data-accetta="linea oggetto" data-dove="${i}/altra" data-testid="casella-${i}/altra"></div></div>`;
+      <div class="casella vuota sagoma-oggetto piccola" data-accetta="linea oggetto" data-dove="${i}/altra" data-testid="casella-${i}/altra"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 3v10M3 8h10" stroke="#a8a29e" stroke-width="1.6"/></svg></div></div>`;
   }
   // Le linee di questa presa che hanno prese loro: un banco più piccolo, rientrato.
   const sotto = [p.cosa, ...(p.altre ?? [])]
@@ -359,7 +360,8 @@ function disegnaInchiostro(el: HTMLElement, r: Risultato): void {
   for (const t of r.tratti) for (const p of t.punti) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
   const scene: CompositionScene = {
     id: 'banco', title: 'banco', subtitle: '',
-    boundsMm: { x: x0, y: y0, width: Math.max(20, x1 - x0), height: Math.max(20, y1 - y0) },
+    // Un margine attorno al disegno: la penna è larga, il segno non deve uscire dal foglio.
+    boundsMm: { x: x0 - 8, y: y0 - 8, width: Math.max(20, x1 - x0) + 16, height: Math.max(20, y1 - y0) + 16 },
     strokes,
   };
   const box = el.getBoundingClientRect();
@@ -401,6 +403,9 @@ function disegnaFoglio(): void {
     }
     el.innerHTML = svgDi(ultimo, { w: Math.max(200, r.width), h: Math.max(200, r.height), aperture: true, evidenzia, margine: 0.1, mostra: apertureUtili, spessore: stato.ritocchiPenna?.baseWidthMm ?? PENNE[stato.penna ?? 0].mm, minimo: 60 });
     const prob = ultimo.problemi.length;
+    const n = ultimo.tratti.length;
+    document.querySelector<HTMLElement>('#conto')!.innerHTML = `<svg viewBox="0 0 20 14" width="18" height="13"><path d="M1 12C6 2 12 2 19 6" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>${n}`;
+    document.querySelector<HTMLElement>('#conto')!.classList.toggle('tanti', n > 3000);
     document.querySelector<HTMLElement>('#problemi')!.innerHTML = prob ? `<span title="${ultimo.problemi.map((p) => p.testo).join('\n').replace(/"/g, '&quot;')}">⚠ ${prob}</span>` : '';
   } catch (e) {
     el.innerHTML = `<p class="errore">${String(e)}</p>`;
@@ -460,6 +465,7 @@ function incastra(tipo: Tipo, valore: string, dove: string): void {
       if (!l || l.forma === 'puntino') return;
       if (valore === 'tremolio') l.tremolio = Math.min(3, (l.tremolio ?? 0) + 1);
       else if (valore === 'punta' || valore === 'pancia') l.spessore = valore;
+      else if (valore === 'distanze') l.distanze = true;
       else l.cresce = valore === 'cresce' ? 0.6 : -0.6;
       return;
     }
@@ -579,7 +585,8 @@ function lavagnaPenna(): string {
   const base = PEN_PRESETS[id] as unknown as Record<string, unknown>;
   const rit = stato.ritocchiPenna ?? {};
   const righe = Object.entries(base)
-    .filter(([, v]) => typeof v === 'number')
+    // Solo i numeri che questa penna usa (diversi da zero); col martello tutti.
+    .filter(([k, v]) => typeof v === 'number' && (stato.rompi || v !== 0 || k in rit))
     .map(([k, v0]) => {
       const v = rit[k] ?? (v0 as number);
       const tetto = Math.max(1, Math.abs(v0 as number) * 3) * (stato.rompi ? 10 : 1);
@@ -873,7 +880,11 @@ function applicaScrub(dove: string, dx: number, dy: number, base: Stato): void {
   }
   if (k === 'da') p.da = Math.max(0, Math.min((p.a ?? (p.aperture === 'fila' ? 88 : 100)) - 1, Math.round((p.da ?? (p.aperture === 'fila' ? 12 : 0)) + dx / 3)));
   if (k === 'a') p.a = Math.min(100, Math.max((p.da ?? (p.aperture === 'fila' ? 12 : 0)) + 1, Math.round((p.a ?? (p.aperture === 'fila' ? 88 : 100)) + dx / 3)));
-  if (k === 'volte') p.volte = Math.max(1, Math.min(24, Math.round(p.volte + dx / 14)));
+  if (k === 'volte') {
+    // Un oggetto attaccato alle fini si moltiplica a ogni giro: lì la catena si ferma a 3 (la catena diventa rossa).
+    const tetto = [p.cosa, ...(p.altre ?? [])].some((c) => c?.k === 'oggetto') ? 3 : 24;
+    p.volte = Math.max(1, Math.min(tetto, Math.round(p.volte + dx / 14)));
+  }
   if (k === 'giunto') {
     if (p.giunto === 'stacco') p.distanza = Math.max(0, Math.min(12, +(p.distanza + dx / 30).toFixed(1)));
     p.angolo = Math.max(-90, Math.min(90, Math.round(p.angolo - dy / 2 + (p.giunto === 'spigolo' ? dx / 3 : 0))));
@@ -901,6 +912,7 @@ function avvia(): void {
       <button id="svuota" class="tasto" data-testid="svuota" title="ricomincia">${I.vuota}</button>
       <span class="penne">${PENNE.map((p, i) => `<button class="tasto penna" data-penna="${i}" data-testid="penna-${i}" title="${p.id}"><span style="width:${4 + p.mm * 7}px;height:${4 + p.mm * 7}px"></span></button>`).join('')}</span>
       <button class="tasto" id="inchiostro" data-testid="inchiostro" title="inchiostro vero"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3C9 8 6 11 6 15a6 6 0 0012 0c0-4-3-7-6-12z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+      <span id="conto" data-testid="conto" title="tratti"></span>
       <span id="problemi"></span>
     </header>
     <aside id="cassetto"></aside>
@@ -956,6 +968,7 @@ function avvia(): void {
       if (!l) return;
       if (chi === 'tremolio') l.tremolio = 0;
       else if (chi === 'spessore') delete l.spessore;
+      else if (chi === 'distanze') delete l.distanze;
       else l.cresce = 0;
     });
     if (t.dataset.modo) cambia(() => {

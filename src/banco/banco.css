@@ -159,3 +159,7 @@ body[data-preso] .casella:not(.attende), body[data-preso] .riga.nuova:not(:has(.
 .barra span { display: block; height: 100%; background: var(--inchiostro); border-radius: 3px; }
 .barra i { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--presa); }
 .val { text-align: right; font-variant-numeric: tabular-nums; }
+
+#conto { display: inline-flex; gap: 4px; align-items: center; margin-left: 14px; font-size: 13px; color: #57534e; font-variant-numeric: tabular-nums; }
+#conto.tanti { color: #b91c1c; font-weight: 600; }
+.casella.al-limite svg circle { stroke: #b91c1c; }

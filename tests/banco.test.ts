@@ -57,3 +57,42 @@ describe('banco dei pezzi', () => {
     expect(r.tratti.filter((t) => !t.costruzione).length).toBeGreaterThan(13);
   });
 });
+
+describe('banco dei pezzi: lavagnetta, forma, base', () => {
+  it('"dove gira" e "spessore" disegnati a mano arrivano al tratto', () => {
+    const p = nuovaPresa('corona');
+    const l = nuovaLinea('arco');
+    l.gira = [
+      { u: 0, v: 0, continuity: 'C2', spanMode: 'auto' },
+      { u: 0.5, v: 3, continuity: 'C0', spanMode: 'linear' },
+      { u: 1, v: 0, continuity: 'step', spanMode: 'step' },
+    ];
+    l.larg = [
+      { u: 0, v: 1.5, continuity: 'C2', spanMode: 'auto' },
+      { u: 1, v: 0.2, continuity: 'C2', spanMode: 'auto' },
+    ];
+    p.cosa = l;
+    const r = valutaBanco({ base: nuovaLinea('puntino'), prese: [p], seme: 1 }, {});
+    expect(r.problemi).toEqual([]);
+    const conLarg = r.strokes.filter((s) => s.envelopes?.channels.width);
+    expect(conLarg.length).toBe(12);
+  });
+
+  it('i punti di forma a mano cambiano la linea', () => {
+    const a = nuovaLinea('dritta');
+    const b = { ...nuovaLinea('dritta'), punti: [{ x: 0, y: 0 }, { x: 5, y: 4, continuita: 'spigolo' as const }, { x: 10, y: 0 }] };
+    const ya = Math.max(...valutaBanco({ base: a, prese: [], seme: 1 }, {}).tratti[0].punti.map((q) => q.y));
+    const yb = Math.max(...valutaBanco({ base: b, prese: [], seme: 1 }, {}).tratti[0].punti.map((q) => q.y));
+    expect(ya).toBeCloseTo(0, 3);
+    expect(yb).toBeGreaterThan(3);
+  });
+
+  it('un oggetto già fatto come base: si attacca alle fini delle sue linee', () => {
+    const q = nuovaPresa('capo');
+    q.cosa = nuovaLinea('ricciolo');
+    const r = valutaBanco({ base: { k: 'oggetto', nome: 'Soffione' }, prese: [q], seme: 1 }, {});
+    expect(r.problemi).toEqual([]);
+    const solo = valutaBanco({ base: { k: 'oggetto', nome: 'Soffione' }, prese: [], seme: 1 }, {});
+    expect(r.tratti.length).toBeGreaterThan(solo.tratti.length);
+  });
+});

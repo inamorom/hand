@@ -34,6 +34,8 @@ export interface PezzoLinea {
   larg?: Grafico;
   /** Punti di forma messi a mano (mm, prima di "allunga" e "piega"), con la continuità a ogni punto. */
   punti?: PuntoForma[];
+  /** "Tiene le distanze": le copie di questo pezzo non si toccano (4 mm, 30 tentativi: tavola 7b). */
+  distanze?: boolean;
   /** Le prese di questa linea: un pezzo può avere i suoi pezzi attaccati (annidamento). */
   prese?: Presa[];
 }
@@ -85,13 +87,14 @@ export interface Stato {
 export const FORME: Record<FormaPezzo, { lung: number; piega: number; lungo?: Grafico }> = {
   dritta: { lung: 2, piega: 0 },
   arco: { lung: 2.5, piega: 100 },
+  // Occhielli e gomiti partono da 90 mm come nel nastro di Gio (tavola 7b: 83–145 mm).
   // Il giro tondo, uguale da capo a fondo.
-  tondo: { lung: 3, piega: 360, lungo: fasce([0.05, 0.3, 1.2, 1.3, 1.3, 1.2, 1.1, 1.2, 1.3, 1.2, 0.3, 0.05]) },
+  tondo: { lung: 9, piega: 360, lungo: fasce([0.05, 0.3, 1.2, 1.3, 1.3, 1.2, 1.1, 1.2, 1.3, 1.2, 0.3, 0.05]) },
   // L'occhiello di Gio non è un cerchio: gira stretto, poi largo, poi di nuovo stretto e torna (tavola 7b, "Occhiello lungo").
-  occhiello: { lung: 3, piega: 360, lungo: fasce([0.05, 0.2, 2.0, 2.2, 0.6, 0.2, 0.3, 1.2, 2.6, 1.4, 0.2, 0.05]) },
+  occhiello: { lung: 9, piega: 360, lungo: fasce([0.05, 0.2, 2.0, 2.2, 0.6, 0.2, 0.3, 1.2, 2.6, 1.4, 0.2, 0.05]) },
   onda: { lung: 2.8, piega: 190, lungo: fasce([0.1, 0.6, 1.0, 0.7, -0.2, -0.9, -1.2, -0.8, 0.1, 0.9, 1.5, 1.7]) },
   // Il gomito del nastro di Gio (tavola 7b): tre giri stretti, quasi spigoli.
-  gomito: { lung: 3, piega: 360, lungo: fasce([0.05, 0.2, 2.6, 0.5, 0.2, 2.4, 0.6, 0.1, 0.3, 2.9, 0.2, 0.05]) },
+  gomito: { lung: 9, piega: 360, lungo: fasce([0.05, 0.2, 2.6, 0.5, 0.2, 2.4, 0.6, 0.1, 0.3, 2.9, 0.2, 0.05]) },
   ricciolo: { lung: 3.5, piega: 430, lungo: fasce([0.2, 0.5, 0.4, -0.2, -0.5, -0.3, 0.4, 1.4, 3, 4.6]) },
   puntino: { lung: 1, piega: 0 },
 };
@@ -159,6 +162,7 @@ export function lineaDi(nome: string, p: PezzoLinea, aperture: Gruppo[] = [], ca
       ...(p.tremolio ? [{ tipo: 'tremolio', valori: { mm: [0, 0.35, 0.8, 1.5][p.tremolio], onda: 12 } }] : []),
     ],
     specchiato: specchiato(p.specchio),
+    etichette: p.distanze ? ['spazio'] : undefined,
     lungo: p.larg ? { width: { grafico: p.larg } } : p.spessore ? { width: { grafico: SPESSORI[p.spessore] } } : undefined,
     aperture,
   };
@@ -274,9 +278,15 @@ export function libreriaDi(s: Stato, radice: string, prefisso: string, salvati: 
   }
   const capo = s.prese.some((p) => p.aperture === 'capo');
   lib[`${prefisso}base`] = lineaDi(`${prefisso}base`, s.base, gruppi, capo || s.base.forma !== 'puntino');
-  lib[radice] = { tipo: 'oggetto', nome: radice, parti: [{ id: 'base', oggetto: `${prefisso}base` }], regole };
+  lib[radice] = { tipo: 'oggetto', nome: radice, parti: [{ id: 'base', oggetto: `${prefisso}base` }], regole, passaggi: distanze(lib) };
   return lib;
 }
+
+/** Se un pezzo tiene le distanze, l'oggetto intero rimescola le copie che si toccano (regola del nastro di Gio, #74). */
+const distanze = (lib: Libreria) =>
+  Object.values(lib).some((d) => d.tipo === 'linea' && d.etichette?.includes('spazio'))
+    ? [{ tipo: 'non-si-toccano', valori: { etichetta: 'spazio', margine: 4, tentativi: 30 } }]
+    : undefined;
 
 export function valutaBanco(s: Stato, salvati: Libreria): Risultato {
   const lib = libreriaDi(s, '•banco', '•', salvati);
