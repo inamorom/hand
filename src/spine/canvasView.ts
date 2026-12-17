@@ -36,10 +36,10 @@ export interface SpineOverlayFlags {
 }
 
 export const DEFAULT_SPINE_OVERLAY_FLAGS: SpineOverlayFlags = {
-  curvatureComb: true,
+  curvatureComb: false,
   dkappaComb: false,
-  inflections: true,
-  osculating: true,
+  inflections: false,
+  osculating: false,
   guides: true,
   handles: true,
   grid: true,
@@ -119,6 +119,8 @@ interface ResolvedHandle {
   id: string;
   guideKind: 'point' | 'ray';
   kind: SpineHandleKind;
+  /** Concise 1–2 word label shown beside the handle at rest on the canvas. */
+  shortLabel?: string;
   /** For 'point': handle world position; for 'ray': arrow tip world position (`to`). */
   pos: Vec2;
   /** For 'ray': arrow origin (`from`); for 'point': `railOrigin ?? pos`. */
@@ -418,6 +420,7 @@ function resolveHandlesFromResult(result: PureSpineResult): ResolvedHandle[] {
         id,
         guideKind: 'point',
         kind,
+        shortLabel: meta?.shortLabel ?? g.label,
         pos: { ...g.pos },
         anchor: railOrigin ?? { ...g.pos },
         color: meta?.color ?? defaultColor,
@@ -444,6 +447,7 @@ function resolveHandlesFromResult(result: PureSpineResult): ResolvedHandle[] {
         id,
         guideKind: 'ray',
         kind,
+        shortLabel: meta?.shortLabel ?? g.label,
         pos: { ...g.to },
         anchor: { ...g.from },
         color: meta?.color ?? defaultColor,
@@ -892,7 +896,6 @@ export function mountSpineCanvasView(
   const onSelectLink = initialOpts.onSelectLink;
   const getJunctionPopoverState = initialOpts.getJunctionPopoverState;
   const onUpdateJunction = initialOpts.onUpdateJunction;
-  const onToggleHandles = initialOpts.onToggleHandles;
   const onHoverU = initialOpts.onHoverU;
 
   // Camera state (world mm center + screen px per mm)
@@ -1037,20 +1040,17 @@ export function mountSpineCanvasView(
   scaleZoom.className = 'spine-scale-zoom';
   scaleBar.append(scaleBracket, scaleLabel, scaleZoom);
 
-  // Bottom-right micro-hint bar with compact Maniglie toggle
+  // Bottom-right contextual action pill (serene & hidden when idle; Vista ▾ owns Maniglie toggle)
   const hintBar = document.createElement('div');
   hintBar.className = 'spine-handle-hintbar';
-
-  const handlesToggleBtn = document.createElement('button');
-  handlesToggleBtn.type = 'button';
-  handlesToggleBtn.className = 'spine-handle-toggle';
-  handlesToggleBtn.title = 'Mostra o nascondi le maniglie dirette sulla curva';
-  handlesToggleBtn.textContent = 'Maniglie';
+  hintBar.hidden = true;
+  hintBar.style.padding = '4px 11px';
+  hintBar.style.pointerEvents = 'none';
 
   const hintTextEl = document.createElement('span');
-  hintTextEl.className = 'spine-handle-hint-text is-idle';
+  hintTextEl.className = 'spine-handle-hint-text';
 
-  hintBar.append(handlesToggleBtn, hintTextEl);
+  hintBar.append(hintTextEl);
 
   // Inline floating joint popover (edge-clamped inside .spine-viewport-frame)
   const popoverEl = document.createElement('div');
@@ -1698,7 +1698,7 @@ export function mountSpineCanvasView(
         d,
         fill: 'none',
         stroke: '#111214',
-        'stroke-width': 2.2,
+        'stroke-width': 2.6,
         'stroke-linecap': 'round',
         'stroke-linejoin': 'round',
       }),
@@ -1758,13 +1758,273 @@ export function mountSpineCanvasView(
     inflectionLayer.replaceChildren(...nodes);
   }
 
+  const SANS_FONT_STACK =
+    "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', system-ui, sans-serif";
+
+  interface ScreenRect {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  }
+
+  function estimateSansPillWidth(text: string): number {
+    let w = 0;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (ch === ' ') w += 3.6;
+      else if ('ijlI1.,·′'.includes(ch)) w += 3.6;
+      else if ('frt()-+'.includes(ch)) w += 4.8;
+      else if ('mwMW@'.includes(ch)) w += 9.6;
+      else if (ch >= 'A' && ch <= 'Z') w += 7.8;
+      else w += 6.6;
+    }
+    return Math.max(42, Math.ceil(w + 14));
+  }
+
+  function pointToRectDist(px: number, py: number, r: ScreenRect): number {
+    const dx = px < r.x ? r.x - px : px > r.x + r.w ? px - (r.x + r.w) : 0;
+    const dy = py < r.y ? r.y - py : py > r.y + r.h ? py - (r.y + r.h) : 0;
+    return Math.hypot(dx, dy);
+  }
+
+  function rectOverlapArea(a: ScreenRect, b: ScreenRect, pad = 0): number {
+    const ox = Math.min(a.x + a.w + pad, b.x + b.w) - Math.max(a.x - pad, b.x);
+    if (ox <= 0) return 0;
+    const oy = Math.min(a.y + a.h + pad, b.y + b.h) - Math.max(a.y - pad, b.y);
+    return oy > 0 ? ox * oy : 0;
+  }
+
+  function sampleSpineScreenPoints(): Vec2[] {
+    const tel = result.telemetry;
+    const n = tel.length;
+    if (n === 0) return [];
+    const maxPts = 56;
+    const stride = Math.max(1, Math.floor(n / maxPts));
+    const pts: Vec2[] = [];
+    for (let i = 0; i < n; i += stride) {
+      pts.push({ x: worldToScreenX(tel[i].x), y: worldToScreenY(tel[i].y) });
+    }
+    if ((n - 1) % stride !== 0) {
+      pts.push({ x: worldToScreenX(tel[n - 1].x), y: worldToScreenY(tel[n - 1].y) });
+    }
+    return pts;
+  }
+
+  function placeRestHandleLabel(
+    h: ResolvedHandle,
+    geom: HandleScreenGeom,
+    pillW: number,
+    pillH: number,
+    spinePts: Vec2[],
+    allEntries: Array<{ handle: ResolvedHandle; geom: HandleScreenGeom }>,
+    junctionPts: Vec2[],
+    placedRects: ScreenRect[],
+    chromeBoxes: ScreenRect[],
+  ): ScreenRect {
+    const gap = 14;
+    const hw = pillW * 0.5;
+    const hh = pillH * 0.5;
+    const normDir = (x: number, y: number): Vec2 => {
+      const len = Math.hypot(x, y);
+      return len > 1e-4 ? { x: x / len, y: y / len } : { x: 1, y: 0 };
+    };
+
+    const dirs: Vec2[] = [];
+    if (h.guideKind === 'ray') {
+      const u = normDir(geom.ux, geom.uy);
+      const pL: Vec2 = { x: -u.y, y: u.x };
+      const pR: Vec2 = { x: u.y, y: -u.x };
+      dirs.push(
+        u,
+        normDir(u.x + pL.x * 1.15, u.y + pL.y * 1.15),
+        normDir(u.x + pR.x * 1.15, u.y + pR.y * 1.15),
+        pL,
+        pR,
+        { x: -u.x, y: -u.y },
+      );
+    } else if (h.kind === 'scalar') {
+      const originWorld = h.railOrigin ?? h.anchor;
+      const ox = worldToScreenX(originWorld.x);
+      const oy = worldToScreenY(originWorld.y);
+      const vx = geom.tipX - ox;
+      const vy = geom.tipY - oy;
+      const vLen = Math.hypot(vx, vy);
+      const axisWorld = unitVec2(h.railAxis, { x: 1, y: 0 });
+      const d0 =
+        vLen > 4 ? { x: vx / vLen, y: vy / vLen } : normDir(axisWorld.x, -axisWorld.y);
+      const pL: Vec2 = { x: -d0.y, y: d0.x };
+      const pR: Vec2 = { x: d0.y, y: -d0.x };
+      dirs.push(
+        d0,
+        normDir(d0.x + pL.x * 0.85, d0.y + pL.y * 0.85),
+        normDir(d0.x + pR.x * 0.85, d0.y + pR.y * 0.85),
+        pL,
+        pR,
+        { x: -d0.x, y: -d0.y },
+      );
+    } else {
+      dirs.push(
+        { x: 1, y: 0 },
+        { x: 0, y: -1 },
+        normDir(1, -1),
+        { x: -1, y: 0 },
+        { x: 0, y: 1 },
+        normDir(-1, -1),
+        normDir(1, 1),
+        normDir(-1, 1),
+      );
+    }
+
+    const minX = 8;
+    const maxX = Math.max(8, vpW - pillW - 8);
+    const minY = 8;
+    const maxY = Math.max(8, vpH - pillH - 8);
+    const shaftMidX = 0.5 * (geom.ax + geom.tipX);
+    const shaftMidY = 0.5 * (geom.ay + geom.tipY);
+
+    let bestRect: ScreenRect = {
+      x: clamp(geom.tipX + gap, minX, maxX),
+      y: clamp(geom.tipY - hh, minY, maxY),
+      w: pillW,
+      h: pillH,
+    };
+    let bestScore = Infinity;
+
+    for (let idx = 0; idx < dirs.length; idx++) {
+      const d = dirs[idx];
+      const ax = Math.abs(d.x);
+      const ay = Math.abs(d.y);
+      const t = Math.min(
+        ax > 1e-4 ? (hw + gap) / ax : Infinity,
+        ay > 1e-4 ? (hh + gap) / ay : Infinity,
+      );
+      const rawX = geom.tipX + d.x * t - hw;
+      const rawY = geom.tipY + d.y * t - hh;
+      const rect: ScreenRect = {
+        x: clamp(rawX, minX, maxX),
+        y: clamp(rawY, minY, maxY),
+        w: pillW,
+        h: pillH,
+      };
+
+      let score = idx * 2.5;
+
+      // Penalize clamping that pushed the pill back onto its own handle grip
+      const dSelf = pointToRectDist(geom.tipX, geom.tipY, rect);
+      if (dSelf < 10) {
+        score += 500 + (10 - dSelf) * 20;
+      }
+
+      // Avoid sitting over the handle's own arrow shaft
+      if (h.guideKind === 'ray') {
+        const dShaft = pointToRectDist(shaftMidX, shaftMidY, rect);
+        if (dShaft < 10) {
+          score += (10 - dShaft) * 5;
+        }
+      }
+
+      // Strongly avoid sitting on top of the black spine curve
+      let minSpineDist = Infinity;
+      for (let i = 0; i < spinePts.length; i++) {
+        const ds = pointToRectDist(spinePts[i].x, spinePts[i].y, rect);
+        if (ds < minSpineDist) minSpineDist = ds;
+      }
+      if (minSpineDist < 11) {
+        score += (11 - minSpineDist) * 32;
+      }
+
+      // Avoid colliding with other handle grips
+      for (let i = 0; i < allEntries.length; i++) {
+        const other = allEntries[i];
+        if (other.handle.id === h.id) continue;
+        const dg = pointToRectDist(other.geom.tipX, other.geom.tipY, rect);
+        if (dg < 14) {
+          score += (14 - dg) * 24;
+        }
+      }
+
+      // Avoid G0–G3 junction pills
+      for (let i = 0; i < junctionPts.length; i++) {
+        const dj = pointToRectDist(junctionPts[i].x, junctionPts[i].y, rect);
+        if (dj < 22) {
+          score += (22 - dj) * 14;
+        }
+      }
+
+      // Avoid overlapping previously placed rest micro-labels
+      for (let i = 0; i < placedRects.length; i++) {
+        const overlap = rectOverlapArea(rect, placedRects[i], 4);
+        if (overlap > 0) {
+          score += 240 + overlap * 0.6;
+        }
+      }
+
+      // Avoid viewport chrome (HUD, camera controls, scale bar)
+      for (let i = 0; i < chromeBoxes.length; i++) {
+        if (rectOverlapArea(rect, chromeBoxes[i], 4) > 0) {
+          score += 180;
+        }
+      }
+
+      if (score < bestScore) {
+        bestScore = score;
+        bestRect = rect;
+      }
+    }
+
+    placedRects.push(bestRect);
+    return bestRect;
+  }
+
+  function createRestHandleLabel(
+    rect: ScreenRect,
+    text: string,
+    handleId: string,
+    opacity: number,
+  ): SVGGElement {
+    const g = svgEl('g', {
+      class: 'spine-handle-rest-label',
+      'data-handle-label-for': handleId,
+      transform: `translate(${rect.x.toFixed(1)} ${rect.y.toFixed(1)})`,
+      'pointer-events': 'none',
+      opacity,
+    });
+    g.append(
+      svgEl('rect', {
+        x: 0,
+        y: 0,
+        width: rect.w,
+        height: rect.h,
+        rx: 5,
+        fill: 'rgba(255, 255, 255, 0.9)',
+        stroke: '#E4E4E0',
+        'stroke-width': 1,
+      }),
+      svgEl(
+        'text',
+        {
+          x: (rect.w * 0.5).toFixed(1),
+          y: 14,
+          'text-anchor': 'middle',
+          'font-size': 12,
+          'font-family': SANS_FONT_STACK,
+          'font-weight': 500,
+          fill: '#3F434D',
+        },
+        text,
+      ),
+    );
+    return g;
+  }
+
   function createFloatingValuePill(
     anchorX: number,
     anchorY: number,
     text: string,
     color: string,
   ): SVGGElement {
-    const estW = Math.max(46, Math.round(text.length * 7.2 + 18));
+    const estW = Math.max(54, Math.ceil(text.length * 7.3 + 26));
     const pillH = 22;
     const rawX = anchorX + 18;
     const rawY = anchorY - 26;
@@ -2263,7 +2523,9 @@ export function mountSpineCanvasView(
     }
 
     const activeId = interaction?.kind === 'handle' ? interaction.id : null;
+    const engagedId = activeId ?? hoveredHandleId;
     const handleNodes: SVGElement[] = [];
+    const restLabelNodes: SVGElement[] = [];
     const feedbackNodes: SVGElement[] = [];
 
     // Order rays before point handles so rings/diamonds sit cleanly on top of ray stems
@@ -2272,11 +2534,24 @@ export function mountSpineCanvasView(
       return rank(a) - rank(b);
     });
 
-    for (const h of ordered) {
-      const geom = getHandleScreenGeom(h);
+    const entries = ordered.map((handle) => ({
+      handle,
+      geom: getHandleScreenGeom(handle),
+    }));
+
+    for (const { handle: h, geom } of entries) {
       const isDragging = activeId === h.id;
       const isHovered = hoveredHandleId === h.id && activeId === null;
       const isEngaged = isDragging || isHovered;
+      const handleOpacity = isEngaged
+        ? 1
+        : engagedId !== null
+          ? h.dormant
+            ? 0.28
+            : 0.45
+          : h.dormant
+            ? 0.55
+            : 1;
 
       if (h.kind === 'position') {
         const g = svgEl('g', {
@@ -2284,6 +2559,7 @@ export function mountSpineCanvasView(
           transform: `translate(${geom.tipX.toFixed(1)} ${geom.tipY.toFixed(1)})`,
           'data-draggable-id': h.id,
           'data-handle-kind': h.kind,
+          opacity: handleOpacity,
         });
 
         g.append(
@@ -2349,11 +2625,12 @@ export function mountSpineCanvasView(
             );
           }
 
-          if (h.valueText) {
+          const liveText = h.valueText ?? h.shortLabel;
+          if (liveText) {
             const pillText =
               isDragging && interaction?.kind === 'handle' && interaction.shiftKey && h.id === 'corridor-bend-length'
-                ? `${h.valueText} · L bloccata`
-                : h.valueText;
+                ? `${liveText} · L bloccata`
+                : liveText;
             feedbackNodes.push(createFloatingValuePill(cx, cy, pillText, h.color));
           }
         }
@@ -2362,7 +2639,7 @@ export function mountSpineCanvasView(
           class: `spine-draggable-handle spine-handle-${h.kind}${h.dormant ? ' is-dormant' : ''}${isDragging ? ' is-dragging' : ''}${isHovered ? ' is-hovered' : ''}`,
           'data-draggable-id': h.id,
           'data-handle-kind': h.kind,
-          opacity: h.dormant && !isEngaged ? 0.55 : 1,
+          opacity: handleOpacity,
         });
 
         const shaftEndX = geom.tipX - geom.ux * 7;
@@ -2414,7 +2691,8 @@ export function mountSpineCanvasView(
             feedbackNodes.push(...renderProtractorFeedback(h, geom, isDragging));
           }
 
-          if (h.valueText) {
+          const liveText = h.valueText ?? h.shortLabel;
+          if (liveText) {
             const snapTag =
               isDragging && interaction?.kind === 'handle' && interaction.shiftKey
                 ? h.railAxis
@@ -2422,7 +2700,7 @@ export function mountSpineCanvasView(
                   : ' · 5°'
                 : '';
             feedbackNodes.push(
-              createFloatingValuePill(geom.tipX, geom.tipY, `${h.valueText}${snapTag}`, h.color),
+              createFloatingValuePill(geom.tipX, geom.tipY, `${liveText}${snapTag}`, h.color),
             );
           }
         }
@@ -2439,6 +2717,7 @@ export function mountSpineCanvasView(
           transform: `translate(${geom.tipX.toFixed(1)} ${geom.tipY.toFixed(1)})`,
           'data-draggable-id': h.id,
           'data-handle-kind': h.kind,
+          opacity: handleOpacity,
         });
 
         g.append(
@@ -2493,27 +2772,78 @@ export function mountSpineCanvasView(
 
         if (isEngaged) {
           feedbackNodes.push(...renderScalarRailFeedback(h, geom, isDragging));
-          if (h.valueText) {
+          const liveText = h.valueText ?? h.shortLabel;
+          if (liveText) {
             const fineTag =
               isDragging && interaction?.kind === 'handle' && interaction.shiftKey
                 ? ' · fine'
                 : '';
             feedbackNodes.push(
-              createFloatingValuePill(geom.tipX, geom.tipY, `${h.valueText}${fineTag}`, h.color),
+              createFloatingValuePill(geom.tipX, geom.tipY, `${liveText}${fineTag}`, h.color),
             );
           }
         }
       }
     }
 
-    handleLayer.replaceChildren(...handleNodes);
+    // Whisper-quiet self-explanatory micro-labels for all handles at rest (active first, then dormant)
+    const spinePts = sampleSpineScreenPoints();
+    const junctionPts: Vec2[] = [];
+    if (overlays.guides || overlays.handles) {
+      for (const g of result.guides) {
+        if (g.kind === 'point' && g.role === 'junction') {
+          const sx = worldToScreenX(g.pos.x);
+          const sy = worldToScreenY(g.pos.y);
+          const ext = findJunctionExteriorOffset(g.pos, g.junctionLinkIndex);
+          junctionPts.push({ x: sx + ext.x * 1.45, y: sy + ext.y * 1.45 });
+        }
+      }
+    }
+    const chromeBoxes: ScreenRect[] = [
+      {
+        x: 0,
+        y: 0,
+        w: overlays.curvatureComb || overlays.dkappaComb ? 280 : 108,
+        h: 44,
+      },
+      { x: Math.max(0, vpW - 124), y: 0, w: 124, h: 46 },
+      { x: 0, y: Math.max(0, vpH - 40), w: 175, h: 40 },
+    ];
+    const placedRects: ScreenRect[] = [];
+    const labelOrder = [
+      ...entries.filter((e) => !e.handle.dormant),
+      ...entries.filter((e) => e.handle.dormant),
+    ];
+
+    for (const { handle: h, geom } of labelOrder) {
+      // Hide static rest micro-label on the currently hovered/dragged handle (live value pill takes over)
+      if (h.id === engagedId) continue;
+      const rawLabel = h.shortLabel?.trim();
+      if (!rawLabel) continue;
+      const labelText = h.dormant ? `+ ${rawLabel}` : rawLabel;
+      const pillW = estimateSansPillWidth(labelText);
+      const pillH = 20;
+      const rect = placeRestHandleLabel(
+        h,
+        geom,
+        pillW,
+        pillH,
+        spinePts,
+        entries,
+        junctionPts,
+        placedRects,
+        chromeBoxes,
+      );
+      const labelOpacity =
+        engagedId !== null ? (h.dormant ? 0.28 : 0.45) : h.dormant ? 0.55 : 1;
+      restLabelNodes.push(createRestHandleLabel(rect, labelText, h.id, labelOpacity));
+    }
+
+    handleLayer.replaceChildren(...handleNodes, ...restLabelNodes);
     handleFeedbackLayer.replaceChildren(...feedbackNodes);
   }
 
   function renderHintBar(): void {
-    handlesToggleBtn.classList.toggle('is-active', overlays.handles);
-    handlesToggleBtn.setAttribute('aria-pressed', String(overlays.handles));
-
     let text = '';
     let isActiveHint = false;
 
@@ -2542,19 +2872,9 @@ export function mountSpineCanvasView(
     } else if (hoveredLinkIndex !== null && hoveredLinkIndex !== selectedLinkIndex) {
       isActiveHint = true;
       text = `Clicca sul tratto ${hoveredLinkIndex + 1} per selezionarlo`;
-    } else if (!overlays.handles) {
-      text = 'Maniglie nascoste';
-    } else {
-      const hasPos = resolvedHandles.some((h) => h.kind === 'position');
-      const hasDir = resolvedHandles.some((h) => h.kind === 'angle' || h.kind === 'vector');
-      const hasScalar = resolvedHandles.some((h) => h.kind === 'scalar');
-      const parts: string[] = [];
-      if (hasPos) parts.push('○ Posizione');
-      if (hasDir) parts.push('➤ Direzione');
-      if (hasScalar) parts.push('◇ Curvatura');
-      text = parts.length > 0 ? parts.join(' · ') : '○ Posizione · ➤ Direzione · ◇ Curvatura';
     }
 
+    hintBar.hidden = !isActiveHint;
     hintBar.classList.toggle('is-active-hint', isActiveHint);
     hintTextEl.classList.toggle('is-active', isActiveHint);
     hintTextEl.classList.toggle('is-idle', !isActiveHint);
@@ -2688,6 +3008,7 @@ export function mountSpineCanvasView(
 
   function renderHud(hoverPt: SpineTelemetryPoint | null): void {
     const items: Array<{ key: string; val: string; cls?: string }> = [];
+    const showFullSummary = overlays.curvatureComb || overlays.dkappaComb;
 
     if (hoverPt) {
       const thDeg = hoverPt.thetaRad * RAD_TO_DEG;
@@ -2706,7 +3027,7 @@ export function mountSpineCanvasView(
         { key: 'κ′', val: `${formatSigned(dkDegCm2, 1)} °/cm²`, cls: 'is-teal' },
         { key: 'R', val: rText },
       );
-    } else {
+    } else if (showFullSummary) {
       const maxKDegCm = result.maxAbsKappa * RAD_MM_TO_DEG_PER_CM;
       items.push(
         { key: 'L', val: `${result.arcLengthMm.toFixed(1)} mm` },
@@ -2714,7 +3035,15 @@ export function mountSpineCanvasView(
         { key: '|κ|max', val: `${maxKDegCm.toFixed(1)} °/cm` },
         { key: 'flessi', val: `${result.inflections.length}` },
       );
+    } else {
+      const lenStr =
+        result.arcLengthMm < 10
+          ? result.arcLengthMm.toFixed(1)
+          : String(Math.round(result.arcLengthMm));
+      items.push({ key: 'L', val: `${lenStr} mm` });
     }
+
+    hudEl.classList.toggle('is-calm', !hoverPt && !showFullSummary);
 
     const frag = document.createDocumentFragment();
     for (const item of items) {
@@ -3197,6 +3526,13 @@ export function mountSpineCanvasView(
         altKey: ev.altKey,
       });
       notifyActiveHandle(null);
+      if (typeof document.elementFromPoint === 'function') {
+        const under = document.elementFromPoint(ev.clientX, ev.clientY);
+        const hEl = overlays.handles ? under?.closest('[data-draggable-id]') : null;
+        hoveredHandleId = hEl && svg.contains(hEl) ? hEl.getAttribute('data-draggable-id') : null;
+      } else {
+        hoveredHandleId = null;
+      }
       renderHandles();
       renderHintBar();
       renderHoverElements();
@@ -3272,19 +3608,6 @@ export function mountSpineCanvasView(
     }
   };
 
-  const onHandlesToggleClick = () => {
-    overlays = { ...overlays, handles: !overlays.handles };
-    if (!overlays.handles && hoveredHandleId !== null) {
-      hoveredHandleId = null;
-      notifyActiveHandle(null);
-    }
-    renderGuides();
-    renderHandles();
-    renderHintBar();
-    renderHoverElements();
-    onToggleHandles?.(overlays.handles);
-  };
-
   const zoomAt = (factor: number, anchorPx: Vec2) => {
     const before = screenToWorld(anchorPx.x, anchorPx.y);
     const nextScale = clamp(cam.scale * factor, 0.35, 80);
@@ -3322,7 +3645,6 @@ export function mountSpineCanvasView(
   zoomInBtn.addEventListener('click', onZoomIn);
   zoomOutBtn.addEventListener('click', onZoomOut);
   fitBtn.addEventListener('click', onFitClick);
-  handlesToggleBtn.addEventListener('click', onHandlesToggleClick);
   popCloseBtn.addEventListener('click', closeJunctionPopover);
   document.addEventListener('pointerdown', onDocumentPointerDown);
   window.addEventListener('keydown', onWindowKeyDown);
@@ -3438,7 +3760,6 @@ export function mountSpineCanvasView(
       zoomInBtn.removeEventListener('click', onZoomIn);
       zoomOutBtn.removeEventListener('click', onZoomOut);
       fitBtn.removeEventListener('click', onFitClick);
-      handlesToggleBtn.removeEventListener('click', onHandlesToggleClick);
       popCloseBtn.removeEventListener('click', closeJunctionPopover);
       document.removeEventListener('pointerdown', onDocumentPointerDown);
       window.removeEventListener('keydown', onWindowKeyDown);

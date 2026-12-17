@@ -183,7 +183,7 @@ export interface DerivativeGraphEditorHandle {
 // Constants & Static Metadata
 // ---------------------------------------------------------------------------
 
-const PLOT_LEFT = 50;
+const PLOT_LEFT = 74;
 const PLOT_RIGHT = 18;
 const PLOT_TOP = 14;
 const PLOT_BOTTOM = 24;
@@ -224,9 +224,9 @@ const CHANNEL_TABS: ReadonlyArray<{
   label: string;
   shortSymbol: string;
 }> = [
-  { id: 'kappa', label: 'Curvatura κ(u)', shortSymbol: 'κ' },
-  { id: 'theta', label: 'Angolo θ(u)', shortSymbol: 'θ' },
-  { id: 'dkappa', label: 'Variazione κ′(u)', shortSymbol: 'κ′' },
+  { id: 'kappa', label: 'Curvatura κ', shortSymbol: 'κ' },
+  { id: 'theta', label: 'Angolo θ', shortSymbol: 'θ' },
+  { id: 'dkappa', label: 'Variazione κ′', shortSymbol: 'κ′' },
 ];
 
 const QUICK_SHAPES: ReadonlyArray<{
@@ -234,7 +234,7 @@ const QUICK_SHAPES: ReadonlyArray<{
   label: string;
   title: string;
 }> = [
-  { id: 'flat', label: 'Piatto 0', title: 'Azzera il grafico su una linea piana a 0' },
+  { id: 'flat', label: 'Dritto (0)', title: 'Azzera il grafico su una linea dritta a 0' },
   { id: 'ramp', label: 'Rampa ↗', title: 'Salita lineare uniforme da 0 a +scala' },
   { id: 'arch', label: 'Arco ⌒', title: 'Arco morbido simmetrico con picco centrale' },
   { id: 's-wave', label: 'Onda S ∿', title: 'Onda a S con cambio di segno al centro' },
@@ -244,11 +244,11 @@ const QUICK_SHAPES: ReadonlyArray<{
 
 const GHOST_STYLE: Record<
   GraphChannelId,
-  { symbol: string; color: string; dash?: string; opacity: number }
+  { symbol: string; name: string; color: string; dash?: string; opacity: number }
 > = {
-  theta: { symbol: 'θ', color: '#64748B', dash: '5 4', opacity: 0.44 },
-  kappa: { symbol: 'κ', color: '#1D4ED8', opacity: 0.38 },
-  dkappa: { symbol: 'κ′', color: '#0E7490', dash: '2.2 3', opacity: 0.46 },
+  theta: { symbol: 'θ', name: 'Angolo θ', color: '#64748B', dash: '5 4', opacity: 0.44 },
+  kappa: { symbol: 'κ', name: 'Curvatura κ', color: '#1D4ED8', opacity: 0.38 },
+  dkappa: { symbol: 'κ′', name: 'Variazione κ′', color: '#0E7490', dash: '2.2 3', opacity: 0.46 },
 };
 
 // ---------------------------------------------------------------------------
@@ -855,9 +855,9 @@ export function mountDerivativeGraphEditor(
     localHoverU: null,
     ghosts: initialOpts.ghosts ? initialOpts.ghosts.map((g) => ({ ...g })) : [],
     ghostVisible: {
-      theta: true,
-      kappa: true,
-      dkappa: true,
+      theta: false,
+      kappa: false,
+      dkappa: false,
     },
     driveOrder: initialOpts.driveOrder,
     safeScale: initialOpts.safeScale,
@@ -891,18 +891,10 @@ export function mountDerivativeGraphEditor(
     onHoverU: initialOpts.onHoverU,
   };
 
-  if (initialOpts.ghosts) {
-    for (const g of initialOpts.ghosts) {
-      if (g.visible !== undefined) {
-        state.ghostVisible[g.channel] = g.visible;
-      }
-    }
-  }
-
   let drag: DragState | null = null;
   let compiled: CompiledSpineGraph = compileSpineGraph(state.knots);
   let lockedToastTimer: ReturnType<typeof setTimeout> | null = null;
-  const userToggledGhosts = new Set<GraphChannelId>();
+  let openPopover: 'none' | 'more' | 'shapes' = 'none';
 
   // -------------------------------------------------------------------------
   // Persistent DOM Shell (SVG never replaced -> pointer capture rock-solid)
@@ -912,54 +904,18 @@ export function mountDerivativeGraphEditor(
   root.className = 'spine-graph-editor';
   root.setAttribute('data-prov', 'U1');
 
-  // --- Top Header Bar ---
+  // --- Calm 1-Row Top Header Bar ---
   const topBar = document.createElement('div');
   topBar.className = 'spine-dock-top';
 
   const topLeft = document.createElement('div');
   topLeft.className = 'spine-dock-top-left';
 
-  const collapseBtn = document.createElement('button');
-  collapseBtn.type = 'button';
-  collapseBtn.className = 'spine-dock-collapse-btn';
-  collapseBtn.title = 'Riduci o espandi il Graph Studio';
-  collapseBtn.setAttribute('aria-expanded', 'true');
-  collapseBtn.addEventListener('click', () => {
-    setCollapsed(!state.collapsed);
-  });
-
-  const lawBadgeEl = document.createElement('span');
-  lawBadgeEl.className = 'spine-dock-law-badge';
-  lawBadgeEl.hidden = true;
-
-  const tabsStrip = document.createElement('div');
-  tabsStrip.className = 'spine-dock-tabs';
-
-  const fallbackTitlesWrap = document.createElement('div');
-  fallbackTitlesWrap.className = 'spine-graph-titles';
-  const titleEl = document.createElement('div');
-  titleEl.className = 'spine-graph-title';
-  const subtitleEl = document.createElement('div');
-  subtitleEl.className = 'spine-graph-subtitle';
-  fallbackTitlesWrap.append(titleEl, subtitleEl);
-
-  const returnChipBtn = document.createElement('button');
-  returnChipBtn.type = 'button';
-  returnChipBtn.className = 'spine-dock-pill spine-dock-return-pill';
-  returnChipBtn.hidden = true;
-  returnChipBtn.addEventListener('click', () => {
-    state.unlockedFrom?.onReturn();
-  });
-
-  topLeft.append(collapseBtn, lawBadgeEl, tabsStrip, fallbackTitlesWrap, returnChipBtn);
-
-  // Middle controls cluster
-  const topControls = document.createElement('div');
-  topControls.className = 'spine-dock-top-controls';
-
   // Drive order switch [θ | κ | κ′ | κ″] (knots mode)
   const orderGroup = document.createElement('div');
-  orderGroup.className = 'spine-seg-group spine-dock-seg';
+  orderGroup.className = 'spine-seg-group spine-dock-seg spine-dock-order-seg';
+  orderGroup.setAttribute('role', 'group');
+  orderGroup.setAttribute('aria-label', 'Grandezza guidata dal grafico');
   const orderBtns = new Map<DerivativeDriveOrder, HTMLButtonElement>();
   for (const item of DRIVE_ORDER_OPTIONS) {
     const btn = document.createElement('button');
@@ -975,7 +931,22 @@ export function mountDerivativeGraphEditor(
     orderGroup.append(btn);
   }
 
-  // Inline Gio-Freedom seam toggle (knots mode, link i > 0)
+  // Inline link pills ([1] [2 · G2] [+] when >1 links) OR channel tabs in 'pins' mode
+  const tabsStrip = document.createElement('div');
+  tabsStrip.className = 'spine-dock-tabs';
+
+  // Quiet single-curve "+ Aggiungi tratto" button (knots mode when chainTabs.length <= 1)
+  const addSingleLinkBtn = document.createElement('button');
+  addSingleLinkBtn.type = 'button';
+  addSingleLinkBtn.className = 'spine-dock-quiet-btn spine-dock-add-link-btn';
+  addSingleLinkBtn.textContent = '+ Aggiungi tratto';
+  addSingleLinkBtn.title = 'Concatena un nuovo tratto alla curva';
+  addSingleLinkBtn.hidden = true;
+  addSingleLinkBtn.addEventListener('click', () => {
+    state.onAddLink?.();
+  });
+
+  // Inline Gio-Freedom seam toggle (knots mode, only for activeLinkIndex > 0)
   const anchorToggleBtn = document.createElement('button');
   anchorToggleBtn.type = 'button';
   anchorToggleBtn.className = 'spine-dock-pill spine-dock-anchor-btn';
@@ -985,9 +956,53 @@ export function mountDerivativeGraphEditor(
     state.onToggleAnchorToJoin?.(!state.anchorContext.anchored);
   });
 
+  // Fallback title (only if mounted standalone without driveOrder/chainTabs)
+  const fallbackTitlesWrap = document.createElement('div');
+  fallbackTitlesWrap.className = 'spine-graph-titles';
+  const titleEl = document.createElement('div');
+  titleEl.className = 'spine-graph-title';
+  const subtitleEl = document.createElement('div');
+  subtitleEl.className = 'spine-graph-subtitle';
+  fallbackTitlesWrap.append(titleEl, subtitleEl);
+
+  // Green return chip when unlocked from a parametric paradigm
+  const returnChipBtn = document.createElement('button');
+  returnChipBtn.type = 'button';
+  returnChipBtn.className = 'spine-dock-pill spine-dock-return-pill';
+  returnChipBtn.hidden = true;
+  returnChipBtn.addEventListener('click', () => {
+    state.unlockedFrom?.onReturn();
+  });
+
+  topLeft.append(
+    orderGroup,
+    tabsStrip,
+    addSingleLinkBtn,
+    anchorToggleBtn,
+    fallbackTitlesWrap,
+    returnChipBtn,
+  );
+
+  // Right cluster: [● Nodi | ✏ Disegna] + [⋯] (knots) OR [⋯] + [Sblocca →] (pins)
+  const topRight = document.createElement('div');
+  topRight.className = 'spine-dock-top-right';
+
+  // Quick 1-click expand button visible only when collapsed
+  const expandBtn = document.createElement('button');
+  expandBtn.type = 'button';
+  expandBtn.className = 'spine-dock-pill spine-dock-expand-btn';
+  expandBtn.textContent = '▸ Apri grafico';
+  expandBtn.title = 'Espandi il Graph Studio';
+  expandBtn.hidden = true;
+  expandBtn.addEventListener('click', () => {
+    setCollapsed(false);
+  });
+
   // Edit tool toggle [● Nodi | ✏ Disegna] (knots mode)
   const toolGroup = document.createElement('div');
-  toolGroup.className = 'spine-seg-group spine-dock-seg';
+  toolGroup.className = 'spine-seg-group spine-dock-seg spine-dock-tool-seg';
+  toolGroup.setAttribute('role', 'group');
+  toolGroup.setAttribute('aria-label', 'Strumento grafico');
 
   const toolKnotsBtn = document.createElement('button');
   toolKnotsBtn.type = 'button';
@@ -1000,21 +1015,55 @@ export function mountDerivativeGraphEditor(
   toolSketchBtn.type = 'button';
   toolSketchBtn.className = 'spine-seg-btn';
   toolSketchBtn.textContent = '✏ Disegna';
-  toolSketchBtn.title = 'Disegna a mano libera (mouse o Apple Pencil) per generare nodi lisci';
+  toolSketchBtn.title = 'Disegna a mano libera per scolpire la curva';
   toolSketchBtn.setAttribute('data-prov', 'A1');
   toolSketchBtn.setAttribute('data-prov-inline', 'true');
   toolSketchBtn.addEventListener('click', () => setEditTool('sketch'));
 
   toolGroup.append(toolKnotsBtn, toolSketchBtn);
 
-  // Ghost overlay pills [θ] [κ] [κ′]
-  const ghostControlsWrap = document.createElement('div');
-  ghostControlsWrap.className = 'spine-dock-ghosts';
-  ghostControlsWrap.hidden = true;
+  // Quiet overflow menu button [⋯] + floating popover .spine-dock-more-menu
+  const moreWrap = document.createElement('div');
+  moreWrap.className = 'spine-popover-wrap spine-dock-more-wrap';
 
-  // Auto-Y & Y-zoom (- / +)
-  const yToolsWrap = document.createElement('div');
-  yToolsWrap.className = 'spine-dock-ytools';
+  const moreBtn = document.createElement('button');
+  moreBtn.type = 'button';
+  moreBtn.className = 'spine-dock-more-btn';
+  moreBtn.textContent = '⋯';
+  moreBtn.title = 'Opzioni grafico (sovrapposizioni, scala Y, riduci)';
+  moreBtn.setAttribute('aria-label', 'Opzioni grafico');
+  moreBtn.setAttribute('aria-haspopup', 'true');
+  moreBtn.setAttribute('aria-expanded', 'false');
+  moreBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    setOpenPopover(openPopover === 'more' ? 'none' : 'more');
+  });
+
+  const moreMenu = document.createElement('div');
+  moreMenu.className = 'spine-dock-more-menu';
+  moreMenu.setAttribute('role', 'menu');
+  moreMenu.hidden = true;
+
+  const moreGhostsSection = document.createElement('div');
+  moreGhostsSection.className = 'spine-dock-more-section';
+  const moreGhostsTitle = document.createElement('div');
+  moreGhostsTitle.className = 'spine-menu-heading';
+  moreGhostsTitle.textContent = 'Sovrapposizioni';
+  const moreGhostsList = document.createElement('div');
+  moreGhostsList.className = 'spine-dock-more-ghosts';
+  moreGhostsSection.append(moreGhostsTitle, moreGhostsList);
+
+  const moreSep1 = document.createElement('div');
+  moreSep1.className = 'spine-menu-sep';
+
+  const moreYSection = document.createElement('div');
+  moreYSection.className = 'spine-dock-more-section';
+  const moreYTitle = document.createElement('div');
+  moreYTitle.className = 'spine-menu-heading';
+  moreYTitle.textContent = 'Scala verticale Y';
+
+  const moreYRow = document.createElement('div');
+  moreYRow.className = 'spine-dock-more-yrow';
 
   const autoYBtn = document.createElement('button');
   autoYBtn.type = 'button';
@@ -1031,6 +1080,9 @@ export function mountDerivativeGraphEditor(
     renderAll();
   });
 
+  const yZoomGroup = document.createElement('div');
+  yZoomGroup.className = 'spine-dock-ytools';
+
   const yZoomOutBtn = document.createElement('button');
   yZoomOutBtn.type = 'button';
   yZoomOutBtn.className = 'spine-dock-pill spine-dock-zoom-btn';
@@ -1040,6 +1092,10 @@ export function mountDerivativeGraphEditor(
     state.yZoom = clamp(state.yZoom * 1.35, 0.25, 6);
     renderAll();
   });
+
+  const yZoomLabel = document.createElement('span');
+  yZoomLabel.className = 'spine-dock-zoom-label';
+  yZoomLabel.textContent = 'Zoom Y';
 
   const yZoomInBtn = document.createElement('button');
   yZoomInBtn.type = 'button';
@@ -1051,7 +1107,24 @@ export function mountDerivativeGraphEditor(
     renderAll();
   });
 
-  yToolsWrap.append(autoYBtn, yZoomOutBtn, yZoomInBtn);
+  yZoomGroup.append(yZoomLabel, yZoomOutBtn, yZoomInBtn);
+  moreYRow.append(autoYBtn, yZoomGroup);
+  moreYSection.append(moreYTitle, moreYRow);
+
+  const moreSep2 = document.createElement('div');
+  moreSep2.className = 'spine-menu-sep';
+
+  const collapseMenuBtn = document.createElement('button');
+  collapseMenuBtn.type = 'button';
+  collapseMenuBtn.className = 'spine-menu-item';
+  collapseMenuBtn.textContent = '▾ Riduci grafico';
+  collapseMenuBtn.addEventListener('click', () => {
+    setOpenPopover('none');
+    setCollapsed(!state.collapsed);
+  });
+
+  moreMenu.append(moreGhostsSection, moreSep1, moreYSection, moreSep2, collapseMenuBtn);
+  moreWrap.append(moreBtn, moreMenu);
 
   // Unlock CTA button (pins mode)
   const unlockBtn = document.createElement('button');
@@ -1066,22 +1139,10 @@ export function mountDerivativeGraphEditor(
     state.onUnlockToFreeGraph?.();
   });
 
-  topControls.append(
-    orderGroup,
-    anchorToggleBtn,
-    toolGroup,
-    ghostControlsWrap,
-    yToolsWrap,
-    unlockBtn,
-  );
+  topRight.append(expandBtn, toolGroup, moreWrap, unlockBtn);
+  topBar.append(topLeft, topRight);
 
-  // Right cluster: Live multi-value hover readout
-  const liveReadoutEl = document.createElement('div');
-  liveReadoutEl.className = 'spine-graph-readout';
-
-  topBar.append(topLeft, topControls, liveReadoutEl);
-
-  // --- 4px Chain Context Bar ---
+  // --- 4px Chain Context Bar (shown only when chainTabs.length > 1) ---
   const chainCtxBar = document.createElement('div');
   chainCtxBar.className = 'spine-dock-chain-ctx';
   chainCtxBar.hidden = true;
@@ -1125,6 +1186,7 @@ export function mountDerivativeGraphEditor(
   const hoverLayer = svgEl('g', { class: 'spine-ge-hover', 'pointer-events': 'none' });
   const tangentLayer = svgEl('g', { class: 'spine-ge-tangents' });
   const knotLayer = svgEl('g', { class: 'spine-ge-knots' });
+  const pinLabelLayer = svgEl('g', { class: 'spine-ge-pin-labels', 'pointer-events': 'none' });
   const pillLayer = svgEl('g', { class: 'spine-ge-pills', 'pointer-events': 'none' });
 
   svg.append(
@@ -1136,29 +1198,68 @@ export function mountDerivativeGraphEditor(
     hoverLayer,
     tangentLayer,
     knotLayer,
+    pinLabelLayer,
     pillLayer,
   );
   plotWrap.append(svg);
 
-  // --- Bottom Contextual Footer Bar ---
+  // --- Calm 1-Row Contextual Footer Bar ---
   const footer = document.createElement('div');
   footer.className = 'spine-dock-footer';
 
-  // Knots-mode footer left: Quick-Shape chips
+  // Knots-mode footer left: [Forme rapide ▾] popover + calm sketch hint
+  const footerLeft = document.createElement('div');
+  footerLeft.className = 'spine-dock-footer-left';
+
   const shapesWrap = document.createElement('div');
-  shapesWrap.className = 'spine-dock-shapes';
+  shapesWrap.className = 'spine-popover-wrap spine-dock-shapes-wrap';
+
+  const shapesTriggerBtn = document.createElement('button');
+  shapesTriggerBtn.type = 'button';
+  shapesTriggerBtn.className = 'spine-dock-pill spine-dock-shapes-trigger';
+  shapesTriggerBtn.textContent = 'Forme rapide ▾';
+  shapesTriggerBtn.title = 'Applica una forma canonica al grafico';
+  shapesTriggerBtn.setAttribute('aria-haspopup', 'true');
+  shapesTriggerBtn.setAttribute('aria-expanded', 'false');
+  shapesTriggerBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    setOpenPopover(openPopover === 'shapes' ? 'none' : 'shapes');
+  });
+
+  const shapesMenu = document.createElement('div');
+  shapesMenu.className = 'spine-dock-shapes-menu';
+  shapesMenu.setAttribute('role', 'menu');
+  shapesMenu.hidden = true;
+
   for (const sh of QUICK_SHAPES) {
+    if (sh.id === 'mirror-y') {
+      const sep = document.createElement('div');
+      sep.className = 'spine-menu-sep';
+      shapesMenu.append(sep);
+    }
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'spine-dock-pill spine-dock-shape-btn';
+    btn.className = 'spine-menu-item spine-dock-shape-btn';
     btn.textContent = sh.label;
     btn.title = sh.title;
     btn.dataset.quickShape = sh.id;
-    btn.addEventListener('click', () => applyQuickShape(sh.id));
-    shapesWrap.append(btn);
+    btn.addEventListener('click', () => {
+      setOpenPopover('none');
+      applyQuickShape(sh.id);
+    });
+    shapesMenu.append(btn);
   }
 
-  // Knots-mode footer right: Rule-3 Knot + Span + [+ Nodo] + [Elimina]
+  shapesWrap.append(shapesTriggerBtn, shapesMenu);
+
+  const sketchHintEl = document.createElement('span');
+  sketchHintEl.className = 'spine-dock-sketch-hint';
+  sketchHintEl.textContent = 'Trascina sul grafico per disegnare la curva a mano libera';
+  sketchHintEl.hidden = true;
+
+  footerLeft.append(shapesWrap, sketchHintEl);
+
+  // Knots-mode footer right: Nodo [■ Step | ◆ C0 | ● C1 | ◎ C2] · Tratto <select> · [Elimina]
   const rule3Wrap = document.createElement('div');
   rule3Wrap.className = 'spine-dock-rule3';
 
@@ -1185,34 +1286,27 @@ export function mountDerivativeGraphEditor(
 
   const spanWrap = document.createElement('div');
   spanWrap.className = 'spine-dock-ctrl-pair';
-  const spanLabel = document.createElement('span');
+  const spanLabel = document.createElement('label');
   spanLabel.className = 'spine-graph-label';
+  const spanSelectId = `spine-span-sel-${Math.random().toString(36).slice(2, 8)}`;
+  spanLabel.htmlFor = spanSelectId;
   spanLabel.textContent = 'Tratto';
-  const spanGroup = document.createElement('div');
-  spanGroup.className = 'spine-seg-group spine-dock-seg';
-  const spanBtns = new Map<SpanInterpMode, HTMLButtonElement>();
+
+  const spanSelect = document.createElement('select');
+  spanSelect.id = spanSelectId;
+  spanSelect.className = 'spine-dock-span-select';
+  spanSelect.title = 'Tipo di interpolazione fino al nodo successivo';
   for (const item of SPAN_OPTIONS) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'spine-seg-btn';
-    btn.textContent = item.label;
-    btn.title = item.title;
-    btn.dataset.spanMode = item.id;
-    btn.addEventListener('click', () => applySpanMode(item.id));
-    spanBtns.set(item.id, btn);
-    spanGroup.append(btn);
+    const opt = document.createElement('option');
+    opt.value = item.id;
+    opt.textContent = item.label;
+    opt.title = item.title;
+    spanSelect.append(opt);
   }
-  spanWrap.append(spanLabel, spanGroup);
-
-  const actionsEl = document.createElement('div');
-  actionsEl.className = 'spine-graph-actions';
-
-  const addBtn = document.createElement('button');
-  addBtn.type = 'button';
-  addBtn.className = 'spine-btn spine-btn-sm';
-  addBtn.textContent = '+ Nodo';
-  addBtn.title = 'Aggiungi un nodo intermedio nel tratto selezionato';
-  addBtn.addEventListener('click', handleAddKnotButton);
+  spanSelect.addEventListener('change', () => {
+    applySpanMode(spanSelect.value as SpanInterpMode);
+  });
+  spanWrap.append(spanLabel, spanSelect);
 
   const delBtn = document.createElement('button');
   delBtn.type = 'button';
@@ -1221,23 +1315,29 @@ export function mountDerivativeGraphEditor(
   delBtn.title = 'Elimina il nodo selezionato (Delete / clic destro sui nodi interni)';
   delBtn.addEventListener('click', handleDeleteKnotButton);
 
-  actionsEl.append(addBtn, delBtn);
-  rule3Wrap.append(contWrap, spanWrap, actionsEl);
+  rule3Wrap.append(contWrap, spanWrap, delBtn);
 
-  // Pins-mode footer: live Italian hint + compact glyph legend
+  // Pins-mode footer: clean 1-line calm instruction
   const pinHintEl = document.createElement('div');
   pinHintEl.className = 'spine-pin-hint';
   pinHintEl.hidden = true;
 
-  const pinLegendEl = document.createElement('div');
-  pinLegendEl.className = 'spine-dock-pin-legend';
-  pinLegendEl.textContent = '◎ Valore · ●━○ Pendenza · ◆ Posizione u';
-  pinLegendEl.hidden = true;
-
-  footer.append(shapesWrap, rule3Wrap, pinHintEl, pinLegendEl);
+  footer.append(footerLeft, rule3Wrap, pinHintEl);
 
   root.append(topBar, chainCtxBar, plotWrap, footer);
   container.replaceChildren(root);
+
+  function setOpenPopover(next: 'none' | 'more' | 'shapes'): void {
+    openPopover = next;
+    const moreOpen = openPopover === 'more';
+    const shapesOpen = openPopover === 'shapes';
+    moreMenu.hidden = !moreOpen;
+    moreBtn.classList.toggle('is-open', moreOpen);
+    moreBtn.setAttribute('aria-expanded', String(moreOpen));
+    shapesMenu.hidden = !shapesOpen;
+    shapesTriggerBtn.classList.toggle('is-open', shapesOpen);
+    shapesTriggerBtn.setAttribute('aria-expanded', String(shapesOpen));
+  }
 
   // -------------------------------------------------------------------------
   // Coordinate & Effective Anchor Mapping Helpers
@@ -1503,40 +1603,6 @@ export function mountDerivativeGraphEditor(
     emitChange(next);
   }
 
-  function handleAddKnotButton(): void {
-    const ks = state.knots;
-    if (ks.length >= 24) return;
-    let spanIdx = state.selectedIndex;
-    if (spanIdx >= ks.length - 1) {
-      let bestSpan = 0;
-      let bestGap = -1;
-      for (let i = 0; i < ks.length - 1; i++) {
-        const gap = ks[i + 1].u - ks[i].u;
-        if (gap > bestGap) {
-          bestGap = gap;
-          bestSpan = i;
-        }
-      }
-      spanIdx = bestSpan;
-    }
-    const a = ks[spanIdx];
-    const b = ks[spanIdx + 1];
-    if (!a || !b || b.u - a.u < 0.04) return;
-    const uMid = Math.round(((a.u + b.u) * 0.5) * 1000) / 1000;
-    const rawSpan = Math.max(1e-4, state.yMax - state.yMin);
-    const vMid = roundForSpan(evalCompiledSpineGraph(compiled, uMid).value, rawSpan);
-    const nextKnot: EnvelopeKnot = {
-      u: uMid,
-      v: vMid,
-      continuity: 'C1',
-      spanMode: 'auto',
-      handleMode: 'auto',
-    };
-    const next = [...ks, nextKnot].sort((p, q) => p.u - q.u);
-    state.selectedIndex = next.findIndex((k) => Math.abs(k.u - uMid) < 1e-6);
-    emitChange(next);
-  }
-
   function deleteKnotAt(idx: number): void {
     if (idx <= 0 || idx >= state.knots.length - 1 || state.knots.length <= 2) return;
     const next = state.knots.filter((_, i) => i !== idx);
@@ -1564,13 +1630,13 @@ export function mountDerivativeGraphEditor(
 
   function setCollapsed(nextCollapsed: boolean): void {
     state.collapsed = Boolean(nextCollapsed);
+    setOpenPopover('none');
     root.classList.toggle('is-collapsed', state.collapsed);
     const dockEl = container.closest('.spine-graph-dock');
     if (dockEl) {
       dockEl.classList.toggle('is-collapsed', state.collapsed);
     }
-    collapseBtn.setAttribute('aria-expanded', String(!state.collapsed));
-    collapseBtn.textContent = state.collapsed ? '▸' : '▾';
+    renderHeader();
     if (!state.collapsed) {
       syncSvgSizeFromDom();
       renderAll();
@@ -1582,6 +1648,7 @@ export function mountDerivativeGraphEditor(
     state.curveInsertPreview = null;
     updateToolVisualState();
     renderHover();
+    renderFooter();
   }
 
   function updateToolVisualState(): void {
@@ -1599,67 +1666,80 @@ export function mountDerivativeGraphEditor(
 
   function renderHeader(): void {
     const isKnots = state.mode === 'knots';
-    collapseBtn.textContent = state.collapsed ? '▸' : '▾';
-    collapseBtn.setAttribute('aria-expanded', String(!state.collapsed));
     svg.setAttribute('aria-label', state.title);
 
-    // Tabs vs fallback title
-    const hasChainTabs = isKnots && state.chainTabs.length > 0;
-    const showTabs = !isKnots || hasChainTabs;
-    tabsStrip.hidden = !showTabs;
-    fallbackTitlesWrap.hidden = showTabs;
-    lawBadgeEl.hidden = isKnots || state.title.length === 0;
-    if (!lawBadgeEl.hidden) {
-      lawBadgeEl.textContent = state.title;
-      lawBadgeEl.title = state.subtitle || state.title;
+    // Order selector [θ | κ | κ′ | κ″] (knots mode)
+    const showOrder = isKnots && Boolean(state.driveOrder) && Boolean(state.onChangeDriveOrder);
+    orderGroup.hidden = !showOrder;
+    if (showOrder) {
+      for (const [id, btn] of orderBtns) {
+        const active = id === state.driveOrder;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      }
     }
 
-    if (!showTabs) {
+    const multiLinkChain = isKnots && state.chainTabs.length > 1;
+    const singleLinkKnots = isKnots && state.chainTabs.length <= 1;
+
+    // Fallback title ONLY if mounted standalone with neither driveOrder nor chainTabs
+    const showFallbackTitle = isKnots && !showOrder && state.chainTabs.length === 0;
+    fallbackTitlesWrap.hidden = !showFallbackTitle;
+    if (showFallbackTitle) {
       titleEl.textContent = state.title;
       subtitleEl.textContent = state.subtitle;
       subtitleEl.hidden = state.subtitle.length === 0;
-    } else if (isKnots) {
-      const frag = document.createDocumentFragment();
-      for (const tab of state.chainTabs) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        const isActive = tab.index === state.activeLinkIndex;
-        btn.className = `spine-dock-tab${isActive ? ' is-active' : ''}`;
-        btn.dataset.linkTab = String(tab.index);
-        btn.title = `${tab.index + 1}. ${tab.label} (${driveOrderSymbol(tab.driveOrder)})`;
+    }
 
-        if (tab.index > 0 && tab.joinContinuity) {
-          const badge = document.createElement('span');
-          badge.className = `spine-badge spine-badge-${tab.joinContinuity.toLowerCase()}`;
-          badge.textContent = tab.joinContinuity;
-          btn.append(badge);
+    // Inline link pills (>1 links) OR channel tabs ('pins' mode)
+    if (isKnots) {
+      tabsStrip.hidden = !multiLinkChain;
+      if (multiLinkChain) {
+        const frag = document.createDocumentFragment();
+        for (const tab of state.chainTabs) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isActive = tab.index === state.activeLinkIndex;
+          btn.className = `spine-dock-tab spine-dock-link-pill${isActive ? ' is-active' : ''}`;
+          btn.dataset.linkTab = String(tab.index);
+          btn.title = `${tab.index + 1}. ${tab.label} (${driveOrderSymbol(tab.driveOrder)})`;
+
+          const numSpan = document.createElement('span');
+          numSpan.textContent = String(tab.index + 1);
+          btn.append(numSpan);
+
+          if (tab.index > 0 && tab.joinContinuity) {
+            const sepSpan = document.createElement('span');
+            sepSpan.className = 'spine-dock-link-dot';
+            sepSpan.textContent = '·';
+            const joinSpan = document.createElement('span');
+            joinSpan.className = `spine-dock-join-tag spine-dock-join-${tab.joinContinuity.toLowerCase()}`;
+            joinSpan.textContent = tab.joinContinuity;
+            btn.append(sepSpan, joinSpan);
+          }
+
+          btn.addEventListener('click', () => state.onSelectLink?.(tab.index));
+          frag.append(btn);
         }
 
-        const lbl = document.createElement('span');
-        lbl.textContent = `${tab.index + 1}. ${tab.label}`;
-        btn.append(lbl);
-
-        const ord = document.createElement('span');
-        ord.className = 'spine-dock-tab-order';
-        ord.textContent = driveOrderSymbol(tab.driveOrder);
-        btn.append(ord);
-
-        btn.addEventListener('click', () => state.onSelectLink?.(tab.index));
-        frag.append(btn);
+        if (state.canAddLink && state.onAddLink) {
+          const addTabBtn = document.createElement('button');
+          addTabBtn.type = 'button';
+          addTabBtn.className = 'spine-dock-tab spine-dock-tab-add';
+          addTabBtn.textContent = '+';
+          addTabBtn.title = 'Aggiungi un nuovo tratto alla catena';
+          addTabBtn.addEventListener('click', () => state.onAddLink?.());
+          frag.append(addTabBtn);
+        }
+        tabsStrip.replaceChildren(frag);
       }
 
-      if (state.canAddLink && state.onAddLink) {
-        const addTabBtn = document.createElement('button');
-        addTabBtn.type = 'button';
-        addTabBtn.className = 'spine-dock-tab spine-dock-tab-add';
-        addTabBtn.textContent = '+';
-        addTabBtn.title = 'Aggiungi un nuovo tratto alla catena';
-        addTabBtn.addEventListener('click', () => state.onAddLink?.());
-        frag.append(addTabBtn);
-      }
-      tabsStrip.replaceChildren(frag);
+      // Single-curve calm default: hide redundant [1] tab, show quiet [+ Aggiungi tratto]
+      addSingleLinkBtn.hidden = !(singleLinkKnots && state.canAddLink && Boolean(state.onAddLink));
     } else {
-      // Mode 'pins': channel tabs [Curvatura κ(u)] | [Angolo θ(u)] | [Variazione κ′(u)]
+      // Mode 'pins': clean channel pills [Curvatura κ] [Angolo θ] [Variazione κ′]
+      tabsStrip.hidden = false;
+      addSingleLinkBtn.hidden = true;
       const frag = document.createDocumentFragment();
       const pinSet = new Set(state.pinChannels);
       for (const ch of CHANNEL_TABS) {
@@ -1673,7 +1753,7 @@ export function mountDerivativeGraphEditor(
         if (pinSet.has(ch.id)) {
           const dot = document.createElement('span');
           dot.className = 'spine-dock-pin-dot';
-          dot.title = 'Canale con pin interattivi';
+          dot.title = 'Canale con punti interattivi';
           btn.append(dot);
         }
         const txt = document.createElement('span');
@@ -1686,28 +1766,13 @@ export function mountDerivativeGraphEditor(
       tabsStrip.replaceChildren(frag);
     }
 
-    // Optional return chip after unlocking from a parametric paradigm
-    if (isKnots && state.unlockedFrom) {
-      returnChipBtn.hidden = false;
-      returnChipBtn.textContent = `↩ Torna a ${state.unlockedFrom.label}`;
-      returnChipBtn.title = `Torna al paradigma parametrico ${state.unlockedFrom.label}`;
-    } else {
-      returnChipBtn.hidden = true;
-    }
-
-    // Order switch (knots mode)
-    const showOrder = isKnots && Boolean(state.driveOrder) && Boolean(state.onChangeDriveOrder);
-    orderGroup.hidden = !showOrder;
-    if (showOrder) {
-      for (const [id, btn] of orderBtns) {
-        const active = id === state.driveOrder;
-        btn.classList.toggle('is-active', active);
-        btn.setAttribute('aria-pressed', String(active));
-      }
-    }
-
-    // Inline Gio-Freedom seam toggle (knots mode, link i > 0)
-    const showAnchor = isKnots && Boolean(state.anchorContext) && Boolean(state.onToggleAnchorToJoin);
+    // Inline Gio-Freedom seam toggle (ONLY for knots mode & activeLinkIndex > 0)
+    const showAnchor =
+      isKnots &&
+      multiLinkChain &&
+      state.activeLinkIndex > 0 &&
+      Boolean(state.anchorContext) &&
+      Boolean(state.onToggleAnchorToJoin);
     anchorToggleBtn.hidden = !showAnchor;
     if (showAnchor && state.anchorContext) {
       const ac = state.anchorContext;
@@ -1716,64 +1781,81 @@ export function mountDerivativeGraphEditor(
       anchorToggleBtn.classList.toggle('is-free', !ac.anchored);
       anchorToggleBtn.setAttribute('aria-pressed', String(ac.anchored));
       if (ac.anchored) {
-        anchorToggleBtn.textContent = `⛓ Agganciato ${ac.joinContinuity} (${formatVal(ac.incomingValue, b.yMax - b.yMin)})`;
-        anchorToggleBtn.title = `Agganciato a ${ac.prevLinkLabel} (${ac.joinContinuity}). Clicca per passare a valori indipendenti.`;
+        anchorToggleBtn.textContent = '⛓ Agganciato';
+        anchorToggleBtn.title = `Agganciato a ${ac.prevLinkLabel} (${ac.joinContinuity}: ${formatVal(ac.incomingValue, b.yMax - b.yMin)}). Clicca per valori indipendenti.`;
       } else {
         anchorToggleBtn.textContent = '🔓 Indipendente';
         anchorToggleBtn.title = `Valori indipendenti dal tratto precedente (${ac.prevLinkLabel}). Clicca per riagganciare.`;
       }
     }
 
-    // Edit tool toggle (knots mode)
-    toolGroup.hidden = !isKnots;
-    updateToolVisualState();
-
-    // Ghost overlay toggles
-    if (state.ghosts.length > 0) {
-      ghostControlsWrap.hidden = false;
-      const frag = document.createDocumentFragment();
-      const lbl = document.createElement('span');
-      lbl.className = 'spine-dock-ghost-label';
-      lbl.textContent = 'Sovrapp.';
-      frag.append(lbl);
-
-      for (const ghost of state.ghosts) {
-        const meta = GHOST_STYLE[ghost.channel];
-        const vis = state.ghostVisible[ghost.channel] !== false;
-        const pill = document.createElement('button');
-        pill.type = 'button';
-        pill.className = `spine-dock-pill spine-dock-ghost-pill${vis ? ' is-active' : ''}`;
-        pill.dataset.ghostChannel = ghost.channel;
-        pill.setAttribute('aria-pressed', String(vis));
-        pill.title = `${vis ? 'Nascondi' : 'Mostra'} curva fantasma ${ghost.label}`;
-
-        const dot = document.createElement('span');
-        dot.className = 'spine-chip-dot';
-        dot.style.backgroundColor = meta.color;
-        pill.append(dot, document.createTextNode(meta.symbol));
-
-        pill.addEventListener('click', () => {
-          userToggledGhosts.add(ghost.channel);
-          state.ghostVisible[ghost.channel] = !vis;
-          renderHeader();
-          renderGhosts();
-        });
-        frag.append(pill);
-      }
-      ghostControlsWrap.replaceChildren(frag);
+    // Optional green return chip after unlocking from a parametric paradigm
+    if (isKnots && state.unlockedFrom) {
+      returnChipBtn.hidden = false;
+      returnChipBtn.textContent = `↩ Torna a ${state.unlockedFrom.label}`;
+      returnChipBtn.title = `Torna al paradigma parametrico ${state.unlockedFrom.label}`;
     } else {
-      ghostControlsWrap.hidden = true;
+      returnChipBtn.hidden = true;
     }
 
-    // Auto-Y button state
+    // Right group visibility
+    expandBtn.hidden = !state.collapsed;
+    toolGroup.hidden = !isKnots || state.collapsed;
+    updateToolVisualState();
+    unlockBtn.hidden = isKnots || state.collapsed || !state.onUnlockToFreeGraph;
+
+    // [⋯] Overflow Popover contents: Ghosts (all OFF by default), Auto Y, Zoom Y, Collapse
+    const hasGhosts = state.ghosts.length > 0;
+    moreGhostsSection.hidden = !hasGhosts;
+    moreSep1.hidden = !hasGhosts;
+
+    let anyGhostActive = false;
+    if (hasGhosts) {
+      const frag = document.createDocumentFragment();
+      for (const ghost of state.ghosts) {
+        const meta = GHOST_STYLE[ghost.channel];
+        const vis = Boolean(state.ghostVisible[ghost.channel]);
+        if (vis) anyGhostActive = true;
+
+        const row = document.createElement('label');
+        row.className = 'spine-menu-check';
+        row.title = `Mostra curva sovrapposta ${meta.name}`;
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = vis;
+        cb.dataset.ghostChannel = ghost.channel;
+        cb.addEventListener('change', () => {
+          state.ghostVisible[ghost.channel] = cb.checked;
+          renderHeader();
+          renderGhosts();
+          renderHover();
+        });
+
+        const swatch = document.createElement('span');
+        swatch.className = 'spine-chip-dot';
+        swatch.style.backgroundColor = meta.color;
+
+        const txt = document.createElement('span');
+        txt.textContent = meta.name;
+
+        row.append(cb, swatch, txt);
+        frag.append(row);
+      }
+      moreGhostsList.replaceChildren(frag);
+    }
+
     autoYBtn.classList.toggle('is-active', state.autoY && state.yZoom === 1);
     autoYBtn.setAttribute('aria-pressed', String(state.autoY && state.yZoom === 1));
+    const zoomPct = Math.round((1 / state.yZoom) * 100);
+    yZoomLabel.textContent = state.yZoom === 1 ? 'Zoom Y' : `Y ${zoomPct}%`;
+    collapseMenuBtn.textContent = state.collapsed ? '▸ Espandi grafico' : '▾ Riduci grafico';
 
-    // Unlock CTA (pins mode)
-    unlockBtn.hidden = isKnots || !state.onUnlockToFreeGraph;
+    const hasActiveMoreOpt = anyGhostActive || state.autoY || Math.abs(state.yZoom - 1) > 0.01;
+    moreBtn.classList.toggle('has-active-opts', hasActiveMoreOpt);
 
-    // 4px Chain Context Bar
-    if (hasChainTabs) {
+    // 4px Chain Context Bar (only when chain has > 1 link)
+    if (multiLinkChain) {
       chainCtxBar.hidden = false;
       const frag = document.createDocumentFragment();
       for (const tab of state.chainTabs) {
@@ -1791,81 +1873,99 @@ export function mountDerivativeGraphEditor(
     } else {
       chainCtxBar.hidden = true;
     }
-
-    renderLiveReadout();
   }
 
-  function renderLiveReadout(): void {
-    const hu = effectiveHoverU();
+  function formatHoverReadout(hu: number): string {
     const b = computeDisplayedYBounds();
     const span = b.yMax - b.yMin;
+    const activeCh =
+      state.mode === 'pins' ? state.activeChannel : driveOrderToChannel(state.driveOrder);
+    const activeSym =
+      state.mode === 'pins'
+        ? CHANNEL_TABS.find((c) => c.id === state.activeChannel)?.shortSymbol ?? 'κ'
+        : state.driveOrder
+          ? driveOrderSymbol(state.driveOrder)
+          : '';
 
-    if (hu !== null) {
-      if (state.ghosts.length > 0) {
-        const activeCh =
-          state.mode === 'pins' ? state.activeChannel : driveOrderToChannel(state.driveOrder);
-        const ghostMap = new Map<GraphChannelId, GraphGhostSeries>();
-        for (const g of state.ghosts) ghostMap.set(g.channel, g);
+    const visibleGhosts = state.ghosts.filter(
+      (g) => Boolean(state.ghostVisible[g.channel]) && g.samples.length > 0,
+    );
 
-        const parts: string[] = [`u ${Math.round(hu * 100)}%`];
-        const order: ReadonlyArray<{ ch: GraphChannelId; sym: string }> = [
-          { ch: 'theta', sym: 'θ' },
-          { ch: 'kappa', sym: 'κ' },
-          { ch: 'dkappa', sym: 'κ′' },
-        ];
-        for (const item of order) {
-          if (item.ch === activeCh) {
-            const v = evalActiveCurve(hu);
-            parts.push(`${item.sym} ${formatReadoutVal(v, state.unit)}`);
-          } else {
-            const g = ghostMap.get(item.ch);
-            if (g && g.samples.length > 0) {
-              const v = evalSampleSeries(g.samples, hu);
-              parts.push(`${item.sym} ${formatReadoutVal(v, g.unit)}`);
-            }
+    if (visibleGhosts.length > 0) {
+      const ghostMap = new Map<GraphChannelId, GraphGhostSeries>();
+      for (const g of visibleGhosts) ghostMap.set(g.channel, g);
+
+      const parts: string[] = [`u ${Math.round(hu * 100)}%`];
+      const order: ReadonlyArray<{ ch: GraphChannelId; sym: string }> = [
+        { ch: 'theta', sym: 'θ' },
+        { ch: 'kappa', sym: 'κ' },
+        { ch: 'dkappa', sym: 'κ′' },
+      ];
+      for (const item of order) {
+        if (item.ch === activeCh) {
+          parts.push(`${item.sym} ${formatReadoutVal(evalActiveCurve(hu), state.unit)}`);
+        } else {
+          const g = ghostMap.get(item.ch);
+          if (g) {
+            parts.push(`${item.sym} ${formatReadoutVal(evalSampleSeries(g.samples, hu), g.unit)}`);
           }
         }
-        // If driving κ″, also show active κ″ readout
-        if (state.mode === 'knots' && state.driveOrder === 'curvature-accel') {
-          parts.push(`κ″ ${formatReadoutVal(evalActiveCurve(hu), state.unit)}`);
-        }
-        liveReadoutEl.textContent = parts.join(' · ');
-        return;
       }
-
-      const unitSuffix = state.unit ? ` ${state.unit}` : '';
-      const val = evalActiveCurve(hu);
-      liveReadoutEl.textContent = `u ${Math.round(hu * 100)}% · ${formatVal(val, span)}${unitSuffix}`;
-      return;
+      if (state.mode === 'knots' && state.driveOrder === 'curvature-accel') {
+        parts.push(`κ″ ${formatReadoutVal(evalActiveCurve(hu), state.unit)}`);
+      }
+      return parts.join(' · ');
     }
 
-    if (state.mode === 'knots') {
-      const sel = state.knots[clamp(state.selectedIndex, 0, state.knots.length - 1)];
-      const unitSuffix = state.unit ? ` ${state.unit}` : '';
-      if (sel) {
-        const vDisp = rawToEff(sel.v);
-        liveReadoutEl.textContent = `Nodo ${state.selectedIndex + 1} · u ${Math.round(sel.u * 100)}% · ${formatVal(vDisp, span)}${unitSuffix}`;
-        return;
-      }
-    } else {
-      const activePin =
-        state.pins.find((p) => p.id === (drag?.kind === 'pin' ? drag.pinId : state.hoveredPinId)) ??
-        null;
-      if (activePin) {
-        liveReadoutEl.textContent = activePin.valueBadge
-          ? `${activePin.label} · ${activePin.valueBadge}`
-          : `${activePin.label} · u ${Math.round(activePin.u * 100)}%`;
-        return;
-      }
-      if (state.samples.length > 0) {
-        const v0 = state.samples[0].v;
-        const v1 = state.samples[state.samples.length - 1].v;
-        liveReadoutEl.textContent = `${formatReadoutVal(v0, state.unit)} → ${formatReadoutVal(v1, state.unit)}`;
-        return;
-      }
+    const val = evalActiveCurve(hu);
+    if (activeSym) {
+      return `u ${Math.round(hu * 100)}% · ${activeSym} ${formatReadoutVal(val, state.unit)}`;
+    }
+    const unitSuffix = state.unit ? ` ${state.unit}` : '';
+    return `u ${Math.round(hu * 100)}% · ${formatVal(val, span)}${unitSuffix}`;
+  }
+
+  function getYAxisDirectionalHints(): {
+    top: string;
+    mid: string;
+    bot: string;
+    topColor: string;
+    botColor: string;
+  } {
+    const isCurvature =
+      state.signedCurvatureStyle ||
+      (state.mode === 'knots' && state.driveOrder === 'curvature') ||
+      (state.mode === 'pins' && state.activeChannel === 'kappa');
+    if (isCurvature) {
+      return {
+        top: '↺ Sx',
+        mid: '0 Dritto',
+        bot: '↻ Dx',
+        topColor: '#1D4ED8',
+        botColor: '#BE123C',
+      };
     }
 
-    liveReadoutEl.textContent = '';
+    const isAngle =
+      (state.mode === 'knots' && state.driveOrder === 'angle') ||
+      (state.mode === 'pins' && state.activeChannel === 'theta');
+    if (isAngle) {
+      return {
+        top: '↑ Su',
+        mid: '0°',
+        bot: '↓ Giù',
+        topColor: '#52555E',
+        botColor: '#52555E',
+      };
+    }
+
+    return {
+      top: '+ Stringe',
+      mid: '0',
+      bot: '− Apre',
+      topColor: '#52555E',
+      botColor: '#52555E',
+    };
   }
 
   function renderGrid(): void {
@@ -1888,7 +1988,7 @@ export function mountDerivativeGraphEditor(
       }),
     );
 
-    // Horizontal grid ticks
+    // Horizontal grid lines
     const hasZero = b.yMin < 0 && b.yMax > 0;
     const yTicks = hasZero
       ? [b.yMin, b.yMin * 0.5, 0, b.yMax * 0.5, b.yMax]
@@ -1903,27 +2003,91 @@ export function mountDerivativeGraphEditor(
           y1: y.toFixed(2),
           x2: PLOT_LEFT + pw,
           y2: y.toFixed(2),
-          stroke: isZero ? '#8A8D96' : '#EFEFEB',
+          stroke: isZero ? '#9B9EA6' : '#F2F2EE',
           'stroke-width': isZero ? 1.2 : 1,
           ...(isZero ? { 'stroke-dasharray': '4 3' } : {}),
         }),
       );
-      if (isZero || val === b.yMin || val === b.yMax) {
-        nodes.push(
-          svgEl(
-            'text',
-            {
-              x: PLOT_LEFT - 7,
-              y: (y + 4).toFixed(2),
-              'text-anchor': 'end',
-              'font-size': 12,
-              'font-family': 'ui-monospace, SFMono-Regular, Menlo, monospace',
-              fill: isZero ? '#111214' : '#52555E',
-            },
-            isZero ? '0' : formatTick(val, span),
-          ),
-        );
-      }
+    }
+
+    // Plain-Italian self-explanatory Y-axis directional hints (left margin)
+    const hints = getYAxisDirectionalHints();
+    const sansFont = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif";
+    const yTopLabel = PLOT_TOP + 11;
+    const yBotLabel = PLOT_TOP + ph - 2;
+    const yZeroPx = hasZero ? vToYWithBounds(0, b.yMin, b.yMax) : PLOT_TOP + ph * 0.5;
+    const yMidLabel = clamp(yZeroPx + 4, yTopLabel, yBotLabel);
+
+    const showTopHint = !hasZero || yMidLabel - yTopLabel >= 16;
+    const showBotHint = !hasZero || yBotLabel - yMidLabel >= 16;
+
+    if (showTopHint) {
+      nodes.push(
+        svgEl(
+          'text',
+          {
+            x: PLOT_LEFT - 8,
+            y: yTopLabel.toFixed(1),
+            'text-anchor': 'end',
+            'font-size': 12,
+            'font-weight': 500,
+            'font-family': sansFont,
+            fill: hints.topColor,
+          },
+          hints.top,
+        ),
+      );
+    }
+
+    if (hasZero) {
+      nodes.push(
+        svgEl(
+          'text',
+          {
+            x: PLOT_LEFT - 8,
+            y: yMidLabel.toFixed(1),
+            'text-anchor': 'end',
+            'font-size': 12,
+            'font-weight': 600,
+            'font-family': sansFont,
+            fill: '#111214',
+          },
+          hints.mid,
+        ),
+      );
+    } else if (yBotLabel - yTopLabel >= 36) {
+      nodes.push(
+        svgEl(
+          'text',
+          {
+            x: PLOT_LEFT - 8,
+            y: (PLOT_TOP + ph * 0.5 + 4).toFixed(1),
+            'text-anchor': 'end',
+            'font-size': 12,
+            'font-family': 'ui-monospace, SFMono-Regular, Menlo, monospace',
+            fill: '#52555E',
+          },
+          formatTick(b.yMin + span * 0.5, span),
+        ),
+      );
+    }
+
+    if (showBotHint) {
+      nodes.push(
+        svgEl(
+          'text',
+          {
+            x: PLOT_LEFT - 8,
+            y: yBotLabel.toFixed(1),
+            'text-anchor': 'end',
+            'font-size': 12,
+            'font-weight': 500,
+            'font-family': sansFont,
+            fill: hints.botColor,
+          },
+          hints.bot,
+        ),
+      );
     }
 
     // Vertical grid lines (0%, 25%, 50%, 75%, 100%)
@@ -1936,7 +2100,7 @@ export function mountDerivativeGraphEditor(
           y1: PLOT_TOP,
           x2: x.toFixed(2),
           y2: PLOT_TOP + ph,
-          stroke: '#F0F0EC',
+          stroke: '#F2F2EE',
           'stroke-width': 1,
         }),
       );
@@ -2418,8 +2582,8 @@ export function mountDerivativeGraphEditor(
 
   function renderHover(): void {
     const hu = effectiveHoverU();
-    renderLiveReadout();
     const nodes: SVGElement[] = [];
+    const pw = plotW();
     const ph = plotH();
     const b = computeDisplayedYBounds();
 
@@ -2447,6 +2611,42 @@ export function mountDerivativeGraphEditor(
           'stroke-width': 1.5,
         }),
       );
+
+      // Quiet in-plot hover readout (keeps the top bar 1-row & jitter-free)
+      if (!drag && !state.hoveredPinId) {
+        const readoutText = formatHoverReadout(hu);
+        const estW = Math.min(pw - 12, Math.max(72, readoutText.length * 7.1 + 14));
+        const pillH = 21;
+        const flipLeft = x > PLOT_LEFT + pw - estW - 24 && y < PLOT_TOP + pillH + 22;
+        const rx = flipLeft ? PLOT_LEFT + 6 : PLOT_LEFT + pw - estW - 6;
+        const ry = PLOT_TOP + 5;
+        const rg = svgEl('g', { transform: `translate(${rx.toFixed(1)} ${ry.toFixed(1)})` });
+        rg.append(
+          svgEl('rect', {
+            x: 0,
+            y: 0,
+            width: estW.toFixed(1),
+            height: pillH,
+            rx: 5,
+            fill: 'rgba(255, 255, 255, 0.93)',
+            stroke: '#E4E4E0',
+            'stroke-width': 1,
+          }),
+          svgEl(
+            'text',
+            {
+              x: 7,
+              y: 14.5,
+              'font-size': 12,
+              'font-weight': 600,
+              'font-family': 'ui-monospace, SFMono-Regular, Menlo, monospace',
+              fill: '#111214',
+            },
+            readoutText,
+          ),
+        );
+        nodes.push(rg);
+      }
     }
 
     // Magnetic ghost '+' insert dot when hovering near curve in Nodi mode
@@ -2488,6 +2688,33 @@ export function mountDerivativeGraphEditor(
     hoverLayer.replaceChildren(...nodes);
   }
 
+  function computeSlopePinTip(
+    pin: ParametricGraphPin,
+    b: { yMin: number; yMax: number },
+  ): { ax: number; ay: number; tx: number; ty: number } {
+    const pw = plotW();
+    const ph = plotH();
+    const span = Math.max(1e-6, b.yMax - b.yMin);
+    const ax = uToX(pin.u);
+    const ay = clamp(vToYWithBounds(pin.v, b.yMin, b.yMax), PLOT_TOP + 4, PLOT_TOP + ph - 4);
+    const slopeVal = pin.slope ?? 0;
+    const dir: 1 | -1 = pin.u < 0.85 ? 1 : -1;
+    const dxUnit = pw;
+    const dyUnit = -(slopeVal * (ph / span));
+    const len = Math.hypot(dxUnit, dyUnit) || 1;
+    const tx = clamp(
+      ax + (dxUnit / len) * SLOPE_PIN_ARM_PX * dir,
+      PLOT_LEFT + 6,
+      PLOT_LEFT + pw - 6,
+    );
+    const ty = clamp(
+      ay + (dyUnit / len) * SLOPE_PIN_ARM_PX * dir,
+      PLOT_TOP + 6,
+      PLOT_TOP + ph - 6,
+    );
+    return { ax, ay, tx, ty };
+  }
+
   function renderTangents(): void {
     const pw = plotW();
     const ph = plotH();
@@ -2499,23 +2726,7 @@ export function mountDerivativeGraphEditor(
       const nodes: SVGElement[] = [];
       for (const pin of state.pins) {
         if (pin.kind !== 'slope') continue;
-        const ax = uToX(pin.u);
-        const ay = clamp(vToYWithBounds(pin.v, b.yMin, b.yMax), PLOT_TOP + 4, PLOT_TOP + ph - 4);
-        const slopeVal = pin.slope ?? 0;
-        const dir: 1 | -1 = pin.u < 0.85 ? 1 : -1;
-        const dxUnit = pw;
-        const dyUnit = -(slopeVal * (ph / span));
-        const len = Math.hypot(dxUnit, dyUnit) || 1;
-        const tx = clamp(
-          ax + (dxUnit / len) * SLOPE_PIN_ARM_PX * dir,
-          PLOT_LEFT + 6,
-          PLOT_LEFT + pw - 6,
-        );
-        const ty = clamp(
-          ay + (dyUnit / len) * SLOPE_PIN_ARM_PX * dir,
-          PLOT_TOP + 6,
-          PLOT_TOP + ph - 6,
-        );
+        const { ax, ay, tx, ty } = computeSlopePinTip(pin, b);
         const isActive =
           (drag?.kind === 'pin' && drag.pinId === pin.id) || state.hoveredPinId === pin.id;
 
@@ -2889,6 +3100,162 @@ export function mountDerivativeGraphEditor(
     knotLayer.replaceChildren(...nodes);
   }
 
+  function renderPinLabels(): void {
+    if (state.mode !== 'pins' || state.pins.length === 0) {
+      pinLabelLayer.replaceChildren();
+      return;
+    }
+
+    const b = computeDisplayedYBounds();
+    const pw = plotW();
+    const ph = plotH();
+    const activePinId = drag?.kind === 'pin' ? drag.pinId : state.hoveredPinId;
+    const sansFont = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif";
+
+    interface Box {
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+    }
+
+    const overlapArea = (a: Box, c: Box): number => {
+      const ox = Math.max(0, Math.min(a.x2, c.x2) - Math.max(a.x1, c.x1));
+      const oy = Math.max(0, Math.min(a.y2, c.y2) - Math.max(a.y1, c.y1));
+      return ox * oy;
+    };
+
+    const pinAnchors = state.pins.map((pin) => {
+      if (pin.kind === 'slope') {
+        const tip = computeSlopePinTip(pin, b);
+        return { pin, x: tip.tx, y: tip.ty };
+      }
+      const x = uToX(pin.u);
+      const y = clamp(vToYWithBounds(pin.v, b.yMin, b.yMax), PLOT_TOP + 3, PLOT_TOP + ph - 3);
+      return { pin, x, y };
+    });
+
+    // Reserve small keep-out circles around every draggable pin glyph so labels never cover dots
+    const occupied: Box[] = pinAnchors.map((a) => ({
+      x1: a.x - 10,
+      y1: a.y - 10,
+      x2: a.x + 10,
+      y2: a.y + 10,
+    }));
+
+    const minX = PLOT_LEFT + 4;
+    const maxX = PLOT_LEFT + pw - 4;
+    const minY = PLOT_TOP + 3;
+    const maxY = PLOT_TOP + ph - 3;
+    const pillH = 20;
+
+    const nodes: SVGElement[] = [];
+
+    for (const item of pinAnchors) {
+      const { pin, x, y } = item;
+      // Active hovered/dragged pin shows the rich live valueBadge pill in renderPills()
+      if (pin.id === activePinId) continue;
+
+      const label = pin.label.trim();
+      if (!label) continue;
+
+      const pillW = Math.min(Math.max(36, Math.round(label.length * 6.8 + 14)), Math.max(48, pw - 12));
+
+      const rawCands: Array<{ cx: number; cy: number }> =
+        pin.kind === 'slope'
+          ? [
+              { cx: x + 11, cy: y - pillH * 0.5 },
+              { cx: x - pillW * 0.5, cy: y - pillH - 10 },
+              { cx: x - pillW * 0.5, cy: y + 10 },
+              { cx: x - pillW - 11, cy: y - pillH * 0.5 },
+            ]
+          : pin.u <= 0.14
+            ? [
+                { cx: x + 13, cy: y - pillH * 0.5 },
+                { cx: x + 10, cy: y - pillH - 11 },
+                { cx: x + 10, cy: y + 11 },
+              ]
+            : pin.u >= 0.86
+              ? [
+                  { cx: x - pillW - 13, cy: y - pillH * 0.5 },
+                  { cx: x - pillW - 10, cy: y - pillH - 11 },
+                  { cx: x - pillW - 10, cy: y + 11 },
+                ]
+              : [
+                  { cx: x - pillW * 0.5, cy: y - pillH - 12 },
+                  { cx: x - pillW * 0.5, cy: y + 12 },
+                  { cx: x + 13, cy: y - pillH * 0.5 },
+                  { cx: x - pillW - 13, cy: y - pillH * 0.5 },
+                ];
+
+      let bestBox: Box = {
+        x1: clamp(rawCands[0].cx, minX, Math.max(minX, maxX - pillW)),
+        y1: clamp(rawCands[0].cy, minY, Math.max(minY, maxY - pillH)),
+        x2: 0,
+        y2: 0,
+      };
+      bestBox.x2 = bestBox.x1 + pillW;
+      bestBox.y2 = bestBox.y1 + pillH;
+      let bestCost = Infinity;
+
+      for (const cand of rawCands) {
+        const bx1 = clamp(cand.cx, minX, Math.max(minX, maxX - pillW));
+        const by1 = clamp(cand.cy, minY, Math.max(minY, maxY - pillH));
+        const box: Box = { x1: bx1, y1: by1, x2: bx1 + pillW, y2: by1 + pillH };
+        let cost = 0;
+        for (const occ of occupied) {
+          cost += overlapArea(box, occ);
+        }
+        if (cost < bestCost) {
+          bestCost = cost;
+          bestBox = box;
+          if (cost === 0) break;
+        }
+      }
+
+      occupied.push({
+        x1: bestBox.x1 - 2,
+        y1: bestBox.y1 - 2,
+        x2: bestBox.x2 + 2,
+        y2: bestBox.y2 + 2,
+      });
+
+      const g = svgEl('g', {
+        class: 'spine-pin-label',
+        transform: `translate(${bestBox.x1.toFixed(1)} ${bestBox.y1.toFixed(1)})`,
+        opacity: activePinId ? 0.42 : 0.96,
+      });
+      g.append(
+        svgEl('rect', {
+          x: 0,
+          y: 0,
+          width: pillW.toFixed(1),
+          height: pillH,
+          rx: 5,
+          fill: 'rgba(255, 255, 255, 0.92)',
+          stroke: '#DCDCD6',
+          'stroke-width': 1,
+        }),
+        svgEl(
+          'text',
+          {
+            x: (pillW * 0.5).toFixed(1),
+            y: 14,
+            'text-anchor': 'middle',
+            'font-size': 12,
+            'font-weight': 500,
+            'font-family': sansFont,
+            fill: '#2E3138',
+          },
+          label,
+        ),
+      );
+      nodes.push(g);
+    }
+
+    pinLabelLayer.replaceChildren(...nodes);
+  }
+
   function renderPills(): void {
     const b = computeDisplayedYBounds();
     const span = Math.max(1e-6, b.yMax - b.yMin);
@@ -2928,16 +3295,30 @@ export function mountDerivativeGraphEditor(
         text = pin.valueBadge
           ? `${pin.label}: ${pin.valueBadge}`
           : `${pin.label} · ${formatReadoutVal(pin.v, state.unit)}`;
-        anchorX = uToX(pin.u);
-        anchorY = clamp(vToYWithBounds(pin.v, b.yMin, b.yMax), PLOT_TOP + 4, PLOT_TOP + ph - 4);
+        if (pin.kind === 'slope') {
+          const tip = computeSlopePinTip(pin, b);
+          anchorX = tip.tx;
+          anchorY = tip.ty;
+        } else {
+          anchorX = uToX(pin.u);
+          anchorY = clamp(vToYWithBounds(pin.v, b.yMin, b.yMax), PLOT_TOP + 4, PLOT_TOP + ph - 4);
+        }
         accent = '#1D4ED8';
       }
     } else if (state.mode === 'pins' && state.hoveredPinId) {
       const pin = state.pins.find((p) => p.id === state.hoveredPinId);
-      if (pin && pin.valueBadge) {
-        text = `${pin.label}: ${pin.valueBadge}`;
-        anchorX = uToX(pin.u);
-        anchorY = clamp(vToYWithBounds(pin.v, b.yMin, b.yMax), PLOT_TOP + 4, PLOT_TOP + ph - 4);
+      if (pin) {
+        text = pin.valueBadge
+          ? `${pin.label}: ${pin.valueBadge}`
+          : `${pin.label} · ${formatReadoutVal(pin.v, state.unit)}`;
+        if (pin.kind === 'slope') {
+          const tip = computeSlopePinTip(pin, b);
+          anchorX = tip.tx;
+          anchorY = tip.ty;
+        } else {
+          anchorX = uToX(pin.u);
+          anchorY = clamp(vToYWithBounds(pin.v, b.yMin, b.yMax), PLOT_TOP + 4, PLOT_TOP + ph - 4);
+        }
         accent = '#1D4ED8';
       }
     } else if (
@@ -3006,12 +3387,13 @@ export function mountDerivativeGraphEditor(
 
   function renderFooter(): void {
     const isKnots = state.mode === 'knots';
-    shapesWrap.hidden = !isKnots;
+    footerLeft.hidden = !isKnots;
     rule3Wrap.hidden = !isKnots;
     pinHintEl.hidden = isKnots;
-    pinLegendEl.hidden = isKnots;
 
     if (isKnots) {
+      sketchHintEl.hidden = state.editTool !== 'sketch';
+
       const idx = clamp(state.selectedIndex, 0, state.knots.length - 1);
       const k = state.knots[idx];
       if (!k) return;
@@ -3027,19 +3409,14 @@ export function mountDerivativeGraphEditor(
         btn.setAttribute('aria-pressed', String(active));
       }
 
-      for (const [id, btn] of spanBtns) {
-        const active = !isLast && id === spanMode;
-        btn.disabled = isLast;
-        btn.classList.toggle('is-active', active);
-        btn.setAttribute('aria-pressed', String(active));
-      }
+      spanSelect.disabled = isLast;
+      spanSelect.value = isLast ? 'auto' : spanMode;
 
       delBtn.disabled = isEndpoint || state.knots.length <= 2;
-      addBtn.disabled = state.knots.length >= 24;
       return;
     }
 
-    // Mode 'pins': contextual Italian hint
+    // Mode 'pins': calm 1-line instruction (or active pin contextual hint while hovering/dragging)
     const activePinId = drag?.kind === 'pin' ? drag.pinId : state.hoveredPinId;
     const activePin = activePinId ? state.pins.find((p) => p.id === activePinId) : null;
 
@@ -3056,15 +3433,15 @@ export function mountDerivativeGraphEditor(
       }
       pinHintEl.replaceChildren(frag);
     } else if (state.pins.length > 0) {
-      const names = state.pins.map((p) => p.label).join(' · ');
-      pinHintEl.textContent = `Pin attivi su questo canale: ${names} — trascina sul grafico per scolpire la legge.`;
+      pinHintEl.textContent =
+        'Trascina i punti blu sul grafico per scolpire la legge — oppure clicca Sblocca per modificare liberamente.';
     } else {
       const pinTabLabels = CHANNEL_TABS.filter((c) => state.pinChannels.includes(c.id))
         .map((c) => c.shortSymbol)
         .join(' / ');
       pinHintEl.textContent = pinTabLabels
-        ? `Solo lettura su questo canale (pin interattivi su ${pinTabLabels}) — oppure clicca «Sblocca nel Grafico Libero →».`
-        : 'Curva parametrica sincronizzata — clicca «Sblocca nel Grafico Libero →» per scolpire nodi liberi.';
+        ? `Solo lettura su questo canale (punti blu su ${pinTabLabels}) — oppure clicca Sblocca per modificare liberamente.`
+        : 'Trascina i punti blu sul grafico per scolpire la legge — oppure clicca Sblocca per modificare liberamente.';
     }
   }
 
@@ -3077,6 +3454,7 @@ export function mountDerivativeGraphEditor(
     renderHover();
     renderTangents();
     renderKnotsOrPins();
+    renderPinLabels();
     renderPills();
     renderFooter();
   }
@@ -3117,6 +3495,9 @@ export function mountDerivativeGraphEditor(
   }
 
   const onPointerDown = (ev: PointerEvent) => {
+    if (openPopover !== 'none') {
+      setOpenPopover('none');
+    }
     if (ev.button !== 0) return;
     const target = ev.target as Element | null;
     if (!target) return;
@@ -3168,8 +3549,10 @@ export function mountDerivativeGraphEditor(
             shiftKey: ev.shiftKey,
             altKey: ev.altKey,
           });
+          renderHover();
           renderTangents();
           renderKnotsOrPins();
+          renderPinLabels();
           renderPills();
           renderFooter();
           return;
@@ -3518,8 +3901,10 @@ export function mountDerivativeGraphEditor(
       const nextPinId = pinEl && svg.contains(pinEl) ? pinEl.getAttribute('data-pin-id') : null;
       if (nextPinId !== state.hoveredPinId) {
         state.hoveredPinId = nextPinId;
+        renderHover();
         renderTangents();
         renderKnotsOrPins();
+        renderPinLabels();
         renderPills();
         renderFooter();
       }
@@ -3688,8 +4073,10 @@ export function mountDerivativeGraphEditor(
       state.hoveredPinId = null;
       renderTangents();
       renderKnotsOrPins();
+      renderPinLabels();
       renderPills();
       renderFooter();
+      changed = true;
     }
     if (state.hoveredLockedKnot) {
       state.hoveredLockedKnot = false;
@@ -3768,6 +4155,11 @@ export function mountDerivativeGraphEditor(
   };
 
   const onKeyDown = (ev: KeyboardEvent) => {
+    if (ev.key === 'Escape' && openPopover !== 'none') {
+      ev.preventDefault();
+      setOpenPopover('none');
+      return;
+    }
     if (state.mode !== 'knots') return;
     if (ev.key === 'Escape' && state.editTool === 'sketch') {
       ev.preventDefault();
@@ -3782,6 +4174,21 @@ export function mountDerivativeGraphEditor(
     }
   };
 
+  const onDocPointerDown = (ev: PointerEvent) => {
+    if (openPopover === 'none') return;
+    const target = ev.target as Node | null;
+    if (!target) return;
+    if (openPopover === 'more' && moreWrap.contains(target)) return;
+    if (openPopover === 'shapes' && shapesWrap.contains(target)) return;
+    setOpenPopover('none');
+  };
+
+  const onDocKeyDown = (ev: KeyboardEvent) => {
+    if (ev.key === 'Escape' && openPopover !== 'none') {
+      setOpenPopover('none');
+    }
+  };
+
   svg.addEventListener('pointerdown', onPointerDown);
   svg.addEventListener('pointermove', onPointerMove);
   svg.addEventListener('pointerup', endDrag);
@@ -3790,6 +4197,8 @@ export function mountDerivativeGraphEditor(
   svg.addEventListener('dblclick', onDblClick);
   svg.addEventListener('contextmenu', onContextMenu);
   svg.addEventListener('keydown', onKeyDown);
+  document.addEventListener('pointerdown', onDocPointerDown);
+  document.addEventListener('keydown', onDocKeyDown);
 
   // --- Pixel-Exact ResizeObserver ---
   function syncSvgSizeFromDom(): boolean {
@@ -3819,6 +4228,7 @@ export function mountDerivativeGraphEditor(
         renderHover();
         renderTangents();
         renderKnotsOrPins();
+        renderPinLabels();
         renderPills();
       }
     });
@@ -3856,6 +4266,9 @@ export function mountDerivativeGraphEditor(
         state.curveInsertPreview = null;
         state.hoveredPinId = null;
         state.hoveredLockedKnot = false;
+        if (openPopover !== 'none') {
+          setOpenPopover('none');
+        }
       }
 
       if (patch.mode !== undefined) state.mode = patch.mode;
@@ -3874,11 +4287,6 @@ export function mountDerivativeGraphEditor(
 
       if (patch.ghosts !== undefined) {
         state.ghosts = patch.ghosts.map((g) => ({ ...g }));
-        for (const g of patch.ghosts) {
-          if (g.visible !== undefined && !userToggledGhosts.has(g.channel)) {
-            state.ghostVisible[g.channel] = g.visible;
-          }
-        }
       }
       if (patch.driveOrder !== undefined) state.driveOrder = patch.driveOrder;
       if (patch.safeScale !== undefined) state.safeScale = patch.safeScale;
@@ -3945,6 +4353,8 @@ export function mountDerivativeGraphEditor(
       svg.removeEventListener('dblclick', onDblClick);
       svg.removeEventListener('contextmenu', onContextMenu);
       svg.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onDocPointerDown);
+      document.removeEventListener('keydown', onDocKeyDown);
       container.replaceChildren();
     },
   };

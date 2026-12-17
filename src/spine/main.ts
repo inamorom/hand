@@ -104,6 +104,7 @@ interface ParadigmMeta {
   num: number;
   group: SpineParadigmGroup;
   title: string;
+  shortTitle?: string;
   tag: string;
   description: string;
   prov: ProvCode;
@@ -111,12 +112,13 @@ interface ParadigmMeta {
 }
 
 const PARADIGMS: readonly ParadigmMeta[] = [
-  // Group 1 — Dal solo punto di partenza
+  // Group 1 — Dal punto di partenza
   {
     id: 'derivative-graph-chain',
     num: 1,
     group: 'start-only',
     title: 'Grafici derivate & Catene',
+    shortTitle: 'Grafici derivate',
     tag: 'θ / κ / κ′ / κ″ · G0–G3',
     description:
       'Pilota la spina dal solo punto di partenza tramite grafici 1D di angolo, curvatura, variazione o accelerazione, concatenabili fino a 6 tratti con giunzioni G0–G3.',
@@ -307,12 +309,12 @@ const CHAIN_PRESET_SHORT_LABELS: Record<string, string> = {
 };
 
 const CHAIN_PRESET_ORDER: readonly string[] = [
-  'chain-g2-g0-g3',
   'straight-to-bend',
   'accelerating-hook',
   's-wave-kappa-rate',
   'teardrop-loop',
   'stem-to-curl-g3',
+  'chain-g2-g0-g3',
 ];
 
 // ---------------------------------------------------------------------------
@@ -768,6 +770,7 @@ interface AllParadigmParams {
 interface SpineLabState {
   activeParadigm: SpineParadigmId;
   mode: ViewMode;
+  inspectorOpen: boolean;
   provenanceView: boolean;
   provFilter: string;
   overlays: SpineOverlayFlags;
@@ -792,6 +795,8 @@ export interface SpineLabQaHandleInfo {
 export interface SpineLabQaApi {
   setParadigm(id: SpineParadigmId): void;
   setMode(mode: ViewMode): void;
+  setInspectorOpen(open: boolean): void;
+  setViewMenuOpen(open: boolean): void;
   setProvenanceView(on: boolean, filter?: string): void;
   setOverlay(key: keyof SpineOverlayFlags, value: boolean): void;
   selectPreset(presetKey: string): void;
@@ -805,6 +810,7 @@ export interface SpineLabQaApi {
   getState(): {
     activeParadigm: SpineParadigmId;
     mode: ViewMode;
+    inspectorOpen: boolean;
     provenanceView: boolean;
     provFilter: string;
     overlays: SpineOverlayFlags;
@@ -1456,15 +1462,16 @@ function createTier3Details(
 // ---------------------------------------------------------------------------
 
 function mountSpineLab(mountEl: HTMLElement): void {
-  const initialChainPreset = 'chain-g2-g0-g3';
+  const initialChainPreset = 'straight-to-bend';
 
   const state: SpineLabState = {
     activeParadigm: 'derivative-graph-chain',
     mode: 'editor',
+    inspectorOpen: false,
     provenanceView: false,
     provFilter: 'all',
     overlays: { ...DEFAULT_SPINE_OVERLAY_FLAGS },
-    selectedLinkIndex: 1, // Highlights "Raccordo G2" so Gio immediately sees 3-knot graph + G2/freedom controls
+    selectedLinkIndex: 0,
     activeGraphChannel: 'kappa',
     hoverU: null,
     params: {
@@ -1504,10 +1511,13 @@ function mountSpineLab(mountEl: HTMLElement): void {
   let graphHandle: DerivativeGraphEditorHandle | null = null;
   let unlockedFromState: { label: string; onReturn: () => void } | null = null;
   let syncedParamKeys: string[] = [];
+  let exportMenuOpen = false;
+  let viewMenuOpen = false;
 
   const sliderBindings = new Map<string, BoundSlider>();
   const tier3Trackers: Tier3Tracker[] = [];
   let presetBtnMap = new Map<string, HTMLButtonElement>();
+  const contextPresetBtnMap = new Map<string, HTMLButtonElement>();
   let incomingInfoEl: HTMLElement | null = null;
 
   // -------------------------------------------------------------------------
@@ -1517,7 +1527,7 @@ function mountSpineLab(mountEl: HTMLElement): void {
   const appRoot = document.createElement('div');
   appRoot.className = 'spine-app';
 
-  // --- Header ---
+  // --- Header (Ultra-Slim Calm Top Bar: 5 items) ---
   const header = document.createElement('header');
   header.className = 'spine-header';
 
@@ -1543,7 +1553,7 @@ function mountSpineLab(mountEl: HTMLElement): void {
   const headerActions = document.createElement('div');
   headerActions.className = 'spine-header-actions';
 
-  // Mode segmented control: Editor | Confronta 8 paradigmi
+  // 1. Mode segmented control: [Editor | Confronta 8]
   const modeGroup = document.createElement('div');
   modeGroup.className = 'spine-seg-group';
   modeGroup.setAttribute('role', 'group');
@@ -1558,7 +1568,8 @@ function mountSpineLab(mountEl: HTMLElement): void {
   const compareModeBtn = document.createElement('button');
   compareModeBtn.type = 'button';
   compareModeBtn.className = 'spine-seg-btn';
-  compareModeBtn.textContent = 'Confronta 8 paradigmi';
+  compareModeBtn.textContent = 'Confronta 8';
+  compareModeBtn.title = 'Confronta tutti gli 8 paradigmi dal vivo affiancati';
   compareModeBtn.setAttribute('aria-pressed', 'false');
   setProv(
     compareModeBtn,
@@ -1569,10 +1580,15 @@ function mountSpineLab(mountEl: HTMLElement): void {
 
   modeGroup.append(editorModeBtn, compareModeBtn);
 
-  // Undo / Redo buttons (Ctrl+Z / Ctrl+Shift+Z)
+  // 2. Undo / Redo segmented group: [↩ | ↪] (Ctrl+Z / Ctrl+Shift+Z)
+  const historyGroup = document.createElement('div');
+  historyGroup.className = 'spine-seg-group';
+  historyGroup.setAttribute('role', 'group');
+  historyGroup.setAttribute('aria-label', 'Cronologia');
+
   const undoBtn = document.createElement('button');
   undoBtn.type = 'button';
-  undoBtn.className = 'spine-btn spine-btn-sm';
+  undoBtn.className = 'spine-seg-btn';
   undoBtn.dataset.testid = 'spine-undo';
   undoBtn.textContent = '↩';
   undoBtn.title = 'Annulla (Ctrl+Z)';
@@ -1587,7 +1603,7 @@ function mountSpineLab(mountEl: HTMLElement): void {
 
   const redoBtn = document.createElement('button');
   redoBtn.type = 'button';
-  redoBtn.className = 'spine-btn spine-btn-sm';
+  redoBtn.className = 'spine-seg-btn';
   redoBtn.dataset.testid = 'spine-redo';
   redoBtn.textContent = '↪';
   redoBtn.title = 'Ripeti (Ctrl+Shift+Z)';
@@ -1600,7 +1616,19 @@ function mountSpineLab(mountEl: HTMLElement): void {
     true,
   );
 
-  // Provenance X-Ray toggle (Rule 4 — OFF by default)
+  historyGroup.append(undoBtn, redoBtn);
+
+  // 3. On-demand Parameter Drawer toggle: Parametri
+  const inspectorToggleBtn = document.createElement('button');
+  inspectorToggleBtn.type = 'button';
+  inspectorToggleBtn.className = 'spine-btn';
+  inspectorToggleBtn.dataset.testid = 'toggle-inspector';
+  inspectorToggleBtn.textContent = 'Parametri';
+  inspectorToggleBtn.title = 'Apri o chiudi il cassetto laterale dei parametri numerici e della catena';
+  inspectorToggleBtn.setAttribute('aria-expanded', 'false');
+  inspectorToggleBtn.setAttribute('aria-controls', 'spine-inspector-drawer');
+
+  // 4. Provenance X-Ray toggle (Rule 4 — OFF by default)
   const provToggleBtn = document.createElement('button');
   provToggleBtn.type = 'button';
   provToggleBtn.className = 'spine-btn';
@@ -1609,12 +1637,36 @@ function mountSpineLab(mountEl: HTMLElement): void {
   provToggleBtn.title = 'Mostra o nasconde la mappa Origine a 7 colori (X-Ray)';
   provToggleBtn.setAttribute('aria-pressed', 'false');
 
-  // Export SVG & Copy JSON
+  // 5. Export & Navigation popover: Esporta ▾
+  const exportPopoverWrap = document.createElement('div');
+  exportPopoverWrap.className = 'spine-popover-wrap';
+
+  const exportMenuBtn = document.createElement('button');
+  exportMenuBtn.type = 'button';
+  exportMenuBtn.className = 'spine-btn';
+  exportMenuBtn.dataset.testid = 'toggle-export-menu';
+  exportMenuBtn.textContent = 'Esporta ▾';
+  exportMenuBtn.title = 'Esporta SVG/JSON oppure apri Hub e Tratto Studio';
+  exportMenuBtn.setAttribute('aria-haspopup', 'menu');
+  exportMenuBtn.setAttribute('aria-expanded', 'false');
+
+  const exportMenuEl = document.createElement('div');
+  exportMenuEl.className = 'spine-header-menu';
+  exportMenuEl.setAttribute('role', 'menu');
+  exportMenuEl.setAttribute('aria-label', 'Esporta e navigazione');
+  exportMenuEl.hidden = true;
+
   const exportSvgBtn = document.createElement('button');
   exportSvgBtn.type = 'button';
-  exportSvgBtn.className = 'spine-btn';
-  exportSvgBtn.textContent = 'Esporta SVG';
+  exportSvgBtn.className = 'spine-menu-item';
+  exportSvgBtn.setAttribute('role', 'menuitem');
   exportSvgBtn.title = 'Scarica la spina vettoriale pura in formato SVG (mm)';
+  const exportSvgLabel = document.createElement('span');
+  exportSvgLabel.textContent = 'Esporta SVG (mm)';
+  const exportSvgMeta = document.createElement('span');
+  exportSvgMeta.className = 'spine-menu-item-meta';
+  exportSvgMeta.textContent = '.svg';
+  exportSvgBtn.append(exportSvgLabel, exportSvgMeta);
   setProv(
     exportSvgBtn,
     'A3',
@@ -1624,30 +1676,51 @@ function mountSpineLab(mountEl: HTMLElement): void {
 
   const copyJsonBtn = document.createElement('button');
   copyJsonBtn.type = 'button';
-  copyJsonBtn.className = 'spine-btn';
-  copyJsonBtn.textContent = 'Copia JSON';
+  copyJsonBtn.className = 'spine-menu-item';
+  copyJsonBtn.setAttribute('role', 'menuitem');
   copyJsonBtn.title = 'Copia paradigma, parametri e metriche in formato JSON';
+  const copyJsonLabel = document.createElement('span');
+  copyJsonLabel.textContent = 'Copia JSON';
+  const copyJsonMeta = document.createElement('span');
+  copyJsonMeta.className = 'spine-menu-item-meta';
+  copyJsonMeta.textContent = '{ }';
+  copyJsonBtn.append(copyJsonLabel, copyJsonMeta);
 
-  // Nav links
+  const exportSep = document.createElement('div');
+  exportSep.className = 'spine-menu-sep';
+  exportSep.setAttribute('role', 'separator');
+
   const hubLink = document.createElement('a');
-  hubLink.className = 'spine-nav-link';
+  hubLink.className = 'spine-menu-item';
+  hubLink.setAttribute('role', 'menuitem');
   hubLink.href = './index.html';
-  hubLink.textContent = 'Hub';
+  const hubLabel = document.createElement('span');
+  hubLabel.textContent = 'Hub';
+  const hubMeta = document.createElement('span');
+  hubMeta.className = 'spine-menu-item-meta';
+  hubMeta.textContent = '↗';
+  hubLink.append(hubLabel, hubMeta);
 
   const studioLink = document.createElement('a');
-  studioLink.className = 'spine-nav-link';
+  studioLink.className = 'spine-menu-item';
+  studioLink.setAttribute('role', 'menuitem');
   studioLink.href = './tratto_lab.html';
-  studioLink.textContent = 'Tratto Studio';
+  const studioLabel = document.createElement('span');
+  studioLabel.textContent = 'Tratto Studio';
+  const studioMeta = document.createElement('span');
+  studioMeta.className = 'spine-menu-item-meta';
+  studioMeta.textContent = '↗';
+  studioLink.append(studioLabel, studioMeta);
+
+  exportMenuEl.append(exportSvgBtn, copyJsonBtn, exportSep, hubLink, studioLink);
+  exportPopoverWrap.append(exportMenuBtn, exportMenuEl);
 
   headerActions.append(
     modeGroup,
-    undoBtn,
-    redoBtn,
+    historyGroup,
+    inspectorToggleBtn,
     provToggleBtn,
-    exportSvgBtn,
-    copyJsonBtn,
-    hubLink,
-    studioLink,
+    exportPopoverWrap,
   );
   header.append(brand, headerActions);
 
@@ -1703,11 +1776,11 @@ function mountSpineLab(mountEl: HTMLElement): void {
 
   provBar.append(provChipsWrap, provReasonEl);
 
-  // --- 3-Column Editor Workspace ---
+  // --- 2-Column Calm Atelier Workspace (3-Column when .is-inspector-open) ---
   const workspaceEl = document.createElement('main');
   workspaceEl.className = 'spine-workspace';
 
-  // Left Rail: 8 Paradigms in 2 Groups
+  // Left Rail: Quiet 8 Paradigms in 2 Groups
   const railEl = document.createElement('aside');
   railEl.className = 'spine-rail';
   railEl.setAttribute('aria-label', 'Paradigmi della spina');
@@ -1766,44 +1839,70 @@ function mountSpineLab(mountEl: HTMLElement): void {
     return groupEl;
   };
 
-  const railDecisionSec = createSection('Scelta aperta', {
-    code: 'D1',
-    why: 'Decisione aperta per Gio: confronta le famiglie dal solo punto di partenza con quelle oltre la partenza per scegliere quali portare nello Studio.',
-  });
-  const railDecisionNote = document.createElement('p');
-  railDecisionNote.className = 'spine-graph-hint';
-  railDecisionNote.textContent =
-    'Quali paradigmi senti più vicini al tuo gesto? Mettili a confronto fianco a fianco.';
-  const railCompareBtn = document.createElement('button');
-  railCompareBtn.type = 'button';
-  railCompareBtn.className = 'spine-btn spine-btn-sm';
-  railCompareBtn.textContent = 'Confronta tutti (8)';
-  railCompareBtn.addEventListener('click', () => setMode('compare'));
-  railDecisionSec.body.append(railDecisionNote, railCompareBtn);
-
   railEl.append(
     buildRailGroup(
       'start-only',
-      'Dal solo punto di partenza',
+      'Dal punto di partenza',
       'Richiesto da Gio: famiglie che generano l’intera spina esclusivamente dalle condizioni del punto di partenza.',
     ),
     buildRailGroup(
       'beyond-start',
-      'Oltre il punto di partenza',
+      'Oltre la partenza',
       'Esplorazione richiesta da Gio: paradigmi alternativi che introducono attrattori, capi orientati, tratti visivi o corridoi spaziali.',
     ),
-    railDecisionSec.section,
   );
 
-  // Center Stage: Overlay Bar + Persistent Canvas View
+  // Center Stage: Calm Work Context Bar + Pure White Canvas + Wide Graph Studio
   const stageEl = document.createElement('section');
   stageEl.className = 'spine-stage';
 
-  const overlayBar = document.createElement('div');
-  overlayBar.className = 'spine-overlay-bar';
+  const contextBar = document.createElement('div');
+  contextBar.className = 'spine-context-bar';
 
-  const overlayChipsWrap = document.createElement('div');
-  overlayChipsWrap.className = 'spine-overlay-chips';
+  const contextLeft = document.createElement('div');
+  contextLeft.className = 'spine-context-left';
+
+  const contextBadgeEl = document.createElement('span');
+  contextBadgeEl.className = 'spine-context-badge';
+
+  const contextPresetsWrap = document.createElement('div');
+  contextPresetsWrap.className = 'spine-context-presets';
+  contextPresetsWrap.setAttribute('role', 'group');
+  contextPresetsWrap.setAttribute('aria-label', 'Preset del paradigma');
+  setProv(
+    contextPresetsWrap,
+    'H1',
+    'Preset curati del paradigma attivo: 1 clic per passare da un singolo tratto puro a curve e catene multi-tratto.',
+    true,
+  );
+
+  contextLeft.append(contextBadgeEl, contextPresetsWrap);
+
+  const contextRight = document.createElement('div');
+  contextRight.className = 'spine-context-right';
+
+  const viewPopoverWrap = document.createElement('div');
+  viewPopoverWrap.className = 'spine-popover-wrap';
+
+  const viewMenuBtn = document.createElement('button');
+  viewMenuBtn.type = 'button';
+  viewMenuBtn.className = 'spine-btn spine-btn-sm';
+  viewMenuBtn.dataset.testid = 'toggle-view-menu';
+  viewMenuBtn.textContent = 'Vista ▾';
+  viewMenuBtn.title = 'Mostra o nasconde livelli sul foglio e adatta vista';
+  viewMenuBtn.setAttribute('aria-haspopup', 'true');
+  viewMenuBtn.setAttribute('aria-expanded', 'false');
+
+  const viewMenuEl = document.createElement('div');
+  viewMenuEl.className = 'spine-view-menu';
+  viewMenuEl.setAttribute('role', 'dialog');
+  viewMenuEl.setAttribute('aria-label', 'Opzioni vista foglio');
+  viewMenuEl.hidden = true;
+
+  const viewHeading = document.createElement('div');
+  viewHeading.className = 'spine-menu-heading';
+  viewHeading.textContent = 'Livelli sul foglio';
+  viewMenuEl.append(viewHeading);
 
   const OVERLAY_DEFS: readonly {
     key: keyof SpineOverlayFlags;
@@ -1812,8 +1911,17 @@ function mountSpineLab(mountEl: HTMLElement): void {
     prov?: { code: ProvCode; why: string };
   }[] = [
     {
+      key: 'handles',
+      label: 'Maniglie sul segno',
+      dot: '#7C3AED',
+      prov: {
+        code: 'A1',
+        why: 'Maniglie dirette sul segno per sagomare ogni paradigma direttamente sul foglio bianco.',
+      },
+    },
+    {
       key: 'curvatureComb',
-      label: 'Pettine κ',
+      label: 'Pettine curvatura κ',
       dot: '#1D4ED8',
       prov: {
         code: 'A2',
@@ -1822,7 +1930,7 @@ function mountSpineLab(mountEl: HTMLElement): void {
     },
     {
       key: 'dkappaComb',
-      label: 'Pettine κ′',
+      label: 'Pettine variazione κ′',
       dot: '#0E7490',
       prov: {
         code: 'A2',
@@ -1841,34 +1949,32 @@ function mountSpineLab(mountEl: HTMLElement): void {
     },
     {
       key: 'guides',
-      label: 'Guide',
+      label: 'Guide costruttive',
       dot: '#047857',
     },
     {
-      key: 'handles',
-      label: 'Maniglie',
-      dot: '#7C3AED',
-      prov: {
-        code: 'A1',
-        why: 'Maniglie dirette sul segno per sagomare ogni paradigma direttamente sul foglio bianco.',
-      },
-    },
-    {
       key: 'grid',
-      label: 'Griglia',
+      label: 'Griglia sottile',
       dot: '#8A8D96',
     },
   ];
 
-  const overlayBtnMap = new Map<keyof SpineOverlayFlags, HTMLButtonElement>();
+  const overlayCheckboxMap = new Map<keyof SpineOverlayFlags, HTMLInputElement>();
   for (const def of OVERLAY_DEFS) {
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = 'spine-chip';
-    chip.dataset.overlayKey = def.key;
+    const row = document.createElement('label');
+    row.className = 'spine-menu-check';
+    row.dataset.overlayKey = def.key;
     if (def.prov) {
-      setProv(chip, def.prov.code, def.prov.why, true);
+      setProv(row, def.prov.code, def.prov.why, true);
     }
+
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = state.overlays[def.key];
+    input.dataset.overlayKey = def.key;
+    input.addEventListener('change', () => {
+      setOverlay(def.key, input.checked);
+    });
 
     const dot = document.createElement('span');
     dot.className = 'spine-chip-dot';
@@ -1877,24 +1983,36 @@ function mountSpineLab(mountEl: HTMLElement): void {
     const text = document.createElement('span');
     text.textContent = def.label;
 
-    chip.append(dot, text);
-    chip.addEventListener('click', () => {
-      setOverlay(def.key, !state.overlays[def.key]);
-    });
-    overlayBtnMap.set(def.key, chip);
-    overlayChipsWrap.append(chip);
+    row.append(input, dot, text);
+    overlayCheckboxMap.set(def.key, input);
+    viewMenuEl.append(row);
   }
+
+  const viewSep = document.createElement('div');
+  viewSep.className = 'spine-menu-sep';
+  viewSep.setAttribute('role', 'separator');
 
   const fitViewBtn = document.createElement('button');
   fitViewBtn.type = 'button';
-  fitViewBtn.className = 'spine-btn spine-btn-sm';
-  fitViewBtn.textContent = 'Adatta vista';
+  fitViewBtn.className = 'spine-menu-item';
+  fitViewBtn.dataset.testid = 'fit-view';
   fitViewBtn.title = 'Ricentra e adatta lo zoom alla spina corrente';
+  const fitLabel = document.createElement('span');
+  fitLabel.textContent = 'Adatta vista (Fit)';
+  const fitMeta = document.createElement('span');
+  fitMeta.className = 'spine-menu-item-meta';
+  fitMeta.textContent = '⤢';
+  fitViewBtn.append(fitLabel, fitMeta);
   fitViewBtn.addEventListener('click', () => {
     canvasHandle?.fitToBounds();
+    setViewMenuOpen(false);
   });
 
-  overlayBar.append(overlayChipsWrap, fitViewBtn);
+  viewMenuEl.append(viewSep, fitViewBtn);
+  viewPopoverWrap.append(viewMenuBtn, viewMenuEl);
+  contextRight.append(viewPopoverWrap);
+
+  contextBar.append(contextLeft, contextRight);
 
   const canvasHost = document.createElement('div');
   canvasHost.className = 'spine-canvas-host';
@@ -1906,7 +2024,7 @@ function mountSpineLab(mountEl: HTMLElement): void {
   );
 
   // Persistent 6px draggable vertical resize splitter + wide Bottom Graph Studio dock
-  let dockHeightPx = 278;
+  let dockHeightPx = 252;
   const dockSplitter = document.createElement('div');
   dockSplitter.className = 'spine-dock-splitter';
   dockSplitter.setAttribute('role', 'separator');
@@ -1959,13 +2077,14 @@ function mountSpineLab(mountEl: HTMLElement): void {
     if (graphHandle?.isCollapsed()) {
       graphHandle.setCollapsed(false);
     }
-    applyDockHeight(278);
+    applyDockHeight(252);
   });
 
-  stageEl.append(overlayBar, canvasHost, dockSplitter, graphDock);
+  stageEl.append(contextBar, canvasHost, dockSplitter, graphDock);
 
-  // Right Column: Dynamic Paradigm Inspector
+  // Right Column: On-Demand Parameter Drawer (hidden by default; opened via Parametri)
   const inspectorEl = document.createElement('aside');
+  inspectorEl.id = 'spine-inspector-drawer';
   inspectorEl.className = 'spine-inspector';
   inspectorEl.setAttribute('aria-label', 'Ispettore parametri');
 
@@ -2091,9 +2210,8 @@ function mountSpineLab(mountEl: HTMLElement): void {
   function markPresetCustom(id: SpineParadigmId): void {
     if (state.activePresets[id] === null) return;
     state.activePresets[id] = null;
-    for (const btn of presetBtnMap.values()) {
-      btn.classList.remove('is-active');
-      btn.setAttribute('aria-pressed', 'false');
+    if (id === state.activeParadigm) {
+      syncPresetActiveStates();
     }
   }
 
@@ -2174,6 +2292,7 @@ function mountSpineLab(mountEl: HTMLElement): void {
     state.hoverU = null;
     setSyncedParamKeys(null);
     syncRailSelection();
+    renderContextBar();
     renderInspector();
     recomputeAndUpdateCanvas(paradigmChanged);
   }
@@ -4400,6 +4519,100 @@ function mountSpineLab(mountEl: HTMLElement): void {
     }
   }
 
+  function getPresetsForParadigm(
+    id: SpineParadigmId,
+  ): ReadonlyArray<{ key: string; label: string }> {
+    switch (id) {
+      case 'derivative-graph-chain':
+        return CHAIN_PRESET_ORDER.filter((k) => Boolean(DERIVATIVE_CHAIN_PRESETS[k])).map((k) => ({
+          key: k,
+          label: CHAIN_PRESET_SHORT_LABELS[k] ?? DERIVATIVE_CHAIN_PRESETS[k].label,
+        }));
+      case 'start-jet':
+        return START_JET_PRESETS;
+      case 'aesthetic-law':
+        return AESTHETIC_LAW_PRESETS;
+      case 'heavy-elastica':
+        return HEAVY_ELASTICA_PRESETS;
+      case 'homing-steering':
+        return HOMING_STEERING_PRESETS;
+      case 'two-end-bridge':
+        return TWO_END_BRIDGE_PRESETS;
+      case 'shape-traits':
+        return SHAPE_TRAITS_PRESETS;
+      case 'corridor-glide':
+        return CORRIDOR_GLIDE_PRESETS;
+    }
+  }
+
+  function syncPresetActiveStates(): void {
+    const activeKey = state.activePresets[state.activeParadigm];
+    for (const [key, btn] of presetBtnMap) {
+      const active = key === activeKey;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    for (const [key, btn] of contextPresetBtnMap) {
+      const active = key === activeKey;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  function renderContextBar(): void {
+    const meta = PARADIGM_MAP[state.activeParadigm];
+    contextBadgeEl.textContent = `${meta.num} · ${meta.shortTitle ?? meta.title}`;
+
+    contextPresetBtnMap.clear();
+    const frag = document.createDocumentFragment();
+    const activeKey = state.activePresets[state.activeParadigm];
+    for (const p of getPresetsForParadigm(state.activeParadigm)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `spine-preset-btn${activeKey === p.key ? ' is-active' : ''}`;
+      btn.textContent = p.label;
+      btn.dataset.presetKey = p.key;
+      btn.setAttribute('aria-pressed', String(activeKey === p.key));
+      btn.addEventListener('click', () => selectPreset(p.key));
+      contextPresetBtnMap.set(p.key, btn);
+      frag.append(btn);
+    }
+    contextPresetsWrap.replaceChildren(frag);
+  }
+
+  function syncInspectorOpen(): void {
+    appRoot.classList.toggle('is-inspector-open', state.inspectorOpen);
+    inspectorToggleBtn.classList.toggle('is-active', state.inspectorOpen);
+    inspectorToggleBtn.setAttribute('aria-expanded', String(state.inspectorOpen));
+  }
+
+  function setInspectorOpen(open: boolean): void {
+    state.inspectorOpen = Boolean(open);
+    syncInspectorOpen();
+  }
+
+  function setExportMenuOpen(open: boolean): void {
+    const next = Boolean(open);
+    if (next && viewMenuOpen) {
+      setViewMenuOpen(false);
+    }
+    exportMenuOpen = next;
+    exportMenuEl.hidden = !next;
+    exportMenuBtn.classList.toggle('is-active', next);
+    exportMenuBtn.setAttribute('aria-expanded', String(next));
+  }
+
+  function setViewMenuOpen(open: boolean): void {
+    const next = Boolean(open);
+    if (next && exportMenuOpen) {
+      setExportMenuOpen(false);
+    }
+    viewMenuOpen = next;
+    viewMenuEl.hidden = !next;
+    viewMenuBtn.classList.toggle('is-active', next);
+    viewMenuBtn.setAttribute('aria-expanded', String(next));
+  }
+
   function syncRailSelection(): void {
     for (const [id, btn] of paradigmBtnMap) {
       const active = id === state.activeParadigm;
@@ -4409,10 +4622,8 @@ function mountSpineLab(mountEl: HTMLElement): void {
   }
 
   function syncOverlayButtons(): void {
-    for (const [key, btn] of overlayBtnMap) {
-      const active = state.overlays[key];
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', String(active));
+    for (const [key, input] of overlayCheckboxMap) {
+      input.checked = state.overlays[key];
     }
   }
 
@@ -4460,6 +4671,8 @@ function mountSpineLab(mountEl: HTMLElement): void {
 
   function setMode(mode: ViewMode): void {
     if (state.mode === mode) return;
+    setExportMenuOpen(false);
+    setViewMenuOpen(false);
     state.mode = mode;
     syncModeButtons();
     if (mode === 'compare') {
@@ -4489,6 +4702,7 @@ function mountSpineLab(mountEl: HTMLElement): void {
     state.hoverU = null;
     setSyncedParamKeys(null);
     syncRailSelection();
+    renderContextBar();
     renderInspector();
     recomputeAndUpdateCanvas(autoFit);
   }
@@ -4510,6 +4724,7 @@ function mountSpineLab(mountEl: HTMLElement): void {
       const count = state.params['derivative-graph-chain'].links.length;
       state.selectedLinkIndex = count > 1 ? 1 : 0;
       renderInspector();
+      syncPresetActiveStates();
       recomputeAndUpdateCanvas(true);
       return;
     }
@@ -4524,6 +4739,7 @@ function mountSpineLab(mountEl: HTMLElement): void {
       state.params[paradigm] = { ...found.params };
       state.activePresets[paradigm] = found.key;
       renderInspector();
+      syncPresetActiveStates();
       recomputeAndUpdateCanvas(true);
     };
 
@@ -5861,15 +6077,28 @@ function mountSpineLab(mountEl: HTMLElement): void {
     const head = document.createElement('div');
     head.className = 'spine-inspector-head';
 
+    const headRow = document.createElement('div');
+    headRow.className = 'spine-inspector-head-row';
+
     const titleEl = document.createElement('h2');
     titleEl.className = 'spine-inspector-title';
     titleEl.textContent = `${meta.num}. ${meta.title}`;
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'spine-inspector-close';
+    closeBtn.textContent = '×';
+    closeBtn.title = 'Chiudi cassetto Parametri';
+    closeBtn.setAttribute('aria-label', 'Chiudi cassetto Parametri');
+    closeBtn.addEventListener('click', () => setInspectorOpen(false));
+
+    headRow.append(titleEl, closeBtn);
 
     const descEl = document.createElement('p');
     descEl.className = 'spine-inspector-desc';
     descEl.textContent = meta.description;
 
-    head.append(titleEl, descEl);
+    head.append(headRow, descEl);
 
     let bodyFrag: DocumentFragment;
     switch (state.activeParadigm) {
@@ -5965,16 +6194,56 @@ function mountSpineLab(mountEl: HTMLElement): void {
   }
 
   // -------------------------------------------------------------------------
-  // Header, Keyboard Shortcuts & Provenance Hover Wiring
+  // Header, Popovers, Keyboard Shortcuts & Provenance Hover Wiring
   // -------------------------------------------------------------------------
 
   editorModeBtn.addEventListener('click', () => setMode('editor'));
   compareModeBtn.addEventListener('click', () => setMode('compare'));
   undoBtn.addEventListener('click', () => performUndo());
   redoBtn.addEventListener('click', () => performRedo());
+  inspectorToggleBtn.addEventListener('click', () => {
+    if (state.mode === 'compare') {
+      setMode('editor');
+      setInspectorOpen(true);
+      return;
+    }
+    setInspectorOpen(!state.inspectorOpen);
+  });
   provToggleBtn.addEventListener('click', () => setProvenanceView(!state.provenanceView));
 
+  exportMenuBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    setExportMenuOpen(!exportMenuOpen);
+  });
+  viewMenuBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    setViewMenuOpen(!viewMenuOpen);
+  });
+  hubLink.addEventListener('click', () => setExportMenuOpen(false));
+  studioLink.addEventListener('click', () => setExportMenuOpen(false));
+
+  document.addEventListener('pointerdown', (ev) => {
+    const target = ev.target as Node | null;
+    if (exportMenuOpen && (!target || !exportPopoverWrap.contains(target))) {
+      setExportMenuOpen(false);
+    }
+    if (viewMenuOpen && (!target || !viewPopoverWrap.contains(target))) {
+      setViewMenuOpen(false);
+    }
+  });
+
   window.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') {
+      if (exportMenuOpen) {
+        setExportMenuOpen(false);
+        exportMenuBtn.focus();
+      }
+      if (viewMenuOpen) {
+        setViewMenuOpen(false);
+        viewMenuBtn.focus();
+      }
+      return;
+    }
     if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
     const target = ev.target as HTMLElement | null;
     if (
@@ -6005,6 +6274,7 @@ function mountSpineLab(mountEl: HTMLElement): void {
   exportSvgBtn.addEventListener('click', () => {
     const svgText = buildExportSvg(currentResult);
     downloadTextFile(`hand-spine-${state.activeParadigm}.svg`, svgText, 'image/svg+xml;charset=utf-8');
+    setExportMenuOpen(false);
   });
 
   let copyResetTimer: number | null = null;
@@ -6020,11 +6290,12 @@ function mountSpineLab(mountEl: HTMLElement): void {
         cubicSegments: currentResult.spine.length,
       },
     };
+    setExportMenuOpen(false);
     void copyTextToClipboard(JSON.stringify(payload, null, 2)).then((ok) => {
-      copyJsonBtn.textContent = ok ? 'Copiato ✓' : 'Errore copia';
+      exportMenuBtn.textContent = ok ? 'Copiato ✓' : 'Errore copia';
       if (copyResetTimer !== null) window.clearTimeout(copyResetTimer);
       copyResetTimer = window.setTimeout(() => {
-        copyJsonBtn.textContent = 'Copia JSON';
+        exportMenuBtn.textContent = 'Esporta ▾';
       }, 1800);
     });
   });
@@ -6049,8 +6320,10 @@ function mountSpineLab(mountEl: HTMLElement): void {
   // -------------------------------------------------------------------------
 
   syncRailSelection();
+  renderContextBar();
   syncOverlayButtons();
   syncModeButtons();
+  syncInspectorOpen();
   syncUndoRedoButtons();
   setProvFilter('all');
   renderInspector();
@@ -6063,6 +6336,12 @@ function mountSpineLab(mountEl: HTMLElement): void {
     },
     setMode(mode: ViewMode): void {
       setMode(mode);
+    },
+    setInspectorOpen(open: boolean): void {
+      setInspectorOpen(open);
+    },
+    setViewMenuOpen(open: boolean): void {
+      setViewMenuOpen(open);
     },
     setProvenanceView(on: boolean, filter?: string): void {
       setProvenanceView(on, filter);
@@ -6134,6 +6413,7 @@ function mountSpineLab(mountEl: HTMLElement): void {
       return {
         activeParadigm: state.activeParadigm,
         mode: state.mode,
+        inspectorOpen: state.inspectorOpen,
         provenanceView: state.provenanceView,
         provFilter: state.provFilter,
         overlays: { ...state.overlays },

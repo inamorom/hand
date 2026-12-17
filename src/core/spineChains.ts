@@ -1069,6 +1069,7 @@ export function generateDerivativeChainSpine(
       handle: {
         id: 'chain-start-angle',
         kind: 'angle',
+        shortLabel: 'Angolo',
         color: '#1D4ED8',
         baseAngleRad: 0,
         initialValue: startAngleDeg,
@@ -1109,6 +1110,7 @@ export function generateDerivativeChainSpine(
         handle: {
           id: `chain-corner-${b.linkIndex}`,
           kind: 'angle',
+          shortLabel: 'Spigolo',
           color: '#BE123C',
           baseAngleRad: b.prevThetaRad ?? 0,
           initialValue: cornerVal,
@@ -1140,6 +1142,7 @@ export function generateDerivativeChainSpine(
       handle: {
         id: 'chain-link-length',
         kind: 'scalar',
+        shortLabel: 'Lunghezza',
         color: '#1D4ED8',
         railOrigin: lenPos,
         railAxis: endT,
@@ -1168,6 +1171,7 @@ export function generateDerivativeChainSpine(
       handle: {
         id: 'chain-link-scale',
         kind: 'scalar',
+        shortLabel: 'Ampiezza',
         color: '#0E7490',
         railOrigin: midPos,
         railAxis: midN,

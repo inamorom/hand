@@ -90,6 +90,8 @@ export type SpineHandleKind = 'position' | 'angle' | 'vector' | 'scalar';
 export interface SpineHandleMeta {
   id: string;
   kind: SpineHandleKind;
+  /** Concise 1–2 word label shown beside the handle at rest on the canvas. */
+  shortLabel?: string;
   /** Plain-Italian hover instruction displayed in the canvas hint bar. */
   hint: string;
   /** Live formatted drag pill text. */
@@ -852,6 +854,7 @@ export function generateStartJetSpine(
       handle: {
         id: 'jet-start-angle',
         kind: 'angle',
+        shortLabel: 'Angolo',
         color: '#1D4ED8',
         baseAngleRad: 0,
         initialValue: p.startAngleDeg,
@@ -867,6 +870,7 @@ export function generateStartJetSpine(
       handle: {
         id: 'jet-kappa0',
         kind: 'scalar',
+        shortLabel: 'Curvatura',
         color: '#0E7490',
         railOrigin: f16.pos,
         railAxis: f16.normal,
@@ -890,6 +894,7 @@ export function generateStartJetSpine(
       handle: {
         id: 'jet-lean',
         kind: 'vector',
+        shortLabel: 'Tropismo',
         color: '#B45309',
         dormant: leanDormant,
         baseAngleRad: 0,
@@ -911,6 +916,7 @@ export function generateStartJetSpine(
       handle: {
         id: 'jet-kappa-rate',
         kind: 'scalar',
+        shortLabel: 'Variazione',
         color: '#7C3AED',
         railOrigin: f62.pos,
         railAxis: f62.normal,
@@ -929,6 +935,7 @@ export function generateStartJetSpine(
       handle: {
         id: 'jet-length',
         kind: 'scalar',
+        shortLabel: 'Lunghezza',
         color: '#111214',
         railOrigin: fEnd.pos,
         railAxis: fEnd.tangent,
@@ -1042,6 +1049,7 @@ export function generateAestheticLawSpine(
       handle: {
         id: 'lac-start-angle',
         kind: 'angle',
+        shortLabel: 'Angolo',
         color: '#1D4ED8',
         baseAngleRad: 0,
         initialValue: p.startAngleDeg,
@@ -1057,6 +1065,7 @@ export function generateAestheticLawSpine(
       handle: {
         id: 'lac-length',
         kind: 'scalar',
+        shortLabel: 'Lunghezza',
         color: '#111214',
         railOrigin: fEnd.pos,
         railAxis: fEnd.tangent,
@@ -1085,6 +1094,7 @@ export function generateAestheticLawSpine(
         handle: {
           id: 'lac-kappa-start',
           kind: 'scalar',
+          shortLabel: 'Curv. inizio',
           color: '#0E7490',
           railOrigin: f16.pos,
           railAxis: f16.normal,
@@ -1103,6 +1113,7 @@ export function generateAestheticLawSpine(
         handle: {
           id: 'lac-alpha',
           kind: 'scalar',
+          shortLabel: 'Forma α',
           color: '#7C3AED',
           railOrigin: f50.pos,
           railAxis: f50.normal,
@@ -1121,6 +1132,7 @@ export function generateAestheticLawSpine(
         handle: {
           id: 'lac-kappa-end',
           kind: 'scalar',
+          shortLabel: 'Curv. fine',
           color: '#0E7490',
           railOrigin: f84.pos,
           railAxis: f84.normal,
@@ -1151,6 +1163,7 @@ export function generateAestheticLawSpine(
         handle: {
           id: 'lac-inflection-u',
           kind: 'scalar',
+          shortLabel: 'Flesso',
           color: '#7C3AED',
           railOrigin: fInf.pos,
           railAxis: fInf.tangent,
@@ -1169,6 +1182,7 @@ export function generateAestheticLawSpine(
         handle: {
           id: 'lac-kappa-start',
           kind: 'scalar',
+          shortLabel: 'Curv. inizio',
           color: '#0E7490',
           railOrigin: fLobe1.pos,
           railAxis: fLobe1.normal,
@@ -1187,6 +1201,7 @@ export function generateAestheticLawSpine(
         handle: {
           id: 'lac-kappa-end',
           kind: 'scalar',
+          shortLabel: 'Curv. fine',
           color: '#0E7490',
           railOrigin: fLobe2.pos,
           railAxis: rail2,
@@ -1212,6 +1227,7 @@ export function generateAestheticLawSpine(
       handle: {
         id: 'lac-catenary-a',
         kind: 'scalar',
+        shortLabel: 'Ampiezza',
         color: '#7C3AED',
         railOrigin: f50.pos,
         railAxis: catRail,
@@ -1448,6 +1464,7 @@ export function generateHeavyElasticaSpine(
       handle: {
         id: 'elastica-root-angle',
         kind: 'angle',
+        shortLabel: 'Base',
         color: '#1D4ED8',
         baseAngleRad: 0,
         initialValue: p.rootAngleDeg,
@@ -1463,6 +1480,7 @@ export function generateHeavyElasticaSpine(
       handle: {
         id: 'elastica-stiffness',
         kind: 'scalar',
+        shortLabel: 'Rigidezza',
         color: '#047857',
         railOrigin: f25.pos,
         railAxis: stiffRail,
@@ -1483,6 +1501,7 @@ export function generateHeavyElasticaSpine(
       handle: {
         id: 'elastica-wind',
         kind: 'vector',
+        shortLabel: 'Vento',
         color: '#0E7490',
         dormant: windDormant,
         baseAngleRad: 0,
@@ -1506,6 +1525,7 @@ export function generateHeavyElasticaSpine(
       handle: {
         id: 'elastica-tip-load',
         kind: 'vector',
+        shortLabel: 'Peso fiore',
         color: '#B45309',
         dormant: tipDormant,
         railOrigin: tipPos,
@@ -1528,6 +1548,7 @@ export function generateHeavyElasticaSpine(
       handle: {
         id: 'elastica-length',
         kind: 'scalar',
+        shortLabel: 'Lunghezza',
         color: '#111214',
         railOrigin: lenPos,
         railAxis: fEnd.tangent,
@@ -1695,6 +1716,7 @@ export function generateHomingSteeringSpine(
       handle: {
         id: 'homing-launch-angle',
         kind: 'angle',
+        shortLabel: 'Lancio',
         color: '#1D4ED8',
         baseAngleRad: 0,
         initialValue: p.startAngleDeg,
@@ -1711,6 +1733,7 @@ export function generateHomingSteeringSpine(
       handle: {
         id: 'target',
         kind: 'position',
+        shortLabel: 'Meta',
         color: '#1D4ED8',
         paramKeys: ['targetX', 'targetY'],
         valueText: `Meta (${Math.round(p.targetX)}, ${Math.round(p.targetY)}) mm`,
@@ -1724,6 +1747,7 @@ export function generateHomingSteeringSpine(
       handle: {
         id: 'homing-orbit',
         kind: 'scalar',
+        shortLabel: 'Orbita',
         color: '#7C3AED',
         railOrigin: pOrbitBase,
         railAxis: leftAxis,
@@ -1742,6 +1766,7 @@ export function generateHomingSteeringSpine(
       handle: {
         id: 'homing-stop-radius',
         kind: 'scalar',
+        shortLabel: 'Raggio',
         color: '#047857',
         railOrigin: targetPos,
         railAxis: bUnit,
@@ -1964,6 +1989,7 @@ export function generateTwoEndBridgeSpine(
       handle: {
         id: 'bridge-start-angle',
         kind: 'angle',
+        shortLabel: 'Angolo A',
         color: '#1D4ED8',
         baseAngleRad: 0,
         initialValue: p.startAngleDeg,
@@ -1981,6 +2007,7 @@ export function generateTwoEndBridgeSpine(
       handle: {
         id: 'bridge-end-angle',
         kind: 'angle',
+        shortLabel: 'Angolo B',
         color: '#4338CA',
         baseAngleRad: 0,
         initialValue: p.endAngleDeg,
@@ -1997,6 +2024,7 @@ export function generateTwoEndBridgeSpine(
       handle: {
         id: 'end',
         kind: 'position',
+        shortLabel: 'Arrivo',
         color: '#1D4ED8',
         paramKeys: ['spanMm', 'heightOffsetMm'],
         valueText: `Capo B (${Math.round(p.spanMm)}, ${Math.round(p.heightOffsetMm)}) mm`,
@@ -2010,6 +2038,7 @@ export function generateTwoEndBridgeSpine(
       handle: {
         id: 'bridge-mid',
         kind: 'scalar',
+        shortLabel: 'Pancia',
         color: '#7C3AED',
         railOrigin: chordMid,
         railAxis: isBiarc ? cDir : nChord,
@@ -2131,6 +2160,7 @@ export function generateShapeTraitsSpine(
       handle: {
         id: 'traits-tip-curl',
         kind: 'angle',
+        shortLabel: 'Ricciolo',
         color: '#B45309',
         railOrigin: fEnd.pos,
         railAxis: fEnd.normal,
@@ -2151,6 +2181,7 @@ export function generateShapeTraitsSpine(
       handle: {
         id: 'traits-span',
         kind: 'position',
+        shortLabel: 'Apertura',
         color: '#1D4ED8',
         railOrigin: p0,
         railAxis: { x: 1, y: 0 },
@@ -2168,6 +2199,7 @@ export function generateShapeTraitsSpine(
       handle: {
         id: 'traits-apex',
         kind: 'position',
+        shortLabel: 'Picco',
         color: '#7C3AED',
         paramKeys: ['apexU', 'archHeightMm'],
         valueText: `Picco ${Math.round(apexU * 100)}% · Freccia ${fmtSigned(p.archHeightMm, 0)} mm`,
@@ -2181,6 +2213,7 @@ export function generateShapeTraitsSpine(
       handle: {
         id: 'traits-fullness',
         kind: 'scalar',
+        shortLabel: 'Pienezza',
         color: '#047857',
         railOrigin: { x: pPeak.x - 6, y: pPeak.y },
         railAxis: { x: -1, y: 0 },
@@ -2199,6 +2232,7 @@ export function generateShapeTraitsSpine(
       handle: {
         id: 'traits-swave',
         kind: 'scalar',
+        shortLabel: 'Onda S',
         color: '#0E7490',
         railOrigin: swaveOrigin,
         railAxis: swaveAxis,
@@ -2381,6 +2415,7 @@ export function generateCorridorGlideSpine(
       handle: {
         id: 'corridor-launch-angle',
         kind: 'angle',
+        shortLabel: 'Lancio',
         color: '#1D4ED8',
         baseAngleRad: 0,
         coneHalfAngleDeg: 70,
@@ -2398,6 +2433,7 @@ export function generateCorridorGlideSpine(
       handle: {
         id: 'corridor-width',
         kind: 'scalar',
+        shortLabel: 'Larghezza',
         color: '#0E7490',
         railOrigin: axMid.pos,
         railAxis: nMid,
@@ -2417,6 +2453,7 @@ export function generateCorridorGlideSpine(
       handle: {
         id: 'corridor-bend-length',
         kind: 'position',
+        shortLabel: 'Curva',
         color: '#4338CA',
         initialValue: p.lengthMm,
         paramKeys: ['corridorBendDeg', 'lengthMm'],
@@ -2431,6 +2468,7 @@ export function generateCorridorGlideSpine(
       handle: {
         id: 'corridor-natural-turn',
         kind: 'scalar',
+        shortLabel: 'Sterzata',
         color: '#B45309',
         railOrigin: f25.pos,
         railAxis: f25.normal,
