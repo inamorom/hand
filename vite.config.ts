@@ -16,7 +16,7 @@ export default defineConfig(() => {
       rollupOptions: {
         input: singleFile
           ? resolve(__dirname, entry)
-          : { index: resolve(__dirname, 'index.html'), prove: resolve(__dirname, 'prove.html') },
+          : { index: resolve(__dirname, 'index.html'), prove: resolve(__dirname, 'prove.html'), gesti: resolve(__dirname, 'gesti.html') },
       },
     },
   };
