@@ -28,6 +28,7 @@ import {
   type QualiPezzo,
   type Stato,
   type TipoAperture,
+  nomeRegola,
 } from './modello';
 
 type Tipo = 'linea' | 'aperture' | 'quali' | 'giunto' | 'oggetto' | 'adesivo';
@@ -40,7 +41,7 @@ interface OpzSvg {
   h: number;
   spessore?: number;
   aperture?: boolean;
-  evidenzia?: number | null;
+  evidenzia?: string | null;
   margine?: number;
   mostra?: (a: Risultato['aperture'][number]) => boolean;
 }
@@ -66,7 +67,7 @@ function svgDi(r: Risultato, o: OpzSvg): string {
   let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${o.w}" height="${o.h}">`;
   for (const t of r.tratti) {
     if (t.costruzione || t.punti.length === 0) continue;
-    const ev = o.evidenzia != null && t.id.includes(`/presa${o.evidenzia}.`);
+    const ev = o.evidenzia != null && t.id.includes(`/${nomeRegola(o.evidenzia)}.`);
     const col = ev ? 'var(--evidenza)' : '#111214';
     const larg = t.stroke?.envelopes?.channels.width?.knots;
     if (larg && t.punti.length > 2) {
@@ -177,7 +178,7 @@ const nomiSalvati: string[] = [];
 const nomeVisto: Record<string, string> = {};
 let stato: Stato = { base: nuovaLinea('puntino'), prese: [], seme: 1 };
 const storia: string[] = [];
-let evidenzia: number | null = null;
+let evidenzia: string | null = null;
 
 function cambia(f: () => void, registra = true): void {
   if (registra) storia.push(JSON.stringify(stato));
@@ -262,7 +263,7 @@ function casellaVuota(accetta: string, dove: string): string {
   return `<div class="casella vuota sagoma-${accetta.split(' ')[0]}" data-accetta="${accetta}" data-dove="${dove}" data-testid="casella-${dove}"></div>`;
 }
 
-function rigaPresa(p: Presa, i: number): string {
+function rigaPresa(p: Presa, i: string): string {
   const ap = `<div class="casella sagoma-aperture piena" data-accetta="aperture" data-dove="${i}/aperture" ${p.aperture === 'capo' ? '' : `data-scrub="${i}/aperture"`} data-testid="casella-${i}/aperture">
     ${I.aperture(p.aperture)}${p.aperture === 'capo' ? '' : `<span class="num">${p.quante}</span>${tacche(p.quante, 1, 48)}`}</div>`;
   const q = p.aperture === 'capo' ? `<div class="casella sagoma-quali piena" data-scrub="${i}/volte" data-testid="casella-${i}/volte">${I.catena(p.volte)}<span class="num basso">×${p.volte}</span>${tacche(p.volte, 1, 24)}</div>`
@@ -271,7 +272,7 @@ function rigaPresa(p: Presa, i: number): string {
   const g = `<div class="casella sagoma-giunto piena" data-accetta="giunto" data-dove="${i}/giunto" ${p.giunto === 'liscio' ? '' : `data-scrub="${i}/giunto"`} data-testid="casella-${i}/giunto">${I.giunto(p.giunto)}${giuntoNum}</div>`;
   const casellaCosa = (x: Cosa, dove: string): string =>
     x.k === 'linea'
-      ? casellaLinea(x, dove, 'linea oggetto adesivo')
+      ? casellaLinea(x, dove, 'linea oggetto adesivo aperture')
       : `<div class="casella sagoma-oggetto piena ${x.k === 'niente' ? 'niente' : ''}" data-accetta="linea oggetto" data-dove="${dove}" data-testid="casella-${dove}"><div class="vivo">${x.k === 'niente' ? '' : miniPezzo(x, 96, 64, stato.seme)}</div></div>`;
   let c: string;
   if (!p.cosa) c = casellaVuota('linea oggetto', `${i}/cosa`);
@@ -281,15 +282,25 @@ function rigaPresa(p: Presa, i: number): string {
       ${[p.cosa, ...altre].map((x, j) => casellaCosa(x, j === 0 ? `${i}/cosa` : `${i}/altra${j - 1}`)).join('')}
       <div class="casella vuota sagoma-oggetto piccola" data-accetta="linea oggetto" data-dove="${i}/altra" data-testid="casella-${i}/altra"></div></div>`;
   }
-  return `<div class="riga ${evidenzia === i ? 'accesa' : ''}" data-riga="${i}" data-testid="riga-${i}">
+  // Le linee di questa presa che hanno prese loro: un banco più piccolo, rientrato.
+  const sotto = [p.cosa, ...(p.altre ?? [])]
+    .map((x, j) => {
+      if (x?.k !== 'linea' || !x.prese?.length) return '';
+      const seg = j === 0 ? 'c' : `a${j - 1}`;
+      const slot = j === 0 ? 'cosa' : `altra${j - 1}`;
+      return `<div class="prese annidate">${x.prese.map((q, n) => rigaPresa(q, `${i}.${seg}.${n}`)).join('')}
+        <div class="riga nuova"><span class="aggancio"></span><div class="casella vuota sagoma-aperture" data-accetta="aperture" data-dove="${i}/${slot}" data-testid="nuova-${i}/${slot}"></div></div></div>`;
+    })
+    .join('');
+  return `<div class="gruppo"><div class="riga ${evidenzia === i ? 'accesa' : ''}" data-riga="${i}" data-testid="riga-${i}">
     <span class="aggancio"></span>${ap}<span class="filo"></span>${q}<span class="filo"></span>${g}<span class="filo"></span>${c}
-    <button class="mini togli" data-togli="${i}" data-testid="togli-${i}">${I.togli}</button></div>`;
+    <button class="mini togli" data-togli="${i}" data-testid="togli-${i}">${I.togli}</button></div>${sotto}</div>`;
 }
 
 function disegnaBanco(): void {
   const el = document.querySelector<HTMLElement>('#montaggio')!;
   el.innerHTML = `<div class="base">${casellaLinea(stato.base, 'base', 'linea adesivo')}</div>
-    <div class="prese">${stato.prese.map(rigaPresa).join('')}
+    <div class="prese">${stato.prese.map((p, i) => rigaPresa(p, `${i}`)).join('')}
     <div class="riga nuova" data-testid="riga-nuova"><span class="aggancio"></span>${casellaVuota('aperture', 'nuova')}</div></div>`;
 }
 
@@ -297,9 +308,11 @@ let ultimo: Risultato | null = null;
 // Sul foglio solo le aperture dove si può ancora attaccare qualcosa dal banco:
 // quelle del pezzo di base e la fine di una catena. Le altre farebbero rumore.
 function apertureUtili(a: Risultato['aperture'][number]): boolean {
-  const m = /\/presa(\d+)\./.exec(a.percorso);
-  if (!m) return true;
-  return a.etichetta === 'fine' && stato.prese[+m[1]]?.aperture === 'capo';
+  if (/^a\d+$/.test(a.etichetta)) return true;
+  const tutte = [...a.percorso.matchAll(/\/presa([\w]+)\./g)];
+  if (tutte.length === 0) return true;
+  const via = tutte[tutte.length - 1][1].replace(/_/g, '.');
+  return a.etichetta === 'fine' && presaA(via)?.aperture === 'capo';
 }
 function disegnaFoglio(): void {
   const el = document.querySelector<HTMLElement>('#foglio')!;
@@ -322,16 +335,41 @@ function disegna(): void {
 
 // ---------------------------------------------------------------- dove è un pezzo nello stato
 
+// Indirizzi: una presa è "0", "0.c.1" (presa 1 della linea messa nella presa 0),
+// "0.a0.2" (presa 2 della prima linea in più della presa 0). Una casella è "<presa>/<cosa>".
+const cosaDi = (p: Presa | null | undefined, seg: string): Cosa | null =>
+  !p ? null : seg === 'c' ? p.cosa : seg.startsWith('a') ? (p.altre?.[+seg.slice(1)] ?? null) : null;
+
+function presaA(via: string): Presa | null {
+  const s = via.split('.');
+  let p: Presa | null = stato.prese[+s[0]] ?? null;
+  for (let k = 1; k + 1 < s.length && p; k += 2) {
+    const c = cosaDi(p, s[k]);
+    p = c?.k === 'linea' ? (c.prese?.[+s[k + 1]] ?? null) : null;
+  }
+  return p;
+}
+
+/** La lista di prese in cui sta la presa `via`. */
+function listaDi(via: string): Presa[] | null {
+  const s = via.split('.');
+  if (s.length === 1) return stato.prese;
+  const c = cosaDi(presaA(s.slice(0, -2).join('.')), s[s.length - 2]);
+  return c?.k === 'linea' ? (c.prese ??= []) : null;
+}
+
+const separa = (dove: string): [string, string] => {
+  const i = dove.lastIndexOf('/');
+  return [dove.slice(0, i), dove.slice(i + 1)];
+};
+const segDi = (k: string): string | null => (k === 'cosa' ? 'c' : /^altra\d+$/.test(k) ? `a${k.slice(5)}` : null);
+
 function pezzoLineaA(dove: string): PezzoLinea | null {
   if (dove === 'base') return stato.base;
-  const [i, k] = dove.split('/');
-  const p = stato.prese[+i];
-  if (k === 'cosa' && p?.cosa?.k === 'linea') return p.cosa;
-  if (k?.startsWith('altra') && p) {
-    const x = p.altre?.[+k.slice(5)];
-    if (x?.k === 'linea') return x;
-  }
-  return null;
+  const [via, k] = separa(dove);
+  const seg = segDi(k);
+  const c = seg ? cosaDi(presaA(via), seg) : null;
+  return c?.k === 'linea' ? c : null;
 }
 
 function incastra(tipo: Tipo, valore: string, dove: string): void {
@@ -349,7 +387,7 @@ function incastra(tipo: Tipo, valore: string, dove: string): void {
       // va nella prima presa vuota, o in una presa nuova (corona sul puntino, in fondo sulle altre linee).
       if (tipo === 'aperture') {
         stato.prese.push(nuovaPresa(valore as TipoAperture));
-        evidenzia = stato.prese.length - 1;
+        evidenzia = `${stato.prese.length - 1}`;
         return;
       }
       if (tipo !== 'linea' && tipo !== 'oggetto') return;
@@ -360,7 +398,7 @@ function incastra(tipo: Tipo, valore: string, dove: string): void {
         stato.prese.push(p);
       }
       p.cosa = cosa;
-      evidenzia = stato.prese.indexOf(p);
+      evidenzia = `${stato.prese.indexOf(p)}`;
       return;
     }
     if (dove === 'base') {
@@ -369,12 +407,19 @@ function incastra(tipo: Tipo, valore: string, dove: string): void {
     }
     if (dove === 'nuova') {
       if (tipo === 'aperture') stato.prese.push(nuovaPresa(valore as TipoAperture));
-      evidenzia = stato.prese.length - 1;
+      evidenzia = `${stato.prese.length - 1}`;
       return;
     }
-    const [i, k] = dove.split('/');
-    const p = stato.prese[+i];
+    const [via, k] = separa(dove);
+    const p = presaA(via);
     if (!p) return;
+    // Un'apertura lasciata su una linea già montata: quella linea ha ora le sue prese.
+    const linea = pezzoLineaA(dove);
+    if (tipo === 'aperture' && linea && k !== 'aperture') {
+      (linea.prese ??= []).push(nuovaPresa(valore as TipoAperture));
+      evidenzia = `${via}.${segDi(k)}.${linea.prese.length - 1}`;
+      return;
+    }
     if (k === 'aperture' && tipo === 'aperture') {
       const q = nuovaPresa(valore as TipoAperture);
       p.aperture = q.aperture;
@@ -440,14 +485,14 @@ let regola: { dove: string; x: number; y: number; prima: string; mosso: boolean 
 
 function applicaScrub(dove: string, dx: number, dy: number, base: Stato): void {
   stato = JSON.parse(JSON.stringify(base)) as Stato;
-  const [i, k] = dove.split('/');
+  const [via, k] = separa(dove);
   const lin = pezzoLineaA(dove);
   if (lin) {
     lin.lung = Math.max(0.3, Math.min(8, +(lin.lung * Math.exp(dx / 160)).toFixed(2)));
     if (lin.forma !== 'dritta' || dy !== 0) lin.piega = Math.round(Math.max(-720, Math.min(720, lin.piega - dy * 1.5)));
     return;
   }
-  const p = stato.prese[+i];
+  const p = presaA(via);
   if (!p) return;
   if (k === 'aperture') p.quante = Math.max(1, Math.min(48, Math.round(p.quante + dx / 12)));
   if (k === 'volte') p.volte = Math.max(1, Math.min(24, Math.round(p.volte + dx / 14)));
@@ -531,15 +576,20 @@ function avvia(): void {
       else l.cresce = 0;
     });
     if (t.dataset.modo) cambia(() => {
-      const p = stato.prese[+t.dataset.modo!];
+      const p = presaA(t.dataset.modo!);
+      if (!p) return;
       const giro: ModoScelta[] = ['turno', 'caso', 'ordine'];
       p.modo = giro[(giro.indexOf(p.modo ?? 'turno') + 1) % 3];
     });
-    if (t.dataset.togli) cambia(() => { stato.prese.splice(+t.dataset.togli!, 1); evidenzia = null; });
+    if (t.dataset.togli) cambia(() => {
+      const via = t.dataset.togli!;
+      listaDi(via)?.splice(+via.split('.').pop()!, 1);
+      evidenzia = null;
+    });
   });
   banco.addEventListener('pointerover', (e) => {
     const r = (e.target as HTMLElement).closest<HTMLElement>('.riga[data-riga]');
-    const n = r ? +r.dataset.riga! : null;
+    const n = r ? r.dataset.riga! : null;
     if (n !== evidenzia && !regola && !preso) {
       evidenzia = n;
       document.querySelectorAll('.riga.accesa').forEach((x) => x.classList.remove('accesa'));

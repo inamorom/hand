@@ -114,3 +114,6 @@ body[data-preso] .casella:not(.attende), body[data-preso] .riga.nuova:not(:has(.
 .pezzo { position: relative; }
 .pezzo .nome, .rinomina { position: absolute; left: 6px; bottom: 4px; font-size: 12px; background: rgba(255,255,255,0.85); padding: 0 3px; cursor: text; }
 .rinomina { width: 84px; font: inherit; font-size: 13px; border: 1px solid var(--inchiostro); }
+
+.gruppo { display: flex; flex-direction: column; gap: 8px; }
+.prese.annidate { margin-left: 380px; border-left-style: dotted; }

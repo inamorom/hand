@@ -29,6 +29,8 @@ export interface PezzoLinea {
   cresce?: number;
   /** Spessore lungo la linea: va a punta, o si gonfia nel mezzo. */
   spessore?: 'punta' | 'pancia';
+  /** Le prese di questa linea: un pezzo può avere i suoi pezzi attaccati (annidamento). */
+  prese?: Presa[];
 }
 export interface PezzoOggetto {
   k: 'oggetto';
@@ -185,15 +187,14 @@ function giuntoDi(p: Presa): Partial<Giunto> {
   return { stacco: false, distanza: 0, continuita: 'liscio', angolo: 0 };
 }
 
-/**
- * Lo stato del banco → una libreria con un oggetto `radice`. `prefisso` tiene
- * separati i nomi quando il banco si mette nel cassetto come oggetto nuovo.
- */
-export function libreriaDi(s: Stato, radice: string, prefisso: string, salvati: Libreria): Libreria {
-  const lib: Libreria = { ...OGGETTI_DI_GIO, ...salvati };
+/** Il nome della regola di una presa, dal suo indirizzo nel banco ("0", "0.c.1", "2.a0.0"). */
+export const nomeRegola = (via: string): string => `presa${via.replace(/\./g, '_')}`;
+
+function montaPrese(lib: Libreria, prese: Presa[], via: string, parte: string, prefisso: string): { gruppi: Gruppo[]; regole: Regola[] } {
   const gruppi: Gruppo[] = [];
   const regole: Regola[] = [];
-  s.prese.forEach((p, i) => {
+  prese.forEach((p, i) => {
+    const qui = via ? `${via}.${i}` : `${i}`;
     const etichetta = p.aperture === 'capo' ? 'fine' : `a${i}`;
     const g = gruppoDi(p, etichetta);
     if (g) gruppi.push(g);
@@ -201,9 +202,7 @@ export function libreriaDi(s: Stato, radice: string, prefisso: string, salvati: 
     const nomi = [p.cosa, ...(p.altre ?? [])].map((c, j): string | null => {
       if (c.k === 'niente') return null;
       if (c.k === 'oggetto') return c.nome;
-      const n = `${prefisso}cosa${i}.${j}`;
-      lib[n] = lineaDi(n, c);
-      return n;
+      return montaLinea(lib, c, `${qui}.${j === 0 ? 'c' : `a${j - 1}`}`, prefisso);
     });
     const modo = p.modo ?? 'turno';
     const cosa: Scelta<string | null> =
@@ -215,13 +214,36 @@ export function libreriaDi(s: Stato, radice: string, prefisso: string, salvati: 
             ? { caso: nomi.map((n): [string | null, number] => [n, 1]) }
             : { ordine: nomi.map((n, j): [number, string | null] => [(j + 1) / nomi.length, n]) };
     regole.push({
-      nome: `presa${i}`,
-      dove: { parte: 'base', etichetta, quali: QUALI[p.quali] },
+      nome: nomeRegola(qui),
+      dove: { parte, etichetta, quali: QUALI[p.quali] },
       cosa,
       come: giuntoDi(p),
       volte: p.aperture === 'capo' ? p.volte : 1,
     });
   });
+  return { gruppi, regole };
+}
+
+/** Una linea del banco; se ha prese sue diventa un oggetto (la linea più le sue regole). */
+function montaLinea(lib: Libreria, c: PezzoLinea, via: string, prefisso: string): string {
+  const nome = `${prefisso}${via}`;
+  if (!c.prese?.length) {
+    lib[nome] = lineaDi(nome, c);
+    return nome;
+  }
+  const { gruppi, regole } = montaPrese(lib, c.prese, via, 'l', prefisso);
+  lib[`${nome}~l`] = lineaDi(`${nome}~l`, c, gruppi, true);
+  lib[nome] = { tipo: 'oggetto', nome, parti: [{ id: 'l', oggetto: `${nome}~l` }], regole };
+  return nome;
+}
+
+/**
+ * Lo stato del banco → una libreria con un oggetto `radice`. `prefisso` tiene
+ * separati i nomi quando il banco si mette nel cassetto come oggetto nuovo.
+ */
+export function libreriaDi(s: Stato, radice: string, prefisso: string, salvati: Libreria): Libreria {
+  const lib: Libreria = { ...OGGETTI_DI_GIO, ...salvati };
+  const { gruppi, regole } = montaPrese(lib, s.prese, '', 'base', prefisso);
   const capo = s.prese.some((p) => p.aperture === 'capo');
   lib[`${prefisso}base`] = lineaDi(`${prefisso}base`, s.base, gruppi, capo || s.base.forma !== 'puntino');
   lib[radice] = { tipo: 'oggetto', nome: radice, parti: [{ id: 'base', oggetto: `${prefisso}base` }], regole };
