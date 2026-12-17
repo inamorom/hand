@@ -150,6 +150,12 @@ function attacca(lib: Lib, radice: string, da: string, porta: string, cosa: stri
     r.volte = (fissoDi(r.volte) ?? 1) + 1;
     return nuova;
   }
+  // La stessa cosa di nuovo sulla sua porta, dove già si attacca a sé: la catena si allunga.
+  const catena = o.regole.find((r) => cosa === da && r.dove.parte === src.parte && (r.dove.etichetta ?? '') === porta && candidati(r.cosa).includes(cosa));
+  if (catena) {
+    catena.volte = (fissoDi(catena.volte) ?? 1) + 1;
+    return nuova;
+  }
   // Sulla stessa porta c'è già un filo: la cosa nuova entra nella scelta, a caso.
   const gia = o.regole.find((r) => r.dove.parte === src.parte && (r.dove.etichetta ?? '') === porta && r.dove.quali === undefined);
   if (gia) {
@@ -173,6 +179,39 @@ function aggiungiParte(lib: Lib, radice: string, cosa: string): Lib {
   let n = o.parti.length + 1;
   while (o.parti.some((p) => p.id === `parte ${n}`)) n++;
   o.parti.push({ id: `parte ${n}`, oggetto: cosa, x: o.parti.length * 25, y: 0 });
+  return nuova;
+}
+
+/** Togliere una cosa dal disegno: le parti che la usano, le regole che la attaccano, e quelle che partono da lei. */
+function togli(lib: Lib, radice: string, cosa: string): Lib {
+  const nuova = clona(lib);
+  for (const id of Object.keys(nuova)) {
+    const o = nuova[id];
+    if (o.tipo !== 'oggetto') continue;
+    const via = new Set<string>();
+    o.parti = o.parti.filter((p) => (p.oggetto === cosa ? (via.add(p.id), false) : true));
+    for (const r of o.regole) {
+      const c = r.cosa;
+      if (c === cosa) via.add(r.nome);
+      else if (c !== null && typeof c === 'object' && 'caso' in c) {
+        const resto = c.caso.filter(([x]) => x !== cosa);
+        if (resto.length === 0) via.add(r.nome);
+        else r.cosa = resto.length === 1 ? resto[0][0] : { caso: resto };
+      } else if (c !== null && typeof c === 'object' && 'turno' in c) {
+        const resto = c.turno.filter((x) => x !== cosa);
+        if (resto.length === 0) via.add(r.nome);
+        else r.cosa = resto.length === 1 ? resto[0] : { turno: resto };
+      }
+    }
+    // Una regola che parte da ciò che è stato tolto se ne va con lui.
+    let cambiato = true;
+    while (cambiato) {
+      cambiato = false;
+      for (const r of o.regole) if (!via.has(r.nome) && r.dove.parte && via.has(r.dove.parte)) { via.add(r.nome); cambiato = true; }
+    }
+    o.regole = o.regole.filter((r) => !via.has(r.nome));
+  }
+  void radice;
   return nuova;
 }
 
@@ -446,6 +485,10 @@ function avvia(app: HTMLElement): void {
         const a = portaXY(b.nodo, b.porta);
         posizioni.set(cosa, { x: a.x + 90, y: a.y - ALTO / 2 });
       }
+    } else if (volo.cosa && b.nodo === st.radice && !b.porta && st.libreria[st.radice]?.tipo === 'oggetto') {
+      // Lasciata sull'oggetto stesso: diventa una sua parte.
+      const cosa = volo.cosa;
+      store.modifica((l) => aggiungiParte(l, st.radice, cosa));
     } else if (volo.daPorta && b.nodo && !b.porta) {
       const da = volo.daPorta;
       const nodo = b.nodo;
@@ -472,7 +515,7 @@ function avvia(app: HTMLElement): void {
     document.querySelectorAll('.bersaglio').forEach((e) => e.classList.remove('bersaglio'));
     const b = bersaglioSotto(ev);
     if (b.porta) document.querySelector(`[data-porta="${CSS.escape(b.porta)}"][data-nodo="${CSS.escape(b.nodo ?? '')}"]`)?.classList.add('bersaglio');
-    else if (b.nodo && volo.daPorta) document.querySelector(`.nodo[data-nodo="${CSS.escape(b.nodo)}"]`)?.classList.add('bersaglio');
+    else if (b.nodo && (volo.daPorta || b.nodo === store.get().radice)) document.querySelector(`.nodo[data-nodo="${CSS.escape(b.nodo)}"]`)?.classList.add('bersaglio');
   });
   window.addEventListener('pointerup', (ev) => atterra(ev));
 
@@ -538,7 +581,7 @@ function avvia(app: HTMLElement): void {
           let lung = 0;
           try { lung = path.getTotalLength(); } catch { lung = 0; }
           const mezzo = lung ? path.getPointAtLength(lung * 0.5) : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-          const conStacco = (typeof stacco === 'boolean' ? stacco : true) && (distanza ?? 0) > 0;
+          const conStacco = typeof stacco === "boolean" ? stacco : true;
           if (conStacco && lung) {
             const buco = Math.min(lung * 0.35, 4 + (distanza ?? 0) * 5);
             path.setAttribute('stroke-dasharray', `${lung / 2 - buco / 2} ${buco} ${lung}`);
@@ -650,10 +693,20 @@ function avvia(app: HTMLElement): void {
         (ev) => {
           const dx = (ev.clientX - da.x) / cam.k, dy = (ev.clientY - da.y) / cam.k;
           if (Math.abs(dx) + Math.abs(dy) > 3) mosso = true;
+          // Riportare un nodo sullo scaffale lo toglie dal disegno: lo scaffale si apre ad accoglierlo.
+          const sopra = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.scaffale');
+          scaffale.classList.toggle('cestino', !!sopra && n.id !== store.get().radice);
           posizioni.set(n.id, { x: da.px + dx, y: da.py + dy });
           g.setAttribute('transform', `translate(${da.px + dx},${da.py + dy})`);
         },
-        () => {
+        (ev) => {
+          scaffale.classList.remove('cestino');
+          const sotto = document.elementFromPoint(ev.clientX, ev.clientY);
+          if (mosso && n.id !== store.get().radice && sotto?.closest('.scaffale')) {
+            posizioni.delete(n.id);
+            store.modifica((l) => togli(l, store.get().radice, n.id));
+            return;
+          }
           if (mosso) disegnaTutto();
           else {
             filoScelto = null;
@@ -714,12 +767,14 @@ function avvia(app: HTMLElement): void {
         store.modifica((l) => {
           const n = clona(l);
           const rr = regolaDi(n, oggetto, r.nome) as G.Regola;
-          rr.come = { ...(rr.come ?? {}), distanza: conFisso(rr.come?.distanza, v), stacco: v > 0 };
+          rr.come = { ...(rr.come ?? {}), distanza: conFisso(rr.come?.distanza, v) };
           return n;
         }, `distanza-${r.nome}`);
       },
       () => {
         if (mosso) return;
+        // Il giunto scritto come scelta (a turno, a caso) non si cambia col clic: si apre la scheda.
+        if (r.come?.continuita !== undefined && typeof r.come.continuita !== 'string') return;
         store.modifica((l) => {
           const n = clona(l);
           const rr = regolaDi(n, oggetto, r.nome) as G.Regola;
@@ -729,6 +784,17 @@ function avvia(app: HTMLElement): void {
         });
       },
     );
+    // Doppio clic: stacco sì / no (senza stacco la distanza diventa un ponte d'inchiostro).
+    g.addEventListener('dblclick', (ev) => {
+      ev.stopPropagation();
+      store.modifica((l) => {
+        const n = clona(l);
+        const rr = regolaDi(n, oggetto, r.nome) as G.Regola;
+        const ora = typeof rr.come?.stacco === 'boolean' ? rr.come.stacco : true;
+        rr.come = { ...(rr.come ?? {}), stacco: !ora };
+        return n;
+      });
+    });
     return g;
   }
 
@@ -782,14 +848,15 @@ function avvia(app: HTMLElement): void {
       const v = gt.leggi(st.libreria);
       const f = fissoDi(v) ?? 0;
       const c = casoDi(v);
-      const passoBase = Math.max(0.01, Math.abs(f) > 20 ? 1 : Math.abs(f) > 2 ? 0.1 : 0.02);
+      const intero = /(volte|quante)$/.test(gt.indirizzo);
+      const minimo = intero ? 1 : /grandezza$/.test(gt.indirizzo) ? 0.05 : /(distanza|di|mm|onda)$/.test(gt.indirizzo) ? 0 : -Infinity;
+      const passoBase = intero ? 1 : Math.max(0.01, Math.abs(f) > 20 ? 1 : Math.abs(f) > 2 ? 0.1 : 0.02);
       const el = h('div', { class: 'gettone', title: gt.indirizzo, 'data-indirizzo': gt.indirizzo, 'data-testid': 'gettone' });
       const sv = s('svg', { width: 76, height: 16, class: 'ventaglio' });
       // Il caso si vede: una fascia larga quanto il ±.
       const scala = Math.max(Math.abs(f), c, 1) * 2;
       const mx = 38, larg = Math.min(70, (c / scala) * 70 * 2);
       sv.append(s('rect', { x: mx - larg / 2, y: 6, width: larg, height: 4, rx: 2, class: 'fascia' }));
-      sv.append(s('line', { x1: mx, x2: mx, y1: 2, y2: 14, class: 'asse' }));
       el.append(h('span', { class: 'ico' }, icona(gt.indirizzo)), h('span', { class: 'num' }, scrivi(f)), c ? h('span', { class: 'piu' }, `±${scrivi(c)}`) : '', sv);
       let da = { x: 0, y: 0, f: 0, c: 0 };
       trascina(
@@ -797,7 +864,7 @@ function avvia(app: HTMLElement): void {
         (ev) => { da = { x: ev.clientX, y: ev.clientY, f, c }; el.classList.add('tirato'); },
         (ev) => {
           const dx = ev.clientX - da.x, dy = da.y - ev.clientY;
-          const nf = +(da.f + Math.round(dx / 4) * passoBase).toFixed(3);
+          const nf = Math.max(minimo, +(da.f + Math.round(dx / (intero ? 12 : 4)) * passoBase).toFixed(3));
           const nc = Math.max(0, +(da.c + Math.round(dy / 4) * passoBase).toFixed(3));
           store.modifica((l) => {
             const n = clona(l);
@@ -817,7 +884,7 @@ function avvia(app: HTMLElement): void {
   function disegnaScaffale(st: Stato): void {
     scaffale.replaceChildren();
     for (const id of Object.keys(st.libreria)) {
-      if (id === st.radice) continue;
+      if (id === st.radice || id.endsWith('(ricalco)')) continue;
       const b = h('div', { class: 'cosa', title: st.libreria[id].nome, 'data-cosa': id });
       const sv = s('svg', { width: 56, height: 46 });
       sv.append(miniatura(st.libreria, id, st.seme, 56, 46));
