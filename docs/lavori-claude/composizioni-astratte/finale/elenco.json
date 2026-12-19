@@ -1,0 +1,14 @@
+[
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/prati.ts","export":"PRATI","radice":"Prato al vento","seme":"e","nota":"Il vento è un grafico per ordine, con una raffica; il verso cambia col seme."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/mazzi.ts","export":"MAZZI","radice":"Mazzo che pende","seme":"a","nota":"Il peso cresce dal primo all'ultimo stelo; l'ultimo finisce sempre in un ricciolo grande."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/cascate.ts","export":"CASCATE","radice":"Fili con corone","seme":"d","nota":"Fili da un punto che ricadono come un salice; corone più grandi al centro."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/nastri.ts","export":"NASTRI","radice":"Scoppio annidato","seme":"e","nota":"Bracci che finiscono in pieghe del tuo nastro e in piccoli ventagli di pieghe aperte."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/cascate.ts","export":"CASCATE","radice":"Pioggia di anse","seme":"b","nota":"Fili che ondeggiano e poi si arricciano in anse della linea stessa, più lunghi al centro."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/mazzi.ts","export":"MAZZI","radice":"Mazzo annidato","seme":"c","nota":"Lo stesso nodo a ventaglio su due o tre livelli, ramo per ramo."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/prati.ts","export":"PRATI","radice":"Prato rado","seme":"b","nota":"Pochi gesti alti scelti a caso pesato su un'erba di linee corte, tutto 1:1."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/cascate.ts","export":"CASCATE","radice":"Goccia che si sdoppia","seme":"c","nota":"Una forcella che si ripete quattro volte; a ogni generazione è più facile fermarsi."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/nastri.ts","export":"NASTRI","radice":"Nastro che fiorisce","seme":"c","nota":"Lo stelo sale con le tue pieghe in ordine a caso; la testa è fatta di occhielli del nastro."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/mazzi.ts","export":"MAZZI","radice":"Ventaglio","seme":"f","nota":"Steli da una base sfalsata, il ventaglio pende da una parte a caso."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/prati.ts","export":"PRATI","radice":"Prato appeso","seme":"b","nota":"Il prato di gesti capovolto: frange che pendono da un soffitto che non si vede."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/mazzi.ts","export":"MAZZI","radice":"Mazzo legato","seme":"b","nota":"Vita vuota, legatura scelta a caso (spesso nessuna), mazzo un po' inclinato."}
+]

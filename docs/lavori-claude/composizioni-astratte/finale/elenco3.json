@@ -1,0 +1,51 @@
+[
+ {
+  "modulo": "/home/user/hand/src/composition/disegni/astratti/cascate.ts",
+  "export": "CASCATE",
+  "radice": "Fontana nel vento",
+  "seme": "c",
+  "nota": "La fontana con un vento: verso e forza a caso, uguali per tutti i getti."
+ },
+ {
+  "modulo": "/home/user/hand/src/composition/disegni/astratti/mazzi.ts",
+  "export": "MAZZI",
+  "radice": "Mazzo che rimbalza",
+  "seme": "a",
+  "nota": "Ogni stelo rimbalza: un arco, poi archi sempre più corti a spigolo."
+ },
+ {
+  "modulo": "/home/user/hand/src/composition/disegni/astratti/nastri.ts",
+  "export": "NASTRI",
+  "radice": "Nastro che sboccia",
+  "seme": "e",
+  "nota": "Un nastro solo, una linea: le tue pieghe salgono sempre più piccole e in cima si aprono più grandi."
+ },
+ {
+  "modulo": "/home/user/hand/src/composition/disegni/astratti/nastri.ts",
+  "export": "NASTRI",
+  "radice": "Corona di nastro",
+  "seme": "b",
+  "nota": "Pieghe aperte e corte del tuo nastro, in tondo; sotto lo stelo."
+ },
+ {
+  "modulo": "/home/user/hand/src/composition/disegni/astratti/costellazioni.ts",
+  "export": "COSTELLAZIONI",
+  "radice": "Vortice a bracci",
+  "seme": "a",
+  "nota": "Da 2 a 4 spirali di gesti attorno a un centro vuoto."
+ },
+ {
+  "modulo": "/home/user/hand/src/composition/disegni/astratti/mazzi.ts",
+  "export": "MAZZI",
+  "radice": "Due vortici",
+  "seme": "c",
+  "nota": "Due mazzi che si avvitano in versi opposti dalla stessa base."
+ },
+ {
+  "modulo": "/home/user/hand/src/composition/disegni/astratti/mazzi.ts",
+  "export": "MAZZI",
+  "radice": "Mazzo che si avvita",
+  "seme": "d",
+  "nota": "Ora con più steli: ognuno gira più del precedente."
+ }
+]

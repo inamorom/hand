@@ -1,0 +1,9 @@
+{ "titolo": "Ultimo giro: quattro idee nuove",
+  "sotto": "Fatte dopo le tavole di prima, con altri due giri di giudici. I due fiori di nastro sostituiscono Fontana e Soffione, che i giudici trovavano troppo letterali.",
+  "colonne": 4,
+  "celle": [
+    {"modulo":"giochi/fiorinastro.ts","export":"FIORI_DI_NASTRO","radice":"Alone","seme":"a","nome":"Alone","riga":"Un nodo di nastro con quattro pieghe lente e attorno un alone rado di pieghe piccole staccate, di misure diverse."},
+    {"modulo":"giochi/fiorinastro.ts","export":"FIORI_DI_NASTRO","radice":"Fontana sciolta","seme":"a","nome":"Fontana sciolta","riga":"Tre nastri corti partono quasi dallo stesso punto a ventaglio e finiscono con la tua coda. Niente stelo."},
+    {"modulo":"giochi/sorpresa.ts","export":"SORPRESA","radice":"Pioggia","seme":"d","nome":"Pioggia","riga":"Pieghe singole staccate che cadono: piccole e rade in alto, grandi e fitte in basso, tutte inclinate dalla stessa parte."},
+    {"modulo":"giochi/sorpresa.ts","export":"SORPRESA","radice":"Chiocciola","seme":"a","nome":"Chiocciola con gesto","riga":"Un mazzetto di pieghe e un gesto dritto e lungo che parte staccato dalla coda, senza toccarlo."}
+  ] }

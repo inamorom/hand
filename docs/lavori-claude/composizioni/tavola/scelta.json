@@ -1,0 +1,17 @@
+{ "titolo": "Nastri e composizioni simili a fiori",
+  "sotto": "Tre artisti e due giudici, quattro giri. Riga 1: il tuo nastro con la tua regola (pieghe tue in ordine a caso, linee a distanza). Riga 2: fiori fatti di nastro. Riga 3: composizioni libere con i gesti. Tutto a penna fine, nero su bianco; ogni disegno cambia con il seme.",
+  "colonne": 4,
+  "celle": [
+    {"modulo":"giochi/nastri.ts","export":"NASTRI","radice":"Arco","seme":"b","nome":"Arco, a grandezza vera","riga":"Le tue pieghe a 1:1 salgono e scendono lungo un grande arco. Gli occhielli si sovrappongono una volta, a catena, come nel tuo ricalco."},
+    {"modulo":"giochi/nastri.ts","export":"NASTRI","radice":"Attorno al vuoto","seme":"c","nome":"Attorno al vuoto","riga":"Una ghirlanda di pieghe attorno a un cerchio bianco che nessuna linea attraversa."},
+    {"modulo":"giochi/nastri.ts","export":"NASTRI","radice":"Due nastri","seme":"d","nome":"Due nastri","riga":"Due file di grandezza diversa: il secondo nastro tiene la distanza dal primo come da se stesso."},
+    {"modulo":"giochi/nastri.ts","export":"NASTRI","radice":"Punte","seme":"a","nome":"Punte","riga":"Più gomiti e la punta del triangolo della foto: il nastro torna indietro e avanza lo stesso."},
+    {"modulo":"giochi/fiorinastro.ts","export":"FIORI_DI_NASTRO","radice":"Nastro in fiore","seme":"b","nome":"Nastro in fiore","riga":"Il tuo nastro a grandezza piena è lui il fiore: gira attorno a un vuoto, senza stelo né puntino."},
+    {"modulo":"giochi/fiorinastro.ts","export":"FIORI_DI_NASTRO","radice":"Due giri","seme":"b","nome":"Due giri","riga":"Due archi di nastro che si guardano attorno a un vuoto comune, con due varchi."},
+    {"modulo":"giochi/fiorinastro.ts","export":"FIORI_DI_NASTRO","radice":"Corolla di pieghe","seme":"a","nome":"Corolla di pieghe","riga":"Pieghe del nastro staccate attorno a un punto, come una girandola."},
+    {"modulo":"giochi/fiorinastro.ts","export":"FIORI_DI_NASTRO","radice":"Petali e raggi","seme":"c","nome":"Petali e raggi","riga":"Una piega e due raggi a turno; un raggio sparisce piuttosto che infilzare una piega."},
+    {"modulo":"giochi/liberi.ts","export":"LIBERI","radice":"Prato sul nastro","seme":"c","nome":"Prato sul nastro","riga":"Il nastro fa da terra e i gesti-fiore salgono dai suoi nodi, fuori dalle anse."},
+    {"modulo":"giochi/liberi.ts","export":"LIBERI","radice":"Vortice","seme":"a","nome":"Vortice","riga":"Pochi viticci lunghi che girano tutti dallo stesso verso attorno a un punto."},
+    {"modulo":"giochi/liberi.ts","export":"LIBERI","radice":"Vento","seme":"b","nome":"Vento","riga":"Due fili alti piegati dal vento, con teste curve, sopra un'erba rada."},
+    {"modulo":"giochi/liberi.ts","export":"LIBERI","radice":"Fuochi","seme":"c","nome":"Fuochi","riga":"Scie di trattini e scoppi a quote diverse, con raggi lunghi e corti piegati."}
+  ] }
