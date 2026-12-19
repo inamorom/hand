@@ -1,13 +1,10 @@
 /**
- * S1 · I pezzi base, l'anemone costruito con i pezzi base, e i controlli che
- * le tre interfacce di prova condividono. Qui non c'è interfaccia: si prova
- * che i pezzi fanno quello che Gio ha chiesto (aperture numerate, scelta pari
- * o dispari, annidamento con un nome, scala 1:1, scelta casuale, spessore
- * lungo la linea).
+ * S1 · I pezzi base del motore vecchio (`pieces.ts`), l'anemone costruito con
+ * quei pezzi e la penna semplice della pagina di prova. Restano finché il
+ * motore vecchio non viene tolto: ogni capacità provata qui è provata anche
+ * sul motore nuovo, nella pagina (`prove-mappa.test.ts`) o nella grammatica.
  */
 
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   addLine,
@@ -28,21 +25,10 @@ import {
   withLineFamilyParam,
   withLinePoints,
   type CompositeObjectDef,
-  type ObjectLibrary,
   type PrimitiveObjectDef,
   type Vec2,
 } from '../src/core';
-import {
-  aggiungiCandidato,
-  campiCorona,
-  campiGiunto,
-  campiRegolaDove,
-  campiVariazione,
-  campoNome,
-  leggiScelta,
-  togliCandidato,
-} from '../src/prove/campi';
-import { ANEMONE_RING_TAG, ANEMONE_ROOT_ID, buildAnemoneLibrary } from '../src/prove/oggetti/anemone';
+import { ANEMONE_RING_TAG, ANEMONE_ROOT_ID, buildAnemoneLibrary } from './helpers/anemone-vecchio';
 import { DEFAULT_SIMPLE_PEN, simplePenOutline } from '../src/prove/penna';
 import { registerCurveGenerator, unregisterCurveGenerator } from '../src/core/curveGenerators';
 import { fingerprint } from './helpers/fingerprint';
@@ -188,77 +174,6 @@ describe('anemone dai pezzi base (foto 23.14)', () => {
       }),
     );
     expect(impronte).toMatchSnapshot();
-  });
-});
-
-describe('controlli condivisi dalle tre interfacce', () => {
-  const scrivi = (lib: ObjectLibrary, campo: { scrivi: (l: ObjectLibrary, v: number | string | boolean) => ObjectLibrary }, v: number | string | boolean) =>
-    campo.scrivi(lib, v);
-
-  it('ogni controllo dichiara chi l\'ha voluto e perché (color-code)', () => {
-    const tutti = [
-      campoNome('anemone'),
-      ...campiCorona('puntino', ANEMONE_RING_TAG),
-      ...campiRegolaDove('anemone', 'viticci'),
-      ...campiGiunto('anemone', 'viticci'),
-      ...campiVariazione({ tipo: 'oggetto', objectId: 'viticcio' }).flatMap((v) => v.campi),
-    ];
-    for (const c of tutti) {
-      expect(c.prov, c.id).toBeTruthy();
-      expect(c.perche.length, c.id).toBeGreaterThan(10);
-      expect(c.aiuto.length, c.id).toBeGreaterThan(10);
-    }
-    expect(new Set(tutti.map((c) => c.id)).size).toBe(tutti.length);
-  });
-
-  it('cambiare il numero di aperture cambia il numero di viticci', () => {
-    const [quante] = campiCorona('puntino', ANEMONE_RING_TAG);
-    let lib = buildAnemoneLibrary();
-    lib = scrivi(lib, quante, 7);
-    expect(quante.leggi(lib)).toBe(7);
-    const res = evaluateObject(lib, ANEMONE_ROOT_ID, { seed: 'a' });
-    expect(res.strokes.length).toBeLessThanOrEqual(8);
-    expect(res.connections.every((c) => c.targetOpeningIndex <= 7)).toBe(true);
-  });
-
-  it('"solo le pari" attacca solo alle aperture pari', () => {
-    const quali = campiRegolaDove('anemone', 'viticci')[1];
-    const lib = scrivi(buildAnemoneLibrary(), quali, 'even');
-    const res = evaluateObject(lib, ANEMONE_ROOT_ID, { seed: 'a' });
-    expect(res.connections.length).toBeGreaterThan(0);
-    expect(res.connections.every((c) => c.targetOpeningIndex % 2 === 0)).toBe(true);
-  });
-
-  it('lo spazio vuoto e lo stacco di penna del giunto arrivano nel disegno', () => {
-    const [, stacco, distanza] = campiGiunto('anemone', 'viticci');
-    let lib = scrivi(buildAnemoneLibrary(), distanza, 6);
-    lib = scrivi(lib, stacco, false);
-    const res = evaluateObject(lib, ANEMONE_ROOT_ID, { seed: 'a' });
-    for (const c of res.connections) expect(c.posGapMm).toBeCloseTo(6, 6);
-    expect(res.connections.every((c) => c.penUp === false)).toBe(true);
-  });
-
-  it('le scelte si aggiungono e si tolgono; "niente" lascia l\'apertura vuota', () => {
-    let lib = buildAnemoneLibrary();
-    expect(leggiScelta(lib, 'anemone', 'viticci').candidates).toHaveLength(3);
-    lib = togliCandidato(lib, 'anemone', 'viticci', 0);
-    lib = togliCandidato(lib, 'anemone', 'viticci', 0);
-    // Resta solo "niente": nessun viticcio.
-    expect(evaluateObject(lib, ANEMONE_ROOT_ID, { seed: 'a' }).strokes).toHaveLength(1);
-    lib = aggiungiCandidato(lib, 'anemone', 'viticci', { objectId: 'viticcio', weight: 1000 });
-    expect(evaluateObject(lib, ANEMONE_ROOT_ID, { seed: 'a' }).strokes.length).toBeGreaterThan(15);
-  });
-
-  it('la variazione scritta su una regola vale per ciò che la regola attacca', () => {
-    const voce = campiVariazione({ tipo: 'regola', objectId: 'anemone', ruleId: 'viticci' })
-      .find((v) => v.voce.chiave === 'lengthScale')!;
-    let lib = scrivi(buildAnemoneLibrary(), voce.campi[0], 'fixed');
-    lib = scrivi(lib, voce.campi[1], 0.5);
-    const base = spineArcLength((lib.viticcio as PrimitiveObjectDef).spine);
-    const res = evaluateObject(lib, ANEMONE_ROOT_ID, { seed: 'a' });
-    const corti = res.strokes.filter((s) => s.meta?.module === 'viticcio');
-    expect(corti.length).toBeGreaterThan(5);
-    for (const s of corti) expect(spineArcLength(s.spine)).toBeLessThan(base * 0.8);
   });
 });
 
@@ -442,29 +357,5 @@ describe('variazione di lato: i viticci piegano da tutte e due le parti', () => 
       expect(sinistra).toBeGreaterThanOrEqual(4);
       expect(destra).toBeGreaterThanOrEqual(4);
     }
-  });
-});
-
-describe('color-code: tra virgolette solo le parole esatte di Gio', () => {
-  const intento = readFileSync(join(__dirname, '..', 'INTENTO.md'), 'utf8').replace(/’/g, "'");
-  const cartella = join(__dirname, '..', 'src', 'prove');
-  const file = [
-    ...readdirSync(cartella).filter((f) => f.endsWith('.ts')).map((f) => join(cartella, f)),
-    join(cartella, 'oggetti', 'anemone.ts'),
-    join(__dirname, '..', 'src', 'core', 'pieces.ts'),
-  ];
-
-  it('ogni citazione accanto a un numero di messaggio (#N) si trova in INTENTO.md', () => {
-    const sbagliate: string[] = [];
-    for (const f of file) {
-      readFileSync(f, 'utf8').split('\n').forEach((riga, i) => {
-        if (!/#\d/.test(riga)) return;
-        for (const m of riga.matchAll(/"([^"]{6,})"/g)) {
-          const citazione = m[1].replace(/\\'/g, "'").replace(/’/g, "'");
-          if (!intento.includes(citazione)) sbagliate.push(`${f}:${i + 1} «${citazione}»`);
-        }
-      });
-    }
-    expect(sbagliate).toEqual([]);
   });
 });

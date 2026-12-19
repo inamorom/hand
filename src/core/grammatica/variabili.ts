@@ -14,8 +14,13 @@
  * starting value is the one that does nothing. The exceptions that come from
  * Gio are marked with `partenzaDa`.
  *
- * The page shows this table beside every value; a test checks that every
- * address the engine reads has a row here.
+ * The trial page shows this table beside every value (`src/prove/modello.ts`
+ * takes "who wanted it" from here for each of its rows). Two tests keep it
+ * honest: every address the engine reads in the drawings has a row here
+ * (`grammatica-disegni`), and every value the engine explains has a row in
+ * the page with its origin (`prove-mappa`). They prove that rows exist and
+ * that the cited messages exist, not that a message asks for that variable:
+ * that reading is a person's.
  */
 
 export type Chi =
@@ -94,7 +99,7 @@ const diOgniOggetto = (cosa: 'linea' | 'oggetto'): Variabile[] => [
     'sì · no',
     'no',
     SI,
-    foto('Due fiori della cascata (23.15_#2) sono lo stesso gesto, uno specchiato; Gio lo conferma sulle tavole (#71).'),
+    foto('Due fiori della cascata (23.15_#2) sono lo stesso gesto, uno specchiato: lo ha letto l\'architettura dalla foto. Gio ha detto che seguono le stesse regole, non che uno è specchiato.'),
   ),
   riga(cosa, 'Nome e misura', 'oggetto/seme', 'seme', 'una parola', 'quello del foglio', NO, agente('Serve a riavere lo stesso disegno e a rimescolare un oggetto solo.')),
   riga(cosa, 'Nome e misura', 'oggetto/ingombro', 'ingombro', 'mm', 'automatico', NO, agente('Raggio usato da "non si toccano"; di solito si misura da solo.')),
@@ -113,7 +118,7 @@ export const VARIABILI: Variabile[] = [
   // --- Linea -------------------------------------------------------------------
   ...diOgniOggetto('linea'),
   riga('linea', 'Forma', 'forma/famiglia', 'nasce da', 'punti a mano · una famiglia di curve', 'punti a mano', NO, gio([52])),
-  riga('linea', 'Forma', 'forma/punti', 'punti di forma', 'x, y in mm', '—', NO, gio([4])),
+  riga('linea', 'Forma', 'forma/punti', 'punti di forma', 'x, y in mm', '—', NO, agente('C\'era già: una linea nasce da punti messi a mano. Gio ne parla come di una cosa che esiste, senza chiederla in un messaggio.')),
   riga('linea', 'Forma', 'forma/punti/continuita', 'continuità a ogni punto di forma', 'spigolo · liscio · liscio in curvatura', 'liscio in curvatura', NO, gio([4, 30], 'Sui punti messi a mano è una proposta dell\'agente.')),
   riga('linea', 'Forma', 'forma/<parametro>', 'parametri della famiglia', 'dello schema', 'dello schema', SI, gio([52], 'Che siano Valori è una proposta dell\'agente.')),
   riga('linea', 'Passaggi', 'passaggi', 'elenco ordinato di passaggi', 'dal registro aperto', 'vuoto', NO, gio([52])),
@@ -126,7 +131,7 @@ export const VARIABILI: Variabile[] = [
   riga('linea', 'Passaggi', 'passaggi/tremolio/mm', 'Tremolio della forma', 'mm', '0', SI, gio([2, 50])),
   riga('linea', 'Passaggi', 'passaggi/tremolio/onda', 'Tremolio della forma: lunghezza dell\'onda', 'mm', '9', SI, agente('Senza una lunghezza d\'onda il tremolio viene seghettato.')),
   riga('linea', 'Passaggi', 'passaggi/<nome>/<valore>', 'valori e grafici di ogni altro passaggio', 'dello schema', 'dello schema', SI, gio([52], 'Che siano Valori è una proposta dell\'agente.')),
-  riga('linea', 'Lungo la linea', 'lungo/<canale>/grafico', 'grafico lungo la linea (spessore e gli altri canali della penna)', 'moltiplicatore della penna; la pagina mostra mm', 'quello della penna', NO, gio([26, 30])),
+  riga('linea', 'Lungo la linea', 'lungo/<canale>/grafico', 'grafico lungo la linea (spessore e gli altri canali della penna)', 'moltiplicatore della penna; la pagina mostra mm', 'piatto: quello della penna', NO, gio([26, 30])),
   riga('linea', 'Lungo la linea', 'lungo/<canale>/scala', 'quanto, per questa copia', '×', '1', SI, gio([26, 50], 'Che il grafico intero cambi da una copia all\'altra è una proposta dell\'agente.')),
   riga('linea', 'Aperture', 'aperture', 'gruppi di aperture; inizio e fine ci sono sempre', 'elenco', 'inizio e fine accesi', NO, gio([4, 50])),
   riga('linea', 'Penna', 'penna/penna', 'penna', 'una penna del Tratto · nessuna', 'quella del foglio', NO, agente('Ogni linea dice con che penna si traccia; "nessuna" è la linea di costruzione, che non lascia inchiostro.')),

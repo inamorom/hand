@@ -37,6 +37,7 @@ import type {
   Canale,
   Continuita,
   ContinuitaValore,
+  Copia,
   Giunto,
   Gradino,
   Grafico,
@@ -75,6 +76,13 @@ export const GIUNTO_DI_PARTENZA: Giunto = {
   valori: {},
   passaggi: [],
 };
+
+/** The channels a line can carry along itself, and the graph of a channel nobody drew. */
+const CANALI_LUNGO: Canale[] = ['width', 'pressure', 'tilt', 'azimuth', 'speed', 'wetness'];
+const GRAFICO_PIATTO: Grafico = [
+  { u: 0, v: 1 },
+  { u: 1, v: 1 },
+];
 
 export const PENNA_DI_PARTENZA: PenStrategyId = 's1-fineliner-308';
 export const COLORE_DI_PARTENZA = '#111214';
@@ -139,6 +147,7 @@ interface Giro {
   dichiarati: Map<string, string>;
   usati: Set<string>;
   legami: Legame[];
+  copie: Copia[];
   valori: ValoreSpiegato[] | null;
   penna: PenStrategyId;
   colore: string;
@@ -425,7 +434,9 @@ function valutaLinea(giro: Giro, def: Linea, posa: Posa, ctx0: Contesto, rits: R
           : lettore.num(indirizzo, proprio as Num, 0);
     }
     try {
-      p = formaDaFamiglia(def.forma.famiglia, parametri, `${ctx.seme}|${ctx.percorso}`);
+      const nata = formaDaFamiglia(def.forma.famiglia, parametri, `${ctx.seme}|${ctx.percorso}`);
+      p = nata.punti;
+      if (nata.avviso) problema(giro, dove, `La formula di «${def.nome}» non si legge (${nata.avviso}): la linea tiene una forma buona finché non la correggi.`);
     } catch (errore) {
       problema(giro, dove, `La famiglia «${def.forma.famiglia}» non ha dato una linea: ${(errore as Error).message}`);
       p = [{ x: 0, y: 0 }, { x: 10, y: 0 }];
@@ -491,10 +502,14 @@ function valutaLinea(giro: Giro, def: Linea, posa: Posa, ctx0: Contesto, rits: R
       penUpBefore: !tratto.legatoInizio,
       meta: { role: def.nome },
     };
-    for (const [canale, lungo] of Object.entries(def.lungo ?? {}) as Array<[Canale, LungoLaLinea | undefined]>) {
-      if (!lungo) continue;
+    // A channel is there when the line writes it or when someone retouches it; with no graph it is flat (1 everywhere),
+    // so a retouch of the scale alone makes a copy thicker or thinner without drawing anything first.
+    const canali = new Set<Canale>(Object.keys(def.lungo ?? {}) as Canale[]);
+    for (const c of CANALI_LUNGO) if (lettore.ha(`lungo/${c}/scala`) || lettore.ha(`lungo/${c}/grafico`)) canali.add(c);
+    for (const canale of canali) {
+      const lungo: Partial<LungoLaLinea> = def.lungo?.[canale] ?? {};
       const scala = lettore.num(`lungo/${canale}/scala`, lungo.scala, 1);
-      const nodi = lettore.crudo<Grafico>(`lungo/${canale}/grafico`, lungo.grafico).v;
+      const nodi = lettore.crudo<Grafico | undefined>(`lungo/${canale}/grafico`, lungo.grafico).v ?? GRAFICO_PIATTO;
       stroke.envelopes ??= { channels: {} };
       stroke.envelopes.channels[canale] = {
         ...createDefaultEnvelope(canale, 'manual'),
@@ -822,24 +837,35 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
             copri(giro, copri(giro, suoiRitocchi, cosaDaFuori), Object.fromEntries(Object.entries(diQuestaCopia).filter(([indirizzo]) => !indirizzo.startsWith('giunto/')))),
             profondita + 1,
           );
+        // What a discarded attempt wrote in the lists of the sheet is thrown away with it.
         const segno = giro.legami.length;
+        const segnoCopie = giro.copie.length;
+        const segnoValori = giro.valori?.length ?? 0;
         let sub = attacca(ctx.tentativo);
         let legamiSuoi = giro.legami.splice(segno);
+        let copieSue = giro.copie.splice(segnoCopie);
+        let valoriSuoi = giro.valori?.splice(segnoValori) ?? [];
         for (const ricerca of ricerche) {
           let meglio = ricerca.costo(sub.ingombri, fuori.ingombri);
           for (let t = 1; t < ricerca.tentativi && meglio > 0; t++) {
             const prova = attacca(ctx.tentativo + t);
             const legamiDiProva = giro.legami.splice(segno);
+            const copieDiProva = giro.copie.splice(segnoCopie);
+            const valoriDiProva = giro.valori?.splice(segnoValori) ?? [];
             const quanto = ricerca.costo(prova.ingombri, fuori.ingombri);
             if (quanto < meglio) {
               meglio = quanto;
               sub = prova;
               legamiSuoi = legamiDiProva;
+              copieSue = copieDiProva;
+              valoriSuoi = valoriDiProva;
             }
           }
           if (meglio > 0) problema(giro, quiDentro, ricerca.seResta(meglio));
         }
         giro.legami.push(...legamiSuoi);
+        giro.copie.push(...copieSue);
+        giro.valori?.push(...valoriSuoi);
         ap.usate++;
         if (legato && ap.tratto) {
           if (ap.u >= 0.999) ap.tratto.legatoFine = true;
@@ -855,6 +881,10 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
           percorso: ctxR.percorso,
           apertura: numero,
           origine,
+          etichetta: ap.etichetta,
+          cosa: figlio,
+          padre: ctx.percorso,
+          oggetto: def.nome,
         });
         if (ponte) fuori.tratti.push(ponte);
         const prima = fuori.aperture.length;
@@ -886,6 +916,7 @@ function istanzia(giro: Giro, id: string, posa: Posa, ctx: Contesto, rits: Rits,
     problema(giro, ctx.percorso, `«${id}»: troppi oggetti uno dentro l'altro, mi fermo.`);
     return vuoto();
   }
+  giro.copie.push({ percorso: ctx.percorso, id, tipo: def.tipo });
   return def.tipo === 'linea' ? valutaLinea(giro, def, posa, ctx, rits) : valutaOggetto(giro, def, posa, ctx, rits, profondita);
 }
 
@@ -949,6 +980,7 @@ export function valuta(lib: Libreria, radice: string, opzioni: Opzioni | string 
     dichiarati: new Map(),
     usati: new Set(),
     legami: [],
+    copie: [],
     valori: o.spiega ? [] : null,
     penna: o.penna ?? PENNA_DI_PARTENZA,
     colore: o.colore ?? COLORE_DI_PARTENZA,
@@ -990,5 +1022,6 @@ export function valuta(lib: Libreria, radice: string, opzioni: Opzioni | string 
     ingombri: parziale.ingombri,
     problemi: giro.problemi,
     valori: giro.valori ?? [],
+    copie: giro.copie,
   };
 }
