@@ -27,10 +27,10 @@ Gio ha chiesto che tutto il lavoro di Claude sia pubblicato e leggibile da Antig
 | [11](https://github.com/inamorom/hand/pull/11) | `claude/project-thread-ttyhgu` | Cinque versioni dell'interfaccia unica (Foglio, Nodi, Banco, Albero, Lente) + pagina come mappa + PR 8 | Bozza, Gio sceglie la versione |
 | [9](https://github.com/inamorom/hand/pull/9) | `claude/project-thread-f0nfbt` | Interfaccia a gesti sul disegno (`gesti.html`) | Bozza, prova |
 | [10](https://github.com/inamorom/hand/pull/10) | `claude/project-thread-714pkz` | Composizioni astratte: prati, cascate, mazzi, nastri, costellazioni | Bozza, aspetta il parere di Gio |
-| nuova | `claude/project-thread-f3yrd0` | Pagina come mappa (commit `053d58f`, la PR della pagina dopo la 7) + interfaccia a nodi a gesti (`nodi.html`) | Bozza |
-| nuova | `claude/project-thread-troh3y` | Banco dei pezzi (`banco.html`): pezzi, lavagnetta della linea, inchiostro vero, numeri della penna | Bozza |
-| nuova | `claude/project-thread-e6ze4g` | Composizioni casuali sul prototipo: nastri, fiori di nastro, liberi, pagine | Bozza, prova, non si unisce |
-| nuova | `claude/project-thread-2vihis` | Variazioni libere sul nastro sul prototipo (rose, ghirlande, intrecci, nastro largo) | Bozza, prova, non si unisce |
+| [13](https://github.com/inamorom/hand/pull/13) | `claude/project-thread-f3yrd0` | Pagina come mappa (commit `053d58f`, la PR della pagina dopo la 7) + interfaccia a nodi a gesti (`nodi.html`) | Bozza |
+| [14](https://github.com/inamorom/hand/pull/14) | `claude/project-thread-troh3y` | Banco dei pezzi (`banco.html`): pezzi, lavagnetta della linea, inchiostro vero, numeri della penna | Bozza |
+| [15](https://github.com/inamorom/hand/pull/15) | `claude/project-thread-e6ze4g` | Composizioni casuali sul prototipo: nastri, fiori di nastro, liberi, pagine | Bozza, prova, non si unisce |
+| [16](https://github.com/inamorom/hand/pull/16) | `claude/project-thread-2vihis` | Variazioni libere sul nastro sul prototipo (rose, ghirlande, intrecci, nastro largo) | Bozza, prova, non si unisce |
 | [8](https://github.com/inamorom/hand/pull/8) | `feat/parametric-spine-lab` | Spine Lab di Antigravity (8 paradigmi di spina) | Di Antigravity |
 
 Ordine consigliato: unire la PR 7, poi la pagina come mappa come PR a sé su `main`, poi la PR che toglie `objects.ts` e `pieces.ts` dopo aver provato uno per uno i 25 casi (`docs/lavori-claude/compositore/casi-oggetti.ts`). Le altre bozze sono prove da cui Gio sceglie; non vanno unite così come sono.
