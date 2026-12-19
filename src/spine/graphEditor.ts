@@ -1959,6 +1959,20 @@ export function mountDerivativeGraphEditor(
       };
     }
 
+    if (state.mode === 'knots' && !state.driveOrder) {
+      const b = computeDisplayedYBounds();
+      const mid = 0.5 * (b.yMin + b.yMax);
+      const u = state.unit ? (state.unit.startsWith('°') || state.unit === '×' ? state.unit : ` ${state.unit}`) : '';
+      const fmt = (v: number) => (Math.abs(v) >= 10 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(1) : v.toFixed(2));
+      return {
+        top: `${fmt(b.yMax)}${u}`,
+        mid: `${fmt(mid)}${u}`,
+        bot: `${fmt(b.yMin)}${u}`,
+        topColor: '#52555E',
+        botColor: '#52555E',
+      };
+    }
+
     return {
       top: '+ Stringe',
       mid: '0',

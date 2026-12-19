@@ -2,7 +2,7 @@
 
 Questo è l'unico file operativo del progetto: dove siamo, cosa facciamo dopo, cosa abbiamo deciso, cosa chiediamo a Gio. La voce di Gio, con i suoi messaggi parola per parola e la mappa tra intento e specifica, sta in [`INTENTO.md`](INTENTO.md): leggilo prima di questo. Chi comincia un lavoro lo legge, chi lo finisce lo aggiorna sul posto. Niente altri file di handoff, niente file numerati. Il codice passa sempre da un ramo e da una PR rivista dall'altro agente. Foto, scansioni e render vanno su Drive [`HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U), mai in git.
 
-*Ultimo aggiornamento: 16/12/2026, Claude (filone Tratto riscritto dopo `INTENTO.md`; rete di sicurezza delle penne fatta).*
+*Ultimo aggiornamento: 19/12/2026, Antigravity (Compositore di popolazione generica con 3 versioni UI + 6 nuovi disegni indicizzati + Copia Esatta / Variazione Libera su `feat/scene-population-lab`).*
 
 ---
 
@@ -139,6 +139,8 @@ Quindi hand non offre disegni pronti da regolare. Offre pochi pezzi base con cui
 
 *Fatto quando:* una scena astratta in nero su bianco composta da oggetti di Gio, con le due regole di `#1` attive e visibili, e le scene preset rimaste passano da dati.
 
+*Stato Compositore generico (19/12, Antigravity · ramo `feat/scene-population-lab`):* motore generico di popolazione su foglio (`src/core/scenePopulation.ts`, `src/core/sceneArchetypes.ts`, `src/core/scenePresets.ts`) con aree di partenza parametrizzabili, mix di tipologie, campi spaziali 1D (Regola 3), distinzione rigido/elastico con bounding box selettivi e budget di sovrapposizione, e **3 versioni UI parallele sullo stesso stato** (`compositore.html`, `src/compositore/`: `Tavolo Diretto`, `Regole & Campi`, `Grafo Flusso` + vista `Confronta 3`). Include entrambi i tentativi richiesti da Gio (`#96`): **Tentativo 1 — Copia Esatta** (sui 6 nuovi disegni `PXL_20261219_*`) e **Tentativo 2 — Variazione Libera** (`Variazione: 3 Specie`), con switch 1-clic `Copia ↔ Variazione`. 19 file di test, **549/549 test verdi**, verifica visiva e usabilità Playwright su tutte e 3 le UI.
+
 ### Filone T · Tratto
 
 *Guida: thread "Guidare il progetto Tratto". Riscritto il 16/12 dopo aver riletto [`INTENTO.md`](INTENTO.md): la prima versione tagliava cose che Gio ha chiesto. Qui non si mette da parte nessuna penna (`#11`, `#15`, `#18`), non si nasconde nessun parametro (`#43`, `#46`) e non si aspettano le scansioni di Gio per correggere (`#42`).*
@@ -254,8 +256,14 @@ Il filone S non ha domande che lo bloccano. Alla prima ha risposto Gio il 16/12 
 | [`23.15.jpg`](https://drive.google.com/file/d/1uZ8GaFYcd3GfN0GsD-7jbjV24HrPhuS1/view) | archi uniti a cuspidi G0, steli a quote sfalsate dopo un micro-stacco, teste-nuvola che non si toccano |
 | [`23.15_#2.jpg`](https://drive.google.com/file/d/1VkcmTvKx6MEa8Qd47mlFOTXUt_k9wGc-/view) | dettaglio: cascata di loop da 3 steli, loop a "e", puntino, stacco, 3 baffi a ventaglio |
 | [`23.15_#3.jpg`](https://drive.google.com/file/d/1y8nq65HJ9AfY5W4bLK1ATQMgxK7DShSy/view) | lo stesso foglio intero |
+| [`PXL_20261219_094415976.jpg`](https://drive.google.com/file/d/1-F7OEqJIJasoDsfru2uSM1tAimplleuD/view) | fascia terreno a ghirigori in basso; 1 ceppo → 3 specie diverse che non sovrappongono le teste (rosetta, stelo a lobi, colonna a spirale + nube) |
+| [`PXL_20261219_094420956.jpg`](https://drive.google.com/file/d/10n77CtI9DdPMRHQTY2Ka3O_9yTRj4EvH/view) | stelo a 2 loop → puntino + ali → testa rigida a gomitolo concentrico → coda elicoidale |
+| [`PXL_20261219_094444151.jpg`](https://drive.google.com/file/d/16DJ7CE_HQ19GN4-SykTGCIBB_a2V1xNd/view) | campo continuo all-over di ampi loop ariosi che rispetta i margini del foglio |
+| [`PXL_20261219_094448525.jpg`](https://drive.google.com/file/d/1lYNw2EOBt22Pmtui3OFFT9XAdM9DSlhD/view) | radici a loop liberamente sovrapposti in basso → fascia di partenze a cuspide → steli morbidi verso teste distanziate in alto |
+| [`PXL_20261219_094452905.jpg`](https://drive.google.com/file/d/18VUYuOK8VTSy2RjW9Vn8Tc7kIk25kEFm/view) | catena di anelli/ovoidi in matita corallo con gradiente spaziale (cerchi grandi/radi in basso-dx → ovali fitti/verticali in alto-sx) |
+| [`PXL_20261219_094500852.jpg`](https://drive.google.com/file/d/1_0TY8c0L6VMpKcQcHP-EuXvfGY35Y_ji/view) | nube densa in basso-sx → grande stelo elastico a 4 loop in diagonale → puntino + 3 baffi dritti in alto-dx |
 
-- **Preview pubbliche** (`gh-pages`, ancora pre-Wave 1): [hub](https://inamorom.github.io/hand/) · [Studio](https://inamorom.github.io/hand/tratto_lab.html) · [pipeline](https://inamorom.github.io/hand/pipeline.html)
+- **Preview pubbliche** (`gh-pages`): [hub](https://inamorom.github.io/hand/) · [Compositore (3 UI + Copia/Variazione)](https://inamorom.github.io/hand/compositore.html) · [Spine Lab](https://inamorom.github.io/hand/spine_lab.html) · [Studio](https://inamorom.github.io/hand/tratto_lab.html) · [pipeline](https://inamorom.github.io/hand/pipeline.html)
 - **Teoria nel repo:** [`curve-theory.md`](docs/references/curve-theory.md) · [`curve-generation-research.md`](docs/references/curve-generation-research.md) · [`tratto-experiments.md`](docs/references/tratto-experiments.md)
 - **Archivi su Drive, sola lettura:** [`1RF - 2611 - segno`](https://drive.google.com/drive/folders/16CtBV_2wsVjBZQjdHu83bYTLDZ_1Qttt) · [`1AA - vegetali`](https://drive.google.com/drive/folders/1gDGtRl-BeBxOtCPbSPTAxF_YCZewC1BW) · [`Fiori e visione animale`](https://drive.google.com/drive/folders/1acE5uichkmCBD08q5XVf-jQwSWShnj3L) · [`tralicci alta tensione`](https://drive.google.com/drive/folders/1Q8IlGClZiQ2NhL6KlDHUcgqOXqPqSZ8Y)
 - **PC di Gio:** `C:\Users\giova\raccolta progetti personali`, leggibile solo quando il PC è acceso e Gio approva la cartella.

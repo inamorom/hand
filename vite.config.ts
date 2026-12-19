@@ -20,6 +20,7 @@ export default defineConfig(() => {
               index: resolve(__dirname, 'index.html'),
               prove: resolve(__dirname, 'prove.html'),
               spine: resolve(__dirname, 'spine.html'),
+              compositore: resolve(__dirname, 'compositore.html'),
             },
       },
     },

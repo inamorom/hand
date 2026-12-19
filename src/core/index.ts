@@ -13,3 +13,4 @@ export * from './objects';
 export * from './pieces';
 // The one grammar of the sign editor (five things, one Valore): the engine that replaces objects.ts and pieces.ts.
 export * as grammatica from './grammatica';
+export * from './scenePopulation';
