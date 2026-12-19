@@ -11,6 +11,9 @@
  */
 
 import {
+  addSingleObjectToSpec,
+  buildRibbonSpineCurve,
+  createRibbonZoneSpec,
   getElementArchetype,
   hitTestSolvedScene,
   worldMmToZoneNorm,
@@ -20,15 +23,18 @@ import {
   type ScenePopulationSpec,
   type SolvedElementInstance,
   type SolvedPart,
+  type SolvedRibbonSpine,
   type SolvedScenePopulation,
   type SolvedSpawnZone,
   type SpawnZone,
+  type SpawnZoneShape,
   type ZoneHandlePositions,
 } from '../core/scenePopulation';
 import type { CubicBezier, Vec2 } from '../core/types';
 import type {
   CanvasHighlightLayer,
   ComposerFlowStageId,
+  ComposerToolId,
   ComposerViewCallbacks,
   ComposerViewContext,
 } from './types';
@@ -36,6 +42,7 @@ import type {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const DEG = Math.PI / 180;
 const RAD_TO_DEG = 180 / Math.PI;
+const TOUCH_HALO_RADIUS_PX = 22;
 
 const COLORS = {
   ink: '#111214',
@@ -46,11 +53,18 @@ const COLORS = {
   indigo: '#4338CA',
   emerald: '#047857',
   teal: '#0E7490',
+  ribbonTeal: '#0F766E',
   violet: '#7C3AED',
   amber: '#B45309',
   crimson: '#BE123C',
   muted: '#52555E',
 };
+
+export interface ComposerCanvasCamera {
+  zoom: number;
+  panX: number;
+  panY: number;
+}
 
 export interface ComposerCanvasOptions {
   initialContext: ComposerViewContext;
@@ -60,6 +74,8 @@ export interface ComposerCanvasOptions {
   showCamControls?: boolean;
   showScaleBar?: boolean;
   testId?: string;
+  activeTool?: ComposerToolId;
+  onPendingRibbonChange?: (count: number) => void;
 }
 
 export interface ComposerCanvasHandle {
@@ -67,6 +83,12 @@ export interface ComposerCanvasHandle {
   fitToBounds(): void;
   zoomBy(factor: number): void;
   getZoomPercent(): number;
+  getCamera(): ComposerCanvasCamera;
+  setTool(tool: ComposerToolId): void;
+  getTool(): ComposerToolId;
+  commitPendingRibbon(): boolean;
+  cancelPendingRibbon(): void;
+  getPendingRibbonCount(): number;
   getSvgElement(): SVGSVGElement;
   destroy(): void;
 }
@@ -95,15 +117,18 @@ type DragState =
   | {
       kind: 'pan';
       pointerId: number;
+      pointerType: string;
       startClientX: number;
       startClientY: number;
       startCx: number;
       startCy: number;
       moved: boolean;
+      deselectOnTap: boolean;
     }
   | {
       kind: 'instance-body';
       pointerId: number;
+      pointerType: string;
       instanceId: string;
       startClientX: number;
       startClientY: number;
@@ -120,6 +145,7 @@ type DragState =
   | {
       kind: 'instance-rotate';
       pointerId: number;
+      pointerType: string;
       instanceId: string;
       startClientX: number;
       startClientY: number;
@@ -132,6 +158,7 @@ type DragState =
   | {
       kind: 'instance-anchor';
       pointerId: number;
+      pointerType: string;
       instanceId: string;
       startClientX: number;
       startClientY: number;
@@ -143,6 +170,7 @@ type DragState =
   | {
       kind: 'zone-body';
       pointerId: number;
+      pointerType: string;
       zoneId: string;
       startClientX: number;
       startClientY: number;
@@ -154,6 +182,7 @@ type DragState =
   | {
       kind: 'zone-handle';
       pointerId: number;
+      pointerType: string;
       zoneId: string;
       handle: keyof ZoneHandlePositions;
       startClientX: number;
@@ -162,6 +191,80 @@ type DragState =
       startZone: SpawnZone;
       scrubDir: Vec2;
       startedHistory: boolean;
+    }
+  | {
+      kind: 'ribbon-spine-handle';
+      pointerId: number;
+      pointerType: string;
+      ownerKind: 'zone' | 'instance';
+      ownerId: string;
+      pointIndex: number;
+      startClientX: number;
+      startClientY: number;
+      startControlPointsNorm: Vec2[];
+      lastNormPos: Vec2;
+      startedMove: boolean;
+      startedHistory: boolean;
+    }
+  | {
+      kind: 'ribbon-spine-insert';
+      pointerId: number;
+      pointerType: string;
+      ownerKind: 'zone' | 'instance';
+      ownerId: string;
+      insertAfterIndex: number;
+      startClientX: number;
+      startClientY: number;
+      normPos: Vec2;
+      startControlPointsNorm: Vec2[];
+      moved: boolean;
+    }
+  | {
+      kind: 'ribbon-spine-body';
+      pointerId: number;
+      pointerType: string;
+      ownerKind: 'zone' | 'instance';
+      ownerId: string;
+      startClientX: number;
+      startClientY: number;
+      startWorld: Vec2;
+      startControlPointsNorm: Vec2[];
+      startOrigin?: Vec2;
+      startEnd?: Vec2;
+      startedHistory: boolean;
+    }
+  | {
+      kind: 'place-object';
+      pointerId: number;
+      pointerType: string;
+      startClientX: number;
+      startClientY: number;
+      anchorWorld: Vec2;
+      anchorNorm: Vec2;
+      currentWorld: Vec2;
+      moved: boolean;
+    }
+  | {
+      kind: 'draw-zone';
+      pointerId: number;
+      pointerType: string;
+      startClientX: number;
+      startClientY: number;
+      shape: SpawnZoneShape;
+      startWorld: Vec2;
+      startNorm: Vec2;
+      currentWorld: Vec2;
+      moved: boolean;
+    }
+  | {
+      kind: 'ribbon-tap';
+      pointerId: number;
+      pointerType: string;
+      startClientX: number;
+      startClientY: number;
+      world: Vec2;
+      normPos: Vec2;
+      moved: boolean;
     };
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -274,8 +377,7 @@ function obbToSvgPath(
   return polylineToSvgPath(corners, mapPt, true);
 }
 
-function niceScaleMm(pxPerMm: number): { mm: number; px: number } {
-  const targetPx = 68;
+function niceScaleMm(pxPerMm: number, targetPx = 68): { mm: number; px: number } {
   const rawMm = targetPx / Math.max(0.05, pxPerMm);
   const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200];
   let best = steps[0];
@@ -357,6 +459,93 @@ function formatFieldReadout(elem: SolvedElementInstance, target: string): string
 
 function cloneHighlight(h: CanvasHighlightLayer | null): CanvasHighlightLayer | null {
   return h ? { ...h } : null;
+}
+
+function clampNorm01(pt: Vec2): Vec2 {
+  return {
+    x: Math.round(clamp(pt.x, 0, 1) * 10000) / 10000,
+    y: Math.round(clamp(pt.y, 0, 1) * 10000) / 10000,
+  };
+}
+
+function dragDeadzonePx(pointerType?: string): number {
+  return pointerType === 'touch' ? 5 : 2.5;
+}
+
+function isTypingElement(el: EventTarget | null): boolean {
+  if (!(el instanceof HTMLElement)) return false;
+  const tag = el.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  return el.isContentEditable;
+}
+
+function safeSetPointerCapture(svg: SVGSVGElement, pointerId: number): void {
+  try {
+    svg.setPointerCapture(pointerId);
+  } catch {
+    // Synthetic PointerEvents (e.g. Playwright touch/pinch simulations) may not hold OS capture.
+  }
+}
+
+function safeReleasePointerCapture(svg: SVGSVGElement, pointerId: number): void {
+  try {
+    svg.releasePointerCapture(pointerId);
+  } catch {
+    // Ignore if capture was never acquired or already released.
+  }
+}
+
+function createTouchHalo(cx: number, cy: number): SVGCircleElement {
+  return svgEl('circle', {
+    cx: fmt(cx),
+    cy: fmt(cy),
+    r: TOUCH_HALO_RADIUS_PX,
+    fill: 'transparent',
+    stroke: 'none',
+    class: 'comp-hit-halo',
+  });
+}
+
+function setRibbonControlPointsInSpec(
+  spec: ScenePopulationSpec,
+  ownerKind: 'zone' | 'instance',
+  ownerId: string,
+  nextPts: Vec2[],
+): ScenePopulationSpec {
+  const clampedPts = nextPts.map(clampNorm01);
+  if (ownerKind === 'zone') {
+    return {
+      ...spec,
+      zones: spec.zones.map((z) => {
+        if (z.id !== ownerId || !z.groundRibbon) return z;
+        const isPureRibbon = z.count === 0;
+        return {
+          ...z,
+          ...(isPureRibbon && clampedPts.length >= 2
+            ? { origin: clampedPts[0], end: clampedPts[clampedPts.length - 1] }
+            : {}),
+          groundRibbon: {
+            ...z.groundRibbon,
+            spineControlPoints: clampedPts,
+            showSpineGuide: true,
+          },
+        };
+      }),
+    };
+  }
+  const prev = spec.manualOverrides[ownerId] ?? { instanceId: ownerId };
+  return {
+    ...spec,
+    manualOverrides: {
+      ...spec.manualOverrides,
+      [ownerId]: {
+        ...prev,
+        instanceId: ownerId,
+        spineControlPoints: clampedPts,
+        showSpineGuide: true,
+      },
+    },
+  };
 }
 
 /**
@@ -540,11 +729,25 @@ export function mountComposerCanvas(
 ): ComposerCanvasHandle {
   const { callbacks } = opts;
   let ctx = opts.initialContext;
+  let localTool: ComposerToolId = opts.activeTool ?? opts.initialContext.activeTool ?? 'select';
+  let lastCtxActiveTool: ComposerToolId | undefined = opts.initialContext.activeTool;
   let hoveredZoneId: string | null = null;
   let hoveredInstanceId: string | null = null;
+  let hoveredRibbonKey: string | null = null;
+  let isTouchInput =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches;
   let drag: DragState | null = null;
   let readoutText: string | null = null;
   let readoutScreen: Vec2 | null = null;
+  let pendingRibbonPts: Vec2[] = [];
+  let ribbonHoverWorld: Vec2 | null = null;
+
+  // Multi-touch pinch-to-zoom & 2-finger pan state
+  const activePointers = new Map<number, Vec2>();
+  let pinchState: { prevMid: Vec2; prevDist: number } | null = null;
+  let pinchCooldown = false;
 
   const frame = document.createElement('div');
   frame.className = 'comp-viewport-frame';
@@ -552,10 +755,24 @@ export function mountComposerCanvas(
   const svg = svgEl('svg', {
     class: 'comp-canvas-svg',
     'data-testid': opts.testId ?? 'composer-canvas-svg',
+    'data-tool': localTool,
     role: 'img',
     'aria-label': 'Foglio compositivo interattivo',
   });
+  svg.style.touchAction = 'none';
   frame.appendChild(svg);
+
+  function syncToolCursor(): void {
+    svg.setAttribute('data-tool', localTool);
+    if (localTool === 'place-object' || localTool === 'draw-zone' || localTool === 'draw-ribbon') {
+      svg.style.cursor = 'crosshair';
+    } else if (localTool === 'pan') {
+      svg.style.cursor = drag?.kind === 'pan' ? 'grabbing' : 'grab';
+    } else {
+      svg.style.cursor = '';
+    }
+  }
+  syncToolCursor();
 
   // Camera controls (top-right)
   let zoomLabelEl: HTMLSpanElement | null = null;
@@ -679,9 +896,11 @@ export function mountComposerCanvas(
   const layerZones = svgEl('g', { 'data-layer': 'zones' });
   const layerBounds = svgEl('g', { 'data-layer': 'bounds' });
   const layerInk = svgEl('g', { 'data-layer': 'ink' });
+  const layerRibbonSpines = svgEl('g', { 'data-layer': 'ribbon-spines' });
   const layerDisp = svgEl('g', { 'data-layer': 'displacement' });
   const layerAnchors = svgEl('g', { 'data-layer': 'anchors' });
   const layerBadges = svgEl('g', { 'data-layer': 'badges' });
+  const layerToolPreview = svgEl('g', { 'data-layer': 'tool-preview' });
   const layerHandles = svgEl('g', { 'data-layer': 'hit-handles' });
 
   svg.append(
@@ -691,9 +910,11 @@ export function mountComposerCanvas(
     layerZones,
     layerBounds,
     layerInk,
+    layerRibbonSpines,
     layerDisp,
     layerAnchors,
     layerBadges,
+    layerToolPreview,
     layerHandles,
   );
 
@@ -728,17 +949,19 @@ export function mountComposerCanvas(
     return { x: clientX - rect.left, y: clientY - rect.top };
   }
 
-  function measure(): void {
+  function measure(): boolean {
     const rect = frame.getBoundingClientRect();
     if (rect.width > 20 && rect.height > 20) {
       vw = Math.round(rect.width);
       vh = Math.round(rect.height);
       svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+      return true;
     }
+    return false;
   }
 
   function fitToBounds(): void {
-    measure();
+    const measured = measure();
     const W = ctx.solved.sheet.widthMm;
     const H = ctx.solved.sheet.heightMm;
     const padPx = Math.min(vw, vh) < 420 ? 22 : 34;
@@ -751,7 +974,9 @@ export function mountComposerCanvas(
     cam.cyMm = H / 2;
     lastSheetW = W;
     lastSheetH = H;
-    hasFitted = true;
+    if (measured) {
+      hasFitted = true;
+    }
     render();
   }
 
@@ -855,6 +1080,9 @@ export function mountComposerCanvas(
         Boolean(highlight?.transientBounds) ||
         stage === 'distribution' ||
         stage === 'zones');
+    const showRibbonSpines = !isFinal && overlays.ribbonSpines !== false;
+    const bodyHitWidth = isTouchInput ? 24 : 14;
+    const spineVisR = isTouchInput ? 7 : 5.5;
 
     // Update zoom readout & scale bar
     if (zoomLabelEl) {
@@ -862,7 +1090,8 @@ export function mountComposerCanvas(
       zoomLabelEl.textContent = `${pct}%`;
     }
     if (scaleLineEl && scaleTextEl) {
-      const sc = niceScaleMm(cam.pxPerMm);
+      const targetPx = vw < 500 ? 34 : 68;
+      const sc = niceScaleMm(cam.pxPerMm, targetPx);
       scaleLineEl.style.width = `${Math.round(sc.px)}px`;
       scaleTextEl.textContent = `${sc.mm} mm`;
     }
@@ -886,9 +1115,11 @@ export function mountComposerCanvas(
     clearLayer(layerZones);
     clearLayer(layerBounds);
     clearLayer(layerInk);
+    clearLayer(layerRibbonSpines);
     clearLayer(layerDisp);
     clearLayer(layerAnchors);
     clearLayer(layerBadges);
+    clearLayer(layerToolPreview);
     clearLayer(layerHandles);
 
     // 1. Paper sheet + optional margin dashed rect
@@ -1027,6 +1258,10 @@ export function mountComposerCanvas(
     // 4. Spawn zones (always hover-interactive; visually quiet when overlays.zones === false)
     for (const z of solved.zones) {
       if (!z.enabled) continue;
+      // Pure custom ribbon zones use their teal ribbon-spine guide & vertex handles exclusively.
+      const isPureCustomRibbon = Boolean(z.ribbonSpine?.isCustomSpine && z.anchorsMm.length === 0);
+      if (isPureCustomRibbon) continue;
+
       const isSelected = selection.kind === 'zone' && selection.zoneId === z.zoneId;
       const isHovered = hoveredZoneId === z.zoneId;
       const isFocused = highlight?.focusZoneId === z.zoneId;
@@ -1041,7 +1276,7 @@ export function mountComposerCanvas(
             d: boundaryD,
             fill: isLinear ? 'none' : 'transparent',
             stroke: 'transparent',
-            'stroke-width': isLinear ? 14 : 8,
+            'stroke-width': isLinear ? bodyHitWidth : 8,
             class: 'comp-hit-zone',
             'data-zone-id': z.zoneId,
           }),
@@ -1065,7 +1300,7 @@ export function mountComposerCanvas(
         }
       }
 
-      // Zone handles on top layer when visible
+      // Zone handles on top layer when visible (each wrapped in >=44x44px touch hit halo)
       if (showZones || isSelected || isHovered || isFocused) {
         const h = z.handles;
         const drawCircleHandle = (
@@ -1077,19 +1312,26 @@ export function mountComposerCanvas(
         ) => {
           if (!pt) return;
           const sc = worldToScreen(pt);
-          const el = svgEl('circle', {
-            cx: fmt(sc.x),
-            cy: fmt(sc.y),
-            r,
-            fill,
-            stroke: COLORS.emerald,
-            'stroke-width': 1.8,
+          const g = svgEl('g', {
             class: 'comp-zone-handle',
             'data-zone-id': z.zoneId,
             'data-handle': String(key),
           });
-          el.appendChild(svgEl('title')).textContent = title;
-          layerHandles.appendChild(el);
+          g.style.cursor = 'grab';
+          g.appendChild(createTouchHalo(sc.x, sc.y));
+          g.appendChild(
+            svgEl('circle', {
+              cx: fmt(sc.x),
+              cy: fmt(sc.y),
+              r: isTouchInput ? Math.max(r, 6.5) : r,
+              fill,
+              stroke: COLORS.emerald,
+              'stroke-width': 1.8,
+              'pointer-events': 'none',
+            }),
+          );
+          g.appendChild(svgEl('title')).textContent = title;
+          layerHandles.appendChild(g);
         };
 
         if (isLinear) {
@@ -1102,20 +1344,27 @@ export function mountComposerCanvas(
         }
         drawCircleHandle('center', h.center, 5.5, '#FFFFFF', 'Sposta area di partenza');
 
-        // Diamond density handle
+        // Diamond density handle with concentric touch hit halo
         const dh = worldToScreen(h.densityHandle);
-        const s = 6.5;
-        const diamond = svgEl('polygon', {
-          points: `${fmt(dh.x)},${fmt(dh.y - s)} ${fmt(dh.x + s)},${fmt(dh.y)} ${fmt(dh.x)},${fmt(dh.y + s)} ${fmt(dh.x - s)},${fmt(dh.y)}`,
-          fill: COLORS.emerald,
-          stroke: '#FFFFFF',
-          'stroke-width': 1.5,
+        const s = isTouchInput ? 7.5 : 6.5;
+        const dg = svgEl('g', {
           class: 'comp-zone-handle',
           'data-zone-id': z.zoneId,
           'data-handle': 'densityHandle',
         });
-        diamond.appendChild(svgEl('title')).textContent = 'Trascina per variare la densità (conteggio)';
-        layerHandles.appendChild(diamond);
+        dg.style.cursor = 'grab';
+        dg.appendChild(createTouchHalo(dh.x, dh.y));
+        dg.appendChild(
+          svgEl('polygon', {
+            points: `${fmt(dh.x)},${fmt(dh.y - s)} ${fmt(dh.x + s)},${fmt(dh.y)} ${fmt(dh.x)},${fmt(dh.y + s)} ${fmt(dh.x - s)},${fmt(dh.y)}`,
+            fill: COLORS.emerald,
+            stroke: '#FFFFFF',
+            'stroke-width': 1.5,
+            'pointer-events': 'none',
+          }),
+        );
+        dg.appendChild(svgEl('title')).textContent = 'Trascina per variare la densità (conteggio)';
+        layerHandles.appendChild(dg);
       }
     }
 
@@ -1260,7 +1509,7 @@ export function mountComposerCanvas(
               d,
               fill: 'none',
               stroke: 'transparent',
-              'stroke-width': 14,
+              'stroke-width': bodyHitWidth,
               'stroke-linecap': 'round',
               class: 'comp-hit-body',
               'data-instance-id': elem.instanceId,
@@ -1275,8 +1524,10 @@ export function mountComposerCanvas(
       const bodyPart = elem.parts.find((p) => p.role === 'body' || p.role === 'crown');
       const padRadius =
         bodyPart?.bounds.radiusMm
-          ? clamp(bodyPart.bounds.radiusMm * cam.pxPerMm * 0.82, 10, 44)
-          : 14;
+          ? clamp(bodyPart.bounds.radiusMm * cam.pxPerMm * 0.82, isTouchInput ? 18 : 10, 44)
+          : isTouchInput
+            ? 20
+            : 14;
       layerInk.appendChild(
         svgEl('circle', {
           cx: fmt(headScreen.x),
@@ -1288,6 +1539,183 @@ export function mountComposerCanvas(
           'data-part-id': bodyPart?.partId ?? '',
         }),
       );
+    }
+
+    // 6b. Ribbon-on-Spine guides, body hit targets, draggable vertices & midpoint insert beads
+    if (showRibbonSpines) {
+      const renderRibbonSpineOverlay = (
+        rs: SolvedRibbonSpine,
+        ownerKind: 'zone' | 'instance',
+        ownerId: string,
+        isSelected: boolean,
+        isHovered: boolean,
+        isFocused: boolean,
+        selectedPointIndex: number | undefined,
+        isPureCustomRibbon: boolean,
+      ) => {
+        const ribbonKey = `${ownerKind}:${ownerId}`;
+        const shouldShow =
+          rs.showGuide || isSelected || isHovered || isFocused || hoveredRibbonKey === ribbonKey;
+        const guideD = spinesToSvgPath([rs.guideCurve], worldToScreen);
+        if (!guideD) return;
+
+        // Generous body hit target along the ribbon curve (visible only to pointer hit-testing)
+        if (shouldShow || isPureCustomRibbon) {
+          const hitStroke = svgEl('path', {
+            d: guideD,
+            fill: 'none',
+            stroke: 'transparent',
+            'stroke-width': Math.max(
+              isTouchInput ? 24 : 14,
+              (rs.amplitudeMm ?? 0) * cam.pxPerMm * 0.85,
+            ),
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+            class: 'comp-hit-ribbon-body',
+            'data-hit-kind': 'ribbon-spine-body',
+            'data-owner-kind': ownerKind,
+            'data-owner-id': ownerId,
+          });
+          hitStroke.style.cursor = 'pointer';
+          layerRibbonSpines.appendChild(hitStroke);
+        }
+
+        if (!shouldShow) return;
+
+        // Subtle dashed teal guide curve
+        layerRibbonSpines.appendChild(
+          svgEl('path', {
+            d: guideD,
+            fill: 'none',
+            stroke: COLORS.ribbonTeal,
+            'stroke-width': isSelected ? 1.85 : 1.4,
+            'stroke-opacity': isSelected ? 0.92 : 0.68,
+            'stroke-dasharray': isSelected ? '6 3.5' : '5 4',
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+            class: 'comp-ribbon-spine-guide',
+            'pointer-events': 'none',
+          }),
+        );
+
+        // Midpoint '+' insert beads when this ribbon is selected
+        if (isSelected) {
+          const insR = isTouchInput ? 7.5 : 6;
+          for (let mi = 0; mi < rs.insertMidpointsMm.length; mi++) {
+            const sc = worldToScreen(rs.insertMidpointsMm[mi]);
+            const ig = svgEl('g', {
+              class: 'comp-ribbon-spine-insert',
+              'data-hit-kind': 'ribbon-spine-insert',
+              'data-owner-kind': ownerKind,
+              'data-owner-id': ownerId,
+              'data-insert-after-index': mi,
+            });
+            ig.style.cursor = 'copy';
+            ig.appendChild(createTouchHalo(sc.x, sc.y));
+            ig.appendChild(
+              svgEl('circle', {
+                cx: fmt(sc.x),
+                cy: fmt(sc.y),
+                r: insR,
+                fill: COLORS.paper,
+                'fill-opacity': 0.96,
+                stroke: COLORS.ribbonTeal,
+                'stroke-width': 1.4,
+                'pointer-events': 'none',
+              }),
+            );
+            ig.appendChild(
+              svgEl('path', {
+                d: `M ${fmt(sc.x - 2.8)} ${fmt(sc.y)} L ${fmt(sc.x + 2.8)} ${fmt(sc.y)} M ${fmt(sc.x)} ${fmt(sc.y - 2.8)} L ${fmt(sc.x)} ${fmt(sc.y + 2.8)}`,
+                stroke: COLORS.ribbonTeal,
+                'stroke-width': 1.45,
+                'stroke-linecap': 'round',
+                'pointer-events': 'none',
+              }),
+            );
+            ig.appendChild(svgEl('title')).textContent = 'Inserisci punto di piega';
+            layerHandles.appendChild(ig);
+          }
+        }
+
+        // Draggable spine control vertices with >=44x44px invisible touch hit halos
+        for (let pi = 0; pi < rs.controlPointsMm.length; pi++) {
+          const sc = worldToScreen(rs.controlPointsMm[pi]);
+          const isPtSelected = isSelected && selectedPointIndex === pi;
+          const vg = svgEl('g', {
+            class: 'comp-ribbon-spine-handle',
+            'data-hit-kind': 'ribbon-spine-handle',
+            'data-owner-kind': ownerKind,
+            'data-owner-id': ownerId,
+            'data-point-index': pi,
+          });
+          vg.style.cursor = 'grab';
+          vg.appendChild(createTouchHalo(sc.x, sc.y));
+          if (isPtSelected) {
+            vg.appendChild(
+              svgEl('circle', {
+                cx: fmt(sc.x),
+                cy: fmt(sc.y),
+                r: spineVisR + 4,
+                fill: 'none',
+                stroke: COLORS.ribbonTeal,
+                'stroke-width': 1.4,
+                'stroke-opacity': 0.45,
+                'pointer-events': 'none',
+              }),
+            );
+          }
+          vg.appendChild(
+            svgEl('circle', {
+              cx: fmt(sc.x),
+              cy: fmt(sc.y),
+              r: spineVisR,
+              fill: isPtSelected ? COLORS.ribbonTeal : COLORS.paper,
+              stroke: COLORS.ribbonTeal,
+              'stroke-width': isPtSelected ? 2.2 : 1.9,
+              'pointer-events': 'none',
+            }),
+          );
+          vg.appendChild(svgEl('title')).textContent = `Trascina punto ${pi + 1} della spina`;
+          layerHandles.appendChild(vg);
+        }
+      };
+
+      for (const z of solved.zones) {
+        if (!z.enabled || !z.ribbonSpine) continue;
+        const isSelected = selection.kind === 'zone' && selection.zoneId === z.zoneId;
+        const isHovered = hoveredZoneId === z.zoneId;
+        const isFocused = highlight?.focusZoneId === z.zoneId;
+        const isPureCustomRibbon = Boolean(z.ribbonSpine.isCustomSpine && z.anchorsMm.length === 0);
+        renderRibbonSpineOverlay(
+          z.ribbonSpine,
+          'zone',
+          z.zoneId,
+          isSelected,
+          isHovered,
+          isFocused,
+          selection.kind === 'zone' ? selection.spinePointIndex : undefined,
+          isPureCustomRibbon,
+        );
+      }
+
+      for (const elem of solved.elements) {
+        if (!elem.ribbonSpine) continue;
+        const isSelected =
+          selection.kind === 'instance' && selection.instanceId === elem.instanceId;
+        const isHovered = hoveredInstanceId === elem.instanceId;
+        const isFocused = highlight?.focusInstanceId === elem.instanceId;
+        renderRibbonSpineOverlay(
+          elem.ribbonSpine,
+          'instance',
+          elem.instanceId,
+          isSelected,
+          isHovered,
+          isFocused,
+          selection.kind === 'instance' ? selection.spinePointIndex : undefined,
+          false,
+        );
+      }
     }
 
     // 7. Displacement vectors & anchor tether during drag
@@ -1366,18 +1794,31 @@ export function mountComposerCanvas(
         layerBadges.appendChild(lbl);
       }
 
-      const dot = svgEl('circle', {
-        cx: fmt(a.x),
-        cy: fmt(a.y),
-        r: isSelected || stage === 'distribution' ? 5 : 4,
-        fill: stage === 'distribution' ? COLORS.indigo : COLORS.emerald,
-        stroke: '#FFFFFF',
-        'stroke-width': 1.6,
+      const ag = svgEl('g', {
         class: 'comp-hit-anchor',
         'data-anchor-instance-id': elem.instanceId,
       });
-      dot.appendChild(svgEl('title')).textContent = 'Trascina punto di ancoraggio';
-      layerHandles.appendChild(dot);
+      ag.style.cursor = 'grab';
+      ag.appendChild(createTouchHalo(a.x, a.y));
+      ag.appendChild(
+        svgEl('circle', {
+          cx: fmt(a.x),
+          cy: fmt(a.y),
+          r: isTouchInput
+            ? isSelected || stage === 'distribution'
+              ? 6.5
+              : 5.5
+            : isSelected || stage === 'distribution'
+              ? 5
+              : 4,
+          fill: stage === 'distribution' ? COLORS.indigo : COLORS.emerald,
+          stroke: '#FFFFFF',
+          'stroke-width': 1.6,
+          'pointer-events': 'none',
+        }),
+      );
+      ag.appendChild(svgEl('title')).textContent = 'Trascina punto di ancoraggio';
+      layerHandles.appendChild(ag);
     }
 
     // 9. Stage badges (archetypes / fields) + selected rotation bead & lock pin
@@ -1499,18 +1940,240 @@ export function mountComposerCanvas(
             'pointer-events': 'none',
           }),
         );
-        const bead = svgEl('circle', {
-          cx: fmt(beadX),
-          cy: fmt(beadY),
-          r: 5.5,
-          fill: '#FFFFFF',
-          stroke: COLORS.blue,
-          'stroke-width': 2,
+        const rg = svgEl('g', {
           class: 'comp-rot-handle',
           'data-rotate-instance-id': elem.instanceId,
         });
-        bead.appendChild(svgEl('title')).textContent = 'Trascina per ruotare';
-        layerHandles.appendChild(bead);
+        rg.style.cursor = 'grab';
+        rg.appendChild(createTouchHalo(beadX, beadY));
+        rg.appendChild(
+          svgEl('circle', {
+            cx: fmt(beadX),
+            cy: fmt(beadY),
+            r: isTouchInput ? 7 : 5.5,
+            fill: '#FFFFFF',
+            stroke: COLORS.blue,
+            'stroke-width': 2,
+            'pointer-events': 'none',
+          }),
+        );
+        rg.appendChild(svgEl('title')).textContent = 'Trascina per ruotare';
+        layerHandles.appendChild(rg);
+      }
+    }
+
+    // 10. Live Illustrator tool preview ghosts (place-object, draw-zone, draw-ribbon)
+    if (drag?.kind === 'place-object') {
+      const a = worldToScreen(drag.anchorWorld);
+      const h = worldToScreen(drag.currentWorld);
+      const distMm = Math.hypot(
+        drag.currentWorld.x - drag.anchorWorld.x,
+        drag.currentWorld.y - drag.anchorWorld.y,
+      );
+      if (drag.moved && distMm >= 4) {
+        layerToolPreview.appendChild(
+          svgEl('line', {
+            x1: fmt(a.x),
+            y1: fmt(a.y),
+            x2: fmt(h.x),
+            y2: fmt(h.y),
+            stroke: COLORS.teal,
+            'stroke-width': 1.8,
+            'stroke-dasharray': '5 4',
+            'stroke-linecap': 'round',
+            'pointer-events': 'none',
+          }),
+        );
+        layerToolPreview.appendChild(
+          svgEl('circle', {
+            cx: fmt(h.x),
+            cy: fmt(h.y),
+            r: 13,
+            fill: COLORS.teal,
+            'fill-opacity': 0.1,
+            stroke: COLORS.teal,
+            'stroke-width': 1.6,
+            'stroke-dasharray': '4 3',
+            'pointer-events': 'none',
+          }),
+        );
+      }
+      layerToolPreview.appendChild(
+        svgEl('circle', {
+          cx: fmt(a.x),
+          cy: fmt(a.y),
+          r: drag.moved ? 4.5 : 10,
+          fill: drag.moved ? COLORS.teal : COLORS.blue,
+          'fill-opacity': drag.moved ? 0.95 : 0.12,
+          stroke: drag.moved ? '#FFFFFF' : COLORS.blue,
+          'stroke-width': 1.6,
+          'pointer-events': 'none',
+        }),
+      );
+    } else if (drag?.kind === 'draw-zone' && drag.moved) {
+      const a = worldToScreen(drag.startWorld);
+      const b = worldToScreen(drag.currentWorld);
+      const x0 = Math.min(a.x, b.x);
+      const y0 = Math.min(a.y, b.y);
+      const w = Math.max(1, Math.abs(b.x - a.x));
+      const h = Math.max(1, Math.abs(b.y - a.y));
+      const cx = (a.x + b.x) / 2;
+      const cy = (a.y + b.y) / 2;
+
+      if (drag.shape === 'line') {
+        layerToolPreview.appendChild(
+          svgEl('line', {
+            x1: fmt(a.x),
+            y1: fmt(a.y),
+            x2: fmt(b.x),
+            y2: fmt(b.y),
+            stroke: COLORS.emerald,
+            'stroke-width': 2.2,
+            'stroke-dasharray': '6 4',
+            'stroke-linecap': 'round',
+            'pointer-events': 'none',
+          }),
+        );
+      } else if (drag.shape === 'arc-curve') {
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const bow = len * 0.22;
+        const ctrlX = cx - (dy / len) * bow;
+        const ctrlY = cy + (dx / len) * bow;
+        layerToolPreview.appendChild(
+          svgEl('path', {
+            d: `M ${fmt(a.x)} ${fmt(a.y)} Q ${fmt(ctrlX)} ${fmt(ctrlY)} ${fmt(b.x)} ${fmt(b.y)}`,
+            fill: 'none',
+            stroke: COLORS.emerald,
+            'stroke-width': 2.2,
+            'stroke-dasharray': '6 4',
+            'stroke-linecap': 'round',
+            'pointer-events': 'none',
+          }),
+        );
+      } else if (drag.shape === 'ellipse') {
+        layerToolPreview.appendChild(
+          svgEl('ellipse', {
+            cx: fmt(cx),
+            cy: fmt(cy),
+            rx: fmt(w / 2),
+            ry: fmt(h / 2),
+            fill: COLORS.emerald,
+            'fill-opacity': 0.08,
+            stroke: COLORS.emerald,
+            'stroke-width': 1.8,
+            'stroke-dasharray': '6 4',
+            'pointer-events': 'none',
+          }),
+        );
+      } else if (drag.shape === 'cluster') {
+        const r = Math.max(4, Math.hypot(b.x - a.x, b.y - a.y) / 2);
+        layerToolPreview.appendChild(
+          svgEl('circle', {
+            cx: fmt(cx),
+            cy: fmt(cy),
+            r: fmt(r),
+            fill: COLORS.emerald,
+            'fill-opacity': 0.08,
+            stroke: COLORS.emerald,
+            'stroke-width': 1.8,
+            'stroke-dasharray': '6 4',
+            'pointer-events': 'none',
+          }),
+        );
+      } else {
+        // 'rect' or 'band'
+        layerToolPreview.appendChild(
+          svgEl('rect', {
+            x: fmt(x0),
+            y: fmt(y0),
+            width: fmt(w),
+            height: fmt(h),
+            rx: drag.shape === 'band' ? 4 : 2,
+            fill: COLORS.emerald,
+            'fill-opacity': drag.shape === 'band' ? 0.1 : 0.08,
+            stroke: COLORS.emerald,
+            'stroke-width': drag.shape === 'band' ? 2 : 1.8,
+            'stroke-dasharray': '6 4',
+            'pointer-events': 'none',
+          }),
+        );
+      }
+      for (const endPt of [a, b]) {
+        layerToolPreview.appendChild(
+          svgEl('circle', {
+            cx: fmt(endPt.x),
+            cy: fmt(endPt.y),
+            r: 4.5,
+            fill: COLORS.paper,
+            stroke: COLORS.emerald,
+            'stroke-width': 1.8,
+            'pointer-events': 'none',
+          }),
+        );
+      }
+    }
+
+    // Pending draw-ribbon spine preview (works both from internal tool state and external ctx.pendingRibbonPoints)
+    const previewRibbonNorm =
+      pendingRibbonPts.length > 0
+        ? pendingRibbonPts
+        : localTool === 'draw-ribbon' && ctx.pendingRibbonPoints?.length
+          ? ctx.pendingRibbonPoints
+          : [];
+    if (previewRibbonNorm.length > 0 && !isFinal) {
+      const ptsMm = previewRibbonNorm.map((p) => zoneNormToWorldMm(p, solved.sheet));
+      if (ptsMm.length >= 2) {
+        const previewCurve = buildRibbonSpineCurve(ptsMm, ctx.activeRibbonContinuity ?? 'G2');
+        const d = spinesToSvgPath([previewCurve], worldToScreen);
+        if (d) {
+          layerToolPreview.appendChild(
+            svgEl('path', {
+              d,
+              fill: 'none',
+              stroke: COLORS.ribbonTeal,
+              'stroke-width': 2.2,
+              'stroke-dasharray': '6 4',
+              'stroke-linecap': 'round',
+              'stroke-linejoin': 'round',
+              class: 'comp-tool-ghost',
+              'data-testid': 'ribbon-draw-preview',
+              'pointer-events': 'none',
+            }),
+          );
+        }
+      }
+      if (localTool === 'draw-ribbon' && ribbonHoverWorld && !drag && !isTouchInput) {
+        const lastSc = worldToScreen(ptsMm[ptsMm.length - 1]);
+        const hoverSc = worldToScreen(ribbonHoverWorld);
+        layerToolPreview.appendChild(
+          svgEl('line', {
+            x1: fmt(lastSc.x),
+            y1: fmt(lastSc.y),
+            x2: fmt(hoverSc.x),
+            y2: fmt(hoverSc.y),
+            stroke: COLORS.ribbonTeal,
+            'stroke-width': 1.35,
+            'stroke-opacity': 0.55,
+            'stroke-dasharray': '4 4',
+            'pointer-events': 'none',
+          }),
+        );
+      }
+      for (let i = 0; i < ptsMm.length; i++) {
+        const sc = worldToScreen(ptsMm[i]);
+        layerToolPreview.appendChild(
+          svgEl('circle', {
+            cx: fmt(sc.x),
+            cy: fmt(sc.y),
+            r: spineVisR + 0.5,
+            fill: i === 0 ? COLORS.ribbonTeal : COLORS.paper,
+            stroke: COLORS.ribbonTeal,
+            'stroke-width': 2,
+            'pointer-events': 'none',
+          }),
+        );
       }
     }
   }
@@ -1533,23 +2196,382 @@ export function mountComposerCanvas(
     return solved.elements.find((e) => e.instanceId === instanceId);
   }
 
+  function findRibbonSpine(
+    solved: SolvedScenePopulation,
+    ownerKind: 'zone' | 'instance',
+    ownerId: string,
+  ): SolvedRibbonSpine | undefined {
+    if (ownerKind === 'zone') return findSolvedZone(solved, ownerId)?.ribbonSpine;
+    return findInstance(solved, ownerId)?.ribbonSpine;
+  }
+
+  function controlPointsToNorm(rs: SolvedRibbonSpine): Vec2[] {
+    return rs.controlPointsMm.map((p) => clampNorm01(worldMmToZoneNorm(p, ctx.solved.sheet)));
+  }
+
+  function setPendingRibbonPts(next: Vec2[]): void {
+    pendingRibbonPts = next;
+    opts.onPendingRibbonChange?.(pendingRibbonPts.length);
+    render();
+  }
+
+  function commitPendingRibbon(): boolean {
+    if (pendingRibbonPts.length < 2) return false;
+    const pts = pendingRibbonPts.map(clampNorm01);
+    const drawOpts = {
+      ...(ctx.activeRibbonStyle ? { style: ctx.activeRibbonStyle } : {}),
+      ...(ctx.activeRibbonContinuity ? { continuity: ctx.activeRibbonContinuity } : {}),
+    };
+    ribbonHoverWorld = null;
+    setPendingRibbonPts([]);
+
+    if (callbacks.onCreateRibbon) {
+      callbacks.onCreateRibbon(pts, drawOpts);
+    } else {
+      const zone = createRibbonZoneSpec(pts, {
+        ...(drawOpts.style ? { ribbonFoldStyle: drawOpts.style } : {}),
+        ...(drawOpts.continuity ? { spineContinuity: drawOpts.continuity } : {}),
+      });
+      callbacks.onSpecChange(
+        (prev) => ({
+          ...prev,
+          zones: [...prev.zones, zone],
+        }),
+        { historyLabel: 'Crea spina nastro', recordHistory: true },
+      );
+      callbacks.onSelect({ kind: 'zone', zoneId: zone.id });
+    }
+    return true;
+  }
+
+  function cancelPendingRibbon(): void {
+    ribbonHoverWorld = null;
+    if (pendingRibbonPts.length > 0) {
+      setPendingRibbonPts([]);
+    } else {
+      render();
+    }
+  }
+
+  function setTool(nextTool: ComposerToolId): void {
+    if (nextTool === localTool) {
+      syncToolCursor();
+      return;
+    }
+    cancelActiveDrag(false);
+    if (localTool === 'draw-ribbon' && nextTool !== 'draw-ribbon') {
+      ribbonHoverWorld = null;
+      if (pendingRibbonPts.length > 0) {
+        pendingRibbonPts = [];
+        opts.onPendingRibbonChange?.(0);
+      }
+    }
+    localTool = nextTool;
+    syncToolCursor();
+    render();
+  }
+
+  function startRibbonHandleDrag(
+    evt: PointerEvent,
+    ownerKind: 'zone' | 'instance',
+    ownerId: string,
+    pointIndex: number,
+  ): boolean {
+    const rs = findRibbonSpine(ctx.solved, ownerKind, ownerId);
+    if (!rs || pointIndex < 0 || pointIndex >= rs.controlPointsMm.length) return false;
+    evt.preventDefault();
+    safeSetPointerCapture(svg, evt.pointerId);
+    const startNormPts = controlPointsToNorm(rs);
+    callbacks.onSelect(
+      ownerKind === 'zone'
+        ? { kind: 'zone', zoneId: ownerId, spinePointIndex: pointIndex }
+        : { kind: 'instance', instanceId: ownerId, spinePointIndex: pointIndex },
+    );
+    drag = {
+      kind: 'ribbon-spine-handle',
+      pointerId: evt.pointerId,
+      pointerType: evt.pointerType || 'mouse',
+      ownerKind,
+      ownerId,
+      pointIndex,
+      startClientX: evt.clientX,
+      startClientY: evt.clientY,
+      startControlPointsNorm: startNormPts,
+      lastNormPos: startNormPts[pointIndex],
+      startedMove: false,
+      startedHistory: false,
+    };
+    svg.classList.add('is-dragging');
+    return true;
+  }
+
+  function startRibbonInsertTap(
+    evt: PointerEvent,
+    ownerKind: 'zone' | 'instance',
+    ownerId: string,
+    insertAfterIndex: number,
+  ): boolean {
+    const rs = findRibbonSpine(ctx.solved, ownerKind, ownerId);
+    if (!rs || insertAfterIndex < 0 || insertAfterIndex >= rs.insertMidpointsMm.length) return false;
+    evt.preventDefault();
+    safeSetPointerCapture(svg, evt.pointerId);
+    const normPos = clampNorm01(worldMmToZoneNorm(rs.insertMidpointsMm[insertAfterIndex], ctx.solved.sheet));
+    drag = {
+      kind: 'ribbon-spine-insert',
+      pointerId: evt.pointerId,
+      pointerType: evt.pointerType || 'mouse',
+      ownerKind,
+      ownerId,
+      insertAfterIndex,
+      startClientX: evt.clientX,
+      startClientY: evt.clientY,
+      normPos,
+      startControlPointsNorm: controlPointsToNorm(rs),
+      moved: false,
+    };
+    return true;
+  }
+
+  function startRibbonBodyDrag(
+    evt: PointerEvent,
+    world: Vec2,
+    ownerKind: 'zone' | 'instance',
+    ownerId: string,
+  ): boolean {
+    if (ownerKind === 'instance') {
+      const elem = findInstance(ctx.solved, ownerId);
+      if (!elem) return false;
+      evt.preventDefault();
+      safeSetPointerCapture(svg, evt.pointerId);
+      callbacks.onSelect({ kind: 'instance', instanceId: ownerId });
+      const ov = getManualOverride(ctx.spec, ownerId);
+      drag = {
+        kind: 'instance-body',
+        pointerId: evt.pointerId,
+        pointerType: evt.pointerType || 'mouse',
+        instanceId: ownerId,
+        startClientX: evt.clientX,
+        startClientY: evt.clientY,
+        startWorld: world,
+        startHeadOffset: { ...(ov.headOffsetMm ?? { x: 0, y: 0 }) },
+        startRotationDeg: ov.rotationDeg ?? 0,
+        startSuspendRepulsion: Boolean(ov.suspendRepulsion),
+        anchorPos: { ...elem.anchorPos },
+        finalHeadPos: { ...elem.finalHeadPos },
+        rotateMode: evt.shiftKey,
+        startedHistory: false,
+        prevHighlight: cloneHighlight(ctx.highlight),
+      };
+      svg.classList.add('is-dragging');
+      return true;
+    }
+
+    const rs = findRibbonSpine(ctx.solved, 'zone', ownerId);
+    const zone = findZone(ctx.spec, ownerId);
+    if (!rs || !zone) return false;
+    evt.preventDefault();
+    safeSetPointerCapture(svg, evt.pointerId);
+    callbacks.onSelect({ kind: 'zone', zoneId: ownerId });
+    if (zone.count > 0 && !(zone.groundRibbon?.spineControlPoints?.length)) {
+      drag = {
+        kind: 'zone-body',
+        pointerId: evt.pointerId,
+        pointerType: evt.pointerType || 'mouse',
+        zoneId: ownerId,
+        startClientX: evt.clientX,
+        startClientY: evt.clientY,
+        startWorld: world,
+        startOrigin: { ...zone.origin },
+        startEnd: zone.end ? { ...zone.end } : undefined,
+        startedHistory: false,
+      };
+      svg.classList.add('is-dragging');
+      return true;
+    }
+    drag = {
+      kind: 'ribbon-spine-body',
+      pointerId: evt.pointerId,
+      pointerType: evt.pointerType || 'mouse',
+      ownerKind: 'zone',
+      ownerId,
+      startClientX: evt.clientX,
+      startClientY: evt.clientY,
+      startWorld: world,
+      startControlPointsNorm: controlPointsToNorm(rs),
+      startOrigin: { ...zone.origin },
+      startEnd: zone.end ? { ...zone.end } : undefined,
+      startedHistory: false,
+    };
+    svg.classList.add('is-dragging');
+    return true;
+  }
+
+  function cancelActiveDrag(commitRibbonMove = true): void {
+    if (!drag) return;
+    const ended = drag;
+    drag = null;
+    readoutText = null;
+    readoutScreen = null;
+    svg.classList.remove('is-panning', 'is-dragging');
+    safeReleasePointerCapture(svg, ended.pointerId);
+    syncToolCursor();
+
+    if (
+      (ended.kind === 'instance-body' ||
+        ended.kind === 'instance-rotate' ||
+        ended.kind === 'instance-anchor') &&
+      ended.startedHistory
+    ) {
+      callbacks.onSetHighlight(ended.prevHighlight);
+      callbacks.onEndDrag();
+      return;
+    }
+    if (ended.kind === 'zone-body' || ended.kind === 'zone-handle' || ended.kind === 'ribbon-spine-body') {
+      if (ended.startedHistory) {
+        callbacks.onEndDrag();
+        return;
+      }
+    }
+    if (ended.kind === 'ribbon-spine-handle') {
+      if (commitRibbonMove && ended.startedMove && callbacks.onUpdateRibbonSpinePoint) {
+        callbacks.onUpdateRibbonSpinePoint(
+          ended.ownerKind,
+          ended.ownerId,
+          ended.pointIndex,
+          ended.lastNormPos,
+          'commit',
+        );
+      } else if (ended.startedHistory) {
+        callbacks.onEndDrag();
+        return;
+      }
+    }
+    render();
+  }
+
   function onPointerDown(evt: PointerEvent): void {
-    if (evt.button !== 0) return;
+    const pType = evt.pointerType || 'mouse';
+    if (pType === 'mouse' && evt.button !== 0) return;
+    const nextTouch = pType === 'touch';
+    if (nextTouch !== isTouchInput) {
+      isTouchInput = nextTouch;
+    }
+
     const local = clientToSvgLocal(evt.clientX, evt.clientY);
+    activePointers.set(evt.pointerId, { x: local.x, y: local.y });
+
+    // Real 2-finger pinch-to-zoom & pan: cancel any 1-finger drag cleanly
+    if (activePointers.size >= 2) {
+      evt.preventDefault();
+      cancelActiveDrag(true);
+      pinchCooldown = true;
+      const pts = Array.from(activePointers.values());
+      pinchState = {
+        prevMid: { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 },
+        prevDist: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y),
+      };
+      return;
+    }
+
+    // Fresh single pointer contact resets any lingering cooldown
+    if (activePointers.size === 1) {
+      pinchCooldown = false;
+      pinchState = null;
+    }
+
     const world = screenToWorld(local.x, local.y);
+    const sheet = ctx.solved.sheet;
+    const normWorld = clampNorm01(worldMmToZoneNorm(world, sheet));
+
+    // Tool-specific primary pointer interactions
+    if (localTool === 'pan') {
+      evt.preventDefault();
+      safeSetPointerCapture(svg, evt.pointerId);
+      drag = {
+        kind: 'pan',
+        pointerId: evt.pointerId,
+        pointerType: pType,
+        startClientX: evt.clientX,
+        startClientY: evt.clientY,
+        startCx: cam.cxMm,
+        startCy: cam.cyMm,
+        moved: false,
+        deselectOnTap: false,
+      };
+      svg.classList.add('is-panning');
+      syncToolCursor();
+      return;
+    }
+
+    if (localTool === 'place-object') {
+      evt.preventDefault();
+      safeSetPointerCapture(svg, evt.pointerId);
+      drag = {
+        kind: 'place-object',
+        pointerId: evt.pointerId,
+        pointerType: pType,
+        startClientX: evt.clientX,
+        startClientY: evt.clientY,
+        anchorWorld: world,
+        anchorNorm: normWorld,
+        currentWorld: world,
+        moved: false,
+      };
+      render();
+      return;
+    }
+
+    if (localTool === 'draw-zone') {
+      evt.preventDefault();
+      safeSetPointerCapture(svg, evt.pointerId);
+      drag = {
+        kind: 'draw-zone',
+        pointerId: evt.pointerId,
+        pointerType: pType,
+        startClientX: evt.clientX,
+        startClientY: evt.clientY,
+        shape: ctx.activeDrawZoneShape ?? 'rect',
+        startWorld: world,
+        startNorm: normWorld,
+        currentWorld: world,
+        moved: false,
+      };
+      render();
+      return;
+    }
+
+    if (localTool === 'draw-ribbon') {
+      evt.preventDefault();
+      safeSetPointerCapture(svg, evt.pointerId);
+      drag = {
+        kind: 'ribbon-tap',
+        pointerId: evt.pointerId,
+        pointerType: pType,
+        startClientX: evt.clientX,
+        startClientY: evt.clientY,
+        world,
+        normPos: normWorld,
+        moved: false,
+      };
+      return;
+    }
+
+    // 'select' tool mode: direct manipulation hit precedence
     const target = evt.target as Element | null;
 
     // 1. Rotation bead
-    const rotInstId = target?.getAttribute?.('data-rotate-instance-id');
+    const rotEl = target?.closest?.('[data-rotate-instance-id]') ?? null;
+    const rotInstId = rotEl?.getAttribute('data-rotate-instance-id') ?? null;
     if (rotInstId) {
       const elem = findInstance(ctx.solved, rotInstId);
       if (elem) {
         evt.preventDefault();
-        svg.setPointerCapture(evt.pointerId);
+        safeSetPointerCapture(svg, evt.pointerId);
         const ov = getManualOverride(ctx.spec, rotInstId);
         drag = {
           kind: 'instance-rotate',
           pointerId: evt.pointerId,
+          pointerType: pType,
           instanceId: rotInstId,
           startClientX: evt.clientX,
           startClientY: evt.clientY,
@@ -1564,18 +2586,42 @@ export function mountComposerCanvas(
       }
     }
 
-    // 2. Anchor dot
-    const anchorInstId = target?.getAttribute?.('data-anchor-instance-id');
+    // 2. Ribbon spine control vertex handle
+    const spineHandleEl = target?.closest?.('[data-hit-kind="ribbon-spine-handle"]') ?? null;
+    if (spineHandleEl) {
+      const ownerKind = spineHandleEl.getAttribute('data-owner-kind') as 'zone' | 'instance' | null;
+      const ownerId = spineHandleEl.getAttribute('data-owner-id');
+      const idx = Number(spineHandleEl.getAttribute('data-point-index'));
+      if (ownerKind && ownerId && Number.isInteger(idx)) {
+        if (startRibbonHandleDrag(evt, ownerKind, ownerId, idx)) return;
+      }
+    }
+
+    // 3. Ribbon spine midpoint '+' insert bead
+    const spineInsertEl = target?.closest?.('[data-hit-kind="ribbon-spine-insert"]') ?? null;
+    if (spineInsertEl) {
+      const ownerKind = spineInsertEl.getAttribute('data-owner-kind') as 'zone' | 'instance' | null;
+      const ownerId = spineInsertEl.getAttribute('data-owner-id');
+      const afterIdx = Number(spineInsertEl.getAttribute('data-insert-after-index'));
+      if (ownerKind && ownerId && Number.isInteger(afterIdx)) {
+        if (startRibbonInsertTap(evt, ownerKind, ownerId, afterIdx)) return;
+      }
+    }
+
+    // 4. Anchor dot
+    const anchorEl = target?.closest?.('[data-anchor-instance-id]') ?? null;
+    const anchorInstId = anchorEl?.getAttribute('data-anchor-instance-id') ?? null;
     if (anchorInstId) {
       const elem = findInstance(ctx.solved, anchorInstId);
       if (elem) {
         evt.preventDefault();
-        svg.setPointerCapture(evt.pointerId);
+        safeSetPointerCapture(svg, evt.pointerId);
         callbacks.onSelect({ kind: 'instance', instanceId: anchorInstId });
         const ov = getManualOverride(ctx.spec, anchorInstId);
         drag = {
           kind: 'instance-anchor',
           pointerId: evt.pointerId,
+          pointerType: pType,
           instanceId: anchorInstId,
           startClientX: evt.clientX,
           startClientY: evt.clientY,
@@ -1589,15 +2635,16 @@ export function mountComposerCanvas(
       }
     }
 
-    // 3. Zone handle
-    const handleKey = target?.getAttribute?.('data-handle') as keyof ZoneHandlePositions | null;
-    const handleZoneId = target?.getAttribute?.('data-zone-id');
+    // 5. Zone handle
+    const zoneHandleEl = target?.closest?.('[data-handle][data-zone-id]') ?? null;
+    const handleKey = zoneHandleEl?.getAttribute('data-handle') as keyof ZoneHandlePositions | null;
+    const handleZoneId = zoneHandleEl?.getAttribute('data-zone-id') ?? null;
     if (handleKey && handleZoneId) {
       const zone = findZone(ctx.spec, handleZoneId);
       const sz = findSolvedZone(ctx.solved, handleZoneId);
       if (zone && sz) {
         evt.preventDefault();
-        svg.setPointerCapture(evt.pointerId);
+        safeSetPointerCapture(svg, evt.pointerId);
         callbacks.onSelect({ kind: 'zone', zoneId: handleZoneId });
         const dx = sz.handles.densityHandle.x - sz.worldCenterMm.x;
         const dy = sz.handles.densityHandle.y - sz.worldCenterMm.y;
@@ -1605,6 +2652,7 @@ export function mountComposerCanvas(
         drag = {
           kind: 'zone-handle',
           pointerId: evt.pointerId,
+          pointerType: pType,
           zoneId: handleZoneId,
           handle: handleKey,
           startClientX: evt.clientX,
@@ -1619,16 +2667,32 @@ export function mountComposerCanvas(
       }
     }
 
-    // 4. Instance body (via DOM attr or core hit-test fallback)
-    let hitInstId = target?.getAttribute?.('data-instance-id') ?? null;
-    let hitPartId = target?.getAttribute?.('data-part-id') ?? undefined;
-    let hitZoneId = !hitInstId ? (target?.getAttribute?.('data-zone-id') ?? null) : null;
+    // 6. Instance body / ribbon spine body / zone interior (DOM attrs + core hit-test fallback)
+    const instEl = target?.closest?.('[data-instance-id]') ?? null;
+    let hitInstId = instEl?.getAttribute('data-instance-id') ?? null;
+    let hitPartId = instEl?.getAttribute('data-part-id') ?? undefined;
+    const ribbonBodyEl = !hitInstId ? (target?.closest?.('[data-hit-kind="ribbon-spine-body"]') ?? null) : null;
+    let hitRibbonBody: { ownerKind: 'zone' | 'instance'; ownerId: string } | null = null;
+    if (ribbonBodyEl) {
+      const ok = ribbonBodyEl.getAttribute('data-owner-kind') as 'zone' | 'instance' | null;
+      const oid = ribbonBodyEl.getAttribute('data-owner-id');
+      if (ok && oid) hitRibbonBody = { ownerKind: ok, ownerId: oid };
+    }
+    const zoneBodyEl = !hitInstId && !hitRibbonBody ? (target?.closest?.('[data-zone-id]') ?? null) : null;
+    let hitZoneId = zoneBodyEl?.getAttribute('data-zone-id') ?? null;
 
-    if (!hitInstId && !hitZoneId) {
-      const hit = hitTestSolvedScene(ctx.solved, world, 8 / Math.max(0.4, cam.pxPerMm));
-      if (hit?.kind === 'instance-body') {
+    if (!hitInstId && !hitRibbonBody && !hitZoneId) {
+      const tolPx = pType === 'touch' ? 14 : 8;
+      const hit = hitTestSolvedScene(ctx.solved, world, tolPx / Math.max(0.4, cam.pxPerMm));
+      if (hit?.kind === 'ribbon-spine-handle') {
+        if (startRibbonHandleDrag(evt, hit.ownerKind, hit.ownerId, hit.pointIndex)) return;
+      } else if (hit?.kind === 'ribbon-spine-insert') {
+        if (startRibbonInsertTap(evt, hit.ownerKind, hit.ownerId, hit.insertAfterIndex)) return;
+      } else if (hit?.kind === 'instance-body') {
         hitInstId = hit.instanceId;
         hitPartId = hit.partId;
+      } else if (hit?.kind === 'ribbon-spine-body') {
+        hitRibbonBody = { ownerKind: hit.ownerKind, ownerId: hit.ownerId };
       } else if (hit?.kind === 'zone-body') {
         hitZoneId = hit.zoneId;
       }
@@ -1638,12 +2702,13 @@ export function mountComposerCanvas(
       const elem = findInstance(ctx.solved, hitInstId);
       if (elem) {
         evt.preventDefault();
-        svg.setPointerCapture(evt.pointerId);
+        safeSetPointerCapture(svg, evt.pointerId);
         callbacks.onSelect({ kind: 'instance', instanceId: hitInstId, partId: hitPartId });
         const ov = getManualOverride(ctx.spec, hitInstId);
         drag = {
           kind: 'instance-body',
           pointerId: evt.pointerId,
+          pointerType: pType,
           instanceId: hitInstId,
           startClientX: evt.clientX,
           startClientY: evt.clientY,
@@ -1662,16 +2727,20 @@ export function mountComposerCanvas(
       }
     }
 
-    // 5. Zone interior drag
+    if (hitRibbonBody) {
+      if (startRibbonBodyDrag(evt, world, hitRibbonBody.ownerKind, hitRibbonBody.ownerId)) return;
+    }
+
     if (hitZoneId) {
       const zone = findZone(ctx.spec, hitZoneId);
       if (zone) {
         evt.preventDefault();
-        svg.setPointerCapture(evt.pointerId);
+        safeSetPointerCapture(svg, evt.pointerId);
         callbacks.onSelect({ kind: 'zone', zoneId: hitZoneId });
         drag = {
           kind: 'zone-body',
           pointerId: evt.pointerId,
+          pointerType: pType,
           zoneId: hitZoneId,
           startClientX: evt.clientX,
           startClientY: evt.clientY,
@@ -1685,22 +2754,26 @@ export function mountComposerCanvas(
       }
     }
 
-    // 6. Empty sheet pan / click to deselect
+    // 7. Empty sheet pan / click to deselect
     evt.preventDefault();
-    svg.setPointerCapture(evt.pointerId);
+    safeSetPointerCapture(svg, evt.pointerId);
     drag = {
       kind: 'pan',
       pointerId: evt.pointerId,
+      pointerType: pType,
       startClientX: evt.clientX,
       startClientY: evt.clientY,
       startCx: cam.cxMm,
       startCy: cam.cyMm,
       moved: false,
+      deselectOnTap: true,
     };
     svg.classList.add('is-panning');
   }
 
-  function ensureHistoryStarted(d: Exclude<DragState, { kind: 'pan' }>, label: string): void {
+  type HistoryDragState = Extract<DragState, { startedHistory: boolean }>;
+
+  function ensureHistoryStarted(d: HistoryDragState, label: string): void {
     if (!d.startedHistory) {
       d.startedHistory = true;
       callbacks.onBeginDrag(label);
@@ -1709,16 +2782,75 @@ export function mountComposerCanvas(
 
   function onPointerMove(evt: PointerEvent): void {
     const local = clientToSvgLocal(evt.clientX, evt.clientY);
+
+    if (activePointers.has(evt.pointerId)) {
+      activePointers.set(evt.pointerId, { x: local.x, y: local.y });
+    }
+
+    // Smooth 2-finger pinch-to-zoom around midpoint + midpoint translation pan
+    if (activePointers.size >= 2) {
+      evt.preventDefault();
+      const pts = Array.from(activePointers.values());
+      const mid: Vec2 = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      if (!pinchState) {
+        pinchState = { prevMid: mid, prevDist: dist };
+        return;
+      }
+      const worldUnderPrevMid = screenToWorld(pinchState.prevMid.x, pinchState.prevMid.y);
+      const factor = pinchState.prevDist > 4 && dist > 4 ? dist / pinchState.prevDist : 1;
+      const nextPx = clamp(cam.pxPerMm * factor, cam.fitPxPerMm * 0.25, cam.fitPxPerMm * 12);
+      cam.pxPerMm = nextPx;
+      cam.cxMm = worldUnderPrevMid.x - (mid.x - vw / 2) / nextPx;
+      cam.cyMm = worldUnderPrevMid.y + (mid.y - vh / 2) / nextPx;
+      pinchState = { prevMid: mid, prevDist: dist };
+      render();
+      return;
+    }
+
+    // Never jump camera or start stray drags while 1 finger lingers after lifting the other finger of a pinch
+    if (pinchCooldown) return;
+
     const world = screenToWorld(local.x, local.y);
 
     if (!drag) {
-      // Quiet hover tracking for calm discoverable zone/element outlines
+      if (localTool === 'draw-ribbon' && evt.pointerType !== 'touch') {
+        ribbonHoverWorld = world;
+        if (pendingRibbonPts.length > 0 || (ctx.pendingRibbonPoints?.length ?? 0) > 0) {
+          render();
+        }
+        return;
+      }
+      if (localTool !== 'select') return;
+
+      // Quiet hover tracking for calm discoverable zone/element/ribbon outlines
       const target = evt.target as Element | null;
-      const nextInst = target?.getAttribute?.('data-instance-id') ?? null;
-      const nextZone = !nextInst ? (target?.getAttribute?.('data-zone-id') ?? null) : null;
-      if (nextInst !== hoveredInstanceId || nextZone !== hoveredZoneId) {
+      const spineEl = target?.closest?.('[data-owner-kind][data-owner-id]') ?? null;
+      let nextInst: string | null = null;
+      let nextZone: string | null = null;
+      let nextRibbonKey: string | null = null;
+      if (spineEl) {
+        const ok = spineEl.getAttribute('data-owner-kind');
+        const oid = spineEl.getAttribute('data-owner-id');
+        if (ok && oid) {
+          nextRibbonKey = `${ok}:${oid}`;
+          if (ok === 'instance') nextInst = oid;
+          if (ok === 'zone') nextZone = oid;
+        }
+      } else {
+        nextInst = target?.closest?.('[data-instance-id]')?.getAttribute('data-instance-id') ?? null;
+        nextZone = !nextInst
+          ? (target?.closest?.('[data-zone-id]')?.getAttribute('data-zone-id') ?? null)
+          : null;
+      }
+      if (
+        nextInst !== hoveredInstanceId ||
+        nextZone !== hoveredZoneId ||
+        nextRibbonKey !== hoveredRibbonKey
+      ) {
         hoveredInstanceId = nextInst;
         hoveredZoneId = nextZone;
+        hoveredRibbonKey = nextRibbonKey;
         render();
       }
       return;
@@ -1726,9 +2858,10 @@ export function mountComposerCanvas(
 
     if (evt.pointerId !== drag.pointerId) return;
     const distPx = Math.hypot(evt.clientX - drag.startClientX, evt.clientY - drag.startClientY);
+    const deadzone = dragDeadzonePx(drag.pointerType);
 
     if (drag.kind === 'pan') {
-      if (distPx > 3) drag.moved = true;
+      if (distPx > deadzone) drag.moved = true;
       const dxMm = (evt.clientX - drag.startClientX) / cam.pxPerMm;
       const dyMm = (evt.clientY - drag.startClientY) / cam.pxPerMm;
       cam.cxMm = drag.startCx - dxMm;
@@ -1737,7 +2870,76 @@ export function mountComposerCanvas(
       return;
     }
 
-    if (!drag.startedHistory && distPx < 2.5) return;
+    if (drag.kind === 'ribbon-spine-insert') {
+      if (distPx > deadzone) drag.moved = true;
+      return;
+    }
+
+    if (drag.kind === 'ribbon-tap') {
+      const tapDeadzone = evt.pointerType === 'touch' || drag.pointerType === 'touch' ? 12 : deadzone;
+      if (distPx > tapDeadzone) drag.moved = true;
+      return;
+    }
+
+    if (drag.kind === 'place-object') {
+      drag.currentWorld = world;
+      if (distPx >= deadzone) drag.moved = true;
+      readoutScreen = local;
+      const reach = Math.round(
+        Math.hypot(world.x - drag.anchorWorld.x, world.y - drag.anchorWorld.y),
+      );
+      readoutText = drag.moved && reach >= 4 ? `Posiziona · stelo ${reach} mm` : 'Posiziona oggetto';
+      render();
+      return;
+    }
+
+    if (drag.kind === 'draw-zone') {
+      drag.currentWorld = world;
+      if (distPx >= deadzone) drag.moved = true;
+      if (drag.moved) {
+        readoutScreen = local;
+        const dx = Math.abs(world.x - drag.startWorld.x);
+        const dy = Math.abs(world.y - drag.startWorld.y);
+        const len = Math.hypot(dx, dy);
+        readoutText =
+          drag.shape === 'line' || drag.shape === 'arc-curve'
+            ? `Area ${Math.round(len)} mm`
+            : `Area ${Math.round(dx)} × ${Math.round(dy)} mm`;
+      }
+      render();
+      return;
+    }
+
+    if (drag.kind === 'ribbon-spine-handle') {
+      const d = drag;
+      if (!d.startedMove && distPx < deadzone) return;
+      const normPos = clampNorm01(worldMmToZoneNorm(world, ctx.solved.sheet));
+      d.lastNormPos = normPos;
+      d.startedMove = true;
+      readoutScreen = local;
+      readoutText = `Spina #${d.pointIndex + 1} · ${Math.round(world.x)}, ${Math.round(world.y)} mm`;
+      if (callbacks.onUpdateRibbonSpinePoint) {
+        callbacks.onUpdateRibbonSpinePoint(
+          d.ownerKind,
+          d.ownerId,
+          d.pointIndex,
+          normPos,
+          'move',
+        );
+      } else {
+        ensureHistoryStarted(d, 'Piega spina nastro');
+        const nextPts = d.startControlPointsNorm.map((p, idx) =>
+          idx === d.pointIndex ? normPos : p,
+        );
+        callbacks.onSpecChange(
+          (prev) => setRibbonControlPointsInSpec(prev, d.ownerKind, d.ownerId, nextPts),
+          { recordHistory: false },
+        );
+      }
+      return;
+    }
+
+    if (!drag.startedHistory && distPx < deadzone) return;
     readoutScreen = local;
 
     if (drag.kind === 'instance-rotate') {
@@ -1769,6 +2971,23 @@ export function mountComposerCanvas(
       x: world.x - drag.startWorld.x,
       y: world.y - drag.startWorld.y,
     };
+
+    if (drag.kind === 'ribbon-spine-body') {
+      ensureHistoryStarted(drag, 'Sposta nastro');
+      const d = drag;
+      const sheet = ctx.solved.sheet;
+      const dxNorm = deltaWorld.x / Math.max(1, sheet.widthMm);
+      const dyNorm = deltaWorld.y / Math.max(1, sheet.heightMm);
+      readoutText = 'Sposta nastro';
+      const nextPts = d.startControlPointsNorm.map((p) =>
+        clampNorm01({ x: p.x + dxNorm, y: p.y + dyNorm }),
+      );
+      callbacks.onSpecChange(
+        (prev) => setRibbonControlPointsInSpec(prev, d.ownerKind, d.ownerId, nextPts),
+        { recordHistory: false },
+      );
+      return;
+    }
 
     if (drag.kind === 'instance-body') {
       const firstMove = !drag.startedHistory;
@@ -1954,21 +3173,139 @@ export function mountComposerCanvas(
   }
 
   function finishDrag(evt: PointerEvent): void {
+    const isCancel = evt.type === 'pointercancel';
+    activePointers.delete(evt.pointerId);
+    if (activePointers.size < 2) {
+      pinchState = null;
+    }
+    const wasPinchCooldown = pinchCooldown;
+    if (activePointers.size === 0) {
+      pinchCooldown = false;
+    }
+
     if (!drag || evt.pointerId !== drag.pointerId) return;
     const ended = drag;
     drag = null;
     readoutText = null;
     readoutScreen = null;
     svg.classList.remove('is-panning', 'is-dragging');
-    try {
-      svg.releasePointerCapture(evt.pointerId);
-    } catch {
-      // ignore if already released
-    }
+    safeReleasePointerCapture(svg, evt.pointerId);
+    syncToolCursor();
 
     if (ended.kind === 'pan') {
-      if (!ended.moved) {
+      if (!isCancel && !wasPinchCooldown && ended.deselectOnTap && !ended.moved) {
         callbacks.onSelect({ kind: 'none' });
+      }
+      return;
+    }
+
+    if (ended.kind === 'ribbon-spine-insert') {
+      if (!isCancel && !wasPinchCooldown && !ended.moved) {
+        if (callbacks.onInsertRibbonSpinePoint) {
+          callbacks.onInsertRibbonSpinePoint(
+            ended.ownerKind,
+            ended.ownerId,
+            ended.insertAfterIndex,
+            ended.normPos,
+          );
+        } else {
+          const nextPts = [
+            ...ended.startControlPointsNorm.slice(0, ended.insertAfterIndex + 1),
+            ended.normPos,
+            ...ended.startControlPointsNorm.slice(ended.insertAfterIndex + 1),
+          ];
+          callbacks.onSpecChange(
+            (prev) => setRibbonControlPointsInSpec(prev, ended.ownerKind, ended.ownerId, nextPts),
+            { historyLabel: 'Inserisci punto spina', recordHistory: true },
+          );
+        }
+        callbacks.onSelect(
+          ended.ownerKind === 'zone'
+            ? { kind: 'zone', zoneId: ended.ownerId, spinePointIndex: ended.insertAfterIndex + 1 }
+            : {
+                kind: 'instance',
+                instanceId: ended.ownerId,
+                spinePointIndex: ended.insertAfterIndex + 1,
+              },
+        );
+      }
+      render();
+      return;
+    }
+
+    if (ended.kind === 'place-object') {
+      if (!isCancel && !wasPinchCooldown) {
+        const distMm = Math.hypot(
+          ended.currentWorld.x - ended.anchorWorld.x,
+          ended.currentWorld.y - ended.anchorWorld.y,
+        );
+        const headNorm =
+          ended.moved && distMm >= 4
+            ? clampNorm01(worldMmToZoneNorm(ended.currentWorld, ctx.solved.sheet))
+            : undefined;
+        const archetypeId =
+          ctx.activeArchetypeId ?? ctx.spec.typeMix.singleArchetypeId ?? 'rosetta-stelo';
+        if (callbacks.onPlaceSingleObject) {
+          callbacks.onPlaceSingleObject(archetypeId, ended.anchorNorm, headNorm);
+        } else {
+          const res = addSingleObjectToSpec(ctx.spec, archetypeId, ended.anchorNorm, headNorm);
+          callbacks.onSpecChange(
+            (prev) => addSingleObjectToSpec(prev, archetypeId, ended.anchorNorm, headNorm).spec,
+            { historyLabel: 'Posiziona oggetto', recordHistory: true },
+          );
+          callbacks.onSelect({ kind: 'instance', instanceId: res.instanceId });
+        }
+      }
+      render();
+      return;
+    }
+
+    if (ended.kind === 'draw-zone') {
+      if (!isCancel && !wasPinchCooldown) {
+        const distPx = Math.hypot(
+          evt.clientX - ended.startClientX,
+          evt.clientY - ended.startClientY,
+        );
+        if (ended.moved && distPx >= 6) {
+          const endNorm = clampNorm01(worldMmToZoneNorm(ended.currentWorld, ctx.solved.sheet));
+          callbacks.onDrawZoneComplete?.(ended.shape, ended.startNorm, endNorm);
+        }
+      }
+      render();
+      return;
+    }
+
+    if (ended.kind === 'ribbon-tap') {
+      if (!isCancel && !wasPinchCooldown && !ended.moved) {
+        const last = pendingRibbonPts[pendingRibbonPts.length - 1];
+        if (last) {
+          const lastSc = worldToScreen(zoneNormToWorldMm(last, ctx.solved.sheet));
+          const curSc = worldToScreen(ended.world);
+          if (Math.hypot(curSc.x - lastSc.x, curSc.y - lastSc.y) < 4) {
+            render();
+            return;
+          }
+        }
+        setPendingRibbonPts([...pendingRibbonPts, ended.normPos]);
+        return;
+      }
+      render();
+      return;
+    }
+
+    if (ended.kind === 'ribbon-spine-handle') {
+      if (ended.startedMove && callbacks.onUpdateRibbonSpinePoint) {
+        callbacks.onUpdateRibbonSpinePoint(
+          ended.ownerKind,
+          ended.ownerId,
+          ended.pointIndex,
+          ended.lastNormPos,
+          'commit',
+        );
+      } else if (ended.startedHistory) {
+        callbacks.onEndDrag();
+      } else {
+        render();
       }
       return;
     }
@@ -1990,8 +3327,20 @@ export function mountComposerCanvas(
   }
 
   function onDoubleClick(evt: MouseEvent): void {
+    if (localTool === 'draw-ribbon') {
+      if (pendingRibbonPts.length >= 2) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        commitPendingRibbon();
+      }
+      return;
+    }
+    if (localTool === 'place-object' || localTool === 'draw-zone') {
+      return;
+    }
+
     const target = evt.target as Element | null;
-    let instId = target?.getAttribute?.('data-instance-id') ?? null;
+    let instId = target?.closest?.('[data-instance-id]')?.getAttribute('data-instance-id') ?? null;
     if (!instId) {
       const local = clientToSvgLocal(evt.clientX, evt.clientY);
       const world = screenToWorld(local.x, local.y);
@@ -2009,6 +3358,32 @@ export function mountComposerCanvas(
     }
   }
 
+  function onKeyDown(evt: KeyboardEvent): void {
+    if (isTypingElement(evt.target)) return;
+    if (localTool === 'draw-ribbon') {
+      if (evt.key === 'Enter' && pendingRibbonPts.length >= 2) {
+        evt.preventDefault();
+        commitPendingRibbon();
+      } else if (evt.key === 'Escape' && pendingRibbonPts.length > 0) {
+        evt.preventDefault();
+        cancelPendingRibbon();
+      } else if (
+        (evt.key === 'Backspace' || evt.key === 'Delete') &&
+        pendingRibbonPts.length > 0
+      ) {
+        evt.preventDefault();
+        setPendingRibbonPts(pendingRibbonPts.slice(0, -1));
+      }
+    }
+  }
+
+  function onWindowBlur(): void {
+    activePointers.clear();
+    pinchState = null;
+    pinchCooldown = false;
+    if (drag) cancelActiveDrag(true);
+  }
+
   function onWheel(evt: WheelEvent): void {
     evt.preventDefault();
     const local = clientToSvgLocal(evt.clientX, evt.clientY);
@@ -2017,17 +3392,26 @@ export function mountComposerCanvas(
   }
 
   function onPointerLeave(): void {
-    if (!drag && (hoveredZoneId || hoveredInstanceId)) {
+    let dirty = false;
+    if (ribbonHoverWorld) {
+      ribbonHoverWorld = null;
+      dirty = true;
+    }
+    if (!drag && (hoveredZoneId || hoveredInstanceId || hoveredRibbonKey)) {
       hoveredZoneId = null;
       hoveredInstanceId = null;
-      render();
+      hoveredRibbonKey = null;
+      dirty = true;
     }
+    if (dirty) render();
   }
 
   svg.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', finishDrag);
   window.addEventListener('pointercancel', finishDrag);
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('blur', onWindowBlur);
   svg.addEventListener('dblclick', onDoubleClick);
   svg.addEventListener('wheel', onWheel, { passive: false });
   svg.addEventListener('pointerleave', onPointerLeave);
@@ -2035,9 +3419,9 @@ export function mountComposerCanvas(
   const resizeObserver = new ResizeObserver(() => {
     const prevW = vw;
     const prevH = vh;
-    measure();
+    const measured = measure();
     if (!hasFitted) {
-      fitToBounds();
+      if (measured) fitToBounds();
     } else if (prevW !== vw || prevH !== vh) {
       render();
     }
@@ -2051,6 +3435,18 @@ export function mountComposerCanvas(
   return {
     update(nextCtx: ComposerViewContext): void {
       ctx = nextCtx;
+      if (nextCtx.activeTool !== undefined && nextCtx.activeTool !== lastCtxActiveTool) {
+        if (localTool === 'draw-ribbon' && nextCtx.activeTool !== 'draw-ribbon') {
+          ribbonHoverWorld = null;
+          if (pendingRibbonPts.length > 0) {
+            pendingRibbonPts = [];
+            opts.onPendingRibbonChange?.(0);
+          }
+        }
+        localTool = nextCtx.activeTool;
+        syncToolCursor();
+      }
+      lastCtxActiveTool = nextCtx.activeTool;
       const w = ctx.solved.sheet.widthMm;
       const h = ctx.solved.sheet.heightMm;
       if (w !== lastSheetW || h !== lastSheetH) {
@@ -2062,6 +3458,16 @@ export function mountComposerCanvas(
     fitToBounds,
     zoomBy: (factor: number) => zoomBy(factor),
     getZoomPercent: () => Math.round((cam.pxPerMm / Math.max(0.01, cam.fitPxPerMm)) * 100),
+    getCamera: (): ComposerCanvasCamera => ({
+      zoom: cam.pxPerMm / Math.max(0.01, cam.fitPxPerMm),
+      panX: cam.cxMm,
+      panY: cam.cyMm,
+    }),
+    setTool,
+    getTool: () => localTool,
+    commitPendingRibbon,
+    cancelPendingRibbon,
+    getPendingRibbonCount: () => pendingRibbonPts.length,
     getSvgElement: () => svg,
     destroy(): void {
       resizeObserver.disconnect();
@@ -2069,6 +3475,8 @@ export function mountComposerCanvas(
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', finishDrag);
       window.removeEventListener('pointercancel', finishDrag);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('blur', onWindowBlur);
       svg.removeEventListener('dblclick', onDoubleClick);
       svg.removeEventListener('wheel', onWheel);
       svg.removeEventListener('pointerleave', onPointerLeave);

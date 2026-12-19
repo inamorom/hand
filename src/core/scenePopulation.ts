@@ -15,13 +15,16 @@ import {
 } from './spineRules';
 import {
   addVec,
+  buildSpineArcLut,
   computeSpineBounds,
   crossVec,
   distVec,
   dotVec,
   evalCubic,
   evalCubicDeriv1,
+  evalSpineAtArcLength,
   fitHobbySpline,
+  fitSmoothCubics,
   hobbyVelocity,
   lenVec,
   lerpVec,
@@ -29,17 +32,26 @@ import {
   perpLeft,
   rotVec,
   scaleVec,
+  spineArcLength,
   subVec,
+  type SpineArcLut,
 } from './geometry';
 import { createSocket } from './socket';
 import { fbm1D, hashSeed, mulberry32 } from './prng';
 import type { Libreria, Ritocchi } from './grammatica';
 import {
   BUILTIN_ARCHETYPES,
+  buildCustomArchetype,
   buildLocalPartsFromGrammar,
+  createDefaultCustomObjectDef,
+  getCustomObjectDefinition,
   getElementArchetype,
+  listCustomArchetypes,
   listElementArchetypes,
   registerElementArchetype,
+  syncCustomArchetypes,
+  type CustomObjectBodyKind,
+  type CustomObjectDefinition,
 } from './sceneArchetypes';
 import {
   SCENE_POPULATION_PRESETS,
@@ -48,16 +60,22 @@ import {
   type ScenePresetId,
 } from './scenePresets';
 
-// Re-export registries & presets cleanly from this single public entry point
+// Re-export registries, custom object creator & presets cleanly from this single public entry point
 export {
   BUILTIN_ARCHETYPES,
+  buildCustomArchetype,
   buildLocalPartsFromGrammar,
+  createDefaultCustomObjectDef,
   getElementArchetype,
+  listCustomArchetypes,
   listElementArchetypes,
   registerElementArchetype,
+  syncCustomArchetypes,
   SCENE_POPULATION_PRESETS,
   SCENE_PRESET_ORDER,
   listScenePopulationPresets,
+  type CustomObjectBodyKind,
+  type CustomObjectDefinition,
   type ScenePresetId,
 };
 
@@ -65,7 +83,7 @@ export {
 // A. Sheet & Formats
 // ============================================================================
 
-export type CanvasFormatId = 'a4' | 'a3' | 'quadrato' | 'panoramico' | 'custom';
+export type CanvasFormatId = 'a5' | 'a4' | 'a3' | 'quadrato' | 'panoramico' | 'custom';
 
 export interface SheetMarginEdges {
   top: number;
@@ -86,6 +104,7 @@ export const CANVAS_FORMATS: Record<
   Exclude<CanvasFormatId, 'custom'>,
   { label: string; widthMm: number; heightMm: number }
 > = {
+  a5: { label: 'A5 (148 × 210 mm)', widthMm: 148, heightMm: 210 },
   a4: { label: 'A4 (210 × 297 mm)', widthMm: 210, heightMm: 297 },
   a3: { label: 'A3 (297 × 420 mm)', widthMm: 297, heightMm: 420 },
   quadrato: { label: 'Quadrato (260 × 260 mm)', widthMm: 260, heightMm: 260 },
@@ -187,6 +206,8 @@ export interface ElementArchetype {
   defaultReachMm: number;
   defaultLoopCount: number;
   defaultAspectRatio: number;
+  /** Optional deterministic parameter signature for custom objects to invalidate prototype cache on edits. */
+  paramSignature?: string;
   parts: PartBlueprint[];
   /** Optional bridge to `src/core/grammatica` (`Libreria` + `radice`) for rigid/semi body parts. */
   grammarSource?: GrammarAdapterSource;
@@ -195,7 +216,7 @@ export interface ElementArchetype {
 }
 
 // ============================================================================
-// C. Parametric Spawn Zones (1..N per sheet)
+// C. Parametric Spawn Zones (1..N per sheet) & Ribbon-on-Spine Specs
 // ============================================================================
 
 export type SpawnZoneShape = 'line' | 'band' | 'rect' | 'ellipse' | 'arc-curve' | 'cluster';
@@ -207,11 +228,38 @@ export type SpawnDistributionLaw =
   | 'gradient-density'
   | 'chain-walk';
 
+export type RibbonFoldStyle = 'scribble-soil' | 'root-tangle' | 'wave-line' | 'open-loops';
+
+export interface RibbonPathSpec {
+  /** Normalized [0..1] sheet coordinates for draggable spine vertices (len >= 2). */
+  spineControlPoints: Vec2[];
+  /** Spine interpolation continuity ('G0' | 'G1' | 'C1' | 'G2', default 'G2'). */
+  spineContinuity: Continuity;
+  ribbonFoldStyle: RibbonFoldStyle;
+  /** Lateral fold amplitude in mm (1.5..56). */
+  amplitudeMm: number;
+  /** Motif frequency / density multiplier (0.3..2.0). */
+  density: number;
+  /** Lateral thickness multiplier (0.25..3.0, default 1.0). */
+  ribbonThicknessScale: number;
+  /** Hyperbolic caustic inner-bend pinch damping (0..1, default 0.85). */
+  foldDamping?: number;
+  showSpineGuide: boolean;
+}
+
 export interface GroundRibbonSpec {
   enabled: boolean;
-  style: 'scribble-soil' | 'root-tangle' | 'wave-line' | 'none';
+  style: RibbonFoldStyle | 'none';
   amplitudeMm: number;
   density: number; // 0.3..2.0
+  /** Optional normalized [0..1] sheet control points for custom bent spine (len >= 2). */
+  spineControlPoints?: Vec2[];
+  spineContinuity?: Continuity;
+  /** Optional alias; effective style = ribbonFoldStyle ?? style. */
+  ribbonFoldStyle?: RibbonFoldStyle;
+  ribbonThicknessScale?: number;
+  foldDamping?: number;
+  showSpineGuide?: boolean;
 }
 
 export interface SpawnZone {
@@ -245,8 +293,10 @@ export interface SpawnZone {
   reachMm: number;
   respectSheetMargin: boolean;
   groundRibbon?: GroundRibbonSpec;
-  /** Used when typeMix.mode === 'zone-assigned'. */
+  /** Used when typeMix.mode === 'zone-assigned' (or when isSingleObject is true). */
   assignedArchetypes?: TypeMixEntry[];
+  /** Marks a 1-element direct placement zone (exact anchor at center + always uses assignedArchetypes[0]). */
+  isSingleObject?: boolean;
 }
 
 // ============================================================================
@@ -345,6 +395,12 @@ export interface ElementManualOverride {
   archetypeId?: ArchetypeId;
   bodyRigidity?: Partial<RigidityProfile>;
   connectorRigidity?: Partial<RigidityProfile>;
+  /** Optional custom ribbon spine control points in normalized [0..1] sheet coordinates. */
+  spineControlPoints?: Vec2[];
+  spineContinuity?: Continuity;
+  ribbonFoldStyle?: RibbonFoldStyle;
+  ribbonThicknessScale?: number;
+  showSpineGuide?: boolean;
 }
 
 export interface ScenePopulationSpec {
@@ -358,6 +414,8 @@ export interface ScenePopulationSpec {
   rigidityPolicy: SceneRigidityPolicy;
   solver: PopulationSolverConfig;
   manualOverrides: Record<string, ElementManualOverride>;
+  /** Optional self-contained custom parametric object definitions saved with the scene. */
+  customObjects?: CustomObjectDefinition[];
   monochromeBlack: boolean;
   penId: PenStrategyId;
 }
@@ -365,6 +423,23 @@ export interface ScenePopulationSpec {
 // ============================================================================
 // F. Solved Output, Bounds, Telemetry & Hit-Testing
 // ============================================================================
+
+export interface SolvedRibbonSpine {
+  /** Draggable spine vertex positions in world mm. */
+  controlPointsMm: Vec2[];
+  /** Curve midpoints between consecutive control vertices (click to insert bend). */
+  insertMidpointsMm: Vec2[];
+  /** Smooth/polyline guide curve in world mm. */
+  guideCurve: CubicBezier[];
+  arcLengthMm: number;
+  continuity: Continuity;
+  foldStyle: RibbonFoldStyle;
+  /** False when synthesized as default 3-pt spine from legacy zone/instance. */
+  isCustomSpine: boolean;
+  showGuide: boolean;
+  /** Optional fold amplitude hint in mm used for body hit-test proximity. */
+  amplitudeMm?: number;
+}
 
 export interface Aabb2D {
   minX: number;
@@ -435,6 +510,8 @@ export interface SolvedElementInstance {
   evaluatedFields: Record<SpatialFieldTarget, number>;
   displacement: DisplacementVector;
   parts: SolvedPart[];
+  /** Exposed for nastro-continuo, custom nastro objects, or instances with override.spineControlPoints. */
+  ribbonSpine?: SolvedRibbonSpine;
 }
 
 export interface ZoneHandlePositions {
@@ -457,6 +534,8 @@ export interface SolvedSpawnZone {
   handles: ZoneHandlePositions;
   anchorsMm: Vec2[];
   groundRibbonSpines: CubicBezier[][];
+  /** Exposed whenever zone.enabled && groundRibbon?.enabled && effective style !== 'none'. */
+  ribbonSpine?: SolvedRibbonSpine;
 }
 
 export interface RigidCollisionPair {
@@ -508,7 +587,24 @@ export type SceneHitTarget =
   | { kind: 'instance-body'; instanceId: string; partId: string }
   | { kind: 'instance-anchor'; instanceId: string }
   | { kind: 'zone-handle'; zoneId: string; handle: keyof ZoneHandlePositions }
-  | { kind: 'zone-body'; zoneId: string };
+  | { kind: 'zone-body'; zoneId: string }
+  | {
+      kind: 'ribbon-spine-handle';
+      ownerKind: 'zone' | 'instance';
+      ownerId: string;
+      pointIndex: number;
+    }
+  | {
+      kind: 'ribbon-spine-insert';
+      ownerKind: 'zone' | 'instance';
+      ownerId: string;
+      insertAfterIndex: number;
+    }
+  | {
+      kind: 'ribbon-spine-body';
+      ownerKind: 'zone' | 'instance';
+      ownerId: string;
+    };
 
 // ============================================================================
 // Internal Numeric Utilities
@@ -657,6 +753,9 @@ export function cloneScenePopulationSpec(spec: ScenePopulationSpec): ScenePopula
       headOffsetMm: ov.headOffsetMm ? { ...ov.headOffsetMm } : undefined,
       bodyRigidity: ov.bodyRigidity ? { ...ov.bodyRigidity } : undefined,
       connectorRigidity: ov.connectorRigidity ? { ...ov.connectorRigidity } : undefined,
+      spineControlPoints: ov.spineControlPoints
+        ? ov.spineControlPoints.map((pt) => ({ x: pt.x, y: pt.y }))
+        : undefined,
     };
   }
   return {
@@ -670,7 +769,14 @@ export function cloneScenePopulationSpec(spec: ScenePopulationSpec): ScenePopula
       origin: { ...z.origin },
       end: z.end ? { ...z.end } : undefined,
       size: { ...z.size },
-      groundRibbon: z.groundRibbon ? { ...z.groundRibbon } : undefined,
+      groundRibbon: z.groundRibbon
+        ? {
+            ...z.groundRibbon,
+            spineControlPoints: z.groundRibbon.spineControlPoints
+              ? z.groundRibbon.spineControlPoints.map((pt) => ({ x: pt.x, y: pt.y }))
+              : undefined,
+          }
+        : undefined,
       assignedArchetypes: z.assignedArchetypes
         ? z.assignedArchetypes.map((e) => ({ ...e }))
         : undefined,
@@ -687,7 +793,310 @@ export function cloneScenePopulationSpec(spec: ScenePopulationSpec): ScenePopula
     rigidityPolicy: { ...spec.rigidityPolicy },
     solver: { ...spec.solver },
     manualOverrides,
+    customObjects: spec.customObjects
+      ? spec.customObjects.map((co) => ({ ...co }))
+      : undefined,
   };
+}
+
+export function orientSheetSpec(
+  sheet: SheetSpec,
+  orientation: 'portrait' | 'landscape',
+): SheetSpec {
+  const w = clamp(Number.isFinite(sheet.widthMm) ? sheet.widthMm : 210, 40, 1200);
+  const h = clamp(Number.isFinite(sheet.heightMm) ? sheet.heightMm : 297, 40, 1200);
+  const lo = Math.min(w, h);
+  const hi = Math.max(w, h);
+  const nextW = orientation === 'portrait' ? lo : hi;
+  const nextH = orientation === 'portrait' ? hi : lo;
+  const swapped = Math.abs(nextW - w) > 1e-6 || Math.abs(nextH - h) > 1e-6;
+  return {
+    ...sheet,
+    widthMm: nextW,
+    heightMm: nextH,
+    marginEdges: sheet.marginEdges
+      ? swapped
+        ? {
+            top: sheet.marginEdges.left,
+            right: sheet.marginEdges.top,
+            bottom: sheet.marginEdges.right,
+            left: sheet.marginEdges.bottom,
+          }
+        : { ...sheet.marginEdges }
+      : undefined,
+  };
+}
+
+export function createBlankSceneSpec(
+  sheet?: Partial<SheetSpec>,
+  opts?: { title?: string; seed?: string | number; singleArchetypeId?: ArchetypeId },
+): ScenePopulationSpec {
+  const format: CanvasFormatId = sheet?.format ?? 'a4';
+  const presetDims = format !== 'custom' ? CANVAS_FORMATS[format] : CANVAS_FORMATS.a4;
+  const widthMm = clamp(
+    sheet?.widthMm !== undefined && Number.isFinite(sheet.widthMm)
+      ? sheet.widthMm
+      : presetDims.widthMm,
+    40,
+    1200,
+  );
+  const heightMm = clamp(
+    sheet?.heightMm !== undefined && Number.isFinite(sheet.heightMm)
+      ? sheet.heightMm
+      : presetDims.heightMm,
+    40,
+    1200,
+  );
+  const marginMm = clamp(
+    sheet?.marginMm !== undefined && Number.isFinite(sheet.marginMm) ? sheet.marginMm : 10,
+    0,
+    Math.min(widthMm, heightMm) * 0.45,
+  );
+  const singleArchetypeId: ArchetypeId = opts?.singleArchetypeId ?? 'rosetta-stelo';
+
+  return {
+    id: 'foglio-bianco',
+    title: opts?.title ?? 'Foglio Bianco',
+    sheet: {
+      format,
+      widthMm,
+      heightMm,
+      marginMm,
+      ...(sheet?.marginEdges ? { marginEdges: { ...sheet.marginEdges } } : {}),
+    },
+    seed: opts?.seed ?? 'foglio-bianco-1',
+    zones: [],
+    typeMix: {
+      mode: 'single',
+      singleArchetypeId,
+      entries: [{ archetypeId: singleArchetypeId, weight: 1, inkColor: MONO_BLACK }],
+    },
+    spatialFields: [],
+    rigidityPolicy: {
+      rigidBoundsOverride: 'auto',
+      connectorStyleOverride: 'auto',
+      globalFlexibilityBias: 0,
+    },
+    solver: {
+      iterations: 32,
+      repulsionStrength: 0.88,
+      respectMargins: true,
+      maxAllowedRigidOverlaps: 0,
+      stemElasticity: 0.84,
+      allowSoftOverlap: true,
+      allowSoftOverRigid: true,
+    },
+    manualOverrides: {},
+    customObjects: [],
+    monochromeBlack: true,
+    penId: 's1-fineliner-308',
+  };
+}
+
+export function createRibbonZoneSpec(
+  controlPointsNorm: Vec2[],
+  opts?: Partial<RibbonPathSpec> & { id?: string; label?: string },
+): SpawnZone {
+  const sourcePts =
+    controlPointsNorm.length >= 2
+      ? controlPointsNorm
+      : opts?.spineControlPoints && opts.spineControlPoints.length >= 2
+        ? opts.spineControlPoints
+        : [
+            { x: 0.16, y: 0.5 },
+            { x: 0.5, y: 0.54 },
+            { x: 0.84, y: 0.5 },
+          ];
+  const pts = sourcePts.map((pt) => ({
+    x: Number.isFinite(pt.x) ? pt.x : 0.5,
+    y: Number.isFinite(pt.y) ? pt.y : 0.5,
+  }));
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    if (pts[i].x < minX) minX = pts[i].x;
+    if (pts[i].x > maxX) maxX = pts[i].x;
+    if (pts[i].y < minY) minY = pts[i].y;
+    if (pts[i].y > maxY) maxY = pts[i].y;
+  }
+
+  const foldStyle: RibbonFoldStyle = opts?.ribbonFoldStyle ?? 'open-loops';
+  return {
+    id: opts?.id ?? 'zone-ribbon-1',
+    label: opts?.label ?? 'Nastro su spina',
+    enabled: true,
+    shape: 'arc-curve',
+    origin: { ...pts[0] },
+    end: { ...pts[pts.length - 1] },
+    size: {
+      x: clamp(maxX - minX, 0.06, 1),
+      y: clamp(maxY - minY, 0.06, 1),
+    },
+    arcBulge: 0,
+    rotationDeg: 0,
+    distribution: 'even',
+    count: 0,
+    minSpacingMm: 14,
+    jitter: 0,
+    growthAngleDeg: 90,
+    growthAngleMode: 'fixed',
+    fanSpreadDeg: 0,
+    angleJitterDeg: 0,
+    reachMm: 0,
+    respectSheetMargin: true,
+    groundRibbon: {
+      enabled: true,
+      style: foldStyle,
+      ribbonFoldStyle: foldStyle,
+      amplitudeMm: clamp(opts?.amplitudeMm ?? 12, 1.5, 56),
+      density: clamp(opts?.density ?? 1.0, 0.3, 2.0),
+      spineControlPoints: pts.map((pt) => ({ x: pt.x, y: pt.y })),
+      spineContinuity: opts?.spineContinuity ?? 'G2',
+      ribbonThicknessScale: clamp(opts?.ribbonThicknessScale ?? 1.0, 0.25, 3.0),
+      foldDamping: clamp(opts?.foldDamping ?? 0.85, 0, 1),
+      showSpineGuide: opts?.showSpineGuide ?? true,
+    },
+  };
+}
+
+export function addSingleObjectToSpec(
+  spec: ScenePopulationSpec,
+  archetypeId: ArchetypeId,
+  anchorNorm: Vec2,
+  headNorm?: Vec2,
+  opts?: {
+    zoneId?: string;
+    label?: string;
+    scale?: number;
+    growthAngleDeg?: number;
+    reachMm?: number;
+    inkColor?: string;
+    locked?: boolean;
+  },
+): { spec: ScenePopulationSpec; zoneId: string; instanceId: string } {
+  const next = cloneScenePopulationSpec(spec);
+  if (next.customObjects && next.customObjects.length > 0) {
+    syncCustomArchetypes(next.customObjects);
+  }
+  const arch = getElementArchetype(archetypeId);
+
+  const existingIds = new Set(next.zones.map((z) => z.id));
+  let zoneId = opts?.zoneId;
+  if (!zoneId) {
+    let idx = next.zones.length + 1;
+    while (existingIds.has(`obj-${idx}`)) idx++;
+    zoneId = `obj-${idx}`;
+  }
+  const instanceId = `${zoneId}:0`;
+
+  const clampedAnchor: Vec2 = {
+    x: clamp(Number.isFinite(anchorNorm.x) ? anchorNorm.x : 0.5, 0, 1),
+    y: clamp(Number.isFinite(anchorNorm.y) ? anchorNorm.y : 0.5, 0, 1),
+  };
+
+  let reachMm = opts?.reachMm ?? arch.defaultReachMm;
+  let growthAngleDeg = opts?.growthAngleDeg ?? 90;
+
+  if (headNorm && Number.isFinite(headNorm.x) && Number.isFinite(headNorm.y)) {
+    const aWorld = zoneNormToWorldMm(clampedAnchor, next.sheet);
+    const hWorld = zoneNormToWorldMm(headNorm, next.sheet);
+    const dWorld = distVec(aWorld, hWorld);
+    if (dWorld >= 4) {
+      reachMm = dWorld;
+      growthAngleDeg = Math.atan2(hWorld.y - aWorld.y, hWorld.x - aWorld.x) / DEG_TO_RAD;
+    }
+  }
+
+  const zone: SpawnZone = {
+    id: zoneId,
+    label: opts?.label ?? arch.shortLabel ?? arch.label,
+    enabled: true,
+    shape: 'cluster',
+    origin: clampedAnchor,
+    size: { x: 0.03, y: 0.03 },
+    rotationDeg: 0,
+    distribution: 'even',
+    count: 1,
+    minSpacingMm: 6,
+    jitter: 0,
+    clusterSpread: 0.1,
+    growthAngleDeg,
+    growthAngleMode: 'fixed',
+    fanSpreadDeg: 0,
+    angleJitterDeg: 0,
+    reachMm: clamp(reachMm, 0, 450),
+    respectSheetMargin: true,
+    isSingleObject: true,
+    assignedArchetypes: [
+      {
+        archetypeId,
+        weight: 1,
+        ...(opts?.inkColor ? { inkColor: opts.inkColor } : {}),
+      },
+    ],
+  };
+
+  next.zones.push(zone);
+
+  if (opts?.scale !== undefined || opts?.locked !== undefined) {
+    next.manualOverrides[instanceId] = {
+      instanceId,
+      ...(opts?.scale !== undefined ? { scale: opts.scale } : {}),
+      ...(opts?.locked !== undefined ? { locked: opts.locked } : {}),
+    };
+  }
+
+  return { spec: next, zoneId, instanceId };
+}
+
+export function addCustomObjectToSpec(
+  spec: ScenePopulationSpec,
+  def: CustomObjectDefinition,
+): ScenePopulationSpec {
+  const next = cloneScenePopulationSpec(spec);
+  const list = next.customObjects ? [...next.customObjects] : [];
+  const idx = list.findIndex((c) => c.id === def.id);
+  const copy: CustomObjectDefinition = { ...def };
+  if (idx >= 0) {
+    list[idx] = copy;
+  } else {
+    list.push(copy);
+  }
+  next.customObjects = list;
+  return next;
+}
+
+export function removeCustomObjectFromSpec(
+  spec: ScenePopulationSpec,
+  defId: string,
+): ScenePopulationSpec {
+  const next = cloneScenePopulationSpec(spec);
+  next.customObjects = (next.customObjects ?? []).filter((c) => c.id !== defId);
+  return next;
+}
+
+export function removeZoneFromSpec(
+  spec: ScenePopulationSpec,
+  zoneId: string,
+): ScenePopulationSpec {
+  const next = cloneScenePopulationSpec(spec);
+  next.zones = next.zones.filter((z) => z.id !== zoneId);
+  const prefix = `${zoneId}:`;
+  for (const key of Object.keys(next.manualOverrides)) {
+    if (key.startsWith(prefix)) {
+      delete next.manualOverrides[key];
+    }
+  }
+  for (let i = 0; i < next.spatialFields.length; i++) {
+    const f = next.spatialFields[i];
+    if (f.zoneIds) {
+      f.zoneIds = f.zoneIds.filter((id) => id !== zoneId);
+    }
+  }
+  return next;
 }
 
 export function createDefaultSpawnZone(shape: SpawnZoneShape, index: number): SpawnZone {
@@ -2448,7 +2857,9 @@ function sampleZoneAnchors(
     return { ...evalZoneParametric(g, u, r), u };
   };
 
-  if (distLaw === 'even' || distLaw === 'jittered') {
+  if (zone.isSingleObject && count === 1) {
+    rawPoints.push({ pos: { ...g.center }, u: 0.5, tangent: g.ux, normal: g.uy });
+  } else if (distLaw === 'even' || distLaw === 'jittered') {
     const jAmt = distLaw === 'jittered' ? jitter : 0;
     if (shape === 'line' || shape === 'arc-curve') {
       const cell = count > 1 ? 1 / (count - 1) : 0.5;
@@ -2603,12 +3014,612 @@ function sampleZoneAnchors(
   return anchors;
 }
 
-function buildGroundRibbonSpines(g: ZoneWorldGeom, seed: string | number): CubicBezier[][] {
+// ============================================================================
+// Ribbon-on-Spine Arc-Length Frenet Deformation Engine
+// ============================================================================
+
+export interface DeformRibbonOptions {
+  style: RibbonFoldStyle;
+  amplitudeMm: number;
+  density: number;
+  seed: string | number;
+  continuity?: Continuity;
+  thicknessScale?: number;
+  foldDamping?: number;
+}
+
+export interface DeformCubicChainsOptions {
+  continuity?: Continuity;
+  thicknessScale?: number;
+  foldDamping?: number;
+  amplitudeHintMm?: number;
+}
+
+interface RegularizedSpineFrame {
+  pos: Vec2;
+  tangent: Vec2;
+  normal: Vec2;
+  theta: number;
+  kappaEff: number;
+}
+
+interface RegularizedSpineModel {
+  pts: Vec2[];
+  guideCurve: CubicBezier[];
+  lut: SpineArcLut;
+  totalLen: number;
+  continuity: Continuity;
+  evalFrame: (s: number) => RegularizedSpineFrame;
+}
+
+function dedupeSpinePoints(ptsMm: Vec2[]): Vec2[] {
+  const out: Vec2[] = [];
+  for (let i = 0; i < ptsMm.length; i++) {
+    const p = ptsMm[i];
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+    if (out.length === 0 || distVec(p, out[out.length - 1]) > 1e-4) {
+      out.push({ x: p.x, y: p.y });
+    }
+  }
+  return out;
+}
+
+export function buildRibbonSpineCurve(
+  ptsMm: Vec2[],
+  continuity: Continuity = 'G2',
+): CubicBezier[] {
+  const pts = dedupeSpinePoints(ptsMm);
+  if (pts.length < 2) return [];
+
+  if (pts.length === 2 || continuity === 'G0') {
+    const segs: CubicBezier[] = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      segs.push({
+        p0: { x: a.x, y: a.y },
+        p1: lerpVec(a, b, 1 / 3),
+        p2: lerpVec(a, b, 2 / 3),
+        p3: { x: b.x, y: b.y },
+      });
+    }
+    return segs;
+  }
+
+  if (continuity === 'G1' || continuity === 'C1') {
+    return fitSmoothCubics(pts, continuity === 'C1' ? 0.5 : 0.45);
+  }
+
+  // 'G2'
+  return fitHobbySpline(pts, 1.0, 0.9);
+}
+
+function buildRegularizedSpineModel(
+  ptsMm: Vec2[],
+  continuity: Continuity,
+  ampHintMm: number,
+): RegularizedSpineModel | null {
+  const pts = dedupeSpinePoints(ptsMm);
+  if (pts.length < 2) return null;
+  const guideCurve = buildRibbonSpineCurve(pts, continuity);
+  if (guideCurve.length === 0) return null;
+  const lut = buildSpineArcLut(guideCurve, 64);
+  const totalLen = lut.totalLen;
+  if (!Number.isFinite(totalLen) || totalLen <= 1e-6) return null;
+
+  const isG0Polyline = continuity === 'G0' && pts.length >= 3;
+  const segLens: number[] = [];
+  const cumCornerS: number[] = [0];
+  const segDir: Vec2[] = [];
+  const segAngle: number[] = [];
+  const cornerTurn: number[] = [];
+  const cornerHalfW: number[] = [];
+
+  if (isG0Polyline) {
+    let acc = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const d = distVec(pts[i], pts[i + 1]);
+      segLens.push(d);
+      acc += d;
+      cumCornerS.push(acc);
+      const dir = normVec(subVec(pts[i + 1], pts[i]));
+      segDir.push(dir);
+      segAngle.push(Math.atan2(dir.y, dir.x));
+    }
+    cornerTurn.push(0);
+    cornerHalfW.push(0);
+    for (let c = 1; c < pts.length - 1; c++) {
+      const dTheta = Math.atan2(
+        crossVec(segDir[c - 1], segDir[c]),
+        dotVec(segDir[c - 1], segDir[c]),
+      );
+      const w = Math.min(
+        0.35 * Math.min(segLens[c - 1], segLens[c]),
+        Math.max(2.5, ampHintMm * 0.45),
+      );
+      cornerTurn.push(dTheta);
+      cornerHalfW.push(w);
+    }
+  }
+
+  const startSample = evalSpineAtArcLength(guideCurve, lut, 0);
+  const endSample = evalSpineAtArcLength(guideCurve, lut, totalLen);
+  const startTheta = Math.atan2(startSample.tangent.y, startSample.tangent.x);
+  const endTheta = Math.atan2(endSample.tangent.y, endSample.tangent.x);
+  const smoothDelta = clamp(ampHintMm * 0.15, 0.8, 3.0);
+
+  const evalFrame = (s: number): RegularizedSpineFrame => {
+    // Smooth endpoint extension prevents squashing terminal calligraphic loops
+    if (s < 0) {
+      return {
+        pos: addVec(startSample.pos, scaleVec(startSample.tangent, s)),
+        tangent: startSample.tangent,
+        normal: startSample.normal,
+        theta: startTheta,
+        kappaEff: 0,
+      };
+    }
+    if (s > totalLen) {
+      return {
+        pos: addVec(endSample.pos, scaleVec(endSample.tangent, s - totalLen)),
+        tangent: endSample.tangent,
+        normal: endSample.normal,
+        theta: endTheta,
+        kappaEff: 0,
+      };
+    }
+
+    if (isG0Polyline) {
+      let segIdx = segLens.length - 1;
+      for (let i = 0; i < segLens.length; i++) {
+        if (s <= cumCornerS[i + 1] + 1e-9) {
+          segIdx = i;
+          break;
+        }
+      }
+      const segLen = segLens[segIdx];
+      const frac = segLen > 1e-9 ? clamp((s - cumCornerS[segIdx]) / segLen, 0, 1) : 0;
+      const pos = lerpVec(pts[segIdx], pts[segIdx + 1], frac);
+
+      let theta = segAngle[segIdx];
+      let kappaEff = 0;
+      for (let c = 1; c < pts.length - 1; c++) {
+        const sc = cumCornerS[c];
+        const wc = cornerHalfW[c];
+        if (wc > 1e-6 && s >= sc - wc && s <= sc + wc) {
+          const t = clamp((s - (sc - wc)) / (2 * wc), 0, 1);
+          const h = t * t * (3 - 2 * t);
+          theta = segAngle[c - 1] + cornerTurn[c] * h;
+          kappaEff = (cornerTurn[c] / (2 * wc)) * 6 * t * (1 - t);
+          break;
+        }
+      }
+      const tangent = { x: Math.cos(theta), y: Math.sin(theta) };
+      return {
+        pos,
+        tangent,
+        normal: perpLeft(tangent),
+        theta,
+        kappaEff,
+      };
+    }
+
+    const sample = evalSpineAtArcLength(guideCurve, lut, s);
+    const kPrev = evalSpineAtArcLength(guideCurve, lut, Math.max(0, s - smoothDelta)).curvature;
+    const kNext = evalSpineAtArcLength(
+      guideCurve,
+      lut,
+      Math.min(totalLen, s + smoothDelta),
+    ).curvature;
+    const kappaEff = clamp((kPrev + sample.curvature + kNext) / 3, -2.0, 2.0);
+    return {
+      pos: sample.pos,
+      tangent: sample.tangent,
+      normal: sample.normal,
+      theta: Math.atan2(sample.tangent.y, sample.tangent.x),
+      kappaEff,
+    };
+  };
+
+  return { pts, guideCurve, lut, totalLen, continuity, evalFrame };
+}
+
+function mapSpineOffsetPoint(
+  frame: RegularizedSpineFrame,
+  dRaw: number,
+  thicknessScale: number,
+  foldDamping: number,
+): Vec2 {
+  const d = dRaw * thicknessScale;
+  const kappa = frame.kappaEff;
+  let dEff = d;
+  if (Math.abs(kappa) > 1e-6) {
+    const r = kappa * d;
+    if (r > 0) {
+      // Inner/concave bend side: hyperbolic caustic limiter keeps Jacobian >= 0.28 > 0
+      const rMax = 0.72;
+      const dSafe = (rMax * Math.tanh(r / rMax)) / kappa;
+      dEff = d * (1 - foldDamping) + dSafe * foldDamping;
+    } else if (r < 0) {
+      // Outer/convex bend side: gentle natural tension cap
+      dEff = d / (1 + 0.12 * foldDamping * Math.min(4, -r));
+    }
+  }
+  return addVec(frame.pos, scaleVec(frame.normal, dEff));
+}
+
+function mapCanonicalKnotsAlongSpine(
+  knots: Array<{ s: number; d: number }>,
+  model: RegularizedSpineModel,
+  thicknessScale: number,
+  foldDamping: number,
+  fitTension = 0.94,
+  fitCurl = 0.88,
+): CubicBezier[] {
+  if (knots.length < 2) return [];
+  const frames: RegularizedSpineFrame[] = new Array(knots.length);
+  for (let i = 0; i < knots.length; i++) {
+    frames[i] = model.evalFrame(knots[i].s);
+  }
+
+  const rawWorld: Vec2[] = [mapSpineOffsetPoint(frames[0], knots[0].d, thicknessScale, foldDamping)];
+  for (let i = 0; i < knots.length - 1; i++) {
+    const a = knots[i];
+    const b = knots[i + 1];
+    const fA = frames[i];
+    const fB = frames[i + 1];
+    const dTheta = Math.abs(wrapAngle(fB.theta - fA.theta));
+    const ds = Math.abs(b.s - a.s);
+    if (dTheta > 0.45 && ds > 2) {
+      const subCount = dTheta > 0.95 ? 2 : 1;
+      for (let m = 1; m <= subCount; m++) {
+        const frac = m / (subCount + 1);
+        const sMid = a.s + (b.s - a.s) * frac;
+        const dMid = a.d + (b.d - a.d) * frac;
+        rawWorld.push(
+          mapSpineOffsetPoint(model.evalFrame(sMid), dMid, thicknessScale, foldDamping),
+        );
+      }
+    }
+    rawWorld.push(mapSpineOffsetPoint(fB, b.d, thicknessScale, foldDamping));
+  }
+
+  // Prune sub-0.15mm compressed micro-clusters inside tight bends while preserving endpoints
+  const cleanWorld: Vec2[] = [rawWorld[0]];
+  for (let i = 1; i < rawWorld.length - 1; i++) {
+    if (distVec(rawWorld[i], cleanWorld[cleanWorld.length - 1]) >= 0.15) {
+      cleanWorld.push(rawWorld[i]);
+    }
+  }
+  const lastPt = rawWorld[rawWorld.length - 1];
+  if (distVec(lastPt, cleanWorld[cleanWorld.length - 1]) > 1e-4) {
+    cleanWorld.push(lastPt);
+  }
+  if (cleanWorld.length < 2) return [];
+  return fitHobbySpline(cleanWorld, fitTension, fitCurl);
+}
+
+function generateCanonicalRibbonKnots(
+  style: RibbonFoldStyle,
+  spanLen: number,
+  amp: number,
+  density: number,
+  rng: () => number,
+): Array<Array<{ s: number; d: number }>> {
+  const L = Math.max(12, spanLen);
+
+  if (style === 'wave-line') {
+    const steps = clamp(Math.round((L / 16) * density), 6, 36);
+    const chain: Array<{ s: number; d: number }> = [];
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const w =
+        Math.sin(u * Math.PI * (2 + 2 * density)) * amp * (0.65 + 0.35 * Math.sin(u * Math.PI));
+      chain.push({ s: u * L, d: w });
+    }
+    return [chain];
+  }
+
+  if (style === 'open-loops') {
+    // Inspired by Gio's 094444151 / 094448525 alternating irregular airy oval loops
+    const cadenceH = [1.25, 0.74, 1.34, 0.68, 1.14];
+    const cadenceW = [1.16, 0.78, 1.28, 0.72, 1.1];
+    const loopCount = clamp(Math.round((L / 34) * density), 2, 18);
+    const stride = L / (loopCount + 0.8);
+    const side0 = rng() < 0.5 ? 1 : -1;
+    const cadenceOffset = Math.floor(rng() * cadenceH.length);
+
+    const chain: Array<{ s: number; d: number }> = [];
+    chain.push({ s: 0, d: 0 });
+    chain.push({ s: stride * 0.35, d: -side0 * amp * (0.16 + 0.1 * rng()) });
+
+    let lastSign = side0;
+    for (let k = 0; k < loopCount; k++) {
+      const sMid = ((k + 0.65) / (loopCount + 0.3)) * L;
+      const flip = k === 0 || rng() < 0.82;
+      const sgn = k === 0 ? side0 : flip ? -lastSign : lastSign;
+      lastSign = sgn;
+
+      const cIdx = (k + cadenceOffset) % cadenceH.length;
+      const hMul = clamp(cadenceH[cIdx] * (0.82 + 0.34 * rng()), 0.52, 1.48);
+      const wMul = clamp(cadenceW[cIdx] * (0.82 + 0.34 * rng()), 0.54, 1.44);
+      const h = amp * hMul;
+      const w = Math.min(stride * 0.48, Math.max(amp * 1.15, stride * 0.34)) * wMul;
+      const leanS = (rng() - 0.5) * w * 0.32;
+      const driftD = (rng() - 0.5) * amp * 0.24;
+
+      chain.push({ s: sMid + w * 0.36 + leanS * 0.4, d: driftD + sgn * h * 0.44 });
+      chain.push({ s: sMid + w * 0.24 + leanS, d: driftD + sgn * h * 1.08 });
+      chain.push({ s: sMid - w * 0.36 + leanS * 0.5, d: driftD + sgn * h * 0.94 });
+      chain.push({ s: sMid - w * 0.4, d: driftD + sgn * h * 0.16 });
+      chain.push({ s: sMid + w * 0.54, d: driftD - sgn * h * 0.22 });
+
+      if (k < loopCount - 1) {
+        const sNextMid = ((k + 1.65) / (loopCount + 0.3)) * L;
+        const archS = 0.5 * (sMid + w * 0.54 + sNextMid - w * 0.4);
+        const archD = driftD * 0.4 - sgn * amp * (0.24 + 0.18 * rng());
+        chain.push({ s: archS, d: archD });
+      }
+    }
+
+    chain.push({ s: L * 0.95, d: -lastSign * amp * 0.28 });
+    chain.push({ s: L, d: 0 });
+    return [chain];
+  }
+
+  if (style === 'scribble-soil') {
+    const motifCount = clamp(Math.round((L / 15) * density), 6, 20);
+    const cellLen = L / motifCount;
+    const chain: Array<{ s: number; d: number }> = [];
+    const pushRel = (uRaw: number, alongMm: number, acrossMm: number) => {
+      chain.push({ s: clamp(uRaw, 0, 1) * L + alongMm, d: acrossMm });
+    };
+
+    pushRel(0, -cellLen * 0.12, -amp * 0.15);
+    pushRel(0.015, cellLen * 0.22, amp * 0.72);
+    pushRel(0.01, -cellLen * 0.22, amp * 0.45);
+    pushRel(0.025, 0, -amp * 0.58);
+
+    const pattern = [0, 3, 2, 4, 3, 1, 0, 3, 3, 2, 0];
+    for (let k = 0; k < motifCount; k++) {
+      const uMid = (k + 0.5) / motifCount;
+      const baseH = amp * (0.72 + 0.48 * rng());
+      const baseDrift = (rng() - 0.5) * amp * 0.34;
+      const w = cellLen * (0.78 + 0.36 * rng());
+      const kind =
+        Math.abs(uMid - 0.64) < 0.08
+          ? 1
+          : pattern[(k + Math.floor(rng() * 2)) % pattern.length];
+
+      if (kind === 0) {
+        pushRel(uMid, -w * 0.24, baseDrift + baseH * 0.88);
+        pushRel(uMid, w * 0.46, baseDrift + baseH * 0.48);
+        pushRel(uMid, w * 0.28, baseDrift - baseH * 0.78);
+        pushRel(uMid, -w * 0.34, baseDrift - baseH * 0.45);
+        pushRel(uMid, w * 0.42, baseDrift - baseH * 0.68);
+      } else if (kind === 1) {
+        const rx = w * 1.05;
+        pushRel(uMid, rx * 0.78, baseDrift + baseH * 0.65);
+        pushRel(uMid, -rx * 0.55, baseDrift + baseH * 0.92);
+        pushRel(uMid, -rx * 0.82, baseDrift - baseH * 0.18);
+        pushRel(uMid, -rx * 0.15, baseDrift - baseH * 0.96);
+        pushRel(uMid, rx * 0.85, baseDrift - baseH * 0.62);
+        pushRel(uMid, rx * 0.42, baseDrift + baseH * 0.36);
+      } else if (kind === 2) {
+        pushRel(uMid, -w * 0.22, baseDrift + baseH * 0.92);
+        pushRel(uMid, w * 0.12, baseDrift - baseH * 0.22);
+        pushRel(uMid, -w * 0.2, baseDrift - baseH * 0.94);
+        pushRel(uMid, w * 0.34, baseDrift - baseH * 0.55);
+        pushRel(uMid, w * 0.26, baseDrift + baseH * 0.42);
+      } else if (kind === 3) {
+        pushRel(uMid, w * 0.28, baseDrift + baseH * 0.95);
+        pushRel(uMid, -w * 0.26, baseDrift + baseH * 0.78);
+        pushRel(uMid, -w * 0.32, baseDrift - baseH * 0.52);
+        pushRel(uMid, w * 0.32, baseDrift - baseH * 0.84);
+      } else {
+        pushRel(uMid, -w * 0.2, baseDrift + baseH * 0.76);
+        pushRel(uMid, w * 0.18, baseDrift + baseH * 0.45);
+        pushRel(uMid, w * 0.44, baseDrift - baseH * 0.66);
+      }
+    }
+
+    pushRel(0.98, cellLen * 0.12, amp * 0.62);
+    pushRel(1.0, cellLen * 0.16, -amp * 0.82);
+    return [chain];
+  }
+
+  // 'root-tangle'
+  const passes = 2;
+  const chains: Array<Array<{ s: number; d: number }>> = [];
+  for (let p = 0; p < passes; p++) {
+    const loops = clamp(Math.round((L / 46) * density), 3, 6);
+    const cellLen = L / loops;
+    const chain: Array<{ s: number; d: number }> = [];
+    const vShift = (p === 0 ? -0.18 : 0.16) * amp;
+
+    chain.push({ s: 0.02 * L, d: vShift + (p === 0 ? amp * 0.35 : -amp * 0.3) });
+    for (let k = 0; k < loops; k++) {
+      const sMid = ((k + 0.5) / loops) * L;
+      const rLat = amp * (0.76 + 0.36 * rng());
+      const rLong = cellLen * (0.42 + 0.18 * rng());
+      const topSide = (k + p) % 2 === 0 ? 1 : -1;
+      chain.push({ s: sMid - rLong * 0.3, d: vShift + topSide * rLat });
+      chain.push({ s: sMid + rLong * 0.58, d: vShift + topSide * rLat * 0.58 });
+      chain.push({ s: sMid + rLong * 0.16, d: vShift - topSide * rLat * 0.88 });
+      chain.push({ s: sMid - rLong * 0.38, d: vShift - topSide * rLat * 0.4 });
+      chain.push({ s: sMid + rLong * 0.56, d: vShift + topSide * rLat * 0.2 });
+    }
+    chain.push({ s: 0.98 * L, d: vShift + (p === 0 ? -amp * 0.28 : amp * 0.45) });
+    chains.push(chain);
+  }
+  return chains;
+}
+
+export function deformRibbonAlongSpine(
+  spinePtsMm: Vec2[],
+  opts: DeformRibbonOptions,
+): CubicBezier[][] {
+  const amp = clamp(opts.amplitudeMm, 1.5, 56);
+  const density = clamp(opts.density, 0.3, 2.0);
+  const continuity: Continuity = opts.continuity ?? 'G2';
+  const thicknessScale = clamp(opts.thicknessScale ?? 1.0, 0.25, 3.0);
+  const foldDamping = clamp(opts.foldDamping ?? 0.85, 0, 1);
+
+  const model = buildRegularizedSpineModel(spinePtsMm, continuity, amp * thicknessScale);
+  if (!model) return [];
+
+  const rng = mulberry32(hashSeed(opts.seed));
+  const canonicalChains = generateCanonicalRibbonKnots(opts.style, model.totalLen, amp, density, rng);
+  const fitTension = opts.style === 'wave-line' ? 0.95 : 0.94;
+  const fitCurl = opts.style === 'root-tangle' || opts.style === 'wave-line' ? 0.9 : 0.88;
+
+  const out: CubicBezier[][] = [];
+  for (let i = 0; i < canonicalChains.length; i++) {
+    const fitted = mapCanonicalKnotsAlongSpine(
+      canonicalChains[i],
+      model,
+      thicknessScale,
+      foldDamping,
+      fitTension,
+      fitCurl,
+    );
+    if (fitted.length > 0) out.push(fitted);
+  }
+  return out;
+}
+
+export function deformCubicChainsAlongSpine(
+  localChains: CubicBezier[][],
+  spinePtsMm: Vec2[],
+  opts?: DeformCubicChainsOptions,
+): CubicBezier[][] {
+  if (localChains.length === 0) return [];
+  const continuity: Continuity = opts?.continuity ?? 'G2';
+  const thicknessScale = clamp(opts?.thicknessScale ?? 1.0, 0.25, 3.0);
+  const foldDamping = clamp(opts?.foldDamping ?? 0.85, 0, 1);
+
+  const box = fastControlAabb(localChains);
+  const localSpanX = Math.max(4, box.maxX - box.minX);
+  const ampHint = opts?.amplitudeHintMm ?? Math.max(4, 0.5 * (box.maxY - box.minY));
+
+  const model = buildRegularizedSpineModel(spinePtsMm, continuity, ampHint * thicknessScale);
+  if (!model) return [];
+
+  const L = model.totalLen;
+  const out: CubicBezier[][] = [];
+
+  for (let c = 0; c < localChains.length; c++) {
+    const chain = localChains[c];
+    if (chain.length === 0) continue;
+    const cLut = buildSpineArcLut(chain, 16);
+    const cLen = cLut.totalLen;
+    if (!Number.isFinite(cLen) || cLen <= 1e-6) continue;
+
+    const step = clamp(Math.max(localSpanX, cLen) / 48, 1.5, 5.0);
+    const sampleCount = clamp(Math.ceil(cLen / step), 4, 240);
+    const knots: Array<{ s: number; d: number }> = [];
+
+    for (let i = 0; i <= sampleCount; i++) {
+      const targetS = (i / sampleCount) * cLen;
+      const sample = evalSpineAtArcLength(chain, cLut, targetS);
+      const s = ((sample.pos.x - box.minX) / localSpanX) * L;
+      const d = sample.pos.y;
+      knots.push({ s, d });
+    }
+
+    const deformed = mapCanonicalKnotsAlongSpine(knots, model, thicknessScale, foldDamping, 0.94, 0.88);
+    if (deformed.length > 0) out.push(deformed);
+  }
+
+  return out;
+}
+
+function buildSolvedRibbonSpine(
+  controlPointsMm: Vec2[],
+  continuity: Continuity,
+  foldStyle: RibbonFoldStyle,
+  isCustomSpine: boolean,
+  showGuide: boolean,
+  amplitudeMm?: number,
+): SolvedRibbonSpine | undefined {
+  if (controlPointsMm.length < 2) return undefined;
+  const pts = controlPointsMm.map((p) => ({ x: p.x, y: p.y }));
+  const guideCurve = buildRibbonSpineCurve(pts, continuity);
+  if (guideCurve.length === 0) return undefined;
+
+  const insertMidpointsMm: Vec2[] = [];
+  let segCursor = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    if (distVec(pts[i], pts[i + 1]) > 1e-4 && segCursor < guideCurve.length) {
+      insertMidpointsMm.push(evalCubic(guideCurve[segCursor], 0.5));
+      segCursor++;
+    } else {
+      insertMidpointsMm.push(lerpVec(pts[i], pts[i + 1], 0.5));
+    }
+  }
+
+  return {
+    controlPointsMm: pts,
+    insertMidpointsMm,
+    guideCurve,
+    arcLengthMm: spineArcLength(guideCurve),
+    continuity,
+    foldStyle,
+    isCustomSpine,
+    showGuide,
+    amplitudeMm,
+  };
+}
+
+function buildGroundRibbonResult(
+  g: ZoneWorldGeom,
+  sheet: SheetSpec,
+  seed: string | number,
+): { spines: CubicBezier[][]; ribbonSpine?: SolvedRibbonSpine } {
   const spec = g.zone.groundRibbon;
-  if (!g.zone.enabled || !spec || !spec.enabled || spec.style === 'none') return [];
+  if (!g.zone.enabled || !spec || !spec.enabled || spec.style === 'none') return { spines: [] };
+  const effectiveStyle: RibbonFoldStyle = spec.ribbonFoldStyle ?? spec.style;
 
   const amp = clamp(spec.amplitudeMm, 1.5, 56);
   const density = clamp(spec.density, 0.3, 2.0);
+  const continuity: Continuity = spec.spineContinuity ?? 'G2';
+  const thicknessScale = clamp(spec.ribbonThicknessScale ?? 1.0, 0.25, 3.0);
+  const foldDamping = clamp(spec.foldDamping ?? 0.85, 0, 1);
+
+  const hasCustomSpine = Boolean(spec.spineControlPoints && spec.spineControlPoints.length >= 2);
+  const defaultMid = g.zone.shape === 'arc-curve' ? g.arcApex : lerpVec(g.p0, g.p1, 0.5);
+  const spinePtsMm = hasCustomSpine
+    ? spec.spineControlPoints!.map((pt) => zoneNormToWorldMm(pt, sheet))
+    : [{ ...g.p0 }, { ...defaultMid }, { ...g.p1 }];
+  const showGuide = spec.showSpineGuide ?? hasCustomSpine;
+  const ribbonSpine = buildSolvedRibbonSpine(
+    spinePtsMm,
+    continuity,
+    effectiveStyle,
+    hasCustomSpine,
+    showGuide,
+    amp * thicknessScale,
+  );
+
+  // Use the Frenet ribbon-on-spine engine whenever a custom spine, 'open-loops', or custom thicknessScale is active
+  if (
+    hasCustomSpine ||
+    effectiveStyle === 'open-loops' ||
+    Math.abs(thicknessScale - 1.0) >= 1e-6
+  ) {
+    const spines = deformRibbonAlongSpine(spinePtsMm, {
+      style: effectiveStyle,
+      amplitudeMm: amp,
+      density,
+      seed: `${seed}|ribbon:${g.zone.id}`,
+      continuity,
+      thicknessScale,
+      foldDamping,
+    });
+    return { spines, ribbonSpine };
+  }
+
+  // Legacy straight/arc path — 100% bit-identical for all existing Gio presets!
   const rng = mulberry32(hashSeed(`${seed}|ribbon:${g.zone.id}`));
   const spanLen = Math.max(12, distVec(g.p0, g.p1));
   const carrierAt = (u: number): { pos: Vec2; tan: Vec2; nrm: Vec2 } => {
@@ -2620,7 +3631,7 @@ function buildGroundRibbonSpines(g: ZoneWorldGeom, seed: string | number): Cubic
     return { pos: lerpVec(g.p0, g.p1, u), tan: g.ux, nrm: g.uy };
   };
 
-  if (spec.style === 'wave-line') {
+  if (effectiveStyle === 'wave-line') {
     const steps = clamp(Math.round((spanLen / 16) * density), 6, 36);
     const pts: Vec2[] = [];
     for (let i = 0; i <= steps; i++) {
@@ -2629,10 +3640,10 @@ function buildGroundRibbonSpines(g: ZoneWorldGeom, seed: string | number): Cubic
       const w = Math.sin(u * Math.PI * (2 + 2 * density)) * amp * (0.65 + 0.35 * Math.sin(u * Math.PI));
       pts.push(addVec(c.pos, scaleVec(c.nrm, w)));
     }
-    return [fitHobbySpline(pts, 0.95, 0.9)];
+    return { spines: [fitHobbySpline(pts, 0.95, 0.9)], ribbonSpine };
   }
 
-  if (spec.style === 'scribble-soil') {
+  if (effectiveStyle === 'scribble-soil') {
     // Authentic continuous cursive looping soil ribbon (094415976 bottom):
     // chains varied irregular cursive 'e'/'o' loops, broad reclining overlapping ovals,
     // figure-8 dips, upright cursive curls, and breathing arches (zero mechanical sine wave!)
@@ -2707,7 +3718,7 @@ function buildGroundRibbonSpines(g: ZoneWorldGeom, seed: string | number): Cubic
     pushRel(0.98, cellLen * 0.12, amp * 0.62);
     pushRel(1.0, cellLen * 0.16, -amp * 0.82);
 
-    return [fitHobbySpline(pts, 0.94, 0.88)];
+    return { spines: [fitHobbySpline(pts, 0.94, 0.88)], ribbonSpine };
   }
 
   // 'root-tangle': big airy interlocking cursive loops rising into graceful crests (094448525 lower half)
@@ -2741,7 +3752,7 @@ function buildGroundRibbonSpines(g: ZoneWorldGeom, seed: string | number): Cubic
     pts.push(addVec(cEnd.pos, scaleVec(cEnd.nrm, vShift + (p === 0 ? -amp * 0.28 : amp * 0.45))));
     spines.push(fitHobbySpline(pts, 0.94, 0.9));
   }
-  return spines;
+  return { spines, ribbonSpine };
 }
 
 // ============================================================================
@@ -2786,6 +3797,15 @@ function pickTypeMixEntry(
   totalCount: number,
   rng: () => number,
 ): { archetypeId: ArchetypeId; inkColor: string } {
+  // Single-object zones ALWAYS honor their assigned archetype regardless of scene typeMix.mode
+  if (zone.isSingleObject && zone.assignedArchetypes && zone.assignedArchetypes.length > 0) {
+    const first = zone.assignedArchetypes[0];
+    return {
+      archetypeId: first.archetypeId,
+      inkColor: first.inkColor ?? MONO_BLACK,
+    };
+  }
+
   const pickWeighted = (entries: TypeMixEntry[]): TypeMixEntry | null => {
     const positive = entries.filter((e) => e.weight > 0);
     const list = positive.length > 0 ? positive : entries;
@@ -2866,7 +3886,7 @@ function getCachedPrototype(
   input: ArchetypeBuildInput,
 ): CachedPrototypeEntry {
   const reachKey = Math.round(input.reachMm * 2);
-  const key = `${archetype.id}|${input.seed}|${Math.round(input.scale * 200)}|${Math.round(input.aspectRatio * 200)}|${input.loopCount}|${Math.round(input.flexibility * 100)}|${reachKey}`;
+  const key = `${archetype.id}|${input.seed}|${Math.round(input.scale * 200)}|${Math.round(input.aspectRatio * 200)}|${input.loopCount}|${Math.round(input.flexibility * 100)}|${reachKey}|${archetype.paramSignature ?? ''}`;
   const cached = prototypeCache.get(key);
   if (cached) {
     prototypeCache.delete(key);
@@ -3261,6 +4281,7 @@ function enforceElementConstraints(
 
 export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopulation {
   const t0 = performance.now();
+  syncCustomArchetypes(spec.customObjects ?? []);
   const marginRectMm = resolveMarginRectMm(spec.sheet);
 
   // Compile all active SpatialFieldRules once
@@ -3296,7 +4317,7 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
     zoneGeoms.push(g);
     const densityFields = fieldsForZone(zone.id, 'density');
     const anchors = sampleZoneAnchors(g, spec.sheet, marginRectMm, spec.seed, densityFields);
-    const groundRibbonSpines = buildGroundRibbonSpines(g, spec.seed);
+    const ribbonRes = buildGroundRibbonResult(g, spec.sheet, spec.seed);
 
     solvedZones.push({
       zoneId: zone.id,
@@ -3307,7 +4328,8 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
       worldBoundaryMm: g.boundary,
       handles: g.handles,
       anchorsMm: anchors.map((a) => ({ ...a.pos })),
-      groundRibbonSpines,
+      groundRibbonSpines: ribbonRes.spines,
+      ...(ribbonRes.ribbonSpine ? { ribbonSpine: ribbonRes.ribbonSpine } : {}),
     });
 
     for (let si = 0; si < anchors.length; si++) {
@@ -3340,7 +4362,12 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
           override.suspendRepulsion !== undefined ||
           override.archetypeId !== undefined ||
           override.bodyRigidity !== undefined ||
-          override.connectorRigidity !== undefined),
+          override.connectorRigidity !== undefined ||
+          override.spineControlPoints !== undefined ||
+          override.spineContinuity !== undefined ||
+          override.ribbonFoldStyle !== undefined ||
+          override.ribbonThicknessScale !== undefined ||
+          override.showSpineGuide !== undefined),
     );
 
     const elemSeed = hashSeed(`${spec.seed}|inst:${instanceId}`);
@@ -3367,7 +4394,12 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
     );
     const archetypeId = override?.archetypeId ?? mixPick.archetypeId;
     const archetype = getElementArchetype(archetypeId);
-    const inkColor = spec.monochromeBlack ? MONO_BLACK : mixPick.inkColor;
+    const customInk = getCustomObjectDefinition(archetypeId)?.inkColor;
+    const inkColor = spec.monochromeBlack
+      ? MONO_BLACK
+      : mixPick.inkColor !== MONO_BLACK
+        ? mixPick.inkColor
+        : customInk ?? mixPick.inkColor;
 
     // Evaluate all enabled SpatialFieldRules for this element
     const evaluatedFields: Record<SpatialFieldTarget, number> = {
@@ -3709,6 +4741,14 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
 
   for (let i = 0; i < working.length; i++) {
     const el = working[i];
+    const override = spec.manualOverrides[el.instanceId];
+    const customDef = getCustomObjectDefinition(el.archetype.id);
+    const isNastroLike =
+      el.archetype.id === 'nastro-continuo' || customDef?.baseBodyKind === 'nastro';
+    const hasCustomSpine = Boolean(
+      override?.spineControlPoints && override.spineControlPoints.length >= 2,
+    );
+
     const dispDelta = subVec(el.headPos, el.restHeadPos);
     const dispLen = lenVec(dispDelta);
     const displacement: DisplacementVector = {
@@ -3721,7 +4761,41 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
     const launchDir = unitFromAngle(el.launchAngleRad);
     const headDir = unitFromAngle(el.headAngleRad);
     const anchorSocket = createSocket(el.anchorPos, launchDir, 'free', 'G1');
-    const headEntrySocket = createSocket(el.headPos, headDir, 'free', 'G1');
+
+    let customSpinePtsMm: Vec2[] | undefined;
+    let instanceRibbonSpine: SolvedRibbonSpine | undefined;
+    let spineStartSocket: SocketFrame | undefined;
+    let spineEndSocket: SocketFrame | undefined;
+
+    if (hasCustomSpine) {
+      customSpinePtsMm = override!.spineControlPoints!.map((pt) =>
+        zoneNormToWorldMm(pt, spec.sheet),
+      );
+      const spineCont: Continuity = override?.spineContinuity ?? 'G2';
+      const spineStyle: RibbonFoldStyle = override?.ribbonFoldStyle ?? 'open-loops';
+      const spineThick = clamp(override?.ribbonThicknessScale ?? 1.0, 0.25, 3.0);
+      const spineShow = override?.showSpineGuide ?? true;
+      instanceRibbonSpine = buildSolvedRibbonSpine(
+        customSpinePtsMm,
+        spineCont,
+        spineStyle,
+        true,
+        spineShow,
+        clamp(14 * el.scale, 2, 56) * spineThick,
+      );
+      if (instanceRibbonSpine && instanceRibbonSpine.guideCurve.length > 0) {
+        const firstSeg = instanceRibbonSpine.guideCurve[0];
+        const lastSeg = instanceRibbonSpine.guideCurve[instanceRibbonSpine.guideCurve.length - 1];
+        const d0 = evalCubicDeriv1(firstSeg, 0);
+        const d1 = evalCubicDeriv1(lastSeg, 1);
+        const t0 = lenVec(d0) > 1e-6 ? normVec(d0) : normVec(subVec(firstSeg.p3, firstSeg.p0));
+        const t1 = lenVec(d1) > 1e-6 ? normVec(d1) : normVec(subVec(lastSeg.p3, lastSeg.p0));
+        spineStartSocket = createSocket(firstSeg.p0, t0, 'free', spineCont);
+        spineEndSocket = createSocket(lastSeg.p3, t1, 'free', spineCont);
+      }
+    }
+
+    const headEntrySocket = spineStartSocket ?? createSocket(el.headPos, headDir, 'free', 'G1');
 
     // Mild lateral shear for 'semi' parts only when displaced (rigid parts get EXACT 0.000mm distortion!)
     const dispLat = dotVec(dispDelta, perpLeft(headDir));
@@ -3735,10 +4809,11 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
       const rig = wp.rigidity;
 
       if (bp.role === 'connector') {
+        const targetPos = spineStartSocket ? spineStartSocket.pos : el.headPos;
         const omitConnector =
           (el.archetype.id === 'anello-gradiente' && el.reachMm <= 1) ||
           (el.archetype.id === 'anemone-viticci' && el.reachMm <= 2) ||
-          distVec(el.anchorPos, el.headPos) < 1.5;
+          distVec(el.anchorPos, targetPos) < 1.5;
 
         const style: ElasticConnectorStyle = rig.connectorStyle ?? 's-arc';
         const spines = omitConnector
@@ -3783,43 +4858,112 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
       } else {
         const lg = wp.localGeom;
         const isRoot = bp.role === 'anchor-root';
-        const posePos = isRoot ? el.anchorPos : el.headPos;
-        const poseAng = isRoot ? el.launchAngleRad : el.headAngleRad;
-        // Strict invariance: rigid parts ALWAYS have semiShear = 0!
-        const shear =
-          !isRoot && rig.rigidity === 'semi'
-            ? clamp(baseSemiShear * rig.flexibility * 0.35, -0.35 * rig.flexibility, 0.35 * rig.flexibility)
-            : 0;
+        const isPrimaryBody = bp.role === 'body' || bp.role === 'crown';
 
-        const worldSpines = lg ? transformSpinesSE2(lg.spines, posePos, poseAng, shear) : [];
-        const exitLocalPos = lg ? lg.exitPort.pos : { x: 10, y: 0 };
-        const exitLocalDir = lg ? lg.exitPort.dir : { x: 1, y: 0 };
-        const exitWorldPos = addVec(posePos, rotVec(exitLocalPos, poseAng));
-        const exitWorldDir = normVec(rotVec(exitLocalDir, poseAng));
+        if (!isRoot && isPrimaryBody && hasCustomSpine && customSpinePtsMm) {
+          const spineCont: Continuity = override?.spineContinuity ?? 'G2';
+          const spineThick = clamp(override?.ribbonThicknessScale ?? 1.0, 0.25, 3.0);
+          const worldSpines =
+            override?.ribbonFoldStyle !== undefined
+              ? deformRibbonAlongSpine(customSpinePtsMm, {
+                  style: override.ribbonFoldStyle,
+                  amplitudeMm: clamp(14 * el.scale, 2, 56),
+                  density: clamp(0.65 + 0.28 * el.loopCount, 0.3, 2.0),
+                  seed: el.elemSeed,
+                  continuity: spineCont,
+                  thicknessScale: spineThick,
+                  foldDamping: 0.85,
+                })
+              : lg
+                ? deformCubicChainsAlongSpine(lg.spines, customSpinePtsMm, {
+                    continuity: spineCont,
+                    thicknessScale: spineThick,
+                    foldDamping: 0.85,
+                  })
+                : [];
+          const deformedBounds: ComputedPartBounds = {
+            ...computePartBounds(worldSpines, rig.boundsKind, rig.paddingMm, 'pca'),
+            partId: bp.id,
+            role: bp.role,
+            rigidity: rig.rigidity,
+            overlapRule: rig.overlapRule,
+          };
 
-        const bounds: ComputedPartBounds = wp.worldBounds
-          ? { ...wp.worldBounds }
-          : {
-              ...computePartBounds(worldSpines, rig.boundsKind, rig.paddingMm, lg?.obbAlign ?? 'local-frame'),
-              partId: bp.id,
-              role: bp.role,
-              rigidity: rig.rigidity,
-              overlapRule: rig.overlapRule,
-            };
+          solvedParts.push({
+            partId: bp.id,
+            label: bp.label,
+            role: bp.role,
+            rigidity: rig,
+            spines: worldSpines,
+            entrySocket:
+              spineStartSocket ?? createSocket(el.headPos, unitFromAngle(el.headAngleRad), 'free', bp.continuity),
+            exitSocket:
+              spineEndSocket ?? createSocket(el.headPos, unitFromAngle(el.headAngleRad), 'free', bp.continuity),
+            bounds: deformedBounds,
+            penUpBefore: Boolean(lg?.penUpBefore),
+            inkColor: el.inkColor,
+          });
+        } else {
+          const posePos = isRoot ? el.anchorPos : el.headPos;
+          const poseAng = isRoot ? el.launchAngleRad : el.headAngleRad;
+          // Strict invariance: rigid parts ALWAYS have semiShear = 0!
+          const shear =
+            !isRoot && rig.rigidity === 'semi'
+              ? clamp(baseSemiShear * rig.flexibility * 0.35, -0.35 * rig.flexibility, 0.35 * rig.flexibility)
+              : 0;
 
-        solvedParts.push({
-          partId: bp.id,
-          label: bp.label,
-          role: bp.role,
-          rigidity: rig,
-          spines: worldSpines,
-          entrySocket: createSocket(posePos, unitFromAngle(poseAng), 'free', bp.continuity),
-          exitSocket: createSocket(exitWorldPos, exitWorldDir, 'free', bp.continuity),
-          bounds,
-          penUpBefore: Boolean(lg?.penUpBefore),
-          inkColor: el.inkColor,
-        });
+          const worldSpines = lg ? transformSpinesSE2(lg.spines, posePos, poseAng, shear) : [];
+          const exitLocalPos = lg ? lg.exitPort.pos : { x: 10, y: 0 };
+          const exitLocalDir = lg ? lg.exitPort.dir : { x: 1, y: 0 };
+          const exitWorldPos = addVec(posePos, rotVec(exitLocalPos, poseAng));
+          const exitWorldDir = normVec(rotVec(exitLocalDir, poseAng));
+
+          const bounds: ComputedPartBounds = wp.worldBounds
+            ? { ...wp.worldBounds }
+            : {
+                ...computePartBounds(worldSpines, rig.boundsKind, rig.paddingMm, lg?.obbAlign ?? 'local-frame'),
+                partId: bp.id,
+                role: bp.role,
+                rigidity: rig.rigidity,
+                overlapRule: rig.overlapRule,
+              };
+
+          solvedParts.push({
+            partId: bp.id,
+            label: bp.label,
+            role: bp.role,
+            rigidity: rig,
+            spines: worldSpines,
+            entrySocket: createSocket(posePos, unitFromAngle(poseAng), 'free', bp.continuity),
+            exitSocket: createSocket(exitWorldPos, exitWorldDir, 'free', bp.continuity),
+            bounds,
+            penUpBefore: Boolean(lg?.penUpBefore),
+            inkColor: el.inkColor,
+          });
+        }
       }
+    }
+
+    // Synthesize default 3-pt SolvedRibbonSpine for nastro-continuo / custom nastro instances (zero geometry impact)
+    if (!instanceRibbonSpine && isNastroLike) {
+      const bodyPart = solvedParts.find((sp) => sp.role === 'body' || sp.role === 'crown');
+      const p0: Vec2 = { x: el.headPos.x, y: el.headPos.y };
+      let p2: Vec2 = bodyPart
+        ? { x: bodyPart.exitSocket.pos.x, y: bodyPart.exitSocket.pos.y }
+        : addVec(p0, scaleVec(headDir, 46 * el.scale));
+      if (distVec(p0, p2) < 4) {
+        p2 = addVec(p0, scaleVec(headDir, 40 * el.scale));
+      }
+      const midChord = lerpVec(p0, p2, 0.5);
+      const p1: Vec2 = bodyPart ? lerpVec(midChord, bodyPart.bounds.center, 0.35) : midChord;
+      instanceRibbonSpine = buildSolvedRibbonSpine(
+        [p0, p1, p2],
+        override?.spineContinuity ?? 'G2',
+        override?.ribbonFoldStyle ?? 'open-loops',
+        false,
+        override?.showSpineGuide ?? false,
+        clamp(16 * el.scale, 3, 40),
+      );
     }
 
     solvedElements.push({
@@ -3845,6 +4989,7 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
       evaluatedFields: { ...el.evaluatedFields },
       displacement,
       parts: solvedParts,
+      ...(instanceRibbonSpine ? { ribbonSpine: instanceRibbonSpine } : {}),
     });
   }
 
@@ -4188,6 +5333,24 @@ function distToPolyline(pt: Vec2, poly: Vec2[]): number {
   return minD;
 }
 
+function sampleGuideCurvePolyline(guideCurve: CubicBezier[], samplesPerSeg = 8): Vec2[] {
+  const pts: Vec2[] = [];
+  for (let s = 0; s < guideCurve.length; s++) {
+    const seg = guideCurve[s];
+    const startK = s === 0 ? 0 : 1;
+    for (let k = startK; k <= samplesPerSeg; k++) {
+      pts.push(evalCubic(seg, k / samplesPerSeg));
+    }
+  }
+  return pts;
+}
+
+function isInteractiveRibbonSpine(
+  rs: SolvedRibbonSpine | undefined,
+): rs is SolvedRibbonSpine {
+  return Boolean(rs && (rs.isCustomSpine || rs.showGuide));
+}
+
 export function hitTestSolvedScene(
   solved: SolvedScenePopulation,
   pointMm: Vec2,
@@ -4196,7 +5359,67 @@ export function hitTestSolvedScene(
   const tol = Math.max(1, Number.isFinite(toleranceMm) ? toleranceMm : 4);
   const handleTol = Math.max(tol, 4.5);
 
-  // Priority 1: Zone perimeter / endpoint / density handles
+  // Priority 1: Interactive ribbon spine vertex / insert handles + zone perimeter handles
+  let bestHandle: { target: SceneHitTarget; dist: number } | null = null;
+
+  // 1a. Ribbon spine vertices (custom spines or explicitly shown guides)
+  const testSpineHandles = (
+    rs: SolvedRibbonSpine | undefined,
+    ownerKind: 'zone' | 'instance',
+    ownerId: string,
+  ) => {
+    if (!isInteractiveRibbonSpine(rs)) return;
+    for (let i = 0; i < rs.controlPointsMm.length; i++) {
+      const d = distVec(pointMm, rs.controlPointsMm[i]);
+      if (d <= handleTol && (!bestHandle || d < bestHandle.dist)) {
+        bestHandle = {
+          target: { kind: 'ribbon-spine-handle', ownerKind, ownerId, pointIndex: i },
+          dist: d,
+        };
+      }
+    }
+  };
+
+  for (let zi = 0; zi < solved.zones.length; zi++) {
+    const z = solved.zones[zi];
+    if (!z.enabled) continue;
+    testSpineHandles(z.ribbonSpine, 'zone', z.zoneId);
+  }
+  for (let ei = 0; ei < solved.elements.length; ei++) {
+    const el = solved.elements[ei];
+    testSpineHandles(el.ribbonSpine, 'instance', el.instanceId);
+  }
+
+  // 1b. Ribbon spine insert midpoints (only if no vertex handle is closer)
+  const insertTol = handleTol * 0.9;
+  const testSpineInserts = (
+    rs: SolvedRibbonSpine | undefined,
+    ownerKind: 'zone' | 'instance',
+    ownerId: string,
+  ) => {
+    if (!isInteractiveRibbonSpine(rs)) return;
+    for (let i = 0; i < rs.insertMidpointsMm.length; i++) {
+      const d = distVec(pointMm, rs.insertMidpointsMm[i]);
+      if (d <= insertTol && (!bestHandle || d < bestHandle.dist - 0.25)) {
+        bestHandle = {
+          target: { kind: 'ribbon-spine-insert', ownerKind, ownerId, insertAfterIndex: i },
+          dist: d,
+        };
+      }
+    }
+  };
+
+  for (let zi = 0; zi < solved.zones.length; zi++) {
+    const z = solved.zones[zi];
+    if (!z.enabled) continue;
+    testSpineInserts(z.ribbonSpine, 'zone', z.zoneId);
+  }
+  for (let ei = 0; ei < solved.elements.length; ei++) {
+    const el = solved.elements[ei];
+    testSpineInserts(el.ribbonSpine, 'instance', el.instanceId);
+  }
+
+  // 1c. Zone perimeter / endpoint / density handles (never hijacked on legacy presets)
   const perimeterHandles: Array<keyof ZoneHandlePositions> = [
     'densityHandle',
     'arcBulge',
@@ -4205,16 +5428,17 @@ export function hitTestSolvedScene(
     'resizeRx',
     'resizeRy',
   ];
-  let bestHandle: { target: SceneHitTarget; dist: number } | null = null;
   for (let zi = 0; zi < solved.zones.length; zi++) {
     const z = solved.zones[zi];
     if (!z.enabled) continue;
+    const isPureCustomRibbon = Boolean(z.ribbonSpine?.isCustomSpine && z.anchorsMm.length === 0);
+    if (isPureCustomRibbon) continue;
     for (let hi = 0; hi < perimeterHandles.length; hi++) {
       const key = perimeterHandles[hi];
       const pos = z.handles[key];
       if (!pos) continue;
       const d = distVec(pointMm, pos);
-      if (d <= handleTol && (!bestHandle || d < bestHandle.dist)) {
+      if (d <= handleTol && (!bestHandle || d < bestHandle.dist - 1e-6)) {
         bestHandle = {
           target: { kind: 'zone-handle', zoneId: z.zoneId, handle: key },
           dist: d,
@@ -4223,7 +5447,13 @@ export function hitTestSolvedScene(
     }
   }
   if (bestHandle) {
-    if (bestHandle.dist <= 0.8) return bestHandle.target;
+    if (
+      bestHandle.target.kind === 'ribbon-spine-handle' ||
+      bestHandle.target.kind === 'ribbon-spine-insert' ||
+      bestHandle.dist <= 0.8
+    ) {
+      return bestHandle.target;
+    }
     let closerAnchor: { target: SceneHitTarget; dist: number } | null = null;
     for (let ei = 0; ei < solved.elements.length; ei++) {
       const el = solved.elements[ei];
@@ -4277,12 +5507,43 @@ export function hitTestSolvedScene(
   for (let zi = 0; zi < solved.zones.length; zi++) {
     const z = solved.zones[zi];
     if (!z.enabled) continue;
+    if (z.ribbonSpine?.isCustomSpine && z.anchorsMm.length === 0) continue;
     if (distVec(pointMm, z.handles.center) <= handleTol) {
       return { kind: 'zone-handle', zoneId: z.zoneId, handle: 'center' };
     }
   }
 
-  // Priority 5: Zone body interiors (closed polygons) or line/arc proximity
+  // Priority 5: Interactive ribbon spine body proximity + zone body interiors
+  let bestRibbonBody: { target: SceneHitTarget; dist: number } | null = null;
+  const checkRibbonBody = (
+    rs: SolvedRibbonSpine | undefined,
+    ownerKind: 'zone' | 'instance',
+    ownerId: string,
+    currentBest: { target: SceneHitTarget; dist: number } | null,
+  ): { target: SceneHitTarget; dist: number } | null => {
+    if (!isInteractiveRibbonSpine(rs) || rs.guideCurve.length === 0) return currentBest;
+    const poly = sampleGuideCurvePolyline(rs.guideCurve, 8);
+    const bodyTol = Math.max(tol + 3, (rs.amplitudeMm ?? 10) * 0.6);
+    const d = distToPolyline(pointMm, poly);
+    if (d <= bodyTol && (!currentBest || d < currentBest.dist)) {
+      return {
+        target: { kind: 'ribbon-spine-body', ownerKind, ownerId },
+        dist: d,
+      };
+    }
+    return currentBest;
+  };
+  for (let zi = solved.zones.length - 1; zi >= 0; zi--) {
+    const z = solved.zones[zi];
+    if (!z.enabled) continue;
+    bestRibbonBody = checkRibbonBody(z.ribbonSpine, 'zone', z.zoneId, bestRibbonBody);
+  }
+  for (let ei = solved.elements.length - 1; ei >= 0; ei--) {
+    const el = solved.elements[ei];
+    bestRibbonBody = checkRibbonBody(el.ribbonSpine, 'instance', el.instanceId, bestRibbonBody);
+  }
+  if (bestRibbonBody) return bestRibbonBody.target;
+
   for (let zi = solved.zones.length - 1; zi >= 0; zi--) {
     const z = solved.zones[zi];
     if (!z.enabled) continue;

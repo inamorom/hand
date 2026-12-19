@@ -52,7 +52,7 @@ const PRESET_ATTEMPT_HINTS: Record<string, string> = {
 };
 
 interface AttemptBadgeMeta {
-  kind: 'copy' | 'variation' | 'custom';
+  kind: 'copy' | 'variation' | 'custom' | 'blank';
   label: string;
   title: string;
   color: string;
@@ -60,7 +60,22 @@ interface AttemptBadgeMeta {
   background: string;
 }
 
-function getAttemptBadgeMeta(presetKey: string | null): AttemptBadgeMeta {
+function getAttemptBadgeMeta(
+  presetKey: string | null,
+  spec: ScenePopulationSpec,
+  isBlankCanvas: boolean,
+): AttemptBadgeMeta {
+  if (isBlankCanvas) {
+    const sheetShort = formatSheetShort(spec);
+    return {
+      kind: 'blank',
+      label: `Foglio bianco · ${sheetShort}`,
+      title: `Foglio bianco pronto (${sheetShort}, ${Math.round(spec.sheet.widthMm)}×${Math.round(spec.sheet.heightMm)} mm)`,
+      color: 'var(--comp-muted)',
+      borderColor: 'var(--comp-border-strong)',
+      background: 'var(--comp-bg)',
+    };
+  }
   if (presetKey === ATTEMPT_COPY_ID) {
     return {
       kind: 'copy',
@@ -167,6 +182,8 @@ function formatShortSeed(seed: string | number): string {
 
 function formatSheetShort(spec: ScenePopulationSpec): string {
   switch (spec.sheet.format) {
+    case 'a5':
+      return 'A5';
     case 'a4':
       return 'A4';
     case 'a3':
@@ -175,9 +192,28 @@ function formatSheetShort(spec: ScenePopulationSpec): string {
       return 'Quadrato';
     case 'panoramico':
       return 'Panoramico';
-    default:
+    case 'custom':
       return `${Math.round(spec.sheet.widthMm)}×${Math.round(spec.sheet.heightMm)} mm`;
   }
+}
+
+function createBlankPreviewCaption(sheetShort: string): HTMLSpanElement {
+  const cap = document.createElement('span');
+  cap.className = 'comp-compare-blank-caption';
+  cap.dataset.testid = 'compare-blank-caption';
+  cap.textContent = `Foglio bianco · ${sheetShort}`;
+  cap.style.position = 'absolute';
+  cap.style.pointerEvents = 'none';
+  cap.style.padding = '4px 10px';
+  cap.style.borderRadius = '999px';
+  cap.style.border = '1px solid var(--comp-border)';
+  cap.style.background = 'rgba(255, 255, 255, 0.92)';
+  cap.style.color = 'var(--comp-muted)';
+  cap.style.fontFamily = 'var(--spine-font-mono)';
+  cap.style.fontSize = '12px';
+  cap.style.fontWeight = '500';
+  cap.style.whiteSpace = 'nowrap';
+  return cap;
 }
 
 function countActiveArchetypes(spec: ScenePopulationSpec): number {
@@ -481,6 +517,7 @@ export function mountCompareVersion(
   const previewA = document.createElement('div');
   previewA.className = 'comp-compare-preview';
   previewA.title = 'Clicca per aprire Tavolo Diretto';
+  previewA.style.position = 'relative';
   previewA.style.cursor = 'pointer';
   previewA.addEventListener('click', () => callbacks.onSwitchVersion('direct'));
 
@@ -525,6 +562,7 @@ export function mountCompareVersion(
   const previewB = document.createElement('div');
   previewB.className = 'comp-compare-preview';
   previewB.title = 'Clicca per aprire Regole & Campi';
+  previewB.style.position = 'relative';
   previewB.style.cursor = 'pointer';
   previewB.addEventListener('click', () => callbacks.onSwitchVersion('rules'));
 
@@ -572,6 +610,7 @@ export function mountCompareVersion(
   const previewC = document.createElement('div');
   previewC.className = 'comp-compare-preview';
   previewC.title = 'Clicca per aprire Grafo Flusso';
+  previewC.style.position = 'relative';
   previewC.style.cursor = 'pointer';
   previewC.addEventListener('click', () => callbacks.onSwitchVersion('flow'));
 
@@ -643,6 +682,9 @@ export function mountCompareVersion(
   function syncUI(): void {
     const { spec, solved } = ctx;
     const tel = solved.telemetry;
+    const isBlankCanvas = spec.zones.length === 0 && solved.elements.length === 0;
+    const sheetShort = formatSheetShort(spec);
+    const blankCaption = `Foglio bianco · ${sheetShort}`;
 
     // Preset pills
     for (const [id, btn] of presetBtns) {
@@ -652,7 +694,7 @@ export function mountCompareVersion(
     }
 
     // Attempt badge & 1-click Copia ↔ Variazione toggle pill
-    const attemptMeta = getAttemptBadgeMeta(ctx.activePresetKey);
+    const attemptMeta = getAttemptBadgeMeta(ctx.activePresetKey, spec, isBlankCanvas);
     attemptBadgeEl.dataset.attemptKind = attemptMeta.kind;
     attemptBadgeEl.style.color = attemptMeta.color;
     attemptBadgeEl.style.borderColor = attemptMeta.borderColor;
@@ -672,31 +714,41 @@ export function mountCompareVersion(
     seedBtn.title = `Seme attuale: ${String(spec.seed)} — Clicca per rigenerare`;
 
     // Shared telemetry strip
-    elemStatEl.textContent = `${tel.elementCount} elem.`;
     const touchWord = tel.rigidPairOverlaps === 1 ? 'tocco' : 'tocchi';
     const confWord = tel.budgetExceededPairs === 1 ? 'conflitto' : 'conflitti';
-    rigidTextEl.textContent =
-      tel.budgetExceededPairs > 0
-        ? `${tel.budgetExceededPairs} ${confWord}`
-        : tel.rigidPairOverlaps > 0
-          ? `${tel.rigidPairOverlaps} ${touchWord} ok`
-          : '0 conflitti';
-    rigidBadgeEl.title = `Conflitti fuori budget: ${tel.budgetExceededPairs} · Tocchi rigidi totali: ${tel.rigidPairOverlaps} · Fuori margine: ${tel.outOfMarginCount}`;
     rigidBadgeEl.classList.remove('is-ok', 'is-warn', 'is-error');
-    if (tel.budgetExceededPairs > 0) {
-      rigidBadgeEl.classList.add('is-error');
-    } else if (tel.outOfMarginCount > 0 || spec.solver.iterations === 0) {
-      rigidBadgeEl.classList.add('is-warn');
-    } else {
+    if (isBlankCanvas) {
+      elemStatEl.textContent = blankCaption;
+      rigidTextEl.textContent = 'Pronto';
+      rigidBadgeEl.title = `${blankCaption} (${Math.round(spec.sheet.widthMm)}×${Math.round(spec.sheet.heightMm)} mm)`;
       rigidBadgeEl.classList.add('is-ok');
+      softStatEl.hidden = true;
+      msStatEl.hidden = true;
+    } else {
+      elemStatEl.textContent = `${tel.elementCount} elem.`;
+      rigidTextEl.textContent =
+        tel.budgetExceededPairs > 0
+          ? `${tel.budgetExceededPairs} ${confWord}`
+          : tel.rigidPairOverlaps > 0
+            ? `${tel.rigidPairOverlaps} ${touchWord} ok`
+            : '0 conflitti';
+      rigidBadgeEl.title = `Conflitti fuori budget: ${tel.budgetExceededPairs} · Tocchi rigidi totali: ${tel.rigidPairOverlaps} · Fuori margine: ${tel.outOfMarginCount}`;
+      if (tel.budgetExceededPairs > 0) {
+        rigidBadgeEl.classList.add('is-error');
+      } else if (tel.outOfMarginCount > 0 || spec.solver.iterations === 0) {
+        rigidBadgeEl.classList.add('is-warn');
+      } else {
+        rigidBadgeEl.classList.add('is-ok');
+      }
+      const crossWord = tel.softCrossingCount === 1 ? 'incrocio morbido' : 'incroci morbidi';
+      softStatEl.hidden = false;
+      softStatEl.textContent = `${tel.softCrossingCount} ${crossWord}`;
+      msStatEl.hidden = false;
+      msStatEl.textContent = `${tel.solverMs.toFixed(1)} ms`;
     }
     rigidBadgeEl.dataset.rigidOverlaps = String(tel.rigidPairOverlaps);
     rigidBadgeEl.dataset.budgetExceeded = String(tel.budgetExceededPairs);
     rigidBadgeEl.dataset.softCrossings = String(tel.softCrossingCount);
-
-    const crossWord = tel.softCrossingCount === 1 ? 'incrocio morbido' : 'incroci morbidi';
-    softStatEl.textContent = `${tel.softCrossingCount} ${crossWord}`;
-    msStatEl.textContent = `${tel.solverMs.toFixed(1)} ms`;
 
     // Shared counts
     const enabledZones = spec.zones.filter((z) => z.enabled);
@@ -710,23 +762,35 @@ export function mountCompareVersion(
       lens: 'final',
       monochromeBlack: spec.monochromeBlack,
     });
+    if (isBlankCanvas) {
+      previewA.appendChild(createBlankPreviewCaption(sheetShort));
+    }
     const zoneWord = enabledZones.length === 1 ? 'area' : 'aree';
-    metaALine.textContent = `${formatSheetShort(spec)} · ${enabledZones.length} ${zoneWord} · ${overriddenCount} manuali · ${lockedCount} blocc.`;
+    metaALine.textContent = isBlankCanvas
+      ? blankCaption
+      : `${sheetShort} · ${enabledZones.length} ${zoneWord} · ${overriddenCount} manuali · ${lockedCount} blocc.`;
 
     // Card B: Mini live sheet + active zones/mix/fields summary + 1D field sparklines
     previewB.innerHTML = renderMiniCompositionSvg(solved, {
       lens: activeFields.length > 0 ? 'fields' : 'zones',
       monochromeBlack: spec.monochromeBlack,
     });
+    if (isBlankCanvas) {
+      previewB.appendChild(createBlankPreviewCaption(sheetShort));
+    }
     const mixLabel = MIX_MODE_SHORT[spec.typeMix.mode] ?? spec.typeMix.mode;
     const fieldWord = activeFields.length === 1 ? 'campo 1D' : 'campi 1D';
-    metaBSummary.textContent = `${enabledZones.length} ${zoneWord} · mix ${mixLabel} (${activeTypes} tipi) · ${activeFields.length} ${fieldWord}`;
+    metaBSummary.textContent = isBlankCanvas
+      ? blankCaption
+      : `${enabledZones.length} ${zoneWord} · mix ${mixLabel} (${activeTypes} tipi) · ${activeFields.length} ${fieldWord}`;
 
     sparklineList.replaceChildren();
     if (activeFields.length === 0) {
       const emptyNote = document.createElement('div');
       emptyNote.className = 'comp-compare-sub';
-      emptyNote.textContent = 'Nessun campo 1D attivo — apri per creare una curva Rule-3.';
+      emptyNote.textContent = isBlankCanvas
+        ? 'Foglio pronto — apri per aggiungere aree o curve Rule-3.'
+        : 'Nessun campo 1D attivo — apri per creare una curva Rule-3.';
       sparklineList.appendChild(emptyNote);
     } else {
       const visibleFields = activeFields.slice(0, 2);
@@ -762,11 +826,18 @@ export function mountCompareVersion(
       lens: 'solver',
       monochromeBlack: spec.monochromeBlack,
     });
+    if (isBlankCanvas) {
+      previewC.appendChild(createBlankPreviewCaption(sheetShort));
+    }
 
     const solverBypassed = spec.solver.iterations === 0;
     const stageTooltips: Record<ComposerFlowStageId, string> = {
-      zones: `1 · Aree di partenza: ${enabledZones.length} ${zoneWord}`,
-      distribution: `2 · Distribuzione & Seme: ${spec.seed} (${tel.elementCount} elem.)`,
+      zones: isBlankCanvas
+        ? '1 · Aree di partenza: nessuna area (foglio bianco)'
+        : `1 · Aree di partenza: ${enabledZones.length} ${zoneWord}`,
+      distribution: isBlankCanvas
+        ? `2 · Distribuzione & Seme: ${spec.seed} (foglio bianco)`
+        : `2 · Distribuzione & Seme: ${spec.seed} (${tel.elementCount} elem.)`,
       archetypes: `3 · Mix Tipologie: ${activeTypes} tipi (${mixLabel})`,
       fields: `4 · Campi Spaziali: ${activeFields.length} attivi`,
       rigidity: `5 · Rigidezza & Connettori: elasticità ${Math.round(spec.solver.stemElasticity * 100)}%`,
@@ -777,7 +848,9 @@ export function mountCompareVersion(
           : tel.rigidPairOverlaps > 0
             ? `6 · Risolutore Box: 0 conflitti (${tel.rigidPairOverlaps} ${touchWord} ok) · ${tel.iterationsRun} iter.`
             : `6 · Risolutore Box: 0 conflitti · ${tel.iterationsRun} iter.`,
-      final: `7 · Foglio Finale: ${formatSheetShort(spec)} · ${tel.elementCount} elem.`,
+      final: isBlankCanvas
+        ? `7 · Foglio Finale: ${blankCaption}`
+        : `7 · Foglio Finale: ${sheetShort} · ${tel.elementCount} elem.`,
     };
 
     for (const stage of MINI_FLOW_STAGES) {
@@ -806,9 +879,11 @@ export function mountCompareVersion(
       }
     }
 
-    const solverSummary = solverBypassed
-      ? 'Risolutore saltato (0 iter.)'
-      : `Risolutore: ${tel.iterationsRun}/${spec.solver.iterations} iter. · Elasticità ${Math.round(spec.solver.stemElasticity * 100)}%`;
+    const solverSummary = isBlankCanvas
+      ? blankCaption
+      : solverBypassed
+        ? 'Risolutore saltato (0 iter.)'
+        : `Risolutore: ${tel.iterationsRun}/${spec.solver.iterations} iter. · Elasticità ${Math.round(spec.solver.stemElasticity * 100)}%`;
     metaCSummary.textContent = solverSummary;
   }
 

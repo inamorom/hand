@@ -3,32 +3,50 @@ import {
   BUILTIN_ARCHETYPES,
   CANVAS_FORMATS,
   SCENE_POPULATION_PRESETS,
+  addCustomObjectToSpec,
+  addSingleObjectToSpec,
+  buildCustomArchetype,
   buildElasticConnector,
+  buildRibbonSpineCurve,
   cloneScenePopulationSpec,
   computeBoundsOverlap,
   computePartBounds,
+  createBlankSceneSpec,
+  createDefaultCustomObjectDef,
   createDefaultSpawnZone,
   createDefaultSpatialField,
+  createRibbonZoneSpec,
   createSocket,
   cubicArcLength,
+  deformCubicChainsAlongSpine,
+  deformRibbonAlongSpine,
   distVec,
   dotVec,
+  evalCubic,
   evalCubicDeriv1,
   getElementArchetype,
   hitTestSolvedScene,
   lenVec,
+  listCustomArchetypes,
   listElementArchetypes,
   listScenePopulationPresets,
   normVec,
+  orientSheetSpec,
   registerElementArchetype,
+  removeCustomObjectFromSpec,
+  removeZoneFromSpec,
   solveScenePopulation,
+  syncCustomArchetypes,
   toCompositionScene,
   worldMmToZoneNorm,
   zoneNormToWorldMm,
   type BuiltinArchetypeId,
   type ComputedPartBounds,
+  type Continuity,
   type CubicBezier,
+  type CustomObjectBodyKind,
   type ElasticConnectorStyle,
+  type RibbonFoldStyle,
   type ScenePopulationSpec,
   type ScenePresetId,
   type SpawnDistributionLaw,
@@ -36,6 +54,7 @@ import {
   type SpatialFieldTarget,
 } from '../src/core';
 import type { Libreria } from '../src/core/grammatica';
+import { renderCompositionSvg } from '../src/compositore/canvasView';
 
 function assertFiniteSpines(spines: CubicBezier[][]): number {
   let segCount = 0;
@@ -763,5 +782,442 @@ describe('scenePopulation — generic population, rigidity, elastic connectors &
 
     expect(solvedDrag.telemetry.elementCount).toBe(40);
     expect(dragMs).toBeLessThan(60);
+  });
+
+  it('creates blank canvas specs with A5 format and orientSheetSpec (0 elements, converged, valid SVG/CompositionScene, 0 NaNs)', () => {
+    expect(CANVAS_FORMATS.a5).toEqual({
+      label: 'A5 (148 × 210 mm)',
+      widthMm: 148,
+      heightMm: 210,
+    });
+
+    // Default A4 blank sheet
+    const defaultBlank = createBlankSceneSpec();
+    expect(defaultBlank.id).toBe('foglio-bianco');
+    expect(defaultBlank.sheet).toEqual({
+      format: 'a4',
+      widthMm: 210,
+      heightMm: 297,
+      marginMm: 10,
+    });
+    expect(defaultBlank.zones).toEqual([]);
+    expect(defaultBlank.customObjects).toEqual([]);
+
+    // Named A5 sheet + Portrait <-> Landscape flip
+    const a5Blank = createBlankSceneSpec({ format: 'a5' }, { title: 'Schizzo A5' });
+    expect(a5Blank.sheet.widthMm).toBe(148);
+    expect(a5Blank.sheet.heightMm).toBe(210);
+    expect(a5Blank.title).toBe('Schizzo A5');
+
+    const landscape = orientSheetSpec(a5Blank.sheet, 'landscape');
+    expect(landscape.widthMm).toBe(210);
+    expect(landscape.heightMm).toBe(148);
+    const portrait = orientSheetSpec(landscape, 'portrait');
+    expect(portrait.widthMm).toBe(148);
+    expect(portrait.heightMm).toBe(210);
+
+    // Custom sheet dimension clamping [40, 1200]
+    const clamped = createBlankSceneSpec({ format: 'custom', widthMm: 10, heightMm: 5000 });
+    expect(clamped.sheet.widthMm).toBe(40);
+    expect(clamped.sheet.heightMm).toBe(1200);
+
+    // Solve empty sheet cleanly with 0 NaNs
+    const solved = solveScenePopulation(a5Blank);
+    expect(solved.elements).toEqual([]);
+    expect(solved.zones).toEqual([]);
+    expect(solved.telemetry.elementCount).toBe(0);
+    expect(solved.telemetry.converged).toBe(true);
+    expect(solved.telemetry.avgDisplacementMm).toBe(0);
+    expect(solved.telemetry.maxDisplacementMm).toBe(0);
+    expect(solved.telemetry.rigidPairOverlaps).toBe(0);
+    expect(solved.telemetry.budgetExceededPairs).toBe(0);
+    expect(solved.telemetry.outOfMarginCount).toBe(0);
+    expect(Number.isFinite(solved.telemetry.solverMs)).toBe(true);
+
+    // CompositionScene & SVG export & hit-testing on empty sheet
+    const comp = toCompositionScene(solved);
+    expect(comp.strokes).toEqual([]);
+    expect(comp.boundsMm).toEqual({ x: 0, y: 0, width: 148, height: 210 });
+
+    const svg = renderCompositionSvg(solved, { includeMargins: true });
+    expect(svg).toContain('<svg ');
+    expect(svg).toContain('width="148mm"');
+    expect(svg).toContain('height="210mm"');
+    expect(svg).not.toContain('NaN');
+    expect(hitTestSolvedScene(solved, { x: 74, y: 105 }, 4)).toBeNull();
+  });
+
+  it('bends ribbons cleanly along G0/G1/C1/G2 spines without hairpin caustic blowups and exposes hit-testable SolvedRibbonSpine', () => {
+    const continuities: Continuity[] = ['G0', 'G1', 'C1', 'G2'];
+    const styles: RibbonFoldStyle[] = ['scribble-soil', 'root-tangle', 'wave-line', 'open-loops'];
+
+    const straightPts = [
+      { x: 20, y: 100 },
+      { x: 100, y: 100 },
+      { x: 180, y: 100 },
+    ];
+    const bentPts = [
+      { x: 20, y: 100 },
+      { x: 100, y: 165 },
+      { x: 180, y: 100 },
+    ];
+
+    for (const cont of continuities) {
+      const guide = buildRibbonSpineCurve(bentPts, cont);
+      expect(guide.length).toBe(2);
+      assertFiniteSpines([guide]);
+      expect(distVec(guide[0].p0, bentPts[0])).toBeLessThan(1e-6);
+      expect(distVec(guide[guide.length - 1].p3, bentPts[2])).toBeLessThan(1e-6);
+
+      for (const style of styles) {
+        const straight = deformRibbonAlongSpine(straightPts, {
+          style,
+          amplitudeMm: 12,
+          density: 1.0,
+          seed: 'ribbon-bend-test',
+          continuity: cont,
+        });
+        const bent = deformRibbonAlongSpine(bentPts, {
+          style,
+          amplitudeMm: 12,
+          density: 1.0,
+          seed: 'ribbon-bend-test',
+          continuity: cont,
+        });
+        expect(assertFiniteSpines(straight)).toBeGreaterThan(0);
+        expect(assertFiniteSpines(bent)).toBeGreaterThan(0);
+        // Bending middle vertex upward by +65mm must shift ribbon center significantly upward
+        const bStraight = computePartBounds(straight, 'obb', 0, 'local-frame');
+        const bBent = computePartBounds(bent, 'obb', 0, 'local-frame');
+        expect(bBent.center.y - bStraight.center.y).toBeGreaterThan(15);
+      }
+    }
+
+    // Tight ~180° hairpin non-blowup stress test across G0, G1, G2
+    const hairpinPts = [
+      { x: 30, y: 120 },
+      { x: 170, y: 120 },
+      { x: 32, y: 123 },
+    ];
+    for (const cont of ['G0', 'G1', 'G2'] as Continuity[]) {
+      const guide = buildRibbonSpineCurve(hairpinPts, cont);
+      const guideAabb = computePartBounds([guide], 'obb', 0, 'local-frame').aabb;
+      const deformed = deformRibbonAlongSpine(hairpinPts, {
+        style: 'open-loops',
+        amplitudeMm: 18,
+        density: 1.2,
+        seed: 'hairpin-stress',
+        continuity: cont,
+        thicknessScale: 1.5,
+        foldDamping: 0.9,
+      });
+      expect(assertFiniteSpines(deformed)).toBeGreaterThan(0);
+      // Every Bézier control point stays strictly bounded around the spine curve (zero caustic spikes)
+      const maxAllow = 18 * 1.5 * 3.0;
+      for (const chain of deformed) {
+        for (const seg of chain) {
+          for (const pt of [seg.p0, seg.p1, seg.p2, seg.p3]) {
+            expect(pt.x).toBeGreaterThan(guideAabb.minX - maxAllow);
+            expect(pt.x).toBeLessThan(guideAabb.maxX + maxAllow);
+            expect(pt.y).toBeGreaterThan(guideAabb.minY - maxAllow);
+            expect(pt.y).toBeLessThan(guideAabb.maxY + maxAllow);
+          }
+        }
+      }
+    }
+
+    // deformCubicChainsAlongSpine on nastro-continuo local geometry
+    const localNastro = BUILTIN_ARCHETYPES['nastro-continuo'].buildLocalParts({
+      instanceId: 'nastro:0',
+      seed: 42,
+      scale: 1,
+      reachMm: 46,
+      aspectRatio: 1.1,
+      loopCount: 3,
+      flexibility: 0.45,
+    });
+    const sCurvePts = [
+      { x: 30, y: 60 },
+      { x: 90, y: 150 },
+      { x: 150, y: 80 },
+      { x: 190, y: 190 },
+    ];
+    const deformedNastro = deformCubicChainsAlongSpine(localNastro[0].spines, sCurvePts, {
+      continuity: 'G2',
+      thicknessScale: 1.1,
+      foldDamping: 0.85,
+    });
+    expect(assertFiniteSpines(deformedNastro)).toBeGreaterThan(0);
+
+    // Standalone ribbon zone via createRibbonZoneSpec + SolvedRibbonSpine + hit-testing
+    const blank = createBlankSceneSpec({ format: 'a4' });
+    const ribbonZone = createRibbonZoneSpec(
+      [
+        { x: 0.15, y: 0.3 },
+        { x: 0.5, y: 0.65 },
+        { x: 0.85, y: 0.35 },
+      ],
+      {
+        id: 'zone-custom-ribbon',
+        ribbonFoldStyle: 'open-loops',
+        spineContinuity: 'G2',
+        amplitudeMm: 14,
+      },
+    );
+    blank.zones.push(ribbonZone);
+    const solvedRibbon = solveScenePopulation(blank);
+    expect(solvedRibbon.elements.length).toBe(0);
+    expect(solvedRibbon.zones[0].groundRibbonSpines.length).toBeGreaterThan(0);
+    const rs = solvedRibbon.zones[0].ribbonSpine;
+    expect(rs).toBeDefined();
+    expect(rs!.isCustomSpine).toBe(true);
+    expect(rs!.showGuide).toBe(true);
+    expect(rs!.foldStyle).toBe('open-loops');
+    expect(rs!.controlPointsMm.length).toBe(3);
+    expect(rs!.insertMidpointsMm.length).toBe(2);
+    expect(rs!.arcLengthMm).toBeGreaterThan(150);
+
+    // Hit-test vertex handle, insert midpoint, and ribbon body
+    expect(hitTestSolvedScene(solvedRibbon, rs!.controlPointsMm[1], 4)).toEqual({
+      kind: 'ribbon-spine-handle',
+      ownerKind: 'zone',
+      ownerId: 'zone-custom-ribbon',
+      pointIndex: 1,
+    });
+    expect(hitTestSolvedScene(solvedRibbon, rs!.insertMidpointsMm[0], 4)).toEqual({
+      kind: 'ribbon-spine-insert',
+      ownerKind: 'zone',
+      ownerId: 'zone-custom-ribbon',
+      insertAfterIndex: 0,
+    });
+    // Point on guideCurve at t=0.25 (away from vertex & insert handles) hits ribbon-spine-body
+    const onCurve = evalCubic(rs!.guideCurve[0], 0.25);
+    const bodyProbe = { x: onCurve.x + 2, y: onCurve.y - 2 };
+    const hitBody = hitTestSolvedScene(solvedRibbon, bodyProbe, 4);
+    expect(hitBody).toEqual({
+      kind: 'ribbon-spine-body',
+      ownerKind: 'zone',
+      ownerId: 'zone-custom-ribbon',
+    });
+
+    // SolvedElementInstance.ribbonSpine on nastro-continuo (default + custom override spine)
+    const nastroSpec = cloneScenePopulationSpec(SCENE_POPULATION_PRESETS['nastro-arioso-foglio']);
+    const nastroSolved = solveScenePopulation(nastroSpec);
+    const inst0 = nastroSolved.elements[0];
+    expect(inst0.ribbonSpine).toBeDefined();
+    expect(inst0.ribbonSpine!.isCustomSpine).toBe(false);
+    expect(inst0.ribbonSpine!.controlPointsMm.length).toBe(3);
+
+    nastroSpec.manualOverrides[inst0.instanceId] = {
+      instanceId: inst0.instanceId,
+      spineControlPoints: [
+        { x: 0.15, y: 0.2 },
+        { x: 0.5, y: 0.55 },
+        { x: 0.85, y: 0.25 },
+      ],
+      spineContinuity: 'G1',
+      ribbonThicknessScale: 1.2,
+    };
+    const nastroBent = solveScenePopulation(nastroSpec);
+    const bentInst = nastroBent.elements.find((e) => e.instanceId === inst0.instanceId)!;
+    expect(bentInst.hasManualOverride).toBe(true);
+    expect(bentInst.ribbonSpine?.isCustomSpine).toBe(true);
+    expect(bentInst.ribbonSpine?.continuity).toBe('G1');
+    expect(assertFiniteSpines(bentInst.parts.find((p) => p.role === 'body')!.spines)).toBeGreaterThan(0);
+    expect(hitTestSolvedScene(nastroBent, bentInst.ribbonSpine!.controlPointsMm[1], 4)).toEqual({
+      kind: 'ribbon-spine-handle',
+      ownerKind: 'instance',
+      ownerId: inst0.instanceId,
+      pointIndex: 1,
+    });
+  });
+
+  it('creates custom parametric objects, invalidates prototype cache on parameter edits, preserves built-ins/external defs, and round-trips via JSON', () => {
+    const bodyKinds: CustomObjectBodyKind[] = [
+      'rosetta',
+      'gomitolo',
+      'baffi',
+      'lobi',
+      'nuvola',
+      'anello',
+      'anemone',
+      'nastro',
+    ];
+
+    // All 8 body kinds build finite non-empty geometry with whiskers & accentDot support
+    for (let i = 0; i < bodyKinds.length; i++) {
+      const def = createDefaultCustomObjectDef(bodyKinds[i], i);
+      def.whiskerCount = 4;
+      def.accentDot = true;
+      const arch = buildCustomArchetype(def);
+      expect(arch.paramSignature).toBeTruthy();
+      const parts = arch.buildLocalParts({
+        instanceId: `custom:${bodyKinds[i]}`,
+        seed: 101 + i,
+        scale: 1,
+        reachMm: Math.max(50, arch.defaultReachMm),
+        aspectRatio: arch.defaultAspectRatio,
+        loopCount: arch.defaultLoopCount,
+        flexibility: 0.2,
+      });
+      expect(parts.length).toBe(1);
+      expect(parts[0].partId).toBe('head');
+      expect(assertFiniteSpines(parts[0].spines)).toBeGreaterThan(0);
+    }
+
+    // Verify connectorStyle: 'none' omits stem part & accentDot/whiskerCount add strokes on rosetta
+    const plainRosetta = createDefaultCustomObjectDef('rosetta', 10);
+    plainRosetta.connectorStyle = 'none';
+    plainRosetta.whiskerCount = 0;
+    plainRosetta.accentDot = false;
+    const decoratedRosetta = { ...plainRosetta, whiskerCount: 5, accentDot: true };
+    const plainArch = buildCustomArchetype(plainRosetta);
+    const decArch = buildCustomArchetype(decoratedRosetta);
+    expect(plainArch.parts.length).toBe(1);
+    expect(plainArch.parts[0].role).toBe('body');
+    const plainBuilt = plainArch.buildLocalParts({
+      instanceId: 'p:0',
+      seed: 7,
+      scale: 1,
+      reachMm: 60,
+      aspectRatio: 1,
+      loopCount: 2,
+      flexibility: 0.15,
+    });
+    const decBuilt = decArch.buildLocalParts({
+      instanceId: 'p:0',
+      seed: 7,
+      scale: 1,
+      reachMm: 60,
+      aspectRatio: 1,
+      loopCount: 2,
+      flexibility: 0.15,
+    });
+    expect(decBuilt[0].spines.length).toBeGreaterThan(plainBuilt[0].spines.length);
+
+    // Register external archetype and ensure syncCustomArchetypes never deletes it or clobbers built-ins
+    registerElementArchetype({
+      ...BUILTIN_ARCHETYPES['anello-gradiente'],
+      id: 'external-test-keep',
+      label: 'External Keep',
+    });
+    const defA = createDefaultCustomObjectDef('rosetta', 0);
+    defA.id = 'custom-cache-test';
+    defA.lobeCount = 4;
+    defA.scale = 0.8;
+    const illegalOverride = { ...defA, id: 'rosetta-stelo' };
+    syncCustomArchetypes([defA, illegalOverride]);
+    expect(listCustomArchetypes().map((a) => a.id)).toEqual(['custom-cache-test']);
+    expect(getElementArchetype('rosetta-stelo')).toBe(BUILTIN_ARCHETYPES['rosetta-stelo']);
+    expect(getElementArchetype('external-test-keep').id).toBe('external-test-keep');
+
+    // Cache invalidation test: edit custom object parameter -> immediately refreshed geometry with identical seed!
+    let spec = createBlankSceneSpec({ format: 'a4' }, { seed: 'custom-cache-seed' });
+    spec = addCustomObjectToSpec(spec, defA);
+    const placed = addSingleObjectToSpec(spec, defA.id, { x: 0.5, y: 0.35 });
+    spec = placed.spec;
+
+    const solvedBefore = solveScenePopulation(spec);
+    const bodyBefore = solvedBefore.elements[0].parts.find((p) => p.role === 'body')!;
+
+    const defEdited = { ...defA, lobeCount: 8, scale: 1.55, whiskerCount: 4, accentDot: true };
+    const specEdited = addCustomObjectToSpec(spec, defEdited);
+    const solvedAfter = solveScenePopulation(specEdited);
+    const bodyAfter = solvedAfter.elements[0].parts.find((p) => p.role === 'body')!;
+    expect(bodyAfter.spines).not.toEqual(bodyBefore.spines);
+    expect(bodyAfter.bounds.aabb.maxX - bodyAfter.bounds.aabb.minX).toBeGreaterThan(
+      (bodyBefore.bounds.aabb.maxX - bodyBefore.bounds.aabb.minX) * 1.3,
+    );
+
+    // JSON round-trip after clearing registry via syncCustomArchetypes([])
+    const json = JSON.stringify(specEdited);
+    syncCustomArchetypes([]);
+    expect(listCustomArchetypes().length).toBe(0);
+    expect(getElementArchetype('external-test-keep').id).toBe('external-test-keep');
+
+    const restored: ScenePopulationSpec = JSON.parse(json);
+    const solvedRestored = solveScenePopulation(restored);
+    expect(listCustomArchetypes().map((a) => a.id)).toEqual(['custom-cache-test']);
+    expect(solvedRestored.elements[0].parts.find((p) => p.role === 'body')!.spines).toEqual(
+      bodyAfter.spines,
+    );
+
+    // Immutable spec helpers: clone isolation, removeCustomObjectFromSpec, removeZoneFromSpec
+    const cloned = cloneScenePopulationSpec(specEdited);
+    cloned.customObjects![0].lobeCount = 2;
+    expect(specEdited.customObjects![0].lobeCount).toBe(8);
+
+    const withoutCustom = removeCustomObjectFromSpec(specEdited, defA.id);
+    expect(withoutCustom.customObjects).toEqual([]);
+    expect(specEdited.customObjects!.length).toBe(1);
+
+    const specWithField = cloneScenePopulationSpec(specEdited);
+    specWithField.spatialFields.push({
+      ...createDefaultSpatialField('scale', 'x'),
+      zoneIds: [placed.zoneId],
+    });
+    specWithField.manualOverrides[placed.instanceId] = {
+      instanceId: placed.instanceId,
+      scale: 1.2,
+    };
+    const withoutZone = removeZoneFromSpec(specWithField, placed.zoneId);
+    expect(withoutZone.zones.length).toBe(0);
+    expect(withoutZone.manualOverrides[placed.instanceId]).toBeUndefined();
+    expect(withoutZone.spatialFields[0].zoneIds).toEqual([]);
+
+    // Clean up synced custom registry state
+    syncCustomArchetypes([]);
+  });
+
+  it('places single objects at exact anchor/head coordinates and enforces rigid bounding-box avoidance between placed objects', () => {
+    // 1. Exact anchor & head placement via addSingleObjectToSpec on a blank canvas
+    let blank = createBlankSceneSpec({ format: 'a4' }, { seed: 'single-place-exact' });
+    blank.solver.iterations = 0; // check unrelaxed rest pose first
+    const anchorNorm = { x: 0.35, y: 0.25 };
+    const headNorm = { x: 0.55, y: 0.55 };
+    const added1 = addSingleObjectToSpec(blank, 'lobi-impilati', anchorNorm, headNorm);
+    // Even though blank.typeMix.mode is 'single' with 'rosetta-stelo', single object picks 'lobi-impilati'!
+    expect(blank.zones.length).toBe(0); // original spec untouched (immutable)
+    const solvedExact = solveScenePopulation(added1.spec);
+    expect(solvedExact.elements.length).toBe(1);
+    const el1 = solvedExact.elements[0];
+    expect(el1.archetypeId).toBe('lobi-impilati');
+
+    const expectedAnchor = zoneNormToWorldMm(anchorNorm, blank.sheet);
+    const expectedHead = zoneNormToWorldMm(headNorm, blank.sheet);
+    expect(distVec(el1.anchorPos, expectedAnchor)).toBeLessThan(1e-9);
+    expect(distVec(el1.restHeadPos, expectedHead)).toBeLessThan(1e-6);
+
+    // 2. Rigid bounding-box avoidance between 2 single objects placed right on top of each other
+    let pairSpec = createBlankSceneSpec({ format: 'a4' }, { seed: 'pair-avoidance' });
+    pairSpec.solver.iterations = 36;
+    pairSpec.solver.repulsionStrength = 1.0;
+    pairSpec.solver.maxAllowedRigidOverlaps = 0;
+
+    const objA = addSingleObjectToSpec(pairSpec, 'rosetta-stelo', { x: 0.48, y: 0.25 }, undefined, {
+      reachMm: 75,
+      growthAngleDeg: 90,
+    });
+    const objB = addSingleObjectToSpec(objA.spec, 'rosetta-stelo', { x: 0.5, y: 0.25 }, undefined, {
+      reachMm: 75,
+      growthAngleDeg: 90,
+    });
+    pairSpec = objB.spec;
+
+    // Verify they DO collide before relaxation
+    const unrelaxedPair = cloneScenePopulationSpec(pairSpec);
+    unrelaxedPair.solver.iterations = 0;
+    const rawSolved = solveScenePopulation(unrelaxedPair);
+    expect(rawSolved.telemetry.budgetExceededPairs).toBeGreaterThan(0);
+
+    // After relaxation, rigid heads separate cleanly to 0 overlaps while anchors remain exact!
+    const relaxedPair = solveScenePopulation(pairSpec);
+    expect(relaxedPair.elements.length).toBe(2);
+    expect(relaxedPair.telemetry.rigidPairOverlaps).toBe(0);
+    expect(relaxedPair.telemetry.budgetExceededPairs).toBe(0);
+    expect(relaxedPair.telemetry.converged).toBe(true);
+    expect(distVec(relaxedPair.elements[0].anchorPos, zoneNormToWorldMm({ x: 0.48, y: 0.25 }, pairSpec.sheet))).toBeLessThan(1e-9);
+    expect(distVec(relaxedPair.elements[1].anchorPos, zoneNormToWorldMm({ x: 0.5, y: 0.25 }, pairSpec.sheet))).toBeLessThan(1e-9);
+    expect(relaxedPair.telemetry.maxDisplacementMm).toBeGreaterThan(5);
   });
 });

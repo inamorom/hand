@@ -16,18 +16,20 @@
  */
 
 import type { EnvelopeKnot } from '../core/envelopes';
+import type { Continuity } from '../core/types';
 import {
   CANVAS_FORMATS,
   createDefaultSpawnZone,
   createDefaultSpatialField,
   listElementArchetypes,
   listScenePopulationPresets,
+  orientSheetSpec,
   type ArchetypeId,
   type BoundsKind,
   type CanvasFormatId,
   type ElasticConnectorStyle,
-  type ElementArchetype,
   type GroundRibbonSpec,
+  type RibbonFoldStyle,
   type ScenePopulationSpec,
   type SpatialFieldAxis,
   type SpatialFieldCombineMode,
@@ -62,6 +64,7 @@ const FORMAT_ITEMS: ReadonlyArray<{
   id: Exclude<CanvasFormatId, 'custom'>;
   label: string;
 }> = [
+  { id: 'a5', label: 'A5' },
   { id: 'a4', label: 'A4' },
   { id: 'a3', label: 'A3' },
   { id: 'quadrato', label: 'Quadrato' },
@@ -122,6 +125,19 @@ const GROUND_STYLES: ReadonlyArray<{
   { id: 'scribble-soil', label: 'Terreno ghirigori' },
   { id: 'root-tangle', label: 'Radici intrecciate' },
   { id: 'wave-line', label: 'Onda' },
+  { id: 'open-loops', label: 'Anse aperte' },
+];
+
+type SpineContinuityOptionId = Exclude<Continuity, 'C1'>;
+
+const SPINE_CONTINUITY_ITEMS: ReadonlyArray<{
+  id: SpineContinuityOptionId;
+  label: string;
+  title: string;
+}> = [
+  { id: 'G0', label: 'G0', title: 'G0 — Spezzata (angoli vivi)' },
+  { id: 'G1', label: 'G1', title: 'G1 — Tangenti continue' },
+  { id: 'G2', label: 'G2', title: 'G2 — Curvatura fluida (Hobby)' },
 ];
 
 const MIX_MODES: ReadonlyArray<{
@@ -216,6 +232,7 @@ const OVERLAY_ITEMS: ReadonlyArray<{
   { key: 'fields', label: 'Campi spaziali' },
   { key: 'margins', label: 'Margini foglio' },
   { key: 'anchors', label: 'Punti di ancoraggio' },
+  { key: 'ribbonSpines', label: 'Guide spina nastri' },
 ];
 
 const TARGET_LABEL_MAP = new Map(FIELD_TARGETS.map((t) => [t.id, t.label]));
@@ -257,6 +274,8 @@ function formatShortSeed(seed: string | number): string {
 
 function formatSheetShort(spec: ScenePopulationSpec): string {
   switch (spec.sheet.format) {
+    case 'a5':
+      return 'A5';
     case 'a4':
       return 'A4';
     case 'a3':
@@ -265,9 +284,32 @@ function formatSheetShort(spec: ScenePopulationSpec): string {
       return 'Quad.';
     case 'panoramico':
       return 'Pan.';
-    default:
+    case 'custom':
       return `${Math.round(spec.sheet.widthMm)}×${Math.round(spec.sheet.heightMm)}`;
   }
+}
+
+function getEffectiveGroundStyle(rib?: GroundRibbonSpec): GroundRibbonSpec['style'] {
+  if (!rib || !rib.enabled || rib.style === 'none') return 'none';
+  return rib.ribbonFoldStyle ?? rib.style;
+}
+
+function patchGroundRibbon(
+  z: SpawnZone,
+  patch: Partial<GroundRibbonSpec>,
+): GroundRibbonSpec {
+  const prev = z.groundRibbon;
+  const fallbackStyle: RibbonFoldStyle =
+    prev?.ribbonFoldStyle ??
+    (prev?.style && prev.style !== 'none' ? prev.style : 'scribble-soil');
+  return {
+    ...prev,
+    enabled: patch.enabled ?? prev?.enabled ?? true,
+    style: patch.style ?? prev?.style ?? fallbackStyle,
+    amplitudeMm: patch.amplitudeMm ?? prev?.amplitudeMm ?? 6.5,
+    density: patch.density ?? prev?.density ?? 1.15,
+    ...patch,
+  };
 }
 
 function getZoneRectMetrics(zone: SpawnZone): {
@@ -638,9 +680,9 @@ export function mountRulesVersion(
   let isEmittingFromGraph = false;
   let lastZoneChipsSig = '';
   let lastFieldChipsSig = '';
+  let lastArchetypesSig = '';
 
   const presets = listScenePopulationPresets();
-  const archetypes: ElementArchetype[] = listElementArchetypes();
 
   // Root 2-column layout
   const root = document.createElement('div');
@@ -935,25 +977,73 @@ export function mountRulesVersion(
   swapWhBtn.type = 'button';
   swapWhBtn.className = 'comp-icon-btn';
   swapWhBtn.textContent = '⇄';
-  swapWhBtn.title = 'Scambia larghezza e altezza (orientamento)';
-  swapWhBtn.setAttribute('aria-label', 'Scambia larghezza e altezza');
+  swapWhBtn.title = 'Alterna Verticale / Orizzontale';
+  swapWhBtn.setAttribute('aria-label', 'Alterna orientamento foglio');
   swapWhBtn.dataset.testid = 'btn-swap-wh';
   swapWhBtn.addEventListener('click', () => {
     callbacks.onSpecChange(
       (prev) => ({
         ...prev,
-        sheet: {
-          ...prev.sheet,
-          widthMm: prev.sheet.heightMm,
-          heightMm: prev.sheet.widthMm,
-        },
+        sheet: orientSheetSpec(
+          prev.sheet,
+          prev.sheet.widthMm <= prev.sheet.heightMm ? 'landscape' : 'portrait',
+        ),
       }),
       { historyLabel: 'Scambia orientamento foglio' },
     );
   });
 
   formatLine.append(formatSeg, swapWhBtn);
-  formatRow.append(formatLbl, formatLine);
+
+  // Portrait / Landscape quick flip (via orientSheetSpec)
+  const orientLine = document.createElement('div');
+  orientLine.className = 'comp-field-inline';
+  const orientLbl = document.createElement('span');
+  orientLbl.className = 'comp-field-label';
+  orientLbl.textContent = 'Orientamento';
+
+  const orientSeg = document.createElement('div');
+  orientSeg.className = 'comp-seg-group';
+  orientSeg.dataset.testid = 'sheet-orientation-group';
+
+  const orientPortraitBtn = document.createElement('button');
+  orientPortraitBtn.type = 'button';
+  orientPortraitBtn.className = 'comp-seg-btn';
+  orientPortraitBtn.textContent = 'Verticale';
+  orientPortraitBtn.dataset.sheetOrientation = 'portrait';
+  orientPortraitBtn.dataset.testid = 'btn-orient-portrait';
+  orientPortraitBtn.setAttribute('aria-pressed', 'false');
+  orientPortraitBtn.addEventListener('click', () => {
+    callbacks.onSpecChange(
+      (prev) => ({
+        ...prev,
+        sheet: orientSheetSpec(prev.sheet, 'portrait'),
+      }),
+      { historyLabel: 'Orientamento verticale' },
+    );
+  });
+
+  const orientLandscapeBtn = document.createElement('button');
+  orientLandscapeBtn.type = 'button';
+  orientLandscapeBtn.className = 'comp-seg-btn';
+  orientLandscapeBtn.textContent = 'Orizzontale';
+  orientLandscapeBtn.dataset.sheetOrientation = 'landscape';
+  orientLandscapeBtn.dataset.testid = 'btn-orient-landscape';
+  orientLandscapeBtn.setAttribute('aria-pressed', 'false');
+  orientLandscapeBtn.addEventListener('click', () => {
+    callbacks.onSpecChange(
+      (prev) => ({
+        ...prev,
+        sheet: orientSheetSpec(prev.sheet, 'landscape'),
+      }),
+      { historyLabel: 'Orientamento orizzontale' },
+    );
+  });
+
+  orientSeg.append(orientPortraitBtn, orientLandscapeBtn);
+  orientLine.append(orientLbl, orientSeg);
+
+  formatRow.append(formatLbl, formatLine, orientLine);
 
   // Margin slider
   const marginSlider = createRangeRow({
@@ -1154,7 +1244,15 @@ export function mountRulesVersion(
           }
         : undefined,
       size: { ...cur.size },
-      groundRibbon: cur.groundRibbon ? { ...cur.groundRibbon } : undefined,
+      groundRibbon: cur.groundRibbon
+        ? {
+            ...cur.groundRibbon,
+            spineControlPoints: cur.groundRibbon.spineControlPoints?.map((pt) => ({
+              x: clamp(pt.x + dx, 0.04, 0.96),
+              y: clamp(pt.y + dy, 0.04, 0.96),
+            })),
+          }
+        : undefined,
       assignedArchetypes: cur.assignedArchetypes
         ? cur.assignedArchetypes.map((e) => ({ ...e }))
         : undefined,
@@ -1208,6 +1306,17 @@ export function mountRulesVersion(
 
   zoneActionsRow.append(addZoneBtn, dupZoneBtn, delZoneBtn);
   zoneHeaderRow.append(zoneChipsWrap, zoneActionsRow);
+
+  const zoneEmptyNote = document.createElement('div');
+  zoneEmptyNote.className = 'comp-telemetry-strip';
+  zoneEmptyNote.textContent =
+    'Foglio bianco — premi «+ Aggiungi» per creare un’area di partenza.';
+  zoneEmptyNote.hidden = true;
+
+  const zoneFieldsWrap = document.createElement('div');
+  zoneFieldsWrap.style.display = 'flex';
+  zoneFieldsWrap.style.flexDirection = 'column';
+  zoneFieldsWrap.style.gap = '10px';
 
   // Enabled toggle for active zone
   const zoneEnabledRow = document.createElement('div');
@@ -1457,13 +1566,13 @@ export function mountRulesVersion(
     },
   });
 
-  // Ground ribbon style
+  // Ground ribbon style + spine continuity + spine guide toggle
   const groundRow = document.createElement('div');
   groundRow.className = 'comp-field-row';
   groundRow.setAttribute('data-prov', 'U2');
   const groundLbl = document.createElement('div');
   groundLbl.className = 'comp-field-label';
-  groundLbl.textContent = 'Terreno continuo';
+  groundLbl.textContent = 'Terreno / Nastro continuo';
   const groundPills = document.createElement('div');
   groundPills.className = 'comp-pill-wrap';
   const groundBtns = new Map<GroundRibbonSpec['style'], HTMLButtonElement>();
@@ -1479,29 +1588,86 @@ export function mountRulesVersion(
           ...z,
           groundRibbon:
             g.id === 'none'
-              ? {
+              ? patchGroundRibbon(z, {
                   enabled: false,
                   style: 'none',
-                  amplitudeMm: z.groundRibbon?.amplitudeMm ?? 6.5,
-                  density: z.groundRibbon?.density ?? 1.15,
-                }
-              : {
+                  ribbonFoldStyle: undefined,
+                })
+              : patchGroundRibbon(z, {
                   enabled: true,
                   style: g.id,
-                  amplitudeMm: z.groundRibbon?.amplitudeMm ?? 6.5,
-                  density: z.groundRibbon?.density ?? 1.15,
-                },
+                  ribbonFoldStyle: g.id,
+                }),
         }),
-        { historyLabel: `Terreno: ${g.label}` },
+        { historyLabel: `Terreno / Nastro: ${g.label}` },
       );
     });
     groundBtns.set(g.id, btn);
     groundPills.append(btn);
   }
-  groundRow.append(groundLbl, groundPills);
 
-  card2.body.append(
-    zoneHeaderRow,
+  // Spine continuity (G0 | G1 | G2) + Guida spina toggle (shown when ribbon active)
+  const groundSpineControls = document.createElement('div');
+  groundSpineControls.style.display = 'flex';
+  groundSpineControls.style.flexDirection = 'column';
+  groundSpineControls.style.gap = '6px';
+  groundSpineControls.style.marginTop = '4px';
+  groundSpineControls.hidden = true;
+
+  const ribbonContLine = document.createElement('div');
+  ribbonContLine.className = 'comp-field-inline';
+  const ribbonContLbl = document.createElement('span');
+  ribbonContLbl.className = 'comp-field-label';
+  ribbonContLbl.textContent = 'Continuità spina';
+  const ribbonContSeg = document.createElement('div');
+  ribbonContSeg.className = 'comp-seg-group';
+  ribbonContSeg.dataset.testid = 'rules-ribbon-continuity';
+  const ribbonContBtns = new Map<SpineContinuityOptionId, HTMLButtonElement>();
+  for (const item of SPINE_CONTINUITY_ITEMS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'comp-seg-btn';
+    btn.textContent = item.label;
+    btn.title = item.title;
+    btn.dataset.spineContinuity = item.id;
+    btn.setAttribute('aria-pressed', 'false');
+    btn.addEventListener('click', () => {
+      updateActiveZone(
+        (z) => ({
+          ...z,
+          groundRibbon: patchGroundRibbon(z, { spineContinuity: item.id }),
+        }),
+        { historyLabel: `Continuità spina: ${item.label}` },
+      );
+    });
+    ribbonContBtns.set(item.id, btn);
+    ribbonContSeg.append(btn);
+  }
+  ribbonContLine.append(ribbonContLbl, ribbonContSeg);
+
+  const ribbonGuideLbl = document.createElement('label');
+  ribbonGuideLbl.className = 'comp-check-row';
+  const ribbonGuideCb = document.createElement('input');
+  ribbonGuideCb.type = 'checkbox';
+  ribbonGuideCb.dataset.testid = 'toggle-ribbon-spine-guide';
+  ribbonGuideCb.addEventListener('change', () => {
+    const show = ribbonGuideCb.checked;
+    updateActiveZone(
+      (z) => ({
+        ...z,
+        groundRibbon: patchGroundRibbon(z, { showSpineGuide: show }),
+      }),
+      { historyLabel: show ? 'Guida spina ON' : 'Guida spina OFF' },
+    );
+  });
+  const ribbonGuideSpan = document.createElement('span');
+  ribbonGuideSpan.textContent = 'Guida spina';
+  ribbonGuideLbl.append(ribbonGuideCb, ribbonGuideSpan);
+
+  groundSpineControls.append(ribbonContLine, ribbonGuideLbl);
+  groundRow.append(groundLbl, groundPills, groundSpineControls);
+
+  zoneFieldsWrap.append(
     zoneEnabledRow,
     shapeRow,
     distRow,
@@ -1513,6 +1679,8 @@ export function mountRulesVersion(
     arcBulgeSlider.row,
     groundRow,
   );
+
+  card2.body.append(zoneHeaderRow, zoneEmptyNote, zoneFieldsWrap);
 
   // =========================================================================
   // Card 3 — Mix Tipologie & Rigidezza (data-prov="U1")
@@ -1676,71 +1844,105 @@ export function mountRulesVersion(
     );
   }
 
-  for (const arch of archetypes) {
-    const card = document.createElement('div');
-    card.className = 'comp-arch-card';
-    card.dataset.archetypeId = arch.id;
-    card.title = `${arch.label} — ${arch.description}`;
+  function syncArchetypeGrid(spec: ScenePopulationSpec): void {
+    const liveArchetypes = listElementArchetypes();
+    const customObjects = spec.customObjects ?? [];
+    const customIds = new Set(customObjects.map((co) => co.id));
+    const archSig = liveArchetypes
+      .map(
+        (a) =>
+          `${a.id}|${a.shortLabel}|${a.label}|${a.iconSvgPath}|${a.paramSignature ?? ''}|${
+            customIds.has(a.id) ? 1 : 0
+          }`,
+      )
+      .join('||');
+    const customSig = customObjects
+      .map(
+        (co) =>
+          `${co.id}|${co.name}|${co.shortLabel ?? ''}|${co.baseBodyKind}|${co.connectorStyle}|${co.scale}|${co.wobble}|${co.lobeCount}|${co.crownDensity}|${co.whiskerCount}|${co.accentDot ? 1 : 0}`,
+      )
+      .join('||');
+    const sig = `${archSig}###${customSig}`;
+    if (sig === lastArchetypesSig) return;
 
-    const top = document.createElement('div');
-    top.className = 'comp-arch-top';
+    lastArchetypesSig = sig;
+    archControls.clear();
+    const frag = document.createDocumentFragment();
 
-    const iconSvg = document.createElementNS(SVG_NS, 'svg');
-    iconSvg.setAttribute('viewBox', '0 0 24 24');
-    iconSvg.setAttribute('aria-hidden', 'true');
-    iconSvg.setAttribute('class', 'comp-arch-icon');
-    const iconPath = document.createElementNS(SVG_NS, 'path');
-    iconPath.setAttribute('d', arch.iconSvgPath);
-    iconPath.setAttribute('fill', 'none');
-    iconPath.setAttribute('stroke', 'currentColor');
-    iconPath.setAttribute('stroke-width', '1.6');
-    iconPath.setAttribute('stroke-linecap', 'round');
-    iconPath.setAttribute('stroke-linejoin', 'round');
-    iconSvg.append(iconPath);
+    for (const arch of liveArchetypes) {
+      const isCustom = customIds.has(arch.id);
+      const card = document.createElement('div');
+      card.className = 'comp-arch-card';
+      card.dataset.archetypeId = arch.id;
+      card.dataset.customObject = isCustom ? 'true' : 'false';
+      card.title = isCustom
+        ? `${arch.label} (oggetto personalizzato) — ${arch.description}`
+        : `${arch.label} — ${arch.description}`;
 
-    const nameEl = document.createElement('span');
-    nameEl.className = 'comp-arch-name';
-    nameEl.textContent = arch.shortLabel;
+      const top = document.createElement('div');
+      top.className = 'comp-arch-top';
 
-    const valEl = document.createElement('span');
-    valEl.className = 'comp-field-val';
-    valEl.style.marginLeft = 'auto';
+      const iconSvg = document.createElementNS(SVG_NS, 'svg');
+      iconSvg.setAttribute('viewBox', '0 0 24 24');
+      iconSvg.setAttribute('aria-hidden', 'true');
+      iconSvg.setAttribute('class', 'comp-arch-icon');
+      const iconPath = document.createElementNS(SVG_NS, 'path');
+      iconPath.setAttribute('d', arch.iconSvgPath);
+      iconPath.setAttribute('fill', 'none');
+      iconPath.setAttribute('stroke', 'currentColor');
+      iconPath.setAttribute('stroke-width', '1.6');
+      iconPath.setAttribute('stroke-linecap', 'round');
+      iconPath.setAttribute('stroke-linejoin', 'round');
+      iconSvg.append(iconPath);
 
-    top.append(iconSvg, nameEl, valEl);
+      const nameEl = document.createElement('span');
+      nameEl.className = 'comp-arch-name';
+      nameEl.textContent = arch.shortLabel;
 
-    const slider = document.createElement('input');
-    slider.type = 'range';
-    slider.className = 'comp-range';
-    slider.min = '0';
-    slider.max = '10';
-    slider.step = '1';
-    slider.setAttribute('aria-label', `Peso ${arch.shortLabel}`);
-    slider.addEventListener('input', (ev) => {
-      ev.stopPropagation();
-      setArchetypeWeight(arch.id, Number(slider.value));
-    });
-    slider.addEventListener('click', (ev) => ev.stopPropagation());
+      const valEl = document.createElement('span');
+      valEl.className = 'comp-field-val';
+      valEl.style.marginLeft = 'auto';
 
-    card.addEventListener('click', () => {
-      if (ctx.spec.typeMix.mode === 'single') {
-        callbacks.onSpecChange(
-          (prev) => ({
-            ...prev,
-            typeMix: { ...prev.typeMix, singleArchetypeId: arch.id },
-          }),
-          { historyLabel: `Tipologia singola: ${arch.shortLabel}` },
-        );
-      } else {
-        // Convenient toggle: click card header to add/boost or zero out
-        const curW = getArchetypeWeight(ctx.spec, arch.id);
-        setArchetypeWeight(arch.id, curW > 0 ? 0 : 2);
-      }
-    });
+      top.append(iconSvg, nameEl, valEl);
 
-    card.append(top, slider);
-    archControls.set(arch.id, { card, valEl, slider });
-    archGrid.append(card);
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.className = 'comp-range';
+      slider.min = '0';
+      slider.max = '10';
+      slider.step = '1';
+      slider.setAttribute('aria-label', `Peso ${arch.shortLabel}`);
+      slider.addEventListener('input', (ev) => {
+        ev.stopPropagation();
+        setArchetypeWeight(arch.id, Number(slider.value));
+      });
+      slider.addEventListener('click', (ev) => ev.stopPropagation());
+
+      card.addEventListener('click', () => {
+        if (ctx.spec.typeMix.mode === 'single') {
+          callbacks.onSpecChange(
+            (prev) => ({
+              ...prev,
+              typeMix: { ...prev.typeMix, singleArchetypeId: arch.id },
+            }),
+            { historyLabel: `Tipologia singola: ${arch.shortLabel}` },
+          );
+        } else {
+          // Convenient toggle: click card header to add/boost or zero out
+          const curW = getArchetypeWeight(ctx.spec, arch.id);
+          setArchetypeWeight(arch.id, curW > 0 ? 0 : 2);
+        }
+      });
+
+      card.append(top, slider);
+      archControls.set(arch.id, { card, valEl, slider });
+      frag.append(card);
+    }
+
+    archGrid.replaceChildren(frag);
   }
+
+  syncArchetypeGrid(initialCtx.spec);
 
   // Global Rigidity Controls
   const connStyleRow = document.createElement('div');
@@ -2626,6 +2828,17 @@ export function mountRulesVersion(
     for (const [fid, btn] of formatBtns) {
       btn.classList.toggle('is-active', spec.sheet.format === fid);
     }
+    const isSquareSheet = Math.abs(spec.sheet.widthMm - spec.sheet.heightMm) < 1e-3;
+    const isLandscapeSheet = spec.sheet.widthMm > spec.sheet.heightMm;
+    const isPortraitActive = !isSquareSheet && !isLandscapeSheet;
+    const isLandscapeActive = !isSquareSheet && isLandscapeSheet;
+    orientPortraitBtn.classList.toggle('is-active', isPortraitActive);
+    orientPortraitBtn.setAttribute('aria-pressed', String(isPortraitActive));
+    orientLandscapeBtn.classList.toggle('is-active', isLandscapeActive);
+    orientLandscapeBtn.setAttribute('aria-pressed', String(isLandscapeActive));
+    swapWhBtn.title = isLandscapeSheet
+      ? 'Passa a Verticale (Portrait)'
+      : 'Passa a Orizzontale (Landscape)';
     syncRangeControl(marginSlider.input, Math.round(spec.sheet.marginMm), true);
     marginSlider.valSpan.textContent = `${Math.round(spec.sheet.marginMm)} mm`;
     respectMarginsCb.checked = spec.solver.respectMargins;
@@ -2635,14 +2848,18 @@ export function mountRulesVersion(
     }
 
     // --- Card 2: Aree di Partenza ---
+    const isBlankSheet = spec.zones.length === 0 && solved.elements.length === 0;
     const enabledZonesCount = spec.zones.filter((z) => z.enabled).length;
-    card2.badgeEl.textContent = `${enabledZonesCount} ${
-      enabledZonesCount === 1 ? 'area' : 'aree'
-    } · ${tel.elementCount} elem`;
+    card2.badgeEl.textContent = isBlankSheet
+      ? 'Foglio bianco'
+      : `${enabledZonesCount} ${enabledZonesCount === 1 ? 'area' : 'aree'} · ${tel.elementCount} elem`;
     syncZoneChips();
     delZoneBtn.hidden = spec.zones.length <= 1;
 
     const activeZone = getActiveZone();
+    dupZoneBtn.disabled = !activeZone;
+    zoneEmptyNote.hidden = Boolean(activeZone);
+    zoneFieldsWrap.hidden = !activeZone;
     if (activeZone) {
       zoneEnabledCb.checked = activeZone.enabled;
       zoneActiveNameEl.textContent = activeZone.label;
@@ -2693,11 +2910,25 @@ export function mountRulesVersion(
         arcBulgeSlider.valSpan.textContent = `${bPct >= 0 ? '+' : ''}${bPct}%`;
       }
 
-      const activeGround: GroundRibbonSpec['style'] = activeZone.groundRibbon?.enabled
-        ? activeZone.groundRibbon.style
-        : 'none';
+      const rib = activeZone.groundRibbon;
+      const activeGround = getEffectiveGroundStyle(rib);
       for (const [gid, btn] of groundBtns) {
         btn.classList.toggle('is-active', activeGround === gid);
+      }
+      const ribActive = activeGround !== 'none';
+      groundSpineControls.hidden = !ribActive;
+      if (ribActive) {
+        const rawCont = rib?.spineContinuity ?? 'G2';
+        const activeCont: SpineContinuityOptionId = rawCont === 'C1' ? 'G1' : rawCont;
+        for (const [cid, btn] of ribbonContBtns) {
+          const active = activeCont === cid;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-pressed', String(active));
+        }
+        const hasCustomSpine = Boolean(
+          rib?.spineControlPoints && rib.spineControlPoints.length >= 2,
+        );
+        ribbonGuideCb.checked = rib?.showSpineGuide ?? hasCustomSpine;
       }
     }
 
@@ -2729,6 +2960,9 @@ export function mountRulesVersion(
     if (isZoneAssigned && activeZone) {
       zoneMixHint.textContent = `Pesi per area selezionata: ${activeZone.label}`;
     }
+
+    // Refresh archetype grid dynamically when customObjects or registry changes
+    syncArchetypeGrid(spec);
 
     const isSingle = spec.typeMix.mode === 'single';
     for (const [archId, ctrl] of archControls) {

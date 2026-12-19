@@ -20,11 +20,14 @@ import {
   createDefaultSpatialField,
   listElementArchetypes,
   listScenePopulationPresets,
+  orientSheetSpec,
   type ArchetypeId,
   type BoundsKind,
   type CanvasFormatId,
   type ElasticConnectorStyle,
+  type ElementArchetype,
   type GroundRibbonSpec,
+  type RibbonFoldStyle,
   type ScenePopulationSpec,
   type SpawnDistributionLaw,
   type SpawnZone,
@@ -36,6 +39,7 @@ import {
   type TypeMixEntry,
   type TypeMixMode,
 } from '../core/scenePopulation';
+import type { Continuity } from '../core/types';
 import type { EnvelopeKnot } from '../core/envelopes';
 import {
   mountDerivativeGraphEditor,
@@ -166,7 +170,20 @@ const GROUND_STYLE_OPTIONS: ReadonlyArray<{
   { id: 'scribble-soil', label: 'Suolo tratteggiato' },
   { id: 'root-tangle', label: 'Intreccio radici' },
   { id: 'wave-line', label: 'Onda continua' },
+  { id: 'open-loops', label: 'Anse aperte' },
   { id: 'none', label: 'Nessuno' },
+];
+
+type SpineContinuityOptionId = Exclude<Continuity, 'C1'>;
+
+const SPINE_CONTINUITY_OPTIONS: ReadonlyArray<{
+  id: SpineContinuityOptionId;
+  label: string;
+  title: string;
+}> = [
+  { id: 'G0', label: 'G0', title: 'G0 — Spezzata (angoli vivi)' },
+  { id: 'G1', label: 'G1', title: 'G1 — Tangenti continue' },
+  { id: 'G2', label: 'G2', title: 'G2 — Curvatura fluida (Hobby)' },
 ];
 
 const DISTRIBUTION_OPTIONS: ReadonlyArray<{
@@ -283,6 +300,7 @@ const FORMAT_OPTIONS: ReadonlyArray<{
   id: Exclude<CanvasFormatId, 'custom'>;
   label: string;
 }> = [
+  { id: 'a5', label: 'A5' },
   { id: 'a4', label: 'A4' },
   { id: 'a3', label: 'A3' },
   { id: 'quadrato', label: 'Quadrato' },
@@ -300,6 +318,7 @@ const VIEW_OVERLAY_OPTIONS: ReadonlyArray<{
   { key: 'fields', label: 'Campi spaziali' },
   { key: 'anchors', label: 'Punti di ancoraggio' },
   { key: 'margins', label: 'Margini foglio' },
+  { key: 'ribbonSpines', label: 'Guide spina nastri' },
 ];
 
 // ---------------------------------------------------------------------------
@@ -388,6 +407,8 @@ function createArchetypeGlyph(pathD: string): SVGSVGElement {
 
 function formatFormatShort(spec: ScenePopulationSpec): string {
   switch (spec.sheet.format) {
+    case 'a5':
+      return 'A5';
     case 'a4':
       return 'A4';
     case 'a3':
@@ -399,6 +420,29 @@ function formatFormatShort(spec: ScenePopulationSpec): string {
     case 'custom':
       return `${Math.round(spec.sheet.widthMm)}×${Math.round(spec.sheet.heightMm)}`;
   }
+}
+
+function getEffectiveRibbonStyle(rib?: GroundRibbonSpec): GroundRibbonSpec['style'] {
+  if (!rib || !rib.enabled || rib.style === 'none') return 'none';
+  return rib.ribbonFoldStyle ?? rib.style;
+}
+
+function patchGroundRibbon(
+  z: SpawnZone,
+  patch: Partial<GroundRibbonSpec>,
+): GroundRibbonSpec {
+  const prev = z.groundRibbon;
+  const fallbackStyle: RibbonFoldStyle =
+    prev?.ribbonFoldStyle ??
+    (prev?.style && prev.style !== 'none' ? prev.style : 'scribble-soil');
+  return {
+    ...prev,
+    enabled: patch.enabled ?? prev?.enabled ?? true,
+    style: patch.style ?? prev?.style ?? fallbackStyle,
+    amplitudeMm: patch.amplitudeMm ?? prev?.amplitudeMm ?? 6,
+    density: patch.density ?? prev?.density ?? 1.1,
+    ...patch,
+  };
 }
 
 function formatSeedShort(seed: string | number): string {
@@ -483,7 +527,12 @@ function countManualOverrides(spec: ScenePopulationSpec): number {
       ov.suspendRepulsion ||
       ov.archetypeId ||
       ov.bodyRigidity ||
-      ov.connectorRigidity
+      ov.connectorRigidity ||
+      ov.spineControlPoints ||
+      ov.spineContinuity !== undefined ||
+      ov.ribbonFoldStyle !== undefined ||
+      ov.ribbonThicknessScale !== undefined ||
+      ov.showSpineGuide !== undefined
     ) {
       count++;
     }
@@ -599,9 +648,9 @@ export function mountFlowVersion(
   let lastGraphKnotsSig = '';
   let lastGraphBoundsSig = '';
   let lastGraphTitleSig = '';
+  let lastArchetypesSig = '';
 
   const presets = listScenePopulationPresets();
-  const archetypes = listElementArchetypes();
 
   // Root layout: top pipeline strip + bottom split body (canvas + 320px drawer)
   const root = el('div', 'comp-flow');
@@ -874,7 +923,15 @@ export function mountFlowVersion(
             ? { x: clamp(src.end.x + 0.04, 0.05, 0.95), y: clamp(src.end.y + 0.06, 0.05, 0.95) }
             : undefined,
           size: { ...src.size },
-          groundRibbon: src.groundRibbon ? { ...src.groundRibbon } : undefined,
+          groundRibbon: src.groundRibbon
+            ? {
+                ...src.groundRibbon,
+                spineControlPoints: src.groundRibbon.spineControlPoints?.map((pt) => ({
+                  x: clamp(pt.x + 0.04, 0.04, 0.96),
+                  y: clamp(pt.y + 0.06, 0.04, 0.96),
+                })),
+              }
+            : undefined,
           assignedArchetypes: src.assignedArchetypes?.map((e) => ({ ...e })),
         };
         selectedZoneId = id;
@@ -904,6 +961,18 @@ export function mountFlowVersion(
     emitHighlight();
   });
   zActionRow.append(zAddBtn, zDupBtn, zDelBtn);
+
+  const zEmptyHint = el(
+    'div',
+    'comp-telemetry-strip',
+    'Foglio bianco — premi «+ Aggiungi» per creare un’area di partenza.',
+  );
+  zEmptyHint.hidden = true;
+
+  const zFieldsWrap = el('div');
+  zFieldsWrap.style.display = 'flex';
+  zFieldsWrap.style.flexDirection = 'column';
+  zFieldsWrap.style.gap = '10px';
 
   const zHeadInline = el('div', 'comp-field-inline');
   const zLabelInput = el('input', 'comp-input');
@@ -1031,7 +1100,7 @@ export function mountFlowVersion(
   const zSizeGrid = el('div', 'comp-field-grid');
   zSizeGrid.append(zSizeX.row, zSizeY.row);
 
-  // Ground ribbon box (`#95` continuous ground line, provenance U2)
+  // Ground ribbon box (`#95` continuous ground line + `#121` ribbon-on-spine, provenance U2)
   const zRibbonBox = el('div');
   zRibbonBox.style.display = 'flex';
   zRibbonBox.style.flexDirection = 'column';
@@ -1042,18 +1111,25 @@ export function mountFlowVersion(
   zRibbonBox.style.background = 'var(--comp-bg)';
   zRibbonBox.dataset.prov = 'U2';
 
-  const zRibbonToggle = makeCheck('Terreno continuo', (checked) =>
-    mutateSelectedZone((z) => ({
-      ...z,
-      groundRibbon: {
-        enabled: checked,
-        style: z.groundRibbon?.style && z.groundRibbon.style !== 'none'
-          ? z.groundRibbon.style
-          : 'scribble-soil',
-        amplitudeMm: z.groundRibbon?.amplitudeMm ?? 6,
-        density: z.groundRibbon?.density ?? 1.1,
-      },
-    })),
+  const zRibbonToggle = makeCheck('Terreno / Nastro continuo', (checked) =>
+    mutateSelectedZone((z) => {
+      const curEff = getEffectiveRibbonStyle(z.groundRibbon);
+      const nextStyle: RibbonFoldStyle =
+        curEff !== 'none'
+          ? curEff
+          : (z.groundRibbon?.ribbonFoldStyle ??
+            (z.groundRibbon?.style && z.groundRibbon.style !== 'none'
+              ? z.groundRibbon.style
+              : 'scribble-soil'));
+      return {
+        ...z,
+        groundRibbon: patchGroundRibbon(z, {
+          enabled: checked,
+          style: nextStyle,
+          ribbonFoldStyle: nextStyle,
+        }),
+      };
+    }),
   );
   const zRibbonStyle = makeSelect<GroundRibbonSpec['style']>(
     'Stile nastro',
@@ -1061,29 +1137,54 @@ export function mountFlowVersion(
     (style) =>
       mutateSelectedZone((z) => ({
         ...z,
-        groundRibbon: {
-          enabled: style !== 'none' && (z.groundRibbon?.enabled ?? true),
-          style,
-          amplitudeMm: z.groundRibbon?.amplitudeMm ?? 6,
-          density: z.groundRibbon?.density ?? 1.1,
-        },
+        groundRibbon:
+          style === 'none'
+            ? patchGroundRibbon(z, {
+                enabled: false,
+                style: 'none',
+                ribbonFoldStyle: undefined,
+              })
+            : patchGroundRibbon(z, {
+                enabled: true,
+                style,
+                ribbonFoldStyle: style,
+              }),
       })),
   );
+  zRibbonStyle.select.dataset.testid = 'flow-ribbon-style-select';
+
+  const zRibbonContRow = el('div', 'comp-field-row');
+  zRibbonContRow.appendChild(el('div', 'comp-field-label', 'Continuità spina'));
+  const zRibbonContSeg = el('div', 'comp-seg-group');
+  zRibbonContSeg.dataset.testid = 'flow-ribbon-continuity';
+  const zRibbonContBtns = new Map<SpineContinuityOptionId, HTMLButtonElement>();
+  for (const opt of SPINE_CONTINUITY_OPTIONS) {
+    const btn = el('button', 'comp-seg-btn', opt.label);
+    btn.type = 'button';
+    btn.title = opt.title;
+    btn.dataset.spineContinuity = opt.id;
+    btn.setAttribute('aria-pressed', 'false');
+    btn.addEventListener('click', () =>
+      mutateSelectedZone((z) => ({
+        ...z,
+        groundRibbon: patchGroundRibbon(z, { spineContinuity: opt.id }),
+      })),
+    );
+    zRibbonContBtns.set(opt.id, btn);
+    zRibbonContSeg.appendChild(btn);
+  }
+  zRibbonContRow.appendChild(zRibbonContSeg);
+
   const zRibbonAmp = makeSlider(
     'Ampiezza (mm)',
-    1,
-    18,
+    1.5,
+    56,
     0.5,
     (v) =>
       mutateSelectedZone(
         (z) => ({
           ...z,
-          groundRibbon: {
-            enabled: z.groundRibbon?.enabled ?? true,
-            style: z.groundRibbon?.style ?? 'scribble-soil',
-            amplitudeMm: v,
-            density: z.groundRibbon?.density ?? 1.1,
-          },
+          groundRibbon: patchGroundRibbon(z, { amplitudeMm: v }),
         }),
         'z-rib-amp',
       ),
@@ -1097,28 +1198,29 @@ export function mountFlowVersion(
       mutateSelectedZone(
         (z) => ({
           ...z,
-          groundRibbon: {
-            enabled: z.groundRibbon?.enabled ?? true,
-            style: z.groundRibbon?.style ?? 'scribble-soil',
-            amplitudeMm: z.groundRibbon?.amplitudeMm ?? 6,
-            density: v,
-          },
+          groundRibbon: patchGroundRibbon(z, { density: v }),
         }),
         'z-rib-dens',
       ),
   );
+  const zRibbonGuideChk = makeCheck('Guida spina', (checked) =>
+    mutateSelectedZone((z) => ({
+      ...z,
+      groundRibbon: patchGroundRibbon(z, { showSpineGuide: checked }),
+    })),
+  );
+  zRibbonGuideChk.input.dataset.testid = 'flow-toggle-spine-guide';
+
   const zRibbonSub = el('div');
   zRibbonSub.style.display = 'flex';
   zRibbonSub.style.flexDirection = 'column';
   zRibbonSub.style.gap = '7px';
   const zRibbonGrid = el('div', 'comp-field-grid');
   zRibbonGrid.append(zRibbonAmp.row, zRibbonDens.row);
-  zRibbonSub.append(zRibbonStyle.row, zRibbonGrid);
+  zRibbonSub.append(zRibbonStyle.row, zRibbonContRow, zRibbonGrid, zRibbonGuideChk.row);
   zRibbonBox.append(zRibbonToggle.row, zRibbonSub);
 
-  pZones.append(
-    zChipWrap,
-    zActionRow,
+  zFieldsWrap.append(
     zHeadInline,
     zShapeSel.row,
     zPosGrid,
@@ -1130,6 +1232,8 @@ export function mountFlowVersion(
     zMarginChk.row,
     zRibbonBox,
   );
+
+  pZones.append(zChipWrap, zActionRow, zEmptyHint, zFieldsWrap);
 
   // ---- Panel 2: Distribution & Seed (`distribution`) -----------------------
   const pDist = createStagePanel('distribution');
@@ -1153,6 +1257,17 @@ export function mountFlowVersion(
   dSeedRow.appendChild(dSeedInline);
 
   const dZoneChipWrap = el('div', 'comp-zone-chips');
+  const dEmptyHint = el(
+    'div',
+    'comp-telemetry-strip',
+    'Foglio bianco — aggiungi un’area nello stadio 1 per regolare la distribuzione.',
+  );
+  dEmptyHint.hidden = true;
+
+  const dZoneFieldsWrap = el('div');
+  dZoneFieldsWrap.style.display = 'flex';
+  dZoneFieldsWrap.style.flexDirection = 'column';
+  dZoneFieldsWrap.style.gap = '10px';
 
   const dLawSel = makeSelect<SpawnDistributionLaw>(
     'Legge di distribuzione',
@@ -1223,9 +1338,7 @@ export function mountFlowVersion(
   );
   const dSummary = el('div', 'comp-telemetry-strip');
 
-  pDist.append(
-    dSeedRow,
-    dZoneChipWrap,
+  dZoneFieldsWrap.append(
     dLawSel.row,
     dCount.row,
     dSpacing.row,
@@ -1236,8 +1349,9 @@ export function mountFlowVersion(
     dGrowthAngle.row,
     dFanSpread.row,
     dAngleJitter.row,
-    dSummary,
   );
+
+  pDist.append(dSeedRow, dZoneChipWrap, dEmptyHint, dZoneFieldsWrap, dSummary);
 
   // ---- Panel 3: Archetypes (`archetypes`) ----------------------------------
   const pArch = createStagePanel('archetypes');
@@ -1297,58 +1411,86 @@ export function mountFlowVersion(
   }
   const archCardRefs = new Map<ArchetypeId, ArchCardRefs>();
 
-  for (const arch of archetypes) {
-    const card = el('div', 'comp-arch-card');
-    card.title = arch.description;
-    card.style.cursor = 'pointer';
+  function syncArchetypeGrid(spec: ScenePopulationSpec): ElementArchetype[] {
+    const liveArchetypes = listElementArchetypes();
+    const customIds = new Set((spec.customObjects ?? []).map((co) => co.id));
+    const sig = liveArchetypes
+      .map(
+        (a) =>
+          `${a.id}|${a.shortLabel}|${a.label}|${a.iconSvgPath}|${a.paramSignature ?? ''}|${
+            customIds.has(a.id) ? 1 : 0
+          }`,
+      )
+      .join('||');
 
-    const top = el('div', 'comp-arch-top');
-    const glyph = createArchetypeGlyph(arch.iconSvgPath);
-    const name = el('span', 'comp-arch-name', arch.shortLabel);
-    name.style.flex = '1 1 auto';
-    const countBadge = el('span', 'comp-field-val', '');
-    countBadge.style.color = 'var(--comp-muted)';
-    top.append(glyph, name, countBadge);
+    if (sig !== lastArchetypesSig) {
+      lastArchetypesSig = sig;
+      archCardRefs.clear();
+      const frag = document.createDocumentFragment();
+      for (const arch of liveArchetypes) {
+        const isCustom = customIds.has(arch.id);
+        const card = el('div', 'comp-arch-card');
+        card.dataset.archetypeId = arch.id;
+        card.dataset.customObject = isCustom ? 'true' : 'false';
+        card.title = isCustom
+          ? `${arch.label} (oggetto personalizzato) — ${arch.description}`
+          : arch.description;
+        card.style.cursor = 'pointer';
 
-    const sliderWrap = el('div');
-    sliderWrap.style.display = 'flex';
-    sliderWrap.style.alignItems = 'center';
-    sliderWrap.style.gap = '6px';
-    const slider = el('input', 'comp-range');
-    slider.type = 'range';
-    slider.min = '0';
-    slider.max = '10';
-    slider.step = '1';
-    slider.setAttribute('aria-label', `Peso ${arch.label}`);
-    slider.addEventListener('click', (e) => e.stopPropagation());
-    slider.addEventListener('input', () => {
-      const nextW = Number(slider.value);
-      setArchetypeWeight(arch.id, nextW);
-    });
-    const valEl = el('span', 'comp-field-val', '0');
-    valEl.style.minWidth = '18px';
-    valEl.style.textAlign = 'right';
-    sliderWrap.append(slider, valEl);
+        const top = el('div', 'comp-arch-top');
+        const glyph = createArchetypeGlyph(arch.iconSvgPath);
+        const name = el('span', 'comp-arch-name', arch.shortLabel);
+        name.style.flex = '1 1 auto';
+        const countBadge = el('span', 'comp-field-val', '');
+        countBadge.style.color = 'var(--comp-muted)';
+        top.append(glyph, name, countBadge);
 
-    card.addEventListener('click', () => {
-      if (ctx.spec.typeMix.mode === 'single') {
-        callbacks.onSpecChange(
-          (prev) => ({
-            ...prev,
-            typeMix: { ...prev.typeMix, singleArchetypeId: arch.id },
-          }),
-          { historyLabel: `Tipologia ${arch.shortLabel}` },
-        );
-      } else {
-        const currentW = readArchetypeWeight(ctx.spec, arch.id);
-        setArchetypeWeight(arch.id, currentW > 0 ? 0 : 1);
+        const sliderWrap = el('div');
+        sliderWrap.style.display = 'flex';
+        sliderWrap.style.alignItems = 'center';
+        sliderWrap.style.gap = '6px';
+        const slider = el('input', 'comp-range');
+        slider.type = 'range';
+        slider.min = '0';
+        slider.max = '10';
+        slider.step = '1';
+        slider.setAttribute('aria-label', `Peso ${arch.label}`);
+        slider.addEventListener('click', (e) => e.stopPropagation());
+        slider.addEventListener('input', () => {
+          const nextW = Number(slider.value);
+          setArchetypeWeight(arch.id, nextW);
+        });
+        const valEl = el('span', 'comp-field-val', '0');
+        valEl.style.minWidth = '18px';
+        valEl.style.textAlign = 'right';
+        sliderWrap.append(slider, valEl);
+
+        card.addEventListener('click', () => {
+          if (ctx.spec.typeMix.mode === 'single') {
+            callbacks.onSpecChange(
+              (prev) => ({
+                ...prev,
+                typeMix: { ...prev.typeMix, singleArchetypeId: arch.id },
+              }),
+              { historyLabel: `Tipologia ${arch.shortLabel}` },
+            );
+          } else {
+            const currentW = readArchetypeWeight(ctx.spec, arch.id);
+            setArchetypeWeight(arch.id, currentW > 0 ? 0 : 1);
+          }
+        });
+
+        card.append(top, sliderWrap);
+        archCardRefs.set(arch.id, { card, countBadge, sliderWrap, slider, valEl });
+        frag.appendChild(card);
       }
-    });
+      aGrid.replaceChildren(frag);
+    }
 
-    card.append(top, sliderWrap);
-    archCardRefs.set(arch.id, { card, countBadge, sliderWrap, slider, valEl });
-    aGrid.appendChild(card);
+    return liveArchetypes;
   }
+
+  syncArchetypeGrid(initialCtx.spec);
 
   pArch.append(aModeSel.row, aGradWrap, aZoneChipWrap, aGrid);
 
@@ -1656,6 +1798,7 @@ export function mountFlowVersion(
   for (const opt of FORMAT_OPTIONS) {
     const b = el('button', 'comp-chip-btn', opt.label);
     b.type = 'button';
+    b.dataset.formatId = opt.id;
     b.addEventListener('click', () => {
       const dim = CANVAS_FORMATS[opt.id];
       callbacks.onSpecChange(
@@ -1676,16 +1819,15 @@ export function mountFlowVersion(
   }
   const fnSwapBtn = el('button', 'comp-chip-btn', '⇄ L/A');
   fnSwapBtn.type = 'button';
-  fnSwapBtn.title = 'Scambia larghezza e altezza foglio';
+  fnSwapBtn.title = 'Alterna Verticale / Orizzontale';
   fnSwapBtn.addEventListener('click', () => {
     callbacks.onSpecChange(
       (prev) => ({
         ...prev,
-        sheet: {
-          ...prev.sheet,
-          widthMm: prev.sheet.heightMm,
-          heightMm: prev.sheet.widthMm,
-        },
+        sheet: orientSheetSpec(
+          prev.sheet,
+          prev.sheet.widthMm <= prev.sheet.heightMm ? 'landscape' : 'portrait',
+        ),
       }),
       { historyLabel: 'Ruota orientamento foglio' },
     );
@@ -1997,8 +2139,12 @@ export function mountFlowVersion(
         node.textContent = text;
       }
     };
+    const isBlank = spec.zones.length === 0 && solved.elements.length === 0;
     setMeta('zones', formatZoneCount(enabledZones));
-    setMeta('distribution', `${lawShort} · ${tel.elementCount} elem`);
+    setMeta(
+      'distribution',
+      isBlank ? 'Foglio bianco' : `${lawShort} · ${tel.elementCount} elem`,
+    );
     setMeta('archetypes', `${activeTypeCount(spec)} tipi · ${MIX_SHORT_BY_ID[spec.typeMix.mode]}`);
     setMeta('fields', formatFieldCount(enabledFields));
     setMeta('rigidity', `${elastPct}% · ${incrociShort}`);
@@ -2052,7 +2198,7 @@ export function mountFlowVersion(
         ? 'Passa a Tentativo 2 — Variazione libera (stessi principi, composizione diversa)'
         : 'Passa a Tentativo 1 — Copia esatta di 094415976';
     for (const [key, chk] of viewCheckInputs) {
-      syncChecked(chk, ctx.overlays[key]);
+      syncChecked(chk, Boolean(ctx.overlays[key]));
     }
   }
 
@@ -2136,7 +2282,10 @@ export function mountFlowVersion(
         emitHighlight();
         syncActivePanel();
       });
+      zDupBtn.disabled = !z;
       zDelBtn.disabled = spec.zones.length <= 1;
+      zEmptyHint.hidden = Boolean(z);
+      zFieldsWrap.hidden = !z;
       if (!z) return;
       syncValue(zLabelInput, z.label);
       syncChecked(zEnabledChk.input, z.enabled);
@@ -2178,16 +2327,29 @@ export function mountFlowVersion(
       syncChecked(zMarginChk.input, z.respectSheetMargin);
 
       const rib = z.groundRibbon;
-      const ribOn = Boolean(rib?.enabled);
+      const effStyle = getEffectiveRibbonStyle(rib);
+      const ribOn = effStyle !== 'none';
       syncChecked(zRibbonToggle.input, ribOn);
       zRibbonSub.hidden = !ribOn;
-      syncValue(zRibbonStyle.select, rib?.style ?? 'scribble-soil');
+      syncValue(zRibbonStyle.select, ribOn ? effStyle : 'none');
+
+      const rawCont = rib?.spineContinuity ?? 'G2';
+      const activeCont: SpineContinuityOptionId = rawCont === 'C1' ? 'G1' : rawCont;
+      for (const [cid, btn] of zRibbonContBtns) {
+        const active = activeCont === cid;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+
       const amp = rib?.amplitudeMm ?? 6;
       const dens = rib?.density ?? 1.1;
       syncRange(zRibbonAmp.input, amp);
       zRibbonAmp.valEl.textContent = `${amp.toFixed(1)} mm`;
       syncRange(zRibbonDens.input, dens);
       zRibbonDens.valEl.textContent = `${dens.toFixed(2)}×`;
+
+      const hasCustomSpine = Boolean(rib?.spineControlPoints && rib.spineControlPoints.length >= 2);
+      syncChecked(zRibbonGuideChk.input, rib?.showSpineGuide ?? hasCustomSpine);
       return;
     }
 
@@ -2199,7 +2361,13 @@ export function mountFlowVersion(
         callbacks.onSelect({ kind: 'zone', zoneId: id });
         syncActivePanel();
       });
-      if (!z) return;
+      dEmptyHint.hidden = Boolean(z);
+      dZoneFieldsWrap.hidden = !z;
+      const enabledZones = spec.zones.filter((item) => item.enabled).length;
+      if (!z) {
+        dSummary.textContent = `Foglio bianco · ${formatFormatShort(spec)}`;
+        return;
+      }
       syncValue(dLawSel.select, z.distribution);
       syncRange(dCount.input, z.count);
       dCount.valEl.textContent = String(z.count);
@@ -2226,7 +2394,6 @@ export function mountFlowVersion(
       syncRange(dAngleJitter.input, z.angleJitterDeg);
       dAngleJitter.valEl.textContent = `${Math.round(z.angleJitterDeg)}°`;
 
-      const enabledZones = spec.zones.filter((item) => item.enabled).length;
       dSummary.textContent = `${tel.elementCount} elementi totali · ${formatZoneCount(enabledZones)}`;
       return;
     }
@@ -2249,13 +2416,16 @@ export function mountFlowVersion(
         });
       }
 
+      // Refresh archetype list dynamically so user-created custom objects appear immediately
+      const liveArchetypes = syncArchetypeGrid(spec);
+
       // Count solved elements per archetype
       const counts = new Map<string, number>();
       for (const elem of solved.elements) {
         counts.set(elem.archetypeId, (counts.get(elem.archetypeId) ?? 0) + 1);
       }
 
-      for (const arch of archetypes) {
+      for (const arch of liveArchetypes) {
         const refs = archCardRefs.get(arch.id);
         if (!refs) continue;
         const c = counts.get(arch.id) ?? 0;
@@ -2392,7 +2562,10 @@ export function mountFlowVersion(
       for (const [id, b] of fnPresetBtns) {
         b.classList.toggle('is-active', ctx.activePresetKey === id);
       }
-      fnSummary.textContent = `${tel.elementCount} elementi · ${Math.round(spec.sheet.widthMm)}×${Math.round(spec.sheet.heightMm)} mm · seme ${spec.seed}`;
+      const isBlank = spec.zones.length === 0 && solved.elements.length === 0;
+      fnSummary.textContent = isBlank
+        ? `Foglio bianco · ${formatFormatShort(spec)} (${Math.round(spec.sheet.widthMm)}×${Math.round(spec.sheet.heightMm)} mm)`
+        : `${tel.elementCount} elementi · ${Math.round(spec.sheet.widthMm)}×${Math.round(spec.sheet.heightMm)} mm · seme ${spec.seed}`;
     }
   }
 

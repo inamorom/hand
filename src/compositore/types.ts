@@ -1,9 +1,18 @@
 import type {
+  CustomObjectDefinition,
+  RibbonFoldStyle,
   ScenePopulationSpec,
+  SheetSpec,
   SolvedScenePopulation,
+  SpawnZoneShape,
 } from '../core/scenePopulation';
+import type { Continuity, Vec2 } from '../core/types';
 
 export type ComposerVersionId = 'direct' | 'rules' | 'flow' | 'compare';
+
+export type ComposerToolId = 'select' | 'place-object' | 'draw-zone' | 'draw-ribbon' | 'pan';
+
+export type StudioInspectorTab = 'properties' | 'objects' | 'layers';
 
 export type ComposerFlowStageId =
   | 'zones'        // 1. Aree di partenza
@@ -16,8 +25,8 @@ export type ComposerFlowStageId =
 
 export type ComposerSelection =
   | { kind: 'none' }
-  | { kind: 'zone'; zoneId: string }
-  | { kind: 'instance'; instanceId: string; partId?: string };
+  | { kind: 'zone'; zoneId: string; spinePointIndex?: number }
+  | { kind: 'instance'; instanceId: string; partId?: string; spinePointIndex?: number };
 
 export interface ComposerOverlayFlags {
   zones: boolean;        // Zone di partenza
@@ -27,6 +36,7 @@ export interface ComposerOverlayFlags {
   margins: boolean;      // Margini foglio
   fields: boolean;       // Campi spaziali
   anchors: boolean;      // Punti di ancoraggio
+  ribbonSpines: boolean; // Guide spine nastri
 }
 
 export const DEFAULT_COMPOSER_OVERLAYS: ComposerOverlayFlags = {
@@ -37,6 +47,7 @@ export const DEFAULT_COMPOSER_OVERLAYS: ComposerOverlayFlags = {
   margins: true,
   fields: false,
   anchors: false,
+  ribbonSpines: true,
 };
 
 export interface CanvasHighlightLayer {
@@ -61,6 +72,14 @@ export interface ComposerViewContext {
   undoLabel: string | null;
   redoLabel: string | null;
   isDragging: boolean;
+  activeTool?: ComposerToolId;
+  activeArchetypeId?: string;
+  activeDrawZoneShape?: SpawnZoneShape;
+  activeRibbonStyle?: RibbonFoldStyle;
+  activeRibbonContinuity?: Continuity;
+  /** Normalized [0..1] sheet coords while drawing a ribbon spine. */
+  pendingRibbonPoints?: Vec2[];
+  isBlankSheet?: boolean;
 }
 
 export interface ComposerFocusHint {
@@ -89,6 +108,33 @@ export interface ComposerViewCallbacks {
   onRedo(): void;
   onExportSvg(): void;
   onCopyJson(): void;
+  onSetTool?: (tool: ComposerToolId) => void;
+  onSetActiveArchetype?: (archetypeId: string) => void;
+  onSetDrawZoneShape?: (shape: SpawnZoneShape) => void;
+  onSetRibbonDrawOptions?: (opts: { style?: RibbonFoldStyle; continuity?: Continuity }) => void;
+  onNewBlankSheet?: (sheet?: Partial<SheetSpec>) => void;
+  onPlaceSingleObject?: (archetypeId: string, anchorNorm: Vec2, headNorm?: Vec2) => void;
+  onDrawZoneComplete?: (shape: SpawnZoneShape, startNorm: Vec2, endNorm: Vec2) => void;
+  onCreateRibbon?: (
+    controlPointsNorm: Vec2[],
+    opts?: { style?: RibbonFoldStyle; continuity?: Continuity },
+  ) => void;
+  onUpdateRibbonSpinePoint?: (
+    ownerKind: 'zone' | 'instance',
+    ownerId: string,
+    pointIndex: number,
+    normPos: Vec2,
+    phase: 'move' | 'commit',
+  ) => void;
+  onInsertRibbonSpinePoint?: (
+    ownerKind: 'zone' | 'instance',
+    ownerId: string,
+    insertAfterIndex: number,
+    normPos: Vec2,
+  ) => void;
+  onUpsertCustomObject?: (def: CustomObjectDefinition) => void;
+  onDeleteCustomObject?: (defId: string) => void;
+  onDeleteZone?: (zoneId: string) => void;
 }
 
 export interface ComposerVersionHandle {
