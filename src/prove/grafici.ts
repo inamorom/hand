@@ -1,5 +1,5 @@
 /**
- * Due piccoli editor condivisi dalle tre interfacce di prova:
+ * Due piccoli editor condivisi dalle interfacce di prova:
  *
  *  - la forma della linea: come nasce (punti messi a mano, oppure una famiglia
  *    di curve del registro, anche da equazione: #52) e i punti da trascinare;

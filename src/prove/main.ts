@@ -1,7 +1,7 @@
 /**
- * Pagina di prova S1: lo stesso oggetto (l'anemone della foto 23.14, costruito
- * dai pezzi base) guardato e modificato in tre interfacce diverse.
- * Non è lo Studio: serve a Gio per dire quale modo di lavorare è chiaro.
+ * Pagina di prova: lo stesso oggetto (l'anemone della foto 23.14, costruito
+ * dai pezzi base) guardato e modificato in due interfacce, i nodi e il clic
+ * sul disegno. Non è lo Studio.
  */
 
 import './prove.css';
@@ -11,7 +11,6 @@ import { DEFAULT_SIMPLE_PEN, type SimplePenParams } from './penna';
 import { creaDisegno, type Disegno } from './disegno';
 import { creaStore, type Stato, type Store } from './stato';
 import { interfacciaDiretta } from './uiDiretta';
-import { interfacciaBlocchi } from './uiBlocchi';
 import { interfacciaNodi } from './uiNodi';
 
 export interface InterfacciaMontata {
@@ -20,10 +19,11 @@ export interface InterfacciaMontata {
 }
 export type Interfaccia = (palco: HTMLElement, store: Store, disegno: Disegno) => InterfacciaMontata;
 
+// Gio (#65): "quello a nodi mi sembra l'ideale ma anche il click sul disegno non mi dispiace".
+// I nodi sono l'interfaccia principale, il clic sul disegno sta accanto. I blocchi sono stati tolti.
 const INTERFACCE: Array<{ id: string; nome: string; frase: string; monta: Interfaccia }> = [
-  { id: 'diretta', nome: 'Clic sul disegno', frase: 'Tocchi il disegno e i controlli compaiono lì accanto.', monta: interfacciaDiretta },
-  { id: 'blocchi', nome: 'Blocchi', frase: 'Ogni oggetto è un blocco che si legge come una frase.', monta: interfacciaBlocchi },
   { id: 'nodi', nome: 'Nodi', frase: 'Ogni oggetto è una scatola, i fili dicono cosa si attacca a cosa.', monta: interfacciaNodi },
+  { id: 'diretta', nome: 'Clic sul disegno', frase: 'Tocchi il disegno e i controlli compaiono lì accanto.', monta: interfacciaDiretta },
 ];
 
 function stileColorCode(): HTMLStyleElement {
@@ -188,7 +188,7 @@ function avvia(): void {
   });
 
   monta();
-  // Se cambia il link (#blocchi, #nodi…) cambia anche l'interfaccia, senza ricaricare.
+  // Se cambia il link (#nodi, #diretta) cambia anche l'interfaccia, senza ricaricare.
   window.addEventListener('hashchange', () => {
     const voluta = INTERFACCE.find((i) => i.id === location.hash.replace('#', ''));
     if (!voluta || voluta === attiva) return;
