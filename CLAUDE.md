@@ -66,6 +66,7 @@ inamorom/hand/
 ├── package.json                             # Vite + Vitest + TypeScript + polygon-clipping
 ├── docs/
 │   ├── handoff/                             # Reserved slot if Gio adds extra local excerpts
+│   ├── lavori-claude/                       # Text copy of Claude's thread work (logic, briefs, judges, tools); LEGGIMI.md; open branches/PRs in PIANO.md §1
 │   └── references/
 │       ├── curve-theory.md                  # Freya Holmér splines, G/C continuity, Hobby, wobble
 │       ├── curve-generation-research.md     # 8-family mathematical & generative curve research (Italian)

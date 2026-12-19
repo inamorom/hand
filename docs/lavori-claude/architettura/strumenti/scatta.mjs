@@ -1,0 +1,10 @@
+import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+const { chromium } = createRequire(execSync('npm root -g').toString().trim() + '/')('playwright');
+const [html, out, dsf] = process.argv.slice(2);
+const b = await chromium.launch();
+const p = await b.newPage({ deviceScaleFactor: Number(dsf ?? 2), viewport: { width: 2100, height: 1200 } });
+await p.setContent(readFileSync(html, 'utf8'));
+await p.locator('.tavola').screenshot({ path: out });
+await b.close();

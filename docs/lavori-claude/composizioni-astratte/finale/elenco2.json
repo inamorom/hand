@@ -1,0 +1,16 @@
+[
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/cascate.ts","export":"CASCATE","radice":"Fontana","seme":"a","nota":"Getti da un punto, più lunghi al centro, che salgono e ricadono; dove cadono, a caso, un gesto o niente."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/mazzi.ts","export":"MAZZI","radice":"Mazzo che si avvita","seme":"c","nota":"Ogni stelo gira più del precedente, da quasi dritto a 520°."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/costellazioni.ts","export":"COSTELLAZIONI","radice":"Vortice","seme":"c","nota":"Gesti lungo una spirale invisibile, più lunghi verso fuori; il centro resta vuoto."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/prati.ts","export":"PRATI","radice":"Prato ad anello","seme":"a","nota":"La terra si chiude in un cerchio; gli steli escono a raggiera in tre ondate."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/prati.ts","export":"PRATI","radice":"Prato in tempesta","seme":"d","nota":"Il vento cambia verso a metà prato; le teste si strappano e volano via."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/nastri.ts","export":"NASTRI","radice":"Corona di nastro","seme":"d","nota":"Le tue pieghe, in ordine a caso, girano in tondo attorno a un cuore di petali aperti."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/cascate.ts","export":"CASCATE","radice":"Goccia che sboccia","seme":"b","nota":"Scende sdoppiandosi, alla terza generazione i rami risalgono come un candelabro."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/costellazioni.ts","export":"COSTELLAZIONI","radice":"Seme che esplode","seme":"b","nota":"Raggi a caso dal cuore; in punta, staccato, un piccolo scoppio."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/prati.ts","export":"PRATI","radice":"Prato allo specchio","seme":"a","nota":"Il prato e il suo riflesso: stessa lunghezza e piega, capovolto, più corto, tremante."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/mazzi.ts","export":"MAZZI","radice":"Mazzo esploso","seme":"b","nota":"Steli in tutte le direzioni; solo quelli in alto hanno una testa."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/nastri.ts","export":"NASTRI","radice":"Terra di nastro","seme":"f","nota":"Un nastro lungo fa da terra; dalle sue pieghe crescono fiori di nastro."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/cascate.ts","export":"CASCATE","radice":"Gomitolo che si scioglie","seme":"d","nota":"Una linea sola di giri ovali, sempre più larghi scendendo."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/mazzi.ts","export":"MAZZI","radice":"Due che pendono","seme":"e","nota":"Due mazzi che pendono uno verso l'altro."},
+{"modulo":"/home/user/hand/src/composition/disegni/astratti/nastri.ts","export":"NASTRI","radice":"Mazzo di nastri","seme":"c","nota":"Da un punto, 4–5 nastri a ventaglio con pieghe sempre più piccole."}
+]
