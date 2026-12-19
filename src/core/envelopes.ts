@@ -708,6 +708,37 @@ function evaluateManualKnotsPhysical(
   return evalCompiledPiecesAtS(compiled.pieces, u * L, fallbackValue);
 }
 
+/**
+ * Evaluates a bare list of knots as a graph `v(u)` for `u` in `[0, 1]`, with the
+ * same per-knot continuity (`step | C0 | C1 | C2`) and per-span interpolation
+ * (`auto | linear | smooth | step`) as a manual `ParamEnvelope`, but without a
+ * pen channel: values are not clamped to any channel range. It is the graph
+ * used by the grammar (`src/core/grammatica`) for "per posizione" and "lungo la
+ * linea" values, so every graph Gio edits obeys the same continuity rules.
+ */
+export function evaluateKnotGraph(
+  knots: EnvelopeKnot[],
+  u: number,
+  fallbackValue = 0,
+): number {
+  if (!knots || knots.length === 0) return fallbackValue;
+  const sanitized = sanitizeKnots(knots, UNBOUNDED_GRAPH_META);
+  const out = evaluateManualKnotsPhysical(sanitized, u, 1, fallbackValue);
+  return Number.isFinite(out.value) ? out.value : fallbackValue;
+}
+
+const UNBOUNDED_GRAPH_META: EnvelopeChannelMeta = {
+  id: 'width',
+  label: 'graph',
+  shortLabel: 'g',
+  unit: '',
+  min: -Infinity,
+  max: Infinity,
+  defaultVal: 0,
+  color: '#111214',
+  description: 'Unbounded graph (no pen channel)',
+};
+
 // ---------------------------------------------------------------------------
 // Analytical Procedural Evaluators (value, dv/du, d²v/du²)
 // ---------------------------------------------------------------------------

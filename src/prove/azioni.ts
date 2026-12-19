@@ -1,6 +1,6 @@
 /**
  * Le azioni che creano o tolgono oggetti. Come i controlli, sono le stesse per
- * le tre interfacce: cambia solo il gesto con cui si chiamano.
+ * le interfacce: cambia solo il gesto con cui si chiamano.
  */
 
 import {

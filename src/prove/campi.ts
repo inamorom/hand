@@ -1,9 +1,9 @@
 /**
  * I controlli delle interfacce di prova, descritti una volta sola.
  *
- * Le tre interfacce (clic diretto, blocchi, nodi) non hanno controlli propri:
- * leggono tutte questo elenco e lo dispongono a modo loro. Così "in tutte e
- * tre si arriva agli stessi controlli" è vero per costruzione, e il color-code
+ * Le interfacce (nodi, clic sul disegno) non hanno controlli propri: leggono
+ * tutte questo elenco e lo dispongono a modo loro. Così "si arriva agli
+ * stessi controlli da tutte e due" è vero per costruzione, e il color-code
  * (chi ha voluto ogni controllo, e perché) è lo stesso ovunque.
  *
  * Etichette in italiano semplice; il termine tecnico sta nell'aiuto.
