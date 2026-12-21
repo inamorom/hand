@@ -79,7 +79,7 @@ interface RecordedPointerSample {
   t: number;
 }
 
-interface SliderDef {
+export interface SliderDef {
   key: keyof PenParams;
   label: string;
   min: number;
@@ -96,7 +96,7 @@ interface SliderDef {
   subGroup?: MaterialSubGroupId;
 }
 
-interface SelectDef {
+export interface SelectDef {
   key: PenSelectKey;
   label: string;
   subGroup: MaterialSubGroupId;
@@ -129,7 +129,7 @@ const DEFAULT_LAB_WOBBLE: WobbleConfig = {
   endpointWindowPower: 2,
 };
 
-const WIDTH_DYNAMICS_SLIDERS: readonly SliderDef[] = [
+export const WIDTH_DYNAMICS_SLIDERS: readonly SliderDef[] = [
   {
     key: 'baseWidthMm',
     label: 'Base Width',
@@ -243,7 +243,7 @@ const MATERIAL_SUBGROUPS: ReadonlyArray<{ id: MaterialSubGroupId; label: string 
   { id: 'skeletal-graphic', label: 'Skeletal, Hybrid & Graphic Engines (S5 / S6)' },
 ];
 
-const MATERIAL_SELECTS: readonly SelectDef[] = [
+export const MATERIAL_SELECTS: readonly SelectDef[] = [
   {
     key: 'capStyle',
     label: 'Cap Style',
@@ -288,7 +288,7 @@ const MATERIAL_SELECTS: readonly SelectDef[] = [
   },
 ];
 
-const MATERIAL_SLIDERS: readonly SliderDef[] = [
+export const MATERIAL_SLIDERS: readonly SliderDef[] = [
   // Caps, Blending & Edge Grain
   {
     key: 'roughnessCorrMm',

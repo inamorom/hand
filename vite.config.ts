@@ -21,6 +21,7 @@ export default defineConfig(() => {
               prove: resolve(__dirname, 'prove.html'),
               spine: resolve(__dirname, 'spine.html'),
               compositore: resolve(__dirname, 'compositore.html'),
+              segno: resolve(__dirname, 'segno.html'),
             },
       },
     },
