@@ -86,6 +86,8 @@ inamorom/hand/
 │   │   ├── grammatica/                      # [S2] The one grammar (INTENTO #65): Linea, Gruppo di aperture, Giunto, Regola, Oggetto; one Valore; addresses;
 │   │   │                                    # one precedence; open step registry with four places. Outputs `Stroke`. Replaces objects.ts + pieces.ts (next PR)
 │   │   │                                    # variabili.ts: the map of every variable with who wanted it (Gio #N, photos, or the agent and why)
+│   │   ├── scenePopulation.ts               # [PR 17] Sheet engine: zones, archetypes, relaxation; each flower has a fixed identity (`roster`)
+│   │   ├── sceneEdits.ts                    # Sheet gestures as pure functions (remove, lock, move, copy, count, spine). UIs call these, never write `count`/overrides by hand
 │   │   ├── prng.ts                          # Deterministic seeded PRNG + 1D/2D fBm
 │   │   ├── stroke.ts                        # PEN_ID_REGISTRY & Segno JSON serialization
 │   │   └── index.ts                         # [S2] Single entry point: objects, pieces, curveGenerators, nodeBehaviors and `grammatica` (namespace) are all re-exported
@@ -115,7 +117,7 @@ inamorom/hand/
 │       └── views/                           # trattoLab (with 100% params + Break Mode), envelopeEditor,
 │                                            # experimentMatrix, proposalsView, calligraphyView, compositionView, notesView
 │                                            # (Wave 2 PAUSED: objectsView.ts not created yet)
-├── tests/                                   # Vitest suites (scene-fingerprints + helpers/fingerprint.ts, prove-pieces, one-model, object-fingerprints, grammatica, grammatica-disegni, grammatica-impronte, core, envelopes, object-nesting,
+├── tests/                                   # `pagine/`: real clicks on the pages, Playwright. Vitest suites (scene-edits, scene-impronte, scene-fingerprints + helpers/fingerprint.ts, prove-pieces, one-model, object-fingerprints, grammatica, grammatica-disegni, grammatica-impronte, core, envelopes, object-nesting,
 │                                            # curve-generators, pen-vector, pen-texture, pen-hyperreal,
 │                                            # pen-explorations, calligraphy-composition)
 └── tools/
@@ -160,6 +162,7 @@ npm run dev                  # Live Vite dev server (opens Studio in browser)
 # 2. Verify TypeScript, unit tests, and production bundles
 npm run typecheck            # tsc --noEmit
 npm test                     # Vitest (all suites, incl. scene fingerprints; font test needs tools/requirements.txt)
+npm run test:pagine          # Real clicks in a browser, desktop + phone (first time: npx playwright install chromium)
 npm run test:update          # Re-record fingerprints after an INTENDED drawing change (explain why in the PR)
 npm run build                # Multi-file production build -> dist/
 npm run build:single         # Self-contained offline single HTML -> dist-single/index.html

@@ -58,3 +58,29 @@ jobs:
 
       - name: Build trial page (single file)
         run: npm run build:prove
+
+      - name: Build Compositore and Spine Lab (single files)
+        run: |
+          npm run build:compositore
+          npm run build:spine
+
+  pagine:
+    name: prove con clic veri sulle pagine
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Clicks on the pages, desktop and phone
+        run: npm run test:pagine
