@@ -1408,7 +1408,9 @@ let daSalvare = 0;
 function salva(): void {
   clearTimeout(daSalvare);
   daSalvare = 0;
-  salvato.textContent = memoria.salva(doc()) ? 'salvato' : 'non salvato: scarica il file';
+  const si = memoria.salva(doc());
+  if (!si && salvato.textContent !== 'non salvato') avviso('Qui non riesco a salvare da solo: usa "Salva come file" nel menu.');
+  salvato.textContent = si ? 'salvato' : 'non salvato';
 }
 ascolta((fermo) => {
   chiedi(fermo ? 'tutto' : 'palco');
