@@ -4,7 +4,7 @@
  * precedence. See `tipi.ts`.
  */
 export * from './tipi';
-export { caso01, fasce, grafico, leggiGrafico, pesiInPercento, scegli, tDi, val, type Contesto } from './valore';
+export { caso01, fasce, grafico, leggiGrafico, lettoreDiGrafico, pesiInPercento, scegli, tDi, val, type Contesto } from './valore';
 export {
   elencoPassaggi,
   passaggio,
@@ -19,5 +19,22 @@ export {
   type ValoriPassaggio,
 } from './passaggi';
 export { lunghezza, scartoDallaSpina, spinaDa, type PuntoLinea } from './forma';
-export { COLORE_DI_PARTENZA, GIUNTO_DI_PARTENZA, PENNA_DI_PARTENZA, valuta, type Opzioni } from './valuta';
-export { CHI_LA_PARTENZA, VARIABILI, chiInParole, variabile, type Chi, type CosaDellaMappa, type Variabile } from './variabili';
+export {
+  COLORE_DI_PARTENZA,
+  COPIE_AL_MASSIMO,
+  GIUNTO_DI_PARTENZA,
+  LIVELLI_AL_MASSIMO,
+  PENNA_DI_PARTENZA,
+  valuta,
+  type Opzioni,
+} from './valuta';
+export {
+  CHI_LA_PARTENZA,
+  VARIABILI,
+  chiInParole,
+  indirizzoNoto,
+  variabile,
+  type Chi,
+  type CosaDellaMappa,
+  type Variabile,
+} from './variabili';

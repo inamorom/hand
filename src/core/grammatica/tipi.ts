@@ -134,9 +134,9 @@ export interface Giunto {
 /** What can be retouched for one opening of a group (number from 1). */
 export interface AperturaSingola {
   /** % of the line's length. */
-  dove?: number;
+  dove?: Num;
   direzione?: Num;
-  attacchi?: number;
+  attacchi?: Num;
   giunto?: Partial<Giunto>;
 }
 
@@ -144,15 +144,15 @@ export interface AperturaSingola {
 export interface Gruppo {
   etichetta: string;
   quante: Num;
-  /** From … to, in % of the line's length. */
-  da?: number;
-  a?: number;
+  /** From … to, in % of the line's length. Every number of the group is a Valore. */
+  da?: Num;
+  a?: Num;
   /** ± % of the gap between two openings. */
-  irregolarita?: number;
+  irregolarita?: Num;
   /** Degrees from the direction of the line at that point. */
   direzione?: Num;
   /** How many attachments each opening holds. */
-  attacchi?: number;
+  attacchi?: Num;
   /** Visible from outside the object that owns the line. */
   visibile?: boolean;
   /** Starting joint for whatever attaches here (first step of the joint's precedence). */
@@ -210,7 +210,7 @@ export interface Linea {
   specchiato?: Scelta<boolean>;
   seme?: string;
   /** Radius in mm used by "non si toccano"; automatic when missing. */
-  ingombro?: number;
+  ingombro?: Num;
 }
 
 // --- Regola ------------------------------------------------------------------
@@ -223,14 +223,17 @@ export type Quali =
   | 'pari'
   | 'dispari'
   /** One every N starting from number `da` (counted from 1). */
-  | { ogni: number; da: number }
+  | { ogni: Num; da: Num }
   /** A list of numbers (from 1). */
   | number[];
 
 export type Lato = 'sinistra' | 'destra';
 
 export interface Dove {
-  /** A part id, or the name of the rule that attached the thing. Missing: every part. */
+  /**
+   * A part id, or the name of the rule that attached the thing. Missing: every part.
+   * A path goes inside: `pianta/foglia` is the part `foglia` of the part `pianta`.
+   */
   parte?: string;
   etichetta?: string;
   quali?: Quali;
@@ -266,9 +269,10 @@ export interface Regola {
 export interface Parte {
   id: string;
   oggetto: string;
-  x?: number;
-  y?: number;
-  angolo?: number;
+  /** Where the part sits, mm and degrees: Valori, so a loose part can move from copy to copy. */
+  x?: Num;
+  y?: Num;
+  angolo?: Num;
   ritocchi?: Ritocchi;
 }
 
@@ -284,7 +288,7 @@ export interface Oggetto {
   seme?: string;
   /** Openings seen from outside: automatic (all the visible ones) or these labels. */
   fuori?: string[];
-  ingombro?: number;
+  ingombro?: Num;
   passaggi?: Passaggio[];
   /**
    * Values of the object with a name: read once for each copy of the object and handed,

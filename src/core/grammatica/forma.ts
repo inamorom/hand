@@ -19,7 +19,7 @@ import {
 } from '../geometry';
 import type { CubicBezier } from '../types';
 import type { Grafico, Punto, PuntoForma } from './tipi';
-import { leggiGrafico } from './valore';
+import { lettoreDiGrafico } from './valore';
 
 export interface PuntoLinea extends Punto {
   /** A sharp corner: the spine is split here. */
@@ -217,9 +217,10 @@ export function piega(p0: PuntoLinea[], gradi: number, lungo?: Grafico, spigoli?
   const girato = [0];
   let somma = 0;
   const piatto = !lungo || lungo.length === 0;
+  const pesoIn = lettoreDiGrafico(lungo, 1);
   for (let i = 1; i < p.length; i++) {
     const u = (s[i] + s[i - 1]) / 2 / L;
-    const peso = piatto ? 1 : leggiGrafico(lungo, u, 1);
+    const peso = piatto ? 1 : pesoIn(u);
     girato.push(girato[i - 1] + peso * (s[i] - s[i - 1]));
     somma += Math.abs(peso) * (s[i] - s[i - 1]);
   }
@@ -246,10 +247,20 @@ export function tremolio(p: PuntoLinea[], mm: number, ondaMm: number, caso: (i: 
   const s = lunghezze(p);
   const onda = Math.max(0.2, ondaMm);
   const morbido = (t: number) => t * t * (3 - 2 * t);
+  // The same wave number is asked for by every point that sits on it: thrown once, kept.
+  const tirati = new Map<number, number>();
+  const tira = (i: number): number => {
+    let v = tirati.get(i);
+    if (v === undefined) {
+      v = caso(i);
+      tirati.set(i, v);
+    }
+    return v;
+  };
   const rumore = (x: number) => {
     const i = Math.floor(x);
     const f = morbido(x - i);
-    return (caso(i) * 2 - 1) * (1 - f) + (caso(i + 1) * 2 - 1) * f;
+    return (tira(i) * 2 - 1) * (1 - f) + (tira(i + 1) * 2 - 1) * f;
   };
   return p.map((q, i) => {
     const a = p[Math.max(0, i - 1)];

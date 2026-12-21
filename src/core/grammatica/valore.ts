@@ -1,6 +1,6 @@
 /** The Valore: one way to say how a number or a choice changes from copy to copy. */
 
-import { evaluateKnotGraph } from '../envelopes';
+import { compileKnotGraph, evaluateKnotGraph } from '../envelopes';
 import { hashSeed, mulberry32 } from '../prng';
 import type { Grafico, Num, Ordine, Scelta } from './tipi';
 
@@ -37,6 +37,14 @@ export function leggiGrafico(g: Grafico | undefined, t: number, partenza = 0): n
   if (!g || g.length === 0) return partenza;
   if (g.length === 1) return g[0].v;
   return evaluateKnotGraph(g, Math.max(0, Math.min(1, t)), partenza);
+}
+
+/** `leggiGrafico` for a graph that is read at every point of a line: prepared once, same numbers. */
+export function lettoreDiGrafico(g: Grafico | undefined, partenza = 0): (t: number) => number {
+  if (!g || g.length === 0) return () => partenza;
+  if (g.length === 1) return () => g[0].v;
+  const leggi = compileKnotGraph(g, partenza);
+  return (t) => leggi(Math.max(0, Math.min(1, t)));
 }
 
 /** Where a copy sits between the first (0) and the last (1) of its repetition. */

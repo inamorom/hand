@@ -640,7 +640,7 @@ function sezioneLungo(id: string, def: Linea): Sezione {
 function riassuntoGruppo(g: Partial<G.Gruppo> | false | undefined, partenzaQuante: number): string {
   if (g === false) return 'spenta';
   const quante = valoreInParole(g?.quante ?? partenzaQuante);
-  const tratto = g?.da !== undefined || g?.a !== undefined ? `, dal ${num(g?.da ?? 0)}% al ${num(g?.a ?? 100)}% della linea` : '';
+  const tratto = g?.da !== undefined || g?.a !== undefined ? `, dal ${valoreInParole(g?.da ?? 0)}% al ${valoreInParole(g?.a ?? 100)}% della linea` : '';
   return `${quante}${tratto}`;
 }
 
@@ -864,7 +864,8 @@ export function bersaglio(lib: Libreria, id: string | null, indirizzo: string, p
   if (id === null || !lib[id] || profondita > 8) return null;
   const def = lib[id];
   const parte = /^parte\/([^/]+)\/(.+)$/.exec(indirizzo);
-  if (parte && def.tipo === 'oggetto') {
+  // Dove sta la parte (x, y, angolo) e che cosa è sono righe dell'oggetto che la contiene, non della parte.
+  if (parte && def.tipo === 'oggetto' && !['x', 'y', 'angolo', 'oggetto'].includes(parte[2])) {
     const p = def.parti.find((x) => x.id === parte[1]);
     const sotto = p ? bersaglio(lib, p.oggetto, parte[2], profondita + 1) : null;
     return sotto ? { riga: sotto.riga, parole: `parte «${parte[1]}» › ${sotto.parole}` } : null;
