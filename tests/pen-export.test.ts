@@ -22,6 +22,7 @@ import {
 import {
   computeInkBoundsMm,
   computeSceneExportBoundsMm,
+  contoursToSvgPath,
   sceneToSvg,
   sceneToSvgCompressed,
 } from '../src/pen/exportSvg';
@@ -40,6 +41,7 @@ import {
   setPngDpi,
 } from '../src/pen/png';
 import { evaluateScene, evaluateStrokeGeometry, renderSceneToCanvas } from '../src/pen/renderer';
+import { ringToCurveSegments } from '../src/pen/outlineCurves';
 import { drawnLengthAtSamples, resampleAlongDrawnLength } from '../src/pen/stylus';
 import { makeTestStroke } from './helpers/penTestStrokes';
 
@@ -72,6 +74,7 @@ function makeCountingCtx() {
     beginPath: () => {},
     moveTo: () => {},
     lineTo: () => {},
+    bezierCurveTo: () => {},
     closePath: () => {},
     fill: () => {
       calls.fill++;
@@ -612,5 +615,60 @@ describe('lista 163: "Verso: indietro" gira la linea una volta sola, prima di og
     };
     expect(widestX(profiled)).toBeCloseTo(15, 0);
     expect(widestX({ ...profiled, direction: -1 })).toBeCloseTo(15, 0);
+  });
+});
+
+describe('lista 143: curve vere al posto dei segmenti dritti', () => {
+  it("l'SVG del 308 è fatto di curve che passano per gli stessi punti del contorno", () => {
+    const stroke = makeTestStroke('s1-fineliner-308', 'esse');
+    const scene = sceneOf([stroke]);
+    const evaluated = evaluateScene(scene);
+    const svg = sceneToSvg(scene, evaluated, { sheetTone: 'white' });
+    const d = /<path d="([^"]+)"/.exec(svg)![1];
+    const curves = (d.match(/C /g) ?? []).length;
+    const lines = (d.match(/L /g) ?? []).length;
+    expect(curves).toBeGreaterThan(200);
+    expect(curves).toBeGreaterThan(lines * 10);
+
+    // ogni punto del contorno è un punto di passaggio della curva
+    const ring = evaluated[0].contours[0].rings[0];
+    const chain = ringToCurveSegments(ring)!;
+    expect(chain.segments.length).toBeGreaterThanOrEqual(ring.length - 1);
+    const ends = new Set(chain.segments.map((s) => `${s.x.toFixed(6)},${s.y.toFixed(6)}`));
+    for (const p of ring) expect(ends.has(`${p.x.toFixed(6)},${p.y.toFixed(6)}`)).toBe(true);
+  });
+
+  it('una curva liscia resta liscia e vicina al poligono; uno spigolo vero resta spigolo', () => {
+    // Cerchio di raggio 10 mm con 24 lati: il poligono si scosta dal cerchio di
+    // 0,086 mm a metà lato; la curva deve stare molto più vicina al cerchio vero.
+    const circle = Array.from({ length: 24 }, (_, i) => ({
+      x: 10 * Math.cos((i / 24) * Math.PI * 2),
+      y: 10 * Math.sin((i / 24) * Math.PI * 2),
+    }));
+    const chain = ringToCurveSegments(circle)!;
+    expect(chain.segments.every((s) => s.c1x !== undefined)).toBe(true);
+    let worst = 0;
+    let prev = { x: chain.startX, y: chain.startY };
+    for (const s of chain.segments) {
+      // punto a metà della cubica
+      const mx = (prev.x + 3 * s.c1x! + 3 * s.c2x! + s.x) / 8;
+      const my = (prev.y + 3 * s.c1y! + 3 * s.c2y! + s.y) / 8;
+      worst = Math.max(worst, Math.abs(Math.hypot(mx, my) - 10));
+      prev = { x: s.x, y: s.y };
+    }
+    expect(worst).toBeLessThan(0.005);
+
+    // Quadrato: quattro spigoli a 90°, quattro lati dritti, nessuna curva.
+    const square = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+      { x: 0, y: 10 },
+    ];
+    expect(ringToCurveSegments(square)!.segments.every((s) => s.c1x === undefined)).toBe(true);
+    expect(contoursToSvgPath([square])).toBe('M 0 0 L 10 0 L 10 10 L 0 10 Z');
+    // il poligono com'era resta disponibile
+    expect(contoursToSvgPath([circle], 3, undefined, { curves: false })).not.toContain('C ');
+    expect(ringToCurveSegments([{ x: 0, y: 0 }, { x: 1, y: 1 }])).toBeNull();
   });
 });

@@ -220,6 +220,7 @@ function createMockCanvas2d(): {
     closePath() {},
     moveTo() {},
     lineTo() {},
+    bezierCurveTo() {},
     arc() {},
     rect() {},
     roundRect() {},

@@ -1678,6 +1678,9 @@ export function createTrattoLabView(
 
   let isDrawing = false;
   let liveRecordedSamples: RecordedPointerSample[] = [];
+  // True after "Clear Canvas": the sheet has no stroke at all, not a hidden dot
+  // that ends up in the exported files (lista unica 53 / W28).
+  let sheetCleared = false;
 
   const initialPenProv = getPenProvenance(primaryPen);
 
@@ -2749,7 +2752,7 @@ export function createTrattoLabView(
       title: `Tratto Lab · ${PEN_PRESETS[penId]?.label ?? penId}`,
       subtitle: `${spinePreset} · ${ctx.getPaperConfig().kind}`,
       boundsMm,
-      strokes: [stroke],
+      strokes: sheetCleared ? [] : [stroke],
       metadata: {
         envelopeScope: 'single',
         solvedEnvelopeChains: built.solvedChainsByChannel,
@@ -2773,7 +2776,7 @@ export function createTrattoLabView(
   }
 
   function renderOnlyCanvases(): void {
-    if (!lastSceneA || lastEvalsA.length === 0) return;
+    if (!lastSceneA || (lastEvalsA.length === 0 && !sheetCleared)) return;
     overlays.paramEnvelope = envelopeEditor.getOverlayConfig();
     const paper = ctx.getPaperConfig();
     const effectivePaperA = getEffectivePaperA();
@@ -2955,6 +2958,9 @@ export function createTrattoLabView(
     if (lastMetrologyA) {
       canvasAMeta.textContent = `W ${lastMetrologyA.meanWidthMm.toFixed(2)} mm · Cov ${(lastMetrologyA.coverageFraction * 100).toFixed(0)}% · ${lastMetrologyA.computeMs.toFixed(1)} ms`;
       canvasAFootR.textContent = `${lastMetrologyA.nodeCount} nodes · ${lastMetrologyA.foldClampCount} clamps`;
+    } else if (sheetCleared) {
+      canvasAMeta.textContent = 'Empty sheet';
+      canvasAFootR.textContent = '0 nodes';
     }
 
     if (abCompare) {
@@ -2993,6 +2999,7 @@ export function createTrattoLabView(
   }
 
   function resetToRealPenDefault(): void {
+    penMemory.delete(primaryPen);
     paramOverrides = {};
     primaryInkColor = PEN_PRESETS[primaryPen].defaultInkColor;
     secondaryInkColor = PEN_PRESETS[primaryPen].secondaryInkColor ?? '#1533A8';
@@ -3116,17 +3123,36 @@ export function createTrattoLabView(
     );
   }
 
+  /**
+   * Every pen remembers its own adjustments: leaving a pen and coming back gives it
+   * back as it was left (lista unica 51 / W25). "Reset to real pen" forgets them.
+   */
+  const penMemory = new Map<
+    PenStrategyId,
+    { overrides: Partial<PenParams>; ink: string; secondaryInk: string }
+  >();
+
+  function rememberActivePen(): void {
+    penMemory.set(primaryPen, {
+      overrides: { ...paramOverrides },
+      ink: primaryInkColor,
+      secondaryInk: secondaryInkColor,
+    });
+  }
+
   function selectPen(penId: PenStrategyId): void {
     if (!PEN_PRESETS[penId]) return;
-    primaryPen = penId;
-    paramOverrides = {};
-    primaryInkColor = PEN_PRESETS[penId].defaultInkColor;
-    secondaryInkColor = PEN_PRESETS[penId].secondaryInkColor ?? '#1533A8';
-    filterGroup = 'all';
-    for (const c of groupChips) {
-      c.classList.toggle('is-active', c.dataset.group === 'all');
+    if (penId !== primaryPen) {
+      rememberActivePen();
+      const remembered = penMemory.get(penId);
+      primaryPen = penId;
+      paramOverrides = remembered ? { ...remembered.overrides } : {};
+      primaryInkColor = remembered?.ink ?? PEN_PRESETS[penId].defaultInkColor;
+      secondaryInkColor =
+        remembered?.secondaryInk ?? PEN_PRESETS[penId].secondaryInkColor ?? '#1533A8';
     }
-    ctx.populatePenSelect(penSelect, primaryPen, 'all');
+    // Choosing the pen already in use (for example "Inspect in Lab") changes nothing.
+    ctx.populatePenSelect(penSelect, primaryPen, filterGroup);
     syncSlidersToActivePen();
     evaluateAndRender();
   }
@@ -3261,16 +3287,8 @@ export function createTrattoLabView(
     chip.addEventListener('click', () => {
       filterGroup = (chip.dataset.group as PenGroupId | 'all') ?? 'all';
       for (const c of groupChips) c.classList.toggle('is-active', c === chip);
+      // The filter only filters the list: pen and adjustments stay as they are.
       ctx.populatePenSelect(penSelect, primaryPen, filterGroup);
-      const nextVal = penSelect.value as PenStrategyId;
-      if (nextVal && nextVal !== primaryPen) {
-        primaryPen = nextVal;
-        paramOverrides = {};
-        primaryInkColor = PEN_PRESETS[primaryPen].defaultInkColor;
-        secondaryInkColor = PEN_PRESETS[primaryPen].secondaryInkColor ?? '#1533A8';
-        syncSlidersToActivePen();
-        evaluateAndRender();
-      }
     });
   }
 
@@ -3314,6 +3332,7 @@ export function createTrattoLabView(
     chip.addEventListener('click', () => {
       spinePreset = chip.dataset.spine as SpinePresetId;
       customSpine = null;
+      sheetCleared = false;
       customFreehandPoints = [];
       recordedPressures = undefined;
       recordedTilts = undefined;
@@ -3348,9 +3367,11 @@ export function createTrattoLabView(
     customFreehandPoints = [];
     recordedPressures = undefined;
     recordedTilts = undefined;
+    // The placeholder keeps the graph editor alive; no stroke is drawn or exported.
     customSpine = [
       { p0: { x: 42, y: 24 }, p1: { x: 42.1, y: 24 }, p2: { x: 42.2, y: 24 }, p3: { x: 42.3, y: 24 } },
     ];
+    sheetCleared = true;
     freehandHint.textContent = 'Canvas cleared — draw on Canvas A or Restore Preset';
     evaluateAndRender();
   });
@@ -3358,6 +3379,7 @@ export function createTrattoLabView(
   restorePresetBtn.addEventListener('click', () => {
     customFreehandPoints = [];
     customSpine = null;
+    sheetCleared = false;
     recordedPressures = undefined;
     recordedTilts = undefined;
     updateStylusPill('Desktop Pointer · Plamondon', false);
@@ -3489,6 +3511,7 @@ export function createTrattoLabView(
       const tail = liveRecordedSamples[liveRecordedSamples.length - 1];
       simplified.push({ x: tail.x, y: tail.y });
       customFreehandPoints = simplified;
+      sheetCleared = false;
       refitFreehandPoints();
     }
     liveRecordedSamples = [];

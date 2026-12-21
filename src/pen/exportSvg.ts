@@ -8,6 +8,7 @@ import type {
   VectorContour,
 } from '../core/types';
 import { adjustInkForDarkMode, isDarkSheetTone, liftRasterRgbaForDarkGround } from './inkRules';
+import { DEFAULT_OUTLINE_CORNER_DEG, ringToCurveSegments } from './outlineCurves';
 import { PAPER_SHEET_TONES } from './pigment';
 import { encodeRgbaPng, encodeRgbaPngCompressed, pngBytesToDataUrl } from './png';
 import { cleanUnionContours } from './strategies/ribbon';
@@ -28,30 +29,62 @@ function escapeXml(str: string): string {
     .replace(/'/g, '&apos;');
 }
 
+export interface SvgPathOptions {
+  /**
+   * `true` (default): outlines become cubic curves through the same points, with real
+   * corners kept sharp (lista unica 143). `false`: the plain polygon, point by point.
+   */
+  curves?: boolean;
+  /** A vertex that turns more than this many degrees stays a sharp corner. */
+  cornerAngleDeg?: number;
+}
+
 /**
  * Serializes closed polygon rings (`Vec2[][]`) to an SVG path `d` string.
  * When `yFlipTopMm` is provided, maps math y-up `y` to SVG y-down `yFlipTopMm - y`.
+ * By default the outline is written as true curves (`C`), not as straight pieces.
  */
 export function contoursToSvgPath(
   rings: Vec2[][],
   precision = 3,
-  yFlipTopMm?: number
+  yFlipTopMm?: number,
+  options?: SvgPathOptions,
 ): string {
   if (!rings || rings.length === 0) return '';
   const parts: string[] = [];
+  const curves = options?.curves !== false;
+  const fx = (x: number) => fmtNum(x, precision);
+  const fy = (y: number) => fmtNum(yFlipTopMm !== undefined ? yFlipTopMm - y : y, precision);
 
   for (let r = 0; r < rings.length; r++) {
     const ring = rings[r];
     if (!ring || ring.length < 3) continue;
 
+    if (curves) {
+      const chain = ringToCurveSegments(ring, options?.cornerAngleDeg ?? DEFAULT_OUTLINE_CORNER_DEG);
+      if (!chain) continue;
+      const segs: string[] = [`M ${fx(chain.startX)} ${fy(chain.startY)}`];
+      // The last segment returns to the start: `Z` closes a straight one by itself.
+      const count = chain.segments.length;
+      for (let i = 0; i < count; i++) {
+        const seg = chain.segments[i];
+        if (seg.c1x !== undefined && seg.c1y !== undefined && seg.c2x !== undefined && seg.c2y !== undefined) {
+          segs.push(
+            `C ${fx(seg.c1x)} ${fy(seg.c1y)} ${fx(seg.c2x)} ${fy(seg.c2y)} ${fx(seg.x)} ${fy(seg.y)}`,
+          );
+        } else if (i < count - 1) {
+          segs.push(`L ${fx(seg.x)} ${fy(seg.y)}`);
+        }
+      }
+      parts.push(`${segs.join(' ')} Z`);
+      continue;
+    }
+
     const segs: string[] = [];
     for (let i = 0; i < ring.length; i++) {
       const pt = ring[i];
       if (!Number.isFinite(pt.x) || !Number.isFinite(pt.y)) continue;
-      const sx = fmtNum(pt.x, precision);
-      const syVal = yFlipTopMm !== undefined ? yFlipTopMm - pt.y : pt.y;
-      const sy = fmtNum(syVal, precision);
-      segs.push(`${segs.length === 0 ? 'M' : 'L'} ${sx} ${sy}`);
+      segs.push(`${segs.length === 0 ? 'M' : 'L'} ${fx(pt.x)} ${fy(pt.y)}`);
     }
     if (segs.length >= 3) {
       parts.push(`${segs.join(' ')} Z`);

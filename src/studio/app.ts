@@ -325,8 +325,19 @@ function populatePenSelect(
     select.appendChild(optgroup);
   }
 
-  if (!foundSelected && select.options.length > 0) {
-    select.options[0].selected = true;
+  // The filter only filters: the pen in use stays in use, and stays visible in the
+  // list even when it belongs to another group (lista unica 51 / W25).
+  if (!foundSelected) {
+    const preset = PEN_PRESETS[selectedId];
+    if (preset) {
+      const opt = document.createElement('option');
+      opt.value = selectedId;
+      opt.textContent = `${preset.shortLabel} — in use (outside this filter)`;
+      opt.selected = true;
+      select.insertBefore(opt, select.firstChild);
+    } else if (select.options.length > 0) {
+      select.options[0].selected = true;
+    }
   }
 }
 

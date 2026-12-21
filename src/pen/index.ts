@@ -11,6 +11,7 @@ export * from './inkRules';
 export * from './png';
 export * from './exportScene';
 export * from './stylus';
+export * from './outlineCurves';
 // Core vector, calligraphic, skeletal & experimental strategies
 export * from './strategies/ribbon';
 export * from './strategies/markerHalo';

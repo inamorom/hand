@@ -40,6 +40,7 @@ import {
   adjustInkForDarkMode,
   liftRasterRgbaForDarkGround,
 } from './inkRules';
+import { getRingCurveSegments } from './outlineCurves';
 import { PAPER_SHEET_TONES, parseInkColorRgb } from './pigment';
 import { getPenParams } from './presets';
 import { generateArchitectNibStrategy } from './strategies/architectNib';
@@ -808,9 +809,30 @@ function drawContours(
     for (let rIdx = 0; rIdx < contour.rings.length; rIdx++) {
       const ring = contour.rings[rIdx];
       if (ring.length < 3) continue;
-      ctx.moveTo(toX(ring[0].x), toY(ring[0].y));
-      for (let p = 1; p < ring.length; p++) {
-        ctx.lineTo(toX(ring[p].x), toY(ring[p].y));
+      // True curves through the points of the outline, the same the SVG writes
+      // (lista unica 143): no straight pieces at 8× or in a large print.
+      const chain = getRingCurveSegments(ring);
+      if (!chain) continue;
+      ctx.moveTo(toX(chain.startX), toY(chain.startY));
+      for (let p = 0; p < chain.segments.length; p++) {
+        const seg = chain.segments[p];
+        if (
+          seg.c1x !== undefined &&
+          seg.c1y !== undefined &&
+          seg.c2x !== undefined &&
+          seg.c2y !== undefined
+        ) {
+          ctx.bezierCurveTo(
+            toX(seg.c1x),
+            toY(seg.c1y),
+            toX(seg.c2x),
+            toY(seg.c2y),
+            toX(seg.x),
+            toY(seg.y),
+          );
+        } else {
+          ctx.lineTo(toX(seg.x), toY(seg.y));
+        }
       }
       ctx.closePath();
     }

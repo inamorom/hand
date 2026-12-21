@@ -101,6 +101,7 @@ inamorom/hand/
 │   │   ├── exportScene.ts                   # The one export for every page: SVG in mm, PNG with dpi, work file, file names
 │   │   ├── png.ts                           # PNG writer (dpi in the file, compressed pictures)
 │   │   ├── stylus.ts                        # Recorded pressure/tilt placed where on the line they happened
+│   │   ├── outlineCurves.ts                 # Polygon outlines -> true cubic curves (screen and SVG)
 │   │   ├── renderer.ts                      # 30-engine dispatch, camera/zoom projection, overlays
 │   │   └── strategies/                      # 27 strategy modules implementing all 30 engines (Wave 1 calibrated)
 │   ├── calligraphy/                         # Segno B1 metrics (UPM 1000, x=400, low=100, high=400),
