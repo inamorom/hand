@@ -33,7 +33,7 @@ import type {
   VectorContour,
 } from '../core/types';
 import { applyWobbleToSamples } from '../core/wobble';
-import { synthesizeKinematics } from './dynamics';
+import { reverseSpineSamples, synthesizeKinematics } from './dynamics';
 import {
   MONOCHROME_INK,
   MONOCHROME_SECONDARY_INK,
@@ -308,9 +308,13 @@ export function evaluateStrokeGeometry(
   const rasterPxPerMm = options?.rasterPxPerMm ?? 14;
 
   const pureSamples = sampleSpineByArcLength(stroke.spine, params.sampleStepMm);
-  const samples = stroke.wobble
+  const drawnSamples = stroke.wobble
     ? applyWobbleToSamples(pureSamples, stroke.wobble, stroke.seed)
     : pureSamples;
+  // "Verso: indietro": the line is turned round once, here, before any pen. The path
+  // (wobble included) does not move; attack, tail and ink follow the hand.
+  const lineReversed = stroke.direction === -1;
+  const samples = lineReversed ? reverseSpineSamples(drawnSamples) : drawnSamples;
 
   const recordedPressures = options?.recordedPressures ?? stroke.recordedPressures;
   const recordedTilts = options?.recordedTilts ?? stroke.recordedTilts;
@@ -326,6 +330,7 @@ export function evaluateStrokeGeometry(
       : undefined,
     stroke.envelopes,
     solvedSplines,
+    { lineReversed },
   );
 
   let contours: VectorContour[] = [];
@@ -2105,14 +2110,16 @@ function drawParamEnvelopeOverlay(
     k: KinematicsSample,
     solvedSeg: SolvedSegmentSpline | undefined,
   ): number => {
+    // Graphs are read where they were placed on the line, whichever way the hand goes.
+    const uLine = stroke.direction === -1 ? 1 - k.u : k.u;
     if (solvedSeg) {
-      return evaluateSolvedSegment(solvedSeg, k.u, k.curvature).value;
+      return evaluateSolvedSegment(solvedSeg, uLine, k.curvature).value;
     }
     const env = stroke.envelopes?.channels?.[channel];
     if (env) {
       return evaluateParamEnvelope(
         env,
-        k.u,
+        uLine,
         Math.max(1e-4, ev.stats.lengthMm),
         k.curvature,
       ).value;

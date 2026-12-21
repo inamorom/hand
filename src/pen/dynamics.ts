@@ -481,6 +481,47 @@ function evalPulses(pulses: LognormalPulse[], u: number): number {
   return clamp(sum, 0, 1.45);
 }
 
+/**
+ * The same line travelled the other way: last point first, tangent and left normal
+ * turned round, curvature with the opposite sign. Positions do not move.
+ *
+ * `evaluateStrokeGeometry` calls it once, before any pen, for a stroke with
+ * `direction: -1` ("Verso: indietro"): attack, tail, ink running out and every other
+ * thing a pen does along the way then follow the hand (lista unica 163 / G42).
+ */
+export function reverseSpineSamples(samples: SpineSample[]): SpineSample[] {
+  const n = samples.length;
+  if (n === 0) return [];
+  const total = samples[n - 1].s;
+  const out: SpineSample[] = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const src = samples[n - 1 - i];
+    out[i] = {
+      s: total - src.s,
+      u: 1 - src.u,
+      pos: { x: src.pos.x, y: src.pos.y },
+      tangent: { x: -src.tangent.x, y: -src.tangent.y },
+      normal: { x: -src.normal.x, y: -src.normal.y },
+      curvature: -src.curvature,
+    };
+  }
+  // Exact ends, free of rounding
+  out[0].s = 0;
+  out[0].u = 0;
+  out[n - 1].u = 1;
+  return out;
+}
+
+export interface SynthesizeKinematicsOptions {
+  /**
+   * The samples run against the line as it was drawn in the editor (`direction: -1`).
+   * Graphs along the line (width profile, parameter envelopes, solved splines) are
+   * then read at `1 - u`, so that what Gio placed at a point of the line stays at
+   * that point; only what the pen does by itself follows the hand.
+   */
+  lineReversed?: boolean;
+}
+
 export interface RecordedStylusTelemetry {
   pressures?: number[];
   tilts?: number[];
@@ -513,9 +554,11 @@ export function synthesizeKinematics(
   recorded?: RecordedStylusTelemetry,
   envelopes?: StrokeEnvelopeSet,
   solvedSplines?: Partial<Record<EnvelopeChannelId, SolvedSegmentSpline>>,
+  options?: SynthesizeKinematicsOptions,
 ): KinematicsSample[] {
   const n = samples.length;
   if (n === 0) return [];
+  const lineReversed = options?.lineReversed === true;
 
   const baseSeed = hashSeed(seed);
   const totalLen = Math.max(1e-4, samples[n - 1].s);
@@ -568,6 +611,8 @@ export function synthesizeKinematics(
   for (let i = 0; i < n; i++) {
     const sample = samples[i];
     const u = clamp(sample.u, 0, 1);
+    // Where this sample sits on the line as authored (see `lineReversed`).
+    const uLine = lineReversed ? 1 - u : u;
     const s = sample.s;
 
     // 1. 2/3 power-law curvature deceleration + discrete corner braking
@@ -628,7 +673,7 @@ export function synthesizeKinematics(
         'speed',
         envelopes,
         solvedSplines,
-        u,
+        uLine,
         totalLen,
         sample.curvature,
       );
@@ -669,7 +714,7 @@ export function synthesizeKinematics(
 
     let widthOverrideMm: number | undefined;
     if (widthOverride && widthOverride.length > 0) {
-      widthOverrideMm = Math.max(0.02, sampleWidthOverride(widthOverride, u));
+      widthOverrideMm = Math.max(0.02, sampleWidthOverride(widthOverride, uLine));
       const span = Math.max(0.05, params.maxWidthMm - params.minWidthMm);
       const mapped = clamp((widthOverrideMm - params.minWidthMm) / span, 0.04, 1.0);
       pressure = lerp(pressure, mapped, 0.85);
@@ -704,7 +749,7 @@ export function synthesizeKinematics(
         'pressure',
         envelopes,
         solvedSplines,
-        u,
+        uLine,
         totalLen,
         sample.curvature,
       );
@@ -720,7 +765,7 @@ export function synthesizeKinematics(
         'tilt',
         envelopes,
         solvedSplines,
-        u,
+        uLine,
         totalLen,
         sample.curvature,
       );
@@ -738,7 +783,7 @@ export function synthesizeKinematics(
         'azimuth',
         envelopes,
         solvedSplines,
-        u,
+        uLine,
         totalLen,
         sample.curvature,
       );
@@ -762,7 +807,7 @@ export function synthesizeKinematics(
         'width',
         envelopes,
         solvedSplines,
-        u,
+        uLine,
         totalLen,
         sample.curvature,
       );
@@ -774,7 +819,7 @@ export function synthesizeKinematics(
         'wetness',
         envelopes,
         solvedSplines,
-        u,
+        uLine,
         totalLen,
         sample.curvature,
       );

@@ -532,3 +532,85 @@ describe('lista 103: il file del tratto conserva la mano', () => {
     ).toThrow();
   });
 });
+
+describe('lista 163: "Verso: indietro" gira la linea una volta sola, prima di ogni penna', () => {
+  const forward: Stroke = {
+    ...makeTestStroke('s2-pocket-brush', 'retta'),
+    wobble: { normalAmpMm: 0.6, normalFreq: 0.2 },
+  };
+  const backward: Stroke = { ...forward, direction: -1 };
+
+  it('il percorso non si sposta: stessi punti, percorsi al contrario', () => {
+    const a = evaluateStrokeGeometry(forward);
+    const b = evaluateStrokeGeometry(backward);
+    expect(b.samples).toHaveLength(a.samples.length);
+    const n = a.samples.length;
+    for (const i of [0, 1, Math.floor(n / 3), n - 2, n - 1]) {
+      expect(b.samples[i].pos.x).toBeCloseTo(a.samples[n - 1 - i].pos.x, 9);
+      expect(b.samples[i].pos.y).toBeCloseTo(a.samples[n - 1 - i].pos.y, 9);
+      expect(b.samples[i].tangent.x).toBeCloseTo(-a.samples[n - 1 - i].tangent.x, 9);
+      expect(b.samples[i].curvature).toBeCloseTo(-a.samples[n - 1 - i].curvature, 9);
+    }
+    expect(b.samples[0].s).toBe(0);
+    expect(b.samples[0].u).toBe(0);
+    expect(b.samples[n - 1].u).toBe(1);
+    expect(b.samples[n - 1].s).toBeCloseTo(a.samples[n - 1].s, 9);
+    for (let i = 1; i < n; i++) expect(b.samples[i].s).toBeGreaterThan(b.samples[i - 1].s);
+  });
+
+  it('attacco e coda seguono la mano: la coda sottile passa dalla fine della linea al suo inizio', () => {
+    // Pentel Pocket Brush: parte piena e finisce in una coda che si assottiglia.
+    const plain = makeTestStroke('s2-pocket-brush', 'retta');
+    const pressureNear = (st: Stroke, xMm: number): number => {
+      const ev = evaluateStrokeGeometry(st);
+      let best = ev.kinematics[0];
+      for (const k of ev.kinematics) {
+        if (Math.abs(k.pos.x - xMm) < Math.abs(best.pos.x - xMm)) best = k;
+      }
+      return best.pressure;
+    };
+    const fwdStart = pressureNear(plain, 6);
+    const fwdEnd = pressureNear(plain, 58.5);
+    const bwdStart = pressureNear({ ...plain, direction: -1 }, 1.5);
+    const bwdEnd = pressureNear({ ...plain, direction: -1 }, 54);
+    expect(fwdEnd).toBeLessThan(fwdStart * 0.6); // avanti: coda a 60 mm
+    expect(bwdStart).toBeLessThan(bwdEnd * 0.6); // indietro: coda a 0 mm
+
+    // e il disegno cambia davvero (prima della riparazione era identico per 30 penne su 30)
+    const a = evaluateStrokeGeometry(plain);
+    const b = evaluateStrokeGeometry({ ...plain, direction: -1 });
+    expect(JSON.stringify(b.contours)).not.toBe(JSON.stringify(a.contours));
+  });
+
+  it('i grafici lungo la linea restano dove Gio li ha messi', () => {
+    // Larghezza massima a un quarto della linea (x = 15 mm), minima alla fine.
+    const profiled: Stroke = {
+      ...makeTestStroke('s1-fineliner-308', 'retta'),
+      widthProfile: [
+        { u: 0, widthMm: 0.2 },
+        { u: 0.25, widthMm: 1.4 },
+        { u: 1, widthMm: 0.2 },
+      ],
+    };
+    const widestX = (st: Stroke): number => {
+      const ev = evaluateStrokeGeometry(st);
+      let bestX = 0;
+      let bestW = -1;
+      const n = Math.min(ev.leftEdge.length, ev.rightEdge.length);
+      for (let i = 0; i < n; i++) {
+        const w = Math.hypot(
+          ev.leftEdge[i].x - ev.rightEdge[i].x,
+          ev.leftEdge[i].y - ev.rightEdge[i].y,
+        );
+        if (w > bestW) {
+          bestW = w;
+          bestX = (ev.leftEdge[i].x + ev.rightEdge[i].x) / 2;
+        }
+      }
+      expect(bestW).toBeGreaterThan(1.0);
+      return bestX;
+    };
+    expect(widestX(profiled)).toBeCloseTo(15, 0);
+    expect(widestX({ ...profiled, direction: -1 })).toBeCloseTo(15, 0);
+  });
+});
