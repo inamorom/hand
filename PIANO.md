@@ -2,7 +2,7 @@
 
 Questo è l'unico file operativo del progetto: dove siamo, cosa facciamo dopo, cosa abbiamo deciso, cosa chiediamo a Gio. La voce di Gio, con i suoi messaggi parola per parola e la mappa tra intento e specifica, sta in [`INTENTO.md`](INTENTO.md): leggilo prima di questo. Chi comincia un lavoro lo legge, chi lo finisce lo aggiorna sul posto. Niente altri file di handoff, niente file numerati. Il codice passa sempre da un ramo e da una PR rivista dall'altro agente. Foto, scansioni e render vanno su Drive [`HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U), mai in git.
 
-*Ultimo aggiornamento: 19/12/2026, Antigravity (Compositore di popolazione generica con 3 versioni UI + 6 nuovi disegni indicizzati + Copia Esatta / Variazione Libera su `feat/scene-population-lab`).*
+*Ultimo aggiornamento: 21/12/2026, Claude (pagina nuova `segno.html` con le cinque fasi, sopra `feat/scene-population-lab`).*
 
 ---
 
@@ -131,6 +131,13 @@ Quindi hand non offre disegni pronti da regolare. Offre pochi pezzi base con cui
 
 *Fatto quando:* Gio ricostruisce uno dei suoi disegni da zero nello Studio, e la verifica a vista è allegata alla PR.
 
+*Stato (21/12, Claude · pagina `segno.html`, codice in `src/segno/`, ramo `claude/project-thread-vw6h9r` sopra PR `#17`):* Gio ha scelto dai mockup "A con la partitura di B" (`#99`) e approvato per adesso cinque fasi, sempre in vista e riapribili in qualsiasi ordine (`#104`, `#105`): **segno, oggetto, foglio, inchiostro, esporta**.
+- **Una regola sola: la pagina non ha un suo modello.** Un segno è un `Oggetto` di `src/core/grammatica`, una "mossa" è una sua regola, la partitura è una vista. Quello che la pagina non mostra resta scritto dov'è e si disegna lo stesso: così l'interfaccia non può diventare un ostacolo (`#103`). Corsie, famiglie di curve e passaggi vengono dai registri aperti: uno nuovo compare da solo.
+- **Un segno non "diventa" oggetto, lo è già** (la parte che a Gio non era chiara, `#105`). Ci si arriva da due strade che finiscono nello stesso punto: disegni tutto e poi dici "da qui è un pezzo", oppure fai crescere un pezzo da un "+".
+- **Ci sono:** mano libera divisa in mosse; lunghezza e giro sul disegno o in partitura; continuità a ogni giunto; un grafico per ogni valore lungo la linea con continuità a ogni nodo e tra i nodi (regola 3); pezzi dentro pezzi senza limite; punti lungo la linea, su quali, cosa ci cresce (fisso, a caso coi pesi, a turno, dal primo all'ultimo, niente); parti rigide e morbide; "ne tocchi uno, cambia chi?" (solo questo, i vicini, uno sì uno no, tutti: `#102`); foglio con linea o fascia di partenza, teste che si scansano, steli che si piegano, quello che metti a mano resta fermo; tiri di dado in fila; le 30 penne vere con tutti i valori e "rompi la penna"; PNG, SVG con la penna, SVG pulito; Annulla su tutto, salvataggio da solo e file.
+- **Non ci sono ancora** (ognuno ha un posto previsto, nessuno chiede di rifare la pagina): il nastro che si piega sulla sua spina (oggi solo nel Compositore); ricalcare una foto; "torna al gesto" originale; chiudere una linea ad anello; "sono lo stesso pezzo?"; distanza tra le linee dentro un oggetto; più zone sul foglio, zone curve, fiori legati tra loro; grandezza che cambia attraverso il foglio; le manopole da tenere davanti; PDF; un pezzo che varia a caso tira di nuovo il dado quando lo si separa.
+- Verifiche: `tests/segno.test.ts` (21). Prova con le dita su telefono 412×860 e su computer 1366×800.
+
 **S5 · Compositore di scene · Claude**
 - Regole tra oggetti interi (`#1`): da dove cresce ogni oggetto, quali parti non si possono sovrapporre (le "teste"). Il resto delle regole di piantumazione arriva quando Gio le porta, "a seconda di cosa mi viene in mente" (`#23`).
 - Le scene diventano dati (oggetti più regole) invece di 3.000 righe di coordinate scritte a mano.
@@ -228,6 +235,9 @@ Ordine consigliato: Wave 0 (per il tratto è T0), poi S1 e T1 in parallelo, poi 
 | 16/12/2026 | Tratto: tutte le 30 penne restano visibili e tutti i parametri restano raggiungibili; i gessi contano quanto le 4 penne vere | Gio | decisa | `INTENTO.md` `#15`, `#18`, `#20`, `#43`, `#46` |
 | 16/12/2026 | Tratto: le penne si correggono subito, per famiglia, contro foto di penne uguali o simili; le scansioni di Gio servono dopo per la taratura fine | Claude | proposta | è quello che chiede `#42`; sostituisce "nessuna taratura prima delle scansioni" |
 | 16/12/2026 | Uscita del tratto: raster (più PDF/SVG semplici), senza vincoli di altri programmi per ora | Gio | decisa | `INTENTO.md` `#20` |
+| 21/12/2026 | Interfaccia unica: dita sul disegno, partitura sotto per la precisione ("A con la partitura di B") | Gio | decisa | scelta sua dai mockup (`#99`) |
+| 21/12/2026 | Cinque fasi: segno, oggetto, foglio, inchiostro, esporta | Gio | decisa per adesso | `#104`, `#105` |
+| 21/12/2026 | La pagina nuova è una vista sulla grammatica unica, senza un modello suo | Claude | proposta | `#103`: non deve essere un ostacolo |
 
 ---
 

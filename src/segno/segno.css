@@ -18,7 +18,7 @@ button:disabled { opacity: 0.28; cursor: default; }
 svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; display: block; }
 i { font-style: normal; }
 
-#hand { height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); overflow: hidden; user-select: none; -webkit-user-select: none; }
+#hand { height: 100dvh; padding-top: env(safe-area-inset-top, 0px); display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); overflow: hidden; user-select: none; -webkit-user-select: none; }
 
 /* In alto: il lavoro, e tornare indietro. */
 .testa { grid-area: 1 / 1; display: contents; }

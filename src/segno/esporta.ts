@@ -62,8 +62,26 @@ export function tela(ev: EvaluatedStroke[], r: Riquadro, pxPerMm: number, carta:
   return c;
 }
 
-export function scarica(nome: string, dati: Blob | string, tipo = 'text/plain'): void {
-  const url = URL.createObjectURL(typeof dati === 'string' ? new Blob([dati], { type: tipo }) : dati);
+interface Scaricatore {
+  save(q: { filename: string; data: Blob }): Promise<unknown>;
+}
+
+/** Consegna il file. Dentro claude.ai la pagina non puo' scaricare da sola: chiede al visore, che puo' anche dire di no. */
+export async function scarica(nome: string, dati: Blob | string, tipo = 'text/plain'): Promise<boolean> {
+  const blob = typeof dati === 'string' ? new Blob([dati], { type: tipo }) : dati;
+  const casa = (window as unknown as { claude?: { use?: (n: string) => Promise<Scaricatore | null> } }).claude;
+  if (casa?.use) {
+    try {
+      const d = await casa.use('downloads');
+      if (d) {
+        await d.save({ filename: nome, data: blob });
+        return true;
+      }
+    } catch {
+      return false;
+    }
+  }
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = nome;
@@ -71,6 +89,7 @@ export function scarica(nome: string, dati: Blob | string, tipo = 'text/plain'):
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return true;
 }
 
 /** Un nome di file che ogni computer accetta. */

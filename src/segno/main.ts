@@ -659,8 +659,8 @@ const AZIONI: Record<string, (a: string) => void> = {
   'con-carta': () => {
     ui.uscita.carta = !ui.uscita.carta;
   },
-  scarica: () => esci(),
-  'salva-file': () => scarica(`${nomeFile(doc().nome)}.hand.json`, scrivi(doc()), 'application/json'),
+  scarica: () => void esci(),
+  'salva-file': () => void scarica(`${nomeFile(doc().nome)}.hand.json`, scrivi(doc()), 'application/json'),
   'apri-file': () => file.click(),
   'lavoro-nuovo': () => apriLavoro({ ...lavoroNuovo({ ...memoria.miei(), ...Object.fromEntries(Object.entries(doc().oggetti).filter(([, o]) => !eVuoto(o))) }), foglio: foglioNuovo(), nome: nomeLavoroLibero() }),
   lavoro: (a) => {
@@ -740,9 +740,10 @@ async function esci(): Promise<void> {
     const b = riquadro(S().tratti.map((t) => t.punti)) ?? r;
     r = { x0: b.x0 - 8, y0: b.y0 - 8, x1: b.x1 + 8, y1: b.y1 + 8 };
   }
+  const no = 'Il file non è stato salvato.';
   if (u.tipo === 'linee') {
-    scarica(`${nome}-linee.svg`, svgLinee(lista, r, d.nome, (s) => larghezzaPenna(d.inchiostro, s.penId)), 'image/svg+xml');
-    return avviso('Fatto: linee pulite, in millimetri veri.');
+    const si = await scarica(`${nome}-linee.svg`, svgLinee(lista, r, d.nome, (s) => larghezzaPenna(d.inchiostro, s.penId)), 'image/svg+xml');
+    return avviso(si ? 'Fatto: linee pulite, in millimetri veri.' : no);
   }
   const carta = u.carta ? PAPER_SHEET_TONES[d.inchiostro.tono].hex : null;
   const pxPerMm = u.dpi / 25.4;
@@ -756,14 +757,16 @@ async function esci(): Promise<void> {
     await new Promise((x) => setTimeout(x, 0));
   }
   if (ev.length < lista.length) avviso(`${lista.length - ev.length} tratti non sono usciti con questa penna.`);
-  if (u.tipo === 'svg') scarica(`${nome}.svg`, svgPenna(ev, r, d.nome, carta), 'image/svg+xml');
+  let si: boolean;
+  if (u.tipo === 'svg') si = await scarica(`${nome}.svg`, svgPenna(ev, r, d.nome, carta), 'image/svg+xml');
   else {
     const c = tela(ev, r, pxPerMm, carta);
     const b = await new Promise<Blob | null>((x) => c.toBlob(x, 'image/png'));
     if (!b) return avviso('Il browser non regge un\'immagine così grande: prova con meno dpi.');
-    scarica(`${nome}.png`, b);
+    si = await scarica(`${nome}.png`, b);
   }
-  if (ev.length === lista.length) avviso('Fatto.');
+  if (!si) avviso(no);
+  else if (ev.length === lista.length) avviso('Fatto.');
 }
 
 // --- Comandi scritti -----------------------------------------------------------------

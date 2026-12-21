@@ -58,11 +58,12 @@ Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric 
 ```text
 inamorom/hand/
 ├── CLAUDE.md                                # Auto-loaded project rules & PR workflow
-├── INTENTO.md                               # Gio's organized creative intent & literal messages (#1..#74)
+├── INTENTO.md                               # Gio's organized creative intent & literal messages (#1..#105)
 ├── PIANO.md                                 # Single living plan (where we are, decisions, open questions)
 ├── README.md                                # Quickstart, scripts, and system overview
 ├── index.html                               # Vite SPA shell (100% offline, 0 external CDNs)
 ├── prove.html                               # [S1] Shell of the trial page (dev: /prove.html; `npm run build:prove` -> dist-prove/)
+├── segno.html                               # [S4] The one interface Gio chose: segno, oggetto, foglio, inchiostro, esporta (dev: /segno.html; `npm run build:segno` -> dist-segno/)
 ├── package.json                             # Vite + Vitest + TypeScript + polygon-clipping
 ├── docs/
 │   ├── handoff/                             # Reserved slot if Gio adds extra local excerpts
@@ -107,6 +108,10 @@ inamorom/hand/
 │   │                                        # disegni/: [S2] Gio's drawings written as data for the grammar (cascade, meadow flower, anemones, dandelion, ribbon); index.ts lists them with who chose their numbers
 │   ├── prove/                               # [S1] Trial page (NOT the Studio): Gio's anemone from base pieces in two interfaces
 │   │                                        # (nodes first, direct click beside it: #65) sharing one state + one control list (campi.ts)
+│   ├── segno/                               # [S4] Page segno.html. No model of its own: a sign is an `Oggetto` of core/grammatica, a "mossa" is one of its rules
+│   │                                        # modello.ts (edits write addresses, unknown ones survive), calcolo.ts (sign + sheet: heads avoid, soft stems bend),
+│   │                                        # mano.ts (freehand -> moves), stato.ts (document, undo, autosave, file), inchiostro.ts + esporta.ts (real pens, PNG/SVG),
+│   │                                        # palco.ts (drawing), partitura.ts (score + graphs), pannelli.ts (commands of the five phases), main.ts (hands and actions)
 │   └── studio/                              # 6-tab offline Atelier Studio UI (`>=12px` typography)
 │       ├── app.ts                           # Header, Global Paper Bar, Monochrome/Slate, __HAND_APP__
 │       ├── camera.ts                        # Macro Microscope Zoom (0.75x–12x), Pan, 48px/mm re-eval
@@ -115,7 +120,7 @@ inamorom/hand/
 │       └── views/                           # trattoLab (with 100% params + Break Mode), envelopeEditor,
 │                                            # experimentMatrix, proposalsView, calligraphyView, compositionView, notesView
 │                                            # (Wave 2 PAUSED: objectsView.ts not created yet)
-├── tests/                                   # Vitest suites (scene-fingerprints + helpers/fingerprint.ts, prove-pieces, one-model, object-fingerprints, grammatica, grammatica-disegni, grammatica-impronte, core, envelopes, object-nesting,
+├── tests/                                   # Vitest suites (segno, scene-fingerprints + helpers/fingerprint.ts, prove-pieces, one-model, object-fingerprints, grammatica, grammatica-disegni, grammatica-impronte, core, envelopes, object-nesting,
 │                                            # curve-generators, pen-vector, pen-texture, pen-hyperreal,
 │                                            # pen-explorations, calligraphy-composition)
 └── tools/
@@ -163,6 +168,7 @@ npm test                     # Vitest (all suites, incl. scene fingerprints; fon
 npm run test:update          # Re-record fingerprints after an INTENDED drawing change (explain why in the PR)
 npm run build                # Multi-file production build -> dist/
 npm run build:single         # Self-contained offline single HTML -> dist-single/index.html
+npm run build:segno          # The new interface as one self-contained HTML -> dist-segno/segno.html
 npm run build:prove          # S1 trial page as one self-contained HTML -> dist-prove/prove.html
 
 # 3. Optional Python tools (separate venv recommended, never commit binaries)

@@ -226,6 +226,36 @@
 
 ---
 
+### Tema 4d · Interfaccia nuova: chiara, con un percorso definito, potente e libera *(21/12/2026 · `#98–#105`)*
+
+- **`[#98]`** *(21/12/2026 — cerca dei problemi: almeno 50, su interfaccia, percorso, generalizzazione, esecuzione, bellezza)*:
+  > Ora ti farò condividere tutto l'ultimo lavoro da Agy Continua con il lavoro. Fammi delle domande. Il nostro obiettivo è quello di... Cioè, trova almeno 50 problemi da risolvere. Non capisco se la interfaccia grafica è chiara. A me non sembra chiara. Trova 50 problemi da risolvere anche sull'interfaccia grafica, sul workflow, sulla chiarezza del workflow, sulla generalizzazione, sull'esecuzione, sulla bellezza, su tutto quello che vuoi. Estremizza la parallelizzazione dei problemi, vai, divertiti.
+
+- **`[#99]`** *(21/12/2026 — vuole scegliere l'interfaccia guardando dei mockup)*:
+  > proponimi dei mokup non c'è l'ho chiara
+
+- **`[#100]`** *(21/12/2026 — conta che sia utilizzabile, prima della grafica)*:
+  > Gli intenti dell'interfaccia comunque, a parte la grafica che sono brutte quelle che ho visto, vabbè, quelle è un conto. Però l'intento dell'interfaccia è che sia utilizzabile, cioè non ho... Da qualche parte Antigravity ti avrebbe dovuto mettere i miei messaggi, me li recuperi, mi riesce a dire quello che gli avevo detto. Punto interrogativo.
+
+- **`[#101]`** *(21/12/2026 — per chi è hand)*:
+  > un misto tra programma professionale e una cosa per me più sul programma professionale
+
+- **`[#102]`** *(21/12/2026 — tirando un petalo ripetuto, cambia uno o cambiano tutti?)*:
+  > deve poter essere gestito non so
+
+- **`[#103]`** *(21/12/2026 — la nuova interfaccia non deve togliere possibilità)*:
+  > Mi raccomando che la nuova interfaccia non faccia da... non sia un ostacolo alle feature che vogliamo implementare.
+
+- **`[#104]`** *(21/12/2026 — il problema maggiore è il percorso)*:
+  > Per me il problema maggiore è avere un workflow ben definito. L'interfaccia grafica deve permettere un workflow definito, ben chiaro, ma comunque potente e, e libero.
+
+- **`[#105]`** *(21/12/2026 — sulle cinque macrofasi segno, oggetto, foglio, inchiostro, esporta)*:
+  > Per me così va bene per adesso. La parte disegno oggetto che non è ben chiara. Il punto che poi queste sono le macrofasi nel workflow. Tu devi avere delle idee precise di tutti i momenti in cui puoi decidere qualcosa.
+
+Su due schede con risposte pronte, lo stesso giorno, Gio ha scelto l'interfaccia "A con la partitura di B" (dita sul disegno, partitura sotto per la precisione) e "Sì, riparali" per i guasti che non chiedono scelte sue, in bozze separate: in `main` non entra niente senza di lui.
+
+---
+
 ### Tema 5 · Parametrizzazione, Color-Code multivista, Bianco/Nero astratto, Hardware & PDF grafia
 
 - **`[#22]`**:
