@@ -1,0 +1,87 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > arc-curve chain-walk 1`] = `"eb16b373360b714c"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > arc-curve cluster-burst 1`] = `"c9f5b011a2fd5ea7"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > arc-curve even 1`] = `"4838e9b770d61e28"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > arc-curve gradient-density 1`] = `"3d15ae9bc35f240e"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > arc-curve jittered 1`] = `"e346ac870601770c"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > arc-curve poisson 1`] = `"a4f3a38f6db0b995"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > band chain-walk 1`] = `"ff275aec71498bf5"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > band cluster-burst 1`] = `"6f248d77ca4b13df"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > band even 1`] = `"ca3924cb3eac3f48"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > band gradient-density 1`] = `"472470d8415dddcc"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > band jittered 1`] = `"f185007d13bfa213"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > band poisson 1`] = `"5a254c6b129d8110"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > cluster chain-walk 1`] = `"2fe78eca830efe77"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > cluster cluster-burst 1`] = `"8dc5e2bb2d8eb31c"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > cluster even 1`] = `"fd4e5583cee91ae8"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > cluster gradient-density 1`] = `"0e067db31c0541fd"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > cluster jittered 1`] = `"54018c3326b99b4d"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > cluster poisson 1`] = `"e87b196e86e10ef8"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > ellipse chain-walk 1`] = `"27d88205ec157f6a"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > ellipse cluster-burst 1`] = `"de53adaea00bee37"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > ellipse even 1`] = `"1046bfb71f040d64"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > ellipse gradient-density 1`] = `"b373be53a9c2418e"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > ellipse jittered 1`] = `"d130884fff22ec03"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > ellipse poisson 1`] = `"a8fe2ab9dd0aabd6"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > line chain-walk 1`] = `"77400d88ea6f9192"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > line cluster-burst 1`] = `"21cea29a270f586c"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > line even 1`] = `"ea517ec66d9904d9"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > line gradient-density 1`] = `"41e846deb156addb"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > line jittered 1`] = `"cdf74b3a2694e958"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > line poisson 1`] = `"93873711b3e846bc"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > rect chain-walk 1`] = `"13d7b97bed986405"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > rect cluster-burst 1`] = `"1d0e49ebd47f9624"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > rect even 1`] = `"aa677fab7f61fc46"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > rect gradient-density 1`] = `"a58ff5047b98b639"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > rect jittered 1`] = `"8a5d888fd33c066e"`;
+
+exports[`impronte del foglio > aree mai toccate a mano: 6 forme per 6 leggi > rect poisson 1`] = `"b3a6361ad5ccc55f"`;
+
+exports[`impronte del foglio > esempio cespuglio-diagonale-baffi 1`] = `"fbf6f182c98b1925"`;
+
+exports[`impronte del foglio > esempio due-fasce-radici 1`] = `"b1c537bf206dc8e3"`;
+
+exports[`impronte del foglio > esempio gomitolo-elicoidale 1`] = `"c3ffd95495597cec"`;
+
+exports[`impronte del foglio > esempio gradiente-anelli-corallo 1`] = `"e718d59a1b687301"`;
+
+exports[`impronte del foglio > esempio nastro-arioso-foglio 1`] = `"8d39b4ea63a480cc"`;
+
+exports[`impronte del foglio > esempio tre-specie-terreno 1`] = `"1342f862907bbbdd"`;
+
+exports[`impronte del foglio > esempio variazione-tre-specie 1`] = `"30a4284dc544c1dc"`;

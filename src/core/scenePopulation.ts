@@ -262,6 +262,36 @@ export interface GroundRibbonSpec {
   showSpineGuide?: boolean;
 }
 
+/** Un fiore di un'area: il suo nome fisso e il posto che occupa nella disposizione. */
+export interface ZoneRosterItem {
+  id: number;
+  place: number;
+}
+
+/**
+ * Chi c'è in un'area. Nasce la prima volta che si aggiunge o si toglie un fiore
+ * (prima non serve: i fiori sono 0..count-1, ciascuno al suo posto).
+ *
+ * L'identità (`id`) non cambia mai e non si riusa: i ritocchi restano al loro
+ * fiore. Nelle leggi a caso (poisson, cluster-burst) il posto è per sempre; in
+ * quelle regolari aggiungere un fiore stringe la fila, e ognuno va al posto
+ * nuovo più vicino (`setZoneCount`).
+ */
+export interface ZoneRoster {
+  /** Forma e legge per cui valgono i posti; se cambiano, i posti si ricompattano. */
+  law: string;
+  /** Quanti fiori aveva la disposizione di partenza. */
+  base: number;
+  /** Posti disposti dalla legge, compresi quelli lasciati vuoti da chi è stato tolto. */
+  places: number;
+  /** I fiori sul foglio, in ordine di nascita. */
+  items: ZoneRosterItem[];
+  /** Messi a dormire abbassando il numero; il primo a tornare è l'ultimo. */
+  asleep: ZoneRosterItem[];
+  /** Il prossimo nome mai usato. */
+  next: number;
+}
+
 export interface SpawnZone {
   id: string;
   label: string;
@@ -277,7 +307,13 @@ export interface SpawnZone {
   arcBulge?: number;
   rotationDeg: number;
   distribution: SpawnDistributionLaw;
-  count: number; // 0..80
+  /** 0..80. Per cambiarlo senza rimescolare i fiori usare `setZoneCount` / `removeInstance`. */
+  count: number;
+  roster?: ZoneRoster;
+  /** Posto dell'area nel conteggio di scena (mix "a turno", grafici per indice), fissato quando un'area prima di lei sparisce. */
+  firstIndex?: number;
+  /** Un'area copiata disegna come l'originale: stesso dado, preso dal suo nome. */
+  seedId?: string;
   minSpacingMm: number;
   jitter: number; // 0..1
   /** -1..+1 density warp for 'gradient-density' (+ packs near u=1, - near u=0). */
@@ -291,6 +327,11 @@ export interface SpawnZone {
   angleJitterDeg: number;
   /** Nominal elastic connector reach (mm); 0 = body sits directly on anchor. */
   reachMm: number;
+  /**
+   * Lo stelo segue l'oggetto della libreria finché `reachMm` vale ancora questo
+   * numero. Appena si cambia a mano la lunghezza, il legame si scioglie da sé.
+   */
+  reachLinkedMm?: number;
   respectSheetMargin: boolean;
   groundRibbon?: GroundRibbonSpec;
   /** Used when typeMix.mode === 'zone-assigned' (or when isSingleObject is true). */
@@ -381,6 +422,31 @@ export interface PopulationSolverConfig {
   allowSoftOverRigid?: boolean;
 }
 
+/** Ciò che si vede nel momento in cui un oggetto viene bloccato. Coordinate di foglio [0..1]. */
+export interface PinnedPose {
+  anchor: Vec2;
+  head: Vec2;
+  restHead: Vec2;
+  launchAngleRad: number;
+  headAngleRad: number;
+  scale: number;
+  reachMm: number;
+  aspectRatio: number;
+  loopCount: number;
+  archetypeId: ArchetypeId;
+  seedKey: string;
+  /** `rotationDeg` di quando è stato fermato: girarlo dopo conta da qui. */
+  rotationDeg: number;
+}
+
+/** Posa dell'oggetto nel momento in cui è stata disegnata la sua spina. */
+export interface SpineFrame {
+  /** Testa, in coordinate di foglio [0..1]. */
+  head: Vec2;
+  angleRad: number;
+  scale: number;
+}
+
 export interface ElementManualOverride {
   instanceId: string;
   anchorOffsetMm?: Vec2;
@@ -390,6 +456,15 @@ export interface ElementManualOverride {
   scale?: number;
   /** Pinned (📌): invMass = 0 during relaxation; unlocked neighbors dodge around it. */
   locked?: boolean;
+  /** Posa ferma di un oggetto bloccato (`lockInstance`). Senza, `locked` ferma la posizione di riposo. */
+  pinned?: PinnedPose;
+  /** Messo a mano (`moveInstance`): resta dov'è stato lasciato e si scansano gli altri. */
+  placed?: boolean;
+  /** Variazione da cui nasce il disegno; una copia porta quella dell'originale. */
+  seedKey?: string;
+  reachMm?: number;
+  aspectRatio?: number;
+  loopCount?: number;
   /** Temporary repulsion bypass (e.g. Alt+drag per #84). */
   suspendRepulsion?: boolean;
   archetypeId?: ArchetypeId;
@@ -397,10 +472,23 @@ export interface ElementManualOverride {
   connectorRigidity?: Partial<RigidityProfile>;
   /** Optional custom ribbon spine control points in normalized [0..1] sheet coordinates. */
   spineControlPoints?: Vec2[];
+  /** Senza, i punti valgono per la posa di riposo. Scritto da `setInstanceSpine`. */
+  spineFrame?: SpineFrame;
   spineContinuity?: Continuity;
   ribbonFoldStyle?: RibbonFoldStyle;
   ribbonThicknessScale?: number;
   showSpineGuide?: boolean;
+}
+
+/**
+ * Dove si erano assestati i fiori di un'area dopo l'ultimo gesto: spostamento
+ * dal riposo in mm, e il giro residuo della testa. Il calcolo riparte da qui,
+ * così togliere o fermare un fiore non fa ripartire da capo tutti gli altri.
+ * Vale finché le regole dell'area sono quelle (`rules`); se cambiano si ignora.
+ */
+export interface SettledZone {
+  rules: number;
+  at: Record<string, { x: number; y: number; turn: number }>;
 }
 
 export interface ScenePopulationSpec {
@@ -414,6 +502,8 @@ export interface ScenePopulationSpec {
   rigidityPolicy: SceneRigidityPolicy;
   solver: PopulationSolverConfig;
   manualOverrides: Record<string, ElementManualOverride>;
+  /** Assestamento per area, scritto dai gesti (`settleScene`). */
+  settled?: Record<string, SettledZone>;
   /** Optional self-contained custom parametric object definitions saved with the scene. */
   customObjects?: CustomObjectDefinition[];
   monochromeBlack: boolean;
@@ -490,6 +580,7 @@ export interface SolvedPart {
 export interface SolvedElementInstance {
   instanceId: string; // `${zoneId}:${slotIndex}`
   zoneId: string;
+  /** Nome fisso del fiore dentro la sua area (non il suo posto nella fila). */
   slotIndex: number;
   zoneU: number;
   globalIndex: number;
@@ -506,6 +597,10 @@ export interface SolvedElementInstance {
   loopCount: number;
   locked: boolean;
   hasManualOverride: boolean;
+  /** Messo a mano, e la mano chiedeva di andare oltre: dice che cosa l'ha fermato. */
+  stoppedBy?: 'margine';
+  /** Variazione da cui è nato il disegno (vedi `ElementManualOverride.seedKey`). */
+  seedKey: string;
   inkColor: string;
   evaluatedFields: Record<SpatialFieldTarget, number>;
   displacement: DisplacementVector;
@@ -532,6 +627,8 @@ export interface SolvedSpawnZone {
   worldCenterMm: Vec2;
   worldBoundaryMm: Vec2[];
   handles: ZoneHandlePositions;
+  /** Un oggetto messo da solo: si prende l'oggetto, l'area non ha maniglie sue. */
+  isSingleObject?: boolean;
   anchorsMm: Vec2[];
   groundRibbonSpines: CubicBezier[][];
   /** Exposed whenever zone.enabled && groundRibbon?.enabled && effective style !== 'none'. */
@@ -613,6 +710,7 @@ export type SceneHitTarget =
 const DEG_TO_RAD = Math.PI / 180;
 const MONO_BLACK = '#111214';
 const EPS = 1e-9;
+export const MAX_ZONE_COUNT = 80;
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -751,6 +849,19 @@ export function cloneScenePopulationSpec(spec: ScenePopulationSpec): ScenePopula
       ...ov,
       anchorOffsetMm: ov.anchorOffsetMm ? { ...ov.anchorOffsetMm } : undefined,
       headOffsetMm: ov.headOffsetMm ? { ...ov.headOffsetMm } : undefined,
+      ...(ov.pinned
+        ? {
+            pinned: {
+              ...ov.pinned,
+              anchor: { ...ov.pinned.anchor },
+              head: { ...ov.pinned.head },
+              restHead: { ...ov.pinned.restHead },
+            },
+          }
+        : {}),
+      ...(ov.spineFrame
+        ? { spineFrame: { ...ov.spineFrame, head: { ...ov.spineFrame.head } } }
+        : {}),
       bodyRigidity: ov.bodyRigidity ? { ...ov.bodyRigidity } : undefined,
       connectorRigidity: ov.connectorRigidity ? { ...ov.connectorRigidity } : undefined,
       spineControlPoints: ov.spineControlPoints
@@ -769,6 +880,15 @@ export function cloneScenePopulationSpec(spec: ScenePopulationSpec): ScenePopula
       origin: { ...z.origin },
       end: z.end ? { ...z.end } : undefined,
       size: { ...z.size },
+      ...(z.roster
+        ? {
+            roster: {
+              ...z.roster,
+              items: z.roster.items.map((it) => ({ ...it })),
+              asleep: z.roster.asleep.map((it) => ({ ...it })),
+            },
+          }
+        : {}),
       groundRibbon: z.groundRibbon
         ? {
             ...z.groundRibbon,
@@ -793,6 +913,19 @@ export function cloneScenePopulationSpec(spec: ScenePopulationSpec): ScenePopula
     rigidityPolicy: { ...spec.rigidityPolicy },
     solver: { ...spec.solver },
     manualOverrides,
+    ...(spec.settled
+      ? {
+          settled: Object.fromEntries(
+            Object.entries(spec.settled).map(([id, z]) => [
+              id,
+              {
+                rules: z.rules,
+                at: Object.fromEntries(Object.entries(z.at).map(([k, v]) => [k, { ...v }])),
+              },
+            ]),
+          ),
+        }
+      : {}),
     customObjects: spec.customObjects
       ? spec.customObjects.map((co) => ({ ...co }))
       : undefined,
@@ -1028,6 +1161,7 @@ export function addSingleObjectToSpec(
     fanSpreadDeg: 0,
     angleJitterDeg: 0,
     reachMm: clamp(reachMm, 0, 450),
+    ...(reachMm === arch.defaultReachMm ? { reachLinkedMm: clamp(reachMm, 0, 450) } : {}),
     respectSheetMargin: true,
     isSingleObject: true,
     assignedArchetypes: [
@@ -1083,6 +1217,14 @@ export function removeZoneFromSpec(
   zoneId: string,
 ): ScenePopulationSpec {
   const next = cloneScenePopulationSpec(spec);
+  const removedAt = next.zones.findIndex((z) => z.id === zoneId);
+  if (removedAt >= 0) {
+    // Chi viene dopo tiene il proprio turno: togliere un'area non cambia specie alle altre.
+    const { first } = zoneFirstIndices(next.zones);
+    for (let i = removedAt + 1; i < next.zones.length; i++) {
+      next.zones[i].firstIndex = first[i];
+    }
+  }
   next.zones = next.zones.filter((z) => z.id !== zoneId);
   const prefix = `${zoneId}:`;
   for (const key of Object.keys(next.manualOverrides)) {
@@ -1093,10 +1235,33 @@ export function removeZoneFromSpec(
   for (let i = 0; i < next.spatialFields.length; i++) {
     const f = next.spatialFields[i];
     if (f.zoneIds) {
+      const had = f.zoneIds.length > 0;
       f.zoneIds = f.zoneIds.filter((id) => id !== zoneId);
+      // Elenco vuoto vuol dire "tutte le aree": un grafico rimasto senza la sua si spegne.
+      if (had && f.zoneIds.length === 0) f.enabled = false;
     }
   }
   return next;
+}
+
+/**
+ * Da quale numero comincia ogni area nel conteggio di scena, e quanto fa il totale.
+ * Conta la disposizione di partenza (`roster.base`), non chi c'è adesso: aggiungere
+ * o togliere un fiore in un'area non fa cambiare turno a quelle dopo.
+ */
+export function zoneFirstIndices(zones: readonly SpawnZone[]): { first: number[]; total: number } {
+  const first: number[] = [];
+  let running = 0;
+  for (const z of zones) {
+    const start = z.firstIndex ?? running;
+    first.push(start);
+    // Anche un'area nascosta tiene i suoi turni: spegnerla non cambia le altre.
+    running = Math.max(
+      running,
+      start + (z.roster?.base ?? clamp(Math.round(z.count), 0, MAX_ZONE_COUNT)),
+    );
+  }
+  return { first, total: running };
 }
 
 export function createDefaultSpawnZone(shape: SpawnZoneShape, index: number): SpawnZone {
@@ -2565,6 +2730,9 @@ function evalQuadBezierTangent(p0: Vec2, ctrl: Vec2, p1: Vec2, t: number): Vec2 
   return normVec({ x: dx, y: dy });
 }
 
+/** La maniglia della quantità sta fuori dall'area, così non copre il piede di un fiore. */
+const DENSITY_HANDLE_GAP_MM = 7;
+
 function buildZoneWorldGeom(zone: SpawnZone, sheet: SheetSpec): ZoneWorldGeom {
   const rotRad = zone.rotationDeg * DEG_TO_RAD;
   const ux = { x: Math.cos(rotRad), y: Math.sin(rotRad) };
@@ -2646,8 +2814,20 @@ function buildZoneWorldGeom(zone: SpawnZone, sheet: SheetSpec): ZoneWorldGeom {
 
   const densityHandle =
     zone.shape === 'band' || zone.shape === 'rect'
-      ? addVec(center, addVec(scaleVec(ux, halfW), scaleVec(uy, halfH)))
-      : addVec(center, addVec(scaleVec(ux, halfW * 0.7071), scaleVec(uy, halfH * 0.7071)));
+      ? addVec(
+          center,
+          addVec(
+            scaleVec(ux, halfW + DENSITY_HANDLE_GAP_MM),
+            scaleVec(uy, halfH + DENSITY_HANDLE_GAP_MM),
+          ),
+        )
+      : addVec(
+          center,
+          addVec(
+            scaleVec(ux, halfW * 0.7071 + DENSITY_HANDLE_GAP_MM),
+            scaleVec(uy, halfH * 0.7071 + DENSITY_HANDLE_GAP_MM),
+          ),
+        );
 
   const handles: ZoneHandlePositions = {
     center,
@@ -2806,34 +2986,300 @@ function buildDensityInverseCdf(
   };
 }
 
+type CompiledField = { rule: SpatialFieldRule; compiled: CompiledSpineGraph };
+
+/** Densità lungo l'area (come nasce la fila) contro densità letta nella posizione vera. */
+function isAlongZoneDensity(f: CompiledField): boolean {
+  return f.rule.axis === 'along-zone' || f.rule.axis === 'index';
+}
+
+/**
+ * Trasporto dei punti secondo i grafici di densità letti sul foglio (x, y,
+ * radiale, diagonale). Una disposizione uniforme entra, una addensata esce:
+ * prima si sposta lungo `u` col peso medio della colonna, poi dentro la colonna.
+ */
+function buildPositionalDensityMap(
+  g: ZoneWorldGeom,
+  sheet: SheetSpec,
+  fields: CompiledField[],
+): ((p: RawZonePoint) => RawZonePoint) | null {
+  if (fields.length === 0) return null;
+  const shape = g.zone.shape;
+  const linear = shape === 'line' || shape === 'arc-curve';
+  const round = shape === 'ellipse' || shape === 'cluster';
+  const nU = 48;
+  const nQ = linear ? 1 : 24;
+
+  // (u, q) copre l'area in modo uniforme: q è l'altezza in un rettangolo, r² in un'ellisse.
+  const at = (u: number, q: number): Vec2 => {
+    if (linear) return evalZoneParametric(g, u, 0).pos;
+    if (!round) return evalZoneParametric(g, u, 2 * q - 1).pos;
+    const ang = u * Math.PI * 2;
+    const r = Math.sqrt(q);
+    return addVec(
+      g.center,
+      addVec(scaleVec(g.ux, Math.cos(ang) * g.halfW * r), scaleVec(g.uy, Math.sin(ang) * g.halfH * r)),
+    );
+  };
+
+  const cdfU = new Float64Array(nU + 1);
+  const cdfQ: Float64Array[] = [];
+  for (let i = 0; i < nU; i++) {
+    const u = (i + 0.5) / nU;
+    const col = new Float64Array(nQ + 1);
+    for (let j = 0; j < nQ; j++) {
+      const pos = at(u, (j + 0.5) / nQ);
+      let w = 1;
+      for (const f of fields) {
+        const r = f.rule;
+        const axisU = sampleAxisU(r.axis, pos, sheet, u, 0, 1, r.axisAngleDeg);
+        const val = clamp(evalCompiledSpineGraph(f.compiled, axisU, 1).value, r.valueMin, r.valueMax);
+        if (r.combineMode === 'replace') w = val;
+        else if (r.combineMode === 'add') w += val;
+        else w *= val;
+      }
+      col[j + 1] = col[j] + clamp(w, 0.05, 4);
+    }
+    cdfU[i + 1] = cdfU[i] + col[nQ];
+    cdfQ.push(col);
+  }
+
+  const invert = (cdf: Float64Array, raw: number): number => {
+    const n = cdf.length - 1;
+    const target = clamp(raw, 0, 1) * cdf[n];
+    let k = 0;
+    while (k < n - 1 && cdf[k + 1] < target) k++;
+    return clamp((k + (target - cdf[k]) / (cdf[k + 1] - cdf[k])) / n, 0, 1);
+  };
+
+  return (p) => {
+    if (linear) {
+      const u = invert(cdfU, p.u);
+      return { ...evalZoneParametric(g, u, 0), u };
+    }
+    const rel = subVec(p.pos, g.center);
+    const lx = dotVec(rel, g.ux) / g.halfW;
+    const ly = dotVec(rel, g.uy) / g.halfH;
+    const u0 = round ? ((Math.atan2(ly, lx) / (Math.PI * 2)) % 1 + 1) % 1 : (lx + 1) / 2;
+    const q0 = round ? lx * lx + ly * ly : (ly + 1) / 2;
+    const u = invert(cdfU, u0);
+    const col = cdfQ[Math.min(nU - 1, Math.floor(u * nU))];
+    // Chi sta sul bordo o al centro esatto ci resta.
+    const q = q0 <= 0 || q0 >= 1 ? clamp(q0, 0, 1) : invert(col, q0);
+    const pos = at(u, q);
+    if (!round) return { ...p, pos, u };
+    const normal = distVec(pos, g.center) > 1e-5 ? normVec(subVec(pos, g.center)) : g.uy;
+    return { ...p, pos, normal };
+  };
+}
+
+// ----------------------------------------------------------------------------
+// Chi c'è nell'area: identità fisse e posti
+// ----------------------------------------------------------------------------
+
+/** Leggi regolari: i posti sono una fila o una griglia, e cambiano se cambia il numero. */
+export function isOrderedLaw(law: SpawnDistributionLaw): boolean {
+  return law === 'even' || law === 'jittered' || law === 'gradient-density' || law === 'chain-walk';
+}
+
+/**
+ * Chi c'è nell'area in questo momento. Senza `zone.roster` sono i fiori
+ * 0..count-1, ciascuno al proprio posto. Se `count` è stato cambiato a mano, o
+ * la legge non è più quella, l'elenco si adegua senza toccare i nomi.
+ */
+export function resolveZoneRoster(zone: SpawnZone): ZoneRoster {
+  const count = clamp(Math.round(zone.count), 0, MAX_ZONE_COUNT);
+  const law = `${zone.shape}|${zone.distribution}`;
+  if (!zone.roster) {
+    return {
+      law,
+      base: count,
+      places: count,
+      items: Array.from({ length: count }, (_, i) => ({ id: i, place: i })),
+      asleep: [],
+      next: count,
+    };
+  }
+  const r: ZoneRoster = {
+    ...zone.roster,
+    items: zone.roster.items.map((it) => ({ ...it })),
+    asleep: zone.roster.asleep.map((it) => ({ ...it })),
+  };
+  if (r.law !== law) {
+    // Forma o legge nuova: i vuoti di prima non vogliono più dire niente.
+    const rank = [...r.items].sort((a, b) => a.place - b.place);
+    rank.forEach((it, i) => (it.place = i));
+    r.asleep.forEach((it, i) => (it.place = rank.length + i));
+    r.law = law;
+    r.base = rank.length;
+    r.places = rank.length + (isOrderedLaw(zone.distribution) ? 0 : r.asleep.length);
+  }
+  resizeRoster(r, count, isOrderedLaw(zone.distribution));
+  return r;
+}
+
+/** Porta l'elenco a `count` fiori. `keep` dice chi mettere a dormire per ultimo. */
+export function resizeRoster(
+  r: ZoneRoster,
+  count: number,
+  ordered: boolean,
+  keep: (id: number) => boolean = () => false,
+): void {
+  while (r.items.length < count) {
+    const back = r.asleep.pop();
+    if (back) {
+      r.items.push(ordered ? { id: back.id, place: r.places++ } : back);
+    } else {
+      r.items.push({ id: r.next++, place: r.places++ });
+    }
+  }
+  while (r.items.length > count) {
+    let at = r.items.length - 1;
+    for (let i = r.items.length - 1; i >= 0; i--) {
+      if (!keep(r.items[i].id)) {
+        at = i;
+        break;
+      }
+    }
+    const [gone] = r.items.splice(at, 1);
+    r.asleep.push(gone);
+    if (ordered) {
+      r.places--;
+      for (const it of r.items) if (it.place > gone.place) it.place--;
+    }
+  }
+}
+
+interface RawZonePoint {
+  pos: Vec2;
+  u: number;
+  tangent: Vec2;
+  normal: Vec2;
+}
+
 interface SampledAnchor {
+  id: number;
   pos: Vec2;
   zoneU: number;
   launchAngleRad: number;
 }
 
-function sampleZoneAnchors(
+/** I posti di una legge regolare. `draw(place)` dà i numeri a caso di chi sta lì. */
+function layOutOrderedPlaces(
   g: ZoneWorldGeom,
-  sheet: SheetSpec,
-  marginRect: Aabb2D,
-  seed: string | number,
-  densityFields: Array<{ rule: SpatialFieldRule; compiled: CompiledSpineGraph }>,
-): SampledAnchor[] {
+  count: number,
+  warpDensity: ((u: number) => number) | null,
+  zoneSeed: number,
+  draw: (place: number) => () => number,
+): RawZonePoint[] {
   const zone = g.zone;
-  const count = clamp(Math.round(zone.count), 0, 80);
-  if (!zone.enabled || count <= 0) return [];
-
-  const zoneSeed = hashSeed(`${seed}|zone:${zone.id}`);
-  const rng = mulberry32(zoneSeed);
-  const warpDensity = buildDensityInverseCdf(densityFields);
-  const warp = (u: number): number => (warpDensity ? warpDensity(u) : clamp(u, 0, 1));
-
-  const rawPoints: Array<{ pos: Vec2; u: number; tangent: Vec2; normal: Vec2 }> = [];
   const shape = zone.shape;
   const distLaw = zone.distribution;
   const jitter = clamp(zone.jitter, 0, 1);
+  const warp = (u: number): number => (warpDensity ? warpDensity(u) : clamp(u, 0, 1));
+  const rawPoints: RawZonePoint[] = [];
 
-  const sampleRandomInZone = (): { pos: Vec2; u: number; tangent: Vec2; normal: Vec2 } => {
+  if (distLaw === 'even' || distLaw === 'jittered') {
+    const jAmt = distLaw === 'jittered' ? jitter : 0;
+    if (shape === 'line' || shape === 'arc-curve') {
+      const cell = count > 1 ? 1 / (count - 1) : 0.5;
+      for (let i = 0; i < count; i++) {
+        const rng = draw(i);
+        const baseU = count === 1 ? 0.5 : warpDensity ? (i + 0.5) / count : i / (count - 1);
+        const u = clamp(warp(baseU) + (rng() - 0.5) * cell * jAmt, 0, 1);
+        rawPoints.push({ ...evalZoneParametric(g, u, 0), u });
+      }
+    } else if (shape === 'ellipse') {
+      const cell = 1 / Math.max(1, count);
+      for (let i = 0; i < count; i++) {
+        const rng = draw(i);
+        const u = (warp((i + 0.5) / count) + (rng() - 0.5) * cell * jAmt + 1) % 1;
+        const v = jAmt > 0 ? (rng() - 0.5) * jAmt * 0.45 : 0;
+        rawPoints.push({ ...evalZoneParametric(g, u, v), u });
+      }
+    } else if (shape === 'cluster') {
+      // Golden-angle Vogel spiral
+      const golden = 2.399963229728653;
+      for (let i = 0; i < count; i++) {
+        const rng = draw(i);
+        const frac = warp((i + 0.5) / count);
+        const r = clamp(Math.sqrt(frac) + (rng() - 0.5) * 0.25 * jAmt, 0.04, 0.98);
+        const ang = i * golden + (rng() - 0.5) * 0.6 * jAmt;
+        const u = ((ang / (Math.PI * 2)) % 1 + 1) % 1;
+        rawPoints.push({ ...evalZoneParametric(g, u, r), u: frac });
+      }
+    } else {
+      // rect | band: stratified grid
+      const aspect = Math.max(0.15, g.halfW / Math.max(1, g.halfH));
+      const cols =
+        shape === 'band' && (aspect > 2.2 || (count <= 4 && aspect >= 1.2))
+          ? count
+          : clamp(Math.round(Math.sqrt(count * aspect)), 1, count);
+      const rows = Math.max(1, Math.ceil(count / cols));
+      let placed = 0;
+      for (let r = 0; r < rows && placed < count; r++) {
+        const rowCols = r === rows - 1 ? count - placed : cols;
+        for (let c = 0; c < rowCols && placed < count; c++) {
+          const rng = draw(placed);
+          const baseU = rowCols === 1 ? 0.5 : (c + 0.5) / rowCols;
+          const baseV = rows === 1 ? (shape === 'band' ? ((c % 2 === 0 ? -1 : 1) * 0.22) : 0) : ((r + 0.5) / rows) * 2 - 1;
+          const u = clamp(warp(baseU) + ((rng() - 0.5) / Math.max(1, rowCols)) * jAmt, 0.01, 0.99);
+          const v = clamp(baseV + ((rng() - 0.5) * 2 / Math.max(1, rows)) * jAmt, -0.96, 0.96);
+          rawPoints.push({ ...evalZoneParametric(g, u, v), u });
+          placed++;
+        }
+      }
+    }
+  } else if (distLaw === 'gradient-density') {
+    const bias = clamp(zone.densityBias ?? 0.5, -1, 1);
+    const exp = Math.pow(2.5, -bias);
+    for (let i = 0; i < count; i++) {
+      const rng = draw(i);
+      const uLin = (i + 0.5) / count;
+      const uPow = Math.pow(uLin, exp);
+      const u = warp(uPow);
+      const v = (rng() - 0.5) * 2 * jitter * 0.65;
+      rawPoints.push({ ...evalZoneParametric(g, u, v), u });
+    }
+  } else {
+    // chain-walk: sequential stepping with smooth fbm1D transverse drift
+    for (let i = 0; i < count; i++) {
+      const baseU = count === 1 ? 0.5 : 0.04 + 0.92 * (i / (count - 1));
+      const u = warp(baseU);
+      const drift = fbm1D(i * 0.42 + 1.3, zoneSeed, 3) * (0.35 + 0.55 * jitter);
+      const v = clamp(drift, -0.92, 0.92);
+      rawPoints.push({ ...evalZoneParametric(g, u, v), u });
+    }
+  }
+  return rawPoints;
+}
+
+/** Quanti numeri a caso consuma ogni posto di una legge regolare (vedi sopra). */
+function drawsPerOrderedPlace(zone: SpawnZone): number {
+  if (zone.distribution === 'chain-walk') return 0;
+  if (zone.distribution === 'gradient-density') return 1;
+  if (zone.shape === 'line' || zone.shape === 'arc-curve') return 1;
+  if (zone.shape === 'ellipse') return zone.distribution === 'jittered' && zone.jitter > 0 ? 2 : 1;
+  return 2;
+}
+
+/**
+ * I posti di una legge a caso. I primi `base` nascono insieme e si ordinano
+ * lungo l'area; ogni nascita dopo ha il proprio dado e non sposta nessuno.
+ */
+function layOutRandomPlaces(
+  g: ZoneWorldGeom,
+  base: number,
+  places: number,
+  warpDensity: ((u: number) => number) | null,
+  baseRng: () => number,
+  birthRng: (place: number) => () => number,
+): RawZonePoint[] {
+  const zone = g.zone;
+  const shape = zone.shape;
+  const warp = (u: number): number => (warpDensity ? warpDensity(u) : clamp(u, 0, 1));
+
+  const sampleRandomInZone = (rng: () => number): RawZonePoint => {
     const u = warp(rng());
     if (shape === 'line' || shape === 'arc-curve') {
       return { ...evalZoneParametric(g, u, 0), u };
@@ -2857,67 +3303,20 @@ function sampleZoneAnchors(
     return { ...evalZoneParametric(g, u, r), u };
   };
 
-  if (zone.isSingleObject && count === 1) {
-    rawPoints.push({ pos: { ...g.center }, u: 0.5, tangent: g.ux, normal: g.uy });
-  } else if (distLaw === 'even' || distLaw === 'jittered') {
-    const jAmt = distLaw === 'jittered' ? jitter : 0;
-    if (shape === 'line' || shape === 'arc-curve') {
-      const cell = count > 1 ? 1 / (count - 1) : 0.5;
-      for (let i = 0; i < count; i++) {
-        const baseU = count === 1 ? 0.5 : warpDensity ? (i + 0.5) / count : i / (count - 1);
-        const u = clamp(warp(baseU) + (rng() - 0.5) * cell * jAmt, 0, 1);
-        rawPoints.push({ ...evalZoneParametric(g, u, 0), u });
-      }
-    } else if (shape === 'ellipse') {
-      const cell = 1 / Math.max(1, count);
-      for (let i = 0; i < count; i++) {
-        const u = (warp((i + 0.5) / count) + (rng() - 0.5) * cell * jAmt + 1) % 1;
-        const v = jAmt > 0 ? (rng() - 0.5) * jAmt * 0.45 : 0;
-        rawPoints.push({ ...evalZoneParametric(g, u, v), u });
-      }
-    } else if (shape === 'cluster') {
-      // Golden-angle Vogel spiral
-      const golden = 2.399963229728653;
-      for (let i = 0; i < count; i++) {
-        const frac = warp((i + 0.5) / count);
-        const r = clamp(Math.sqrt(frac) + (rng() - 0.5) * 0.25 * jAmt, 0.04, 0.98);
-        const ang = i * golden + (rng() - 0.5) * 0.6 * jAmt;
-        const u = ((ang / (Math.PI * 2)) % 1 + 1) % 1;
-        rawPoints.push({ ...evalZoneParametric(g, u, r), u: frac });
-      }
-    } else {
-      // rect | band: stratified grid
-      const aspect = Math.max(0.15, g.halfW / Math.max(1, g.halfH));
-      const cols =
-        shape === 'band' && (aspect > 2.2 || (count <= 4 && aspect >= 1.2))
-          ? count
-          : clamp(Math.round(Math.sqrt(count * aspect)), 1, count);
-      const rows = Math.max(1, Math.ceil(count / cols));
-      let placed = 0;
-      for (let r = 0; r < rows && placed < count; r++) {
-        const rowCols = r === rows - 1 ? count - placed : cols;
-        for (let c = 0; c < rowCols && placed < count; c++) {
-          const baseU = rowCols === 1 ? 0.5 : (c + 0.5) / rowCols;
-          const baseV = rows === 1 ? (shape === 'band' ? ((c % 2 === 0 ? -1 : 1) * 0.22) : 0) : ((r + 0.5) / rows) * 2 - 1;
-          const u = clamp(warp(baseU) + ((rng() - 0.5) / Math.max(1, rowCols)) * jAmt, 0.01, 0.99);
-          const v = clamp(baseV + ((rng() - 0.5) * 2 / Math.max(1, rows)) * jAmt, -0.96, 0.96);
-          rawPoints.push({ ...evalZoneParametric(g, u, v), u });
-          placed++;
-        }
-      }
-    }
-  } else if (distLaw === 'poisson') {
+  let addOne: (i: number, points: RawZonePoint[], rng: () => number) => RawZonePoint;
+
+  if (zone.distribution === 'poisson') {
     // Mitchell best-candidate (k = 12 trials/point, graceful fallback up to 24 retries)
     const minSpace = Math.max(1, zone.minSpacingMm);
-    for (let i = 0; i < count; i++) {
-      let bestCand = sampleRandomInZone();
+    addOne = (i, points, rng) => {
+      let bestCand = sampleRandomInZone(rng);
       let bestMinD = -1;
       const trials = i === 0 ? 1 : 24;
       for (let t = 0; t < trials; t++) {
-        const cand = t === 0 ? bestCand : sampleRandomInZone();
+        const cand = t === 0 ? bestCand : sampleRandomInZone(rng);
         let minD = Infinity;
-        for (let j = 0; j < rawPoints.length; j++) {
-          const d = distVec(cand.pos, rawPoints[j].pos);
+        for (let j = 0; j < points.length; j++) {
+          const d = distVec(cand.pos, points[j].pos);
           if (d < minD) minD = d;
         }
         if (minD > bestMinD) {
@@ -2926,21 +3325,20 @@ function sampleZoneAnchors(
         }
         if (t >= 11 && bestMinD >= minSpace) break;
       }
-      rawPoints.push(bestCand);
-    }
-    // Sort deterministically by u for clean along-zone ordering
-    rawPoints.sort((a, b) => a.u - b.u);
-  } else if (distLaw === 'cluster-burst') {
+      return bestCand;
+    };
+  } else {
+    // cluster-burst
     const spread = clamp(zone.clusterSpread ?? 0.45, 0.08, 1.0);
     const numNuclei = clamp(Math.round(1 + (1 - spread) * 2), 1, 3);
     const nuclei: Vec2[] = [];
     for (let k = 0; k < numNuclei; k++) {
       const nu = numNuclei === 1 ? 0.5 : (k + 0.5) / numNuclei;
-      nuclei.push(evalZoneParametric(g, warp(nu), (rng() - 0.5) * 0.4).pos);
+      nuclei.push(evalZoneParametric(g, warp(nu), (baseRng() - 0.5) * 0.4).pos);
     }
     const sigmaX = Math.max(3, g.halfW * (0.14 + 0.42 * spread));
     const sigmaY = Math.max(3, g.halfH * (0.14 + 0.42 * spread));
-    for (let i = 0; i < count; i++) {
+    addOne = (i, _points, rng) => {
       const nuc = nuclei[i % numNuclei];
       // Box-Muller Gaussian sample
       const u1 = Math.max(1e-6, rng());
@@ -2953,38 +3351,109 @@ function sampleZoneAnchors(
       const rel = subVec(clampedPt, g.center);
       const u = clamp(0.5 + dotVec(rel, g.ux) / Math.max(2, 2 * g.halfW), 0, 1);
       const normal = distVec(clampedPt, g.center) > 1e-5 ? normVec(subVec(clampedPt, g.center)) : g.uy;
-      rawPoints.push({ pos: clampedPt, u, tangent: g.ux, normal });
-    }
-    rawPoints.sort((a, b) => a.u - b.u);
-  } else if (distLaw === 'gradient-density') {
-    const bias = clamp(zone.densityBias ?? 0.5, -1, 1);
-    const exp = Math.pow(2.5, -bias);
-    for (let i = 0; i < count; i++) {
-      const uLin = (i + 0.5) / count;
-      const uPow = Math.pow(uLin, exp);
-      const u = warp(uPow);
-      const v = (rng() - 0.5) * 2 * jitter * 0.65;
-      rawPoints.push({ ...evalZoneParametric(g, u, v), u });
-    }
-  } else {
-    // chain-walk: sequential stepping with smooth fbm1D transverse drift
-    for (let i = 0; i < count; i++) {
-      const baseU = count === 1 ? 0.5 : 0.04 + 0.92 * (i / (count - 1));
-      const u = warp(baseU);
-      const drift = fbm1D(i * 0.42 + 1.3, zoneSeed, 3) * (0.35 + 0.55 * jitter);
-      const v = clamp(drift, -0.92, 0.92);
-      rawPoints.push({ ...evalZoneParametric(g, u, v), u });
-    }
+      return { pos: clampedPt, u, tangent: g.ux, normal };
+    };
   }
+
+  const points: RawZonePoint[] = [];
+  for (let i = 0; i < base; i++) points.push(addOne(i, points, baseRng));
+  // Sort deterministically by u for clean along-zone ordering
+  points.sort((a, b) => a.u - b.u);
+  for (let i = base; i < places; i++) points.push(addOne(i, points, birthRng(i)));
+  return points;
+}
+
+function densityFieldsOf(spec: ScenePopulationSpec, zoneId: string): CompiledField[] {
+  return spec.spatialFields
+    .filter(
+      (f) =>
+        f.enabled &&
+        f.knots.length > 0 &&
+        f.target === 'density' &&
+        (!f.zoneIds || f.zoneIds.length === 0 || f.zoneIds.includes(zoneId)),
+    )
+    .map((rule) => ({ rule, compiled: compileSpineGraph(rule.knots) }));
+}
+
+/** Dove cadono i posti di un'area regolare, senza tremolio. Serve a chi aggiunge o toglie fiori. */
+export function orderedPlacePositions(
+  spec: ScenePopulationSpec,
+  zone: SpawnZone,
+  places: number,
+): Vec2[] {
+  const g = buildZoneWorldGeom(zone, spec.sheet);
+  const fields = densityFieldsOf(spec, zone.id);
+  const map = buildPositionalDensityMap(g, spec.sheet, fields.filter((f) => !isAlongZoneDensity(f)));
+  const raw = layOutOrderedPlaces(
+    g,
+    places,
+    buildDensityInverseCdf(fields.filter(isAlongZoneDensity)),
+    hashSeed(`${spec.seed}|zone:${zone.seedId ?? zone.id}`),
+    () => () => 0.5,
+  );
+  return raw.map((p) => (map ? map(p) : p).pos);
+}
+
+function sampleZoneAnchors(
+  g: ZoneWorldGeom,
+  sheet: SheetSpec,
+  marginRect: Aabb2D,
+  seed: string | number,
+  densityFields: CompiledField[],
+): SampledAnchor[] {
+  const zone = g.zone;
+  if (!zone.enabled) return [];
+  const roster = resolveZoneRoster(zone);
+  if (roster.items.length === 0) return [];
+
+  const zoneSeed = hashSeed(`${seed}|zone:${zone.seedId ?? zone.id}`);
+  const rng = mulberry32(zoneSeed);
+  const warpDensity = buildDensityInverseCdf(densityFields.filter(isAlongZoneDensity));
+  const densityMap = buildPositionalDensityMap(
+    g,
+    sheet,
+    densityFields.filter((f) => !isAlongZoneDensity(f)),
+  );
+  const own = (what: string, n: number): (() => number) =>
+    mulberry32(hashSeed(`${seed}|zone:${zone.seedId ?? zone.id}|${what}:${n}`));
+
+  // Ogni fiore porta con sé i propri numeri a caso: quelli nati con l'area li
+  // prendono, nell'ordine, dal dado dell'area; quelli venuti dopo dal proprio.
+  let rawPoints: RawZonePoint[];
+  let baseAngles: number[];
+  if (zone.isSingleObject && roster.places === 1) {
+    rawPoints = [{ pos: { ...g.center }, u: 0.5, tangent: g.ux, normal: g.uy }];
+    baseAngles = [rng()];
+  } else if (isOrderedLaw(zone.distribution)) {
+    const k = drawsPerOrderedPlace(zone);
+    const stream = Array.from({ length: roster.base * (k + 1) }, () => rng());
+    baseAngles = stream.slice(roster.base * k);
+    const idAt = new Map(roster.items.map((it) => [it.place, it.id]));
+    rawPoints = layOutOrderedPlaces(g, roster.places, warpDensity, zoneSeed, (place) => {
+      const id = idAt.get(place);
+      if (id === undefined) return () => 0.5; // posto vuoto
+      if (id >= roster.base) return own('nato', id);
+      let n = id * k;
+      return () => stream[n++];
+    });
+  } else {
+    rawPoints = layOutRandomPlaces(g, roster.base, roster.places, warpDensity, rng, (place) =>
+      own('posto', place),
+    );
+    baseAngles = Array.from({ length: roster.base }, () => rng());
+  }
+  if (densityMap) rawPoints = rawPoints.map(densityMap);
 
   // Convert raw anchor samples into final SampledAnchor with launchAngleRad + margin clamp
   const anchors: SampledAnchor[] = [];
   const baseFixedRad = zone.growthAngleDeg * DEG_TO_RAD;
   const fanRad = zone.fanSpreadDeg * DEG_TO_RAD;
   const jitterRad = zone.angleJitterDeg * DEG_TO_RAD;
+  // Ensure sheet bounds sanity even when respectSheetMargin is false
+  const sheetRect: Aabb2D = { minX: 0, minY: 0, maxX: sheet.widthMm, maxY: sheet.heightMm };
 
-  for (let i = 0; i < rawPoints.length; i++) {
-    const rp = rawPoints[i];
+  for (const { id, place } of roster.items) {
+    const rp = rawPoints[place];
     const pos = zone.respectSheetMargin ? clampToAabb(rp.pos, marginRect) : rp.pos;
     let baseAngle = baseFixedRad;
     if (zone.growthAngleMode === 'zone-normal') {
@@ -2997,18 +3466,13 @@ function sampleZoneAnchors(
     }
     // Outward bouquet fan across zone parameter u ∈ [0, 1]
     const fanDelta = (0.5 - rp.u) * fanRad;
-    const angNoise = (rng() * 2 - 1) * jitterRad;
+    const angNoise = ((id < roster.base ? baseAngles[id] : own('angolo', id)()) * 2 - 1) * jitterRad;
     anchors.push({
-      pos,
+      id,
+      pos: clampToAabb(pos, sheetRect),
       zoneU: clamp(rp.u, 0, 1),
       launchAngleRad: baseAngle + fanDelta + angNoise,
     });
-  }
-
-  // Ensure sheet bounds sanity even when respectSheetMargin is false
-  const sheetRect: Aabb2D = { minX: 0, minY: 0, maxX: sheet.widthMm, maxY: sheet.heightMm };
-  for (let i = 0; i < anchors.length; i++) {
-    anchors[i].pos = clampToAabb(anchors[i].pos, sheetRect);
   }
 
   return anchors;
@@ -3033,6 +3497,8 @@ export interface DeformCubicChainsOptions {
   thicknessScale?: number;
   foldDamping?: number;
   amplitudeHintMm?: number;
+  /** Tratti che danno la misura dell'oggetto intero, quando se ne piega una parte alla volta. */
+  wholeObject?: CubicBezier[][];
 }
 
 interface RegularizedSpineFrame {
@@ -3498,7 +3964,7 @@ export function deformCubicChainsAlongSpine(
   const thicknessScale = clamp(opts?.thicknessScale ?? 1.0, 0.25, 3.0);
   const foldDamping = clamp(opts?.foldDamping ?? 0.85, 0, 1);
 
-  const box = fastControlAabb(localChains);
+  const box = fastControlAabb(opts?.wholeObject ?? localChains);
   const localSpanX = Math.max(4, box.maxX - box.minX);
   const ampHint = opts?.amplitudeHintMm ?? Math.max(4, 0.5 * (box.maxY - box.minY));
 
@@ -3611,7 +4077,7 @@ function buildGroundRibbonResult(
       style: effectiveStyle,
       amplitudeMm: amp,
       density,
-      seed: `${seed}|ribbon:${g.zone.id}`,
+      seed: `${seed}|ribbon:${g.zone.seedId ?? g.zone.id}`,
       continuity,
       thicknessScale,
       foldDamping,
@@ -3620,7 +4086,7 @@ function buildGroundRibbonResult(
   }
 
   // Legacy straight/arc path — 100% bit-identical for all existing Gio presets!
-  const rng = mulberry32(hashSeed(`${seed}|ribbon:${g.zone.id}`));
+  const rng = mulberry32(hashSeed(`${seed}|ribbon:${g.zone.seedId ?? g.zone.id}`));
   const spanLen = Math.max(12, distVec(g.p0, g.p1));
   const carrierAt = (u: number): { pos: Vec2; tan: Vec2; nrm: Vec2 } => {
     if (g.zone.shape === 'arc-curve') {
@@ -3820,7 +4286,11 @@ function pickTypeMixEntry(
     return list[list.length - 1];
   };
 
-  if (typeMix.mode === 'single') {
+  // La scelta fatta sull'area vince sempre sul mix della scena, che resta per chi non ha scelto.
+  const own =
+    zone.assignedArchetypes && zone.assignedArchetypes.length > 0 ? zone.assignedArchetypes : null;
+
+  if (typeMix.mode === 'single' && !own) {
     const found = typeMix.entries.find((e) => e.archetypeId === typeMix.singleArchetypeId);
     return {
       archetypeId: typeMix.singleArchetypeId,
@@ -3828,19 +4298,16 @@ function pickTypeMixEntry(
     };
   }
 
-  if (typeMix.mode === 'zone-assigned') {
-    const list =
-      zone.assignedArchetypes && zone.assignedArchetypes.length > 0
-        ? zone.assignedArchetypes
-        : typeMix.entries;
-    const chosen = pickWeighted(list);
+  if (typeMix.mode === 'zone-assigned' || typeMix.mode === 'single') {
+    const chosen = pickWeighted(own ?? typeMix.entries);
     return chosen
       ? { archetypeId: chosen.archetypeId, inkColor: chosen.inkColor ?? MONO_BLACK }
       : { archetypeId: typeMix.singleArchetypeId, inkColor: MONO_BLACK };
   }
 
-  const positive = typeMix.entries.filter((e) => e.weight > 0);
-  const list = positive.length > 0 ? positive : typeMix.entries;
+  const entries = own ?? typeMix.entries;
+  const positive = entries.filter((e) => e.weight > 0);
+  const list = positive.length > 0 ? positive : entries;
   if (list.length === 0) {
     return { archetypeId: typeMix.singleArchetypeId, inkColor: MONO_BLACK };
   }
@@ -4040,6 +4507,15 @@ interface WorkingElement {
   locked: boolean;
   suspendRepulsion: boolean;
   hasManualOverride: boolean;
+  /** Messo a mano: la mano vince su area, stelo e vicini; la fermano solo i margini. */
+  placed: boolean;
+  stoppedBy?: 'margine';
+  seedKey: string;
+  /** Da dove riparte l'assestamento: il riposo, o dove si era fermato (`settled`). */
+  startHeadPos: Vec2;
+  headTurnRad: number;
+  /** Punti della spina propria, nel riferimento della testa. */
+  localSpinePts?: Vec2[];
   inkColor: string;
   evaluatedFields: Record<SpatialFieldTarget, number>;
   invMass: number;
@@ -4249,33 +4725,174 @@ function enforceElementConstraints(
     }
   }
 
-  if (respectMargins) {
-    updateElementWorldBounds(el);
-    const aabb = getElementHeadUnionAabb(el);
-    if (aabb) {
-      let shiftX = 0;
-      let shiftY = 0;
-      const boxW = aabb.maxX - aabb.minX;
-      const boxH = aabb.maxY - aabb.minY;
-      const availW = marginRectMm.maxX - marginRectMm.minX;
-      const availH = marginRectMm.maxY - marginRectMm.minY;
-      if (boxW <= availW) {
-        if (aabb.minX < marginRectMm.minX) shiftX = marginRectMm.minX - aabb.minX;
-        else if (aabb.maxX > marginRectMm.maxX) shiftX = marginRectMm.maxX - aabb.maxX;
-      } else {
-        shiftX = 0.5 * (marginRectMm.minX + marginRectMm.maxX) - 0.5 * (aabb.minX + aabb.maxX);
-      }
-      if (boxH <= availH) {
-        if (aabb.minY < marginRectMm.minY) shiftY = marginRectMm.minY - aabb.minY;
-        else if (aabb.maxY > marginRectMm.maxY) shiftY = marginRectMm.maxY - aabb.maxY;
-      } else {
-        shiftY = 0.5 * (marginRectMm.minY + marginRectMm.maxY) - 0.5 * (aabb.minY + aabb.maxY);
-      }
-      if (shiftX !== 0 || shiftY !== 0) {
-        el.headPos.x += shiftX;
-        el.headPos.y += shiftY;
-      }
+  if (respectMargins) clampHeadToMargins(el, marginRectMm);
+}
+
+/**
+ * Riporta la testa dentro i margini. Se è più grande dello spazio la centra,
+ * tranne quando è stata messa a mano (`keepOversized`): lì decide la mano.
+ */
+function clampHeadToMargins(
+  el: WorkingElement,
+  marginRectMm: Aabb2D,
+  keepOversized = false,
+): boolean {
+  updateElementWorldBounds(el);
+  const aabb = getElementHeadUnionAabb(el);
+  if (!aabb) return false;
+  const shift = (lo: number, hi: number, min: number, max: number): number => {
+    if (hi - lo > max - min) return keepOversized ? 0 : 0.5 * (min + max) - 0.5 * (lo + hi);
+    if (lo < min) return min - lo;
+    if (hi > max) return max - hi;
+    return 0;
+  };
+  const dx = shift(aabb.minX, aabb.maxX, marginRectMm.minX, marginRectMm.maxX);
+  const dy = shift(aabb.minY, aabb.maxY, marginRectMm.minY, marginRectMm.maxY);
+  if (dx === 0 && dy === 0) return false;
+  el.headPos.x += dx;
+  el.headPos.y += dy;
+  return true;
+}
+
+/** La testa si orienta in parte lungo la corda dello stelo. */
+function compliantHeadAngle(
+  anchor: Vec2,
+  head: Vec2,
+  restAngleRad: number,
+  reachMm: number,
+  compliance: number,
+): number | null {
+  if (reachMm <= 1 || compliance <= 0) return null;
+  const dx = head.x - anchor.x;
+  const dy = head.y - anchor.y;
+  if (dx * dx + dy * dy <= 4) return null;
+  const maxDelta = 35 * DEG_TO_RAD;
+  return (
+    restAngleRad +
+    clamp(wrapAngle(Math.atan2(dy, dx) - restAngleRad) * compliance, -maxDelta, maxDelta)
+  );
+}
+
+function applyHeadingCompliance(el: WorkingElement): void {
+  const angle = compliantHeadAngle(
+    el.anchorPos,
+    el.headPos,
+    el.restHeadAngleRad,
+    el.reachMm,
+    el.rotCompliance,
+  );
+  if (angle !== null) el.headAngleRad = angle + el.headTurnRad;
+}
+
+/** Impronta delle regole che dispongono i fiori di un'area: tutto tranne chi c'è e dove sta l'area. */
+function zoneRulesKey(spec: ScenePopulationSpec, zone: SpawnZone): number {
+  const {
+    label: _label,
+    enabled: _enabled,
+    count: _count,
+    roster: _roster,
+    firstIndex: _firstIndex,
+    origin: _origin,
+    end: _end,
+    groundRibbon: _ground,
+    ...rules
+  } = zone;
+  const fields = spec.spatialFields
+    .filter((f) => f.enabled && (!f.zoneIds?.length || f.zoneIds.includes(zone.id)))
+    .map(({ zoneIds: _zoneIds, ...f }) => f);
+  const { sheet, seed, typeMix, rigidityPolicy, solver } = spec;
+  return hashSeed(JSON.stringify([rules, fields, sheet, seed, typeMix, rigidityPolicy, solver]));
+}
+
+/**
+ * Ricorda dove stanno adesso tutti gli oggetti, così il prossimo gesto muove
+ * solo chi tocca. Va chiamata sulla scena prima del gesto; non cambia il disegno.
+ */
+export function settleScene(
+  spec: ScenePopulationSpec,
+  solved: SolvedScenePopulation,
+): ScenePopulationSpec {
+  if (Math.round(spec.solver.iterations) <= 0) return spec;
+  const settled: Record<string, SettledZone> = {};
+  for (const zone of spec.zones) settled[zone.id] = { rules: zoneRulesKey(spec, zone), at: {} };
+  for (const el of solved.elements) {
+    if (!settled[el.zoneId]) continue;
+    // Chi è fermo o messo a mano tiene il ricordo di prima: è il posto a cui torna.
+    const ov = spec.manualOverrides[el.instanceId];
+    const before = spec.settled?.[el.zoneId];
+    if (ov?.placed || (el.locked && ov?.pinned)) {
+      const home = before?.rules === settled[el.zoneId].rules ? before.at[el.slotIndex] : undefined;
+      if (home) settled[el.zoneId].at[el.slotIndex] = home;
+      if (home || !ov.placed) continue;
     }
+    const bodies = el.parts.filter((p) => p.role === 'body' || p.role === 'crown');
+    const angle = compliantHeadAngle(
+      el.anchorPos,
+      el.finalHeadPos,
+      el.restHeadAngleRad,
+      el.reachMm,
+      bodies[bodies.length - 1]?.rigidity.rotationCompliance ?? 0.4,
+    );
+    settled[el.zoneId].at[el.slotIndex] = {
+      x: el.displacement.deltaMm.x,
+      y: el.displacement.deltaMm.y,
+      turn: angle === null || el.locked ? 0 : el.finalHeadAngleRad - angle,
+    };
+  }
+  return { ...spec, settled };
+}
+
+function isRibbonArchetype(archetypeId: ArchetypeId): boolean {
+  return (
+    archetypeId === 'nastro-continuo' ||
+    getCustomObjectDefinition(archetypeId)?.baseBodyKind === 'nastro'
+  );
+}
+
+/**
+ * Piega l'oggetto intero lungo la sua spina, nel riferimento della testa: da lì
+ * in poi si sposta, gira e si scansa come ogni altro oggetto. Lo stile di piega
+ * ridisegna solo i nastri; un fiore piegato resta quel fiore.
+ */
+function bendPartsAlongSpine(
+  parts: WorkingPart[],
+  localPts: Vec2[],
+  ov: ElementManualOverride,
+  isRibbon: boolean,
+  scale: number,
+  loopCount: number,
+  seed: number,
+): void {
+  const continuity: Continuity = ov.spineContinuity ?? 'G2';
+  const thicknessScale = clamp(ov.ribbonThicknessScale ?? 1.0, 0.25, 3.0);
+  const movable = parts.filter(
+    (wp) =>
+      wp.localGeom && wp.blueprint.role !== 'connector' && wp.blueprint.role !== 'anchor-root',
+  );
+  const wholeObject = movable.flatMap((wp) => wp.localGeom!.spines);
+  for (const wp of movable) {
+    const lg = wp.localGeom!;
+    const isBody = wp.blueprint.role === 'body' || wp.blueprint.role === 'crown';
+    const spines =
+      isRibbon && isBody && ov.ribbonFoldStyle !== undefined
+        ? deformRibbonAlongSpine(localPts, {
+            style: ov.ribbonFoldStyle,
+            amplitudeMm: clamp(14 * scale, 2, 56),
+            density: clamp(0.65 + 0.28 * loopCount, 0.3, 2.0),
+            seed,
+            continuity,
+            thicknessScale,
+            foldDamping: 0.85,
+          })
+        : deformCubicChainsAlongSpine(lg.spines, localPts, {
+            continuity,
+            thicknessScale,
+            foldDamping: 0.85,
+            wholeObject,
+          });
+    if (spines.length === 0) continue;
+    wp.localGeom = { ...lg, spines, obbAlign: 'pca' };
+    wp.localBounds = computePartBounds(spines, wp.rigidity.boundsKind, wp.rigidity.paddingMm, 'pca');
   }
 }
 
@@ -4306,9 +4923,12 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
   const solvedZones: SolvedSpawnZone[] = [];
   interface StagedSpawn {
     zoneGeom: ZoneWorldGeom;
-    slotIndex: number;
+    solvedZone: SolvedSpawnZone;
+    orderInZone: number;
+    globalIndex: number;
     anchor: SampledAnchor;
   }
+  const firstIndices = zoneFirstIndices(spec.zones);
   const stagedSpawns: StagedSpawn[] = [];
 
   for (let zi = 0; zi < spec.zones.length; zi++) {
@@ -4327,6 +4947,7 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
       worldCenterMm: g.center,
       worldBoundaryMm: g.boundary,
       handles: g.handles,
+      ...(zone.isSingleObject && anchors.length <= 1 ? { isSingleObject: true } : {}),
       anchorsMm: anchors.map((a) => ({ ...a.pos })),
       groundRibbonSpines: ribbonRes.spines,
       ...(ribbonRes.ribbonSpine ? { ribbonSpine: ribbonRes.ribbonSpine } : {}),
@@ -4335,7 +4956,9 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
     for (let si = 0; si < anchors.length; si++) {
       stagedSpawns.push({
         zoneGeom: g,
-        slotIndex: si,
+        solvedZone: solvedZones[zi],
+        orderInZone: si,
+        globalIndex: firstIndices.first[zi] + anchors[si].id,
         anchor: anchors[si],
       });
     }
@@ -4344,13 +4967,23 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
   // ==========================================================================
   // Step 2 — Archetype Assignment, Spatial Fields & Cached Local Prototypes
   // ==========================================================================
-  const totalCount = stagedSpawns.length;
+  const totalCount = firstIndices.total;
+  const maxIters = clamp(Math.round(spec.solver.iterations), 0, 40);
+  const settledZones = new Map<string, SettledZone>();
+  if (spec.settled) {
+    for (const zone of spec.zones) {
+      const memory = spec.settled[zone.id];
+      if (memory && memory.rules === zoneRulesKey(spec, zone)) settledZones.set(zone.id, memory);
+    }
+  }
   const working: WorkingElement[] = [];
 
-  for (let gi = 0; gi < totalCount; gi++) {
-    const st = stagedSpawns[gi];
+  for (let si = 0; si < stagedSpawns.length; si++) {
+    const st = stagedSpawns[si];
+    const gi = st.globalIndex;
     const zone = st.zoneGeom.zone;
-    const instanceId = `${zone.id}:${st.slotIndex}`;
+    const slotIndex = st.anchor.id;
+    const instanceId = `${zone.id}:${slotIndex}`;
     const override = spec.manualOverrides[instanceId];
     const hasManualOverride = Boolean(
       override &&
@@ -4359,6 +4992,7 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
           override.rotationDeg !== undefined ||
           override.scale !== undefined ||
           override.locked !== undefined ||
+          override.placed !== undefined ||
           override.suspendRepulsion !== undefined ||
           override.archetypeId !== undefined ||
           override.bodyRigidity !== undefined ||
@@ -4370,17 +5004,18 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
           override.showSpineGuide !== undefined),
     );
 
-    const elemSeed = hashSeed(`${spec.seed}|inst:${instanceId}`);
-    const elemRng = mulberry32(elemSeed);
+    const pinned = override?.locked ? override.pinned : undefined;
+    const ownSeedKey = `${spec.seed}|inst:${zone.seedId ?? zone.id}:${slotIndex}`;
+    const seedKey = pinned?.seedKey ?? override?.seedKey ?? ownSeedKey;
+    const elemSeed = hashSeed(seedKey);
+    const elemRng = mulberry32(hashSeed(ownSeedKey));
 
-    const anchorPos = override?.anchorOffsetMm
-      ? addVec(st.anchor.pos, override.anchorOffsetMm)
-      : { ...st.anchor.pos };
-
-    const solvedZ = solvedZones.find((sz) => sz.zoneId === zone.id);
-    if (solvedZ && override?.anchorOffsetMm && solvedZ.anchorsMm[st.slotIndex]) {
-      solvedZ.anchorsMm[st.slotIndex] = { ...anchorPos };
-    }
+    const anchorPos = pinned
+      ? zoneNormToWorldMm(pinned.anchor, spec.sheet)
+      : override?.anchorOffsetMm
+        ? addVec(st.anchor.pos, override.anchorOffsetMm)
+        : { ...st.anchor.pos };
+    st.solvedZone.anchorsMm[st.orderInZone] = { ...anchorPos };
 
     const mixPick = pickTypeMixEntry(
       spec.typeMix,
@@ -4392,7 +5027,7 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
       totalCount,
       elemRng,
     );
-    const archetypeId = override?.archetypeId ?? mixPick.archetypeId;
+    const archetypeId = override?.archetypeId ?? pinned?.archetypeId ?? mixPick.archetypeId;
     const archetype = getElementArchetype(archetypeId);
     const customInk = getCustomObjectDefinition(archetypeId)?.inkColor;
     const inkColor = spec.monochromeBlack
@@ -4404,7 +5039,11 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
     // Evaluate all enabled SpatialFieldRules for this element
     const evaluatedFields: Record<SpatialFieldTarget, number> = {
       scale: 1.0,
-      reachMm: zone.reachMm,
+      // Finché nessuno l'ha cambiato a mano, lo stelo è quello dell'oggetto.
+      reachMm:
+        zone.reachLinkedMm !== undefined && zone.reachMm === zone.reachLinkedMm
+          ? archetype.defaultReachMm
+          : zone.reachMm,
       leanDeg: 0,
       aspectRatio: archetype.defaultAspectRatio,
       loopCount: archetype.defaultLoopCount,
@@ -4439,13 +5078,21 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
     }
 
     const scale = clamp(
-      override?.scale !== undefined ? override.scale : evaluatedFields.scale,
+      override?.scale ?? pinned?.scale ?? evaluatedFields.scale,
       0.2,
       4.0,
     );
-    const reachMm = clamp(evaluatedFields.reachMm, 0, 450);
-    const aspectRatio = clamp(evaluatedFields.aspectRatio, 0.35, 4.0);
-    const loopCount = clamp(Math.round(evaluatedFields.loopCount), 1, 6);
+    const reachMm = clamp(pinned?.reachMm ?? override?.reachMm ?? evaluatedFields.reachMm, 0, 450);
+    const aspectRatio = clamp(
+      pinned?.aspectRatio ?? override?.aspectRatio ?? evaluatedFields.aspectRatio,
+      0.35,
+      4.0,
+    );
+    const loopCount = clamp(
+      Math.round(pinned?.loopCount ?? override?.loopCount ?? evaluatedFields.loopCount),
+      1,
+      6,
+    );
     const leanRad = evaluatedFields.leanDeg * DEG_TO_RAD;
 
     // Resolve per-part rigidity profiles with strict precedence:
@@ -4546,19 +5193,49 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
       );
     }
 
-    const launchAngleRad = st.anchor.launchAngleRad;
+    const launchAngleRad = pinned?.launchAngleRad ?? st.anchor.launchAngleRad;
     const restAngleNoOverride = launchAngleRad + leanRad;
     const restHeadAngleRad =
-      restAngleNoOverride + (override?.rotationDeg !== undefined ? override.rotationDeg * DEG_TO_RAD : 0);
+      (pinned?.headAngleRad ?? restAngleNoOverride) +
+      ((override?.rotationDeg ?? 0) - (pinned?.rotationDeg ?? 0)) * DEG_TO_RAD;
     const launchDir = unitFromAngle(restAngleNoOverride);
     const nominalHeadPos = addVec(anchorPos, scaleVec(launchDir, reachMm));
-    const restHeadPos = override?.headOffsetMm
-      ? addVec(nominalHeadPos, override.headOffsetMm)
-      : nominalHeadPos;
+    const restHeadPos = pinned
+      ? zoneNormToWorldMm(pinned.restHead, spec.sheet)
+      : override?.headOffsetMm
+        ? addVec(nominalHeadPos, override.headOffsetMm)
+        : nominalHeadPos;
+
+    let localSpinePts: Vec2[] | undefined;
+    if (override?.spineControlPoints && override.spineControlPoints.length >= 2) {
+      const frame = override.spineFrame;
+      const origin = frame ? zoneNormToWorldMm(frame.head, spec.sheet) : nominalHeadPos;
+      const turn = -(frame ? frame.angleRad : restAngleNoOverride);
+      const grow = frame ? scale / Math.max(0.05, frame.scale) : 1;
+      localSpinePts = override.spineControlPoints.map((pt) =>
+        scaleVec(rotVec(subVec(zoneNormToWorldMm(pt, spec.sheet), origin), turn), grow),
+      );
+      bendPartsAlongSpine(
+        resolvedParts,
+        localSpinePts,
+        override,
+        isRibbonArchetype(archetype.id),
+        scale,
+        loopCount,
+        elemSeed,
+      );
+    }
 
     const locked = Boolean(override?.locked);
+    const placed = Boolean(override?.placed) && !locked;
+    const memory = maxIters > 0 && !locked ? settledZones.get(zone.id)?.at[slotIndex] : undefined;
+    const startHeadPos = pinned
+      ? zoneNormToWorldMm(pinned.head, spec.sheet)
+      : memory && !placed
+        ? addVec(restHeadPos, memory)
+        : { x: restHeadPos.x, y: restHeadPos.y };
     const invMass =
-      locked || bodyAnchored
+      locked || placed || bodyAnchored
         ? 0
         : bodySlideOnZone
           ? 1.0
@@ -4568,7 +5245,7 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
       instanceId,
       zoneId: zone.id,
       zoneGeom: st.zoneGeom,
-      slotIndex: st.slotIndex,
+      slotIndex,
       zoneU: st.anchor.zoneU,
       globalIndex: gi,
       archetype,
@@ -4576,7 +5253,9 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
       anchorPos,
       launchAngleRad,
       restHeadPos,
-      headPos: { x: restHeadPos.x, y: restHeadPos.y },
+      headPos: { ...startHeadPos },
+      startHeadPos,
+      headTurnRad: memory?.turn ?? 0,
       restHeadAngleRad,
       headAngleRad: restHeadAngleRad,
       scale,
@@ -4586,6 +5265,9 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
       locked,
       suspendRepulsion: Boolean(override?.suspendRepulsion),
       hasManualOverride,
+      placed,
+      seedKey,
+      localSpinePts,
       inkColor,
       evaluatedFields,
       invMass,
@@ -4594,6 +5276,19 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
       parts: resolvedParts,
     };
 
+    if (memory) applyHeadingCompliance(el);
+    if (placed && maxIters > 0) {
+      applyHeadingCompliance(el);
+      // Una spina disegnata a mano sta dove è stata disegnata.
+      if (spec.solver.respectMargins && !localSpinePts) {
+        const wanted = { x: el.headPos.x, y: el.headPos.y };
+        if (clampHeadToMargins(el, marginRectMm, true)) {
+          el.stoppedBy = 'margine';
+          // Senza stelo l'oggetto è tutt'uno col suo piede.
+          if (reachMm <= 1) el.anchorPos = addVec(el.anchorPos, subVec(el.headPos, wanted));
+        }
+      }
+    }
     updateElementWorldBounds(el);
     working.push(el);
   }
@@ -4601,7 +5296,6 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
   // ==========================================================================
   // Step 3 — Zero-Alloc Alternating-Sweep Gauss-Seidel Budgeted PBD Relaxation
   // ==========================================================================
-  const maxIters = clamp(Math.round(spec.solver.iterations), 0, 40);
   const repulsionStrength = clamp(spec.solver.repulsionStrength, 0, 1);
   const stemElasticity = clamp(spec.solver.stemElasticity, 0, 1);
   const maxAllowedRigid = Math.max(0, Math.round(spec.solver.maxAllowedRigidOverlaps));
@@ -4623,7 +5317,7 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
         prevY[i] = working[i].headPos.y;
       }
 
-      // 1. Gently pull toward restHeadPos during initial iterations (tapers cleanly to 0
+      // 1. Gently pull toward startHeadPos (rest, or the settled pose) during initial iterations (tapers cleanly to 0
       //    so the tether never fights collision separation into steady-state residual overlaps!)
       const tetherFade = Math.max(0, 1 - iter / Math.max(1, maxIters * 0.34));
       const tetherGain = (1 - stemElasticity) * 0.14 * tetherFade;
@@ -4631,8 +5325,8 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
         for (let i = 0; i < working.length; i++) {
           const el = working[i];
           if (el.locked || el.invMass <= 0) continue;
-          el.headPos.x += (el.restHeadPos.x - el.headPos.x) * tetherGain;
-          el.headPos.y += (el.restHeadPos.y - el.headPos.y) * tetherGain;
+          el.headPos.x += (el.startHeadPos.x - el.headPos.x) * tetherGain;
+          el.headPos.y += (el.startHeadPos.y - el.headPos.y) * tetherGain;
           updateElementWorldBounds(el);
         }
       }
@@ -4694,20 +5388,7 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
         const el = working[i];
         if (!el.locked && el.invMass > 0) {
           enforceElementConstraints(el, stemElasticity, spec.solver.respectMargins, marginRectMm);
-          if (allowHeadingUpdate && el.reachMm > 1 && el.rotCompliance > 0) {
-            const dx = el.headPos.x - el.anchorPos.x;
-            const dy = el.headPos.y - el.anchorPos.y;
-            if (dx * dx + dy * dy > 4) {
-              const chordAng = Math.atan2(dy, dx);
-              const maxDelta = 35 * DEG_TO_RAD;
-              const delta = clamp(
-                wrapAngle(chordAng - el.restHeadAngleRad) * el.rotCompliance,
-                -maxDelta,
-                maxDelta,
-              );
-              el.headAngleRad = el.restHeadAngleRad + delta;
-            }
-          }
+          if (allowHeadingUpdate) applyHeadingCompliance(el);
           updateElementWorldBounds(el);
           const actualStep = Math.hypot(el.headPos.x - prevX[i], el.headPos.y - prevY[i]);
           if (actualStep > maxStepMm) maxStepMm = actualStep;
@@ -4742,12 +5423,8 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
   for (let i = 0; i < working.length; i++) {
     const el = working[i];
     const override = spec.manualOverrides[el.instanceId];
-    const customDef = getCustomObjectDefinition(el.archetype.id);
-    const isNastroLike =
-      el.archetype.id === 'nastro-continuo' || customDef?.baseBodyKind === 'nastro';
-    const hasCustomSpine = Boolean(
-      override?.spineControlPoints && override.spineControlPoints.length >= 2,
-    );
+    const isNastroLike = isRibbonArchetype(el.archetype.id);
+    const hasCustomSpine = Boolean(el.localSpinePts);
 
     const dispDelta = subVec(el.headPos, el.restHeadPos);
     const dispLen = lenVec(dispDelta);
@@ -4762,14 +5439,13 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
     const headDir = unitFromAngle(el.headAngleRad);
     const anchorSocket = createSocket(el.anchorPos, launchDir, 'free', 'G1');
 
-    let customSpinePtsMm: Vec2[] | undefined;
     let instanceRibbonSpine: SolvedRibbonSpine | undefined;
     let spineStartSocket: SocketFrame | undefined;
     let spineEndSocket: SocketFrame | undefined;
 
-    if (hasCustomSpine) {
-      customSpinePtsMm = override!.spineControlPoints!.map((pt) =>
-        zoneNormToWorldMm(pt, spec.sheet),
+    if (el.localSpinePts) {
+      const customSpinePtsMm = el.localSpinePts.map((pt) =>
+        addVec(el.headPos, rotVec(pt, el.headAngleRad)),
       );
       const spineCont: Continuity = override?.spineContinuity ?? 'G2';
       const spineStyle: RibbonFoldStyle = override?.ribbonFoldStyle ?? 'open-loops';
@@ -4860,87 +5536,46 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
         const isRoot = bp.role === 'anchor-root';
         const isPrimaryBody = bp.role === 'body' || bp.role === 'crown';
 
-        if (!isRoot && isPrimaryBody && hasCustomSpine && customSpinePtsMm) {
-          const spineCont: Continuity = override?.spineContinuity ?? 'G2';
-          const spineThick = clamp(override?.ribbonThicknessScale ?? 1.0, 0.25, 3.0);
-          const worldSpines =
-            override?.ribbonFoldStyle !== undefined
-              ? deformRibbonAlongSpine(customSpinePtsMm, {
-                  style: override.ribbonFoldStyle,
-                  amplitudeMm: clamp(14 * el.scale, 2, 56),
-                  density: clamp(0.65 + 0.28 * el.loopCount, 0.3, 2.0),
-                  seed: el.elemSeed,
-                  continuity: spineCont,
-                  thicknessScale: spineThick,
-                  foldDamping: 0.85,
-                })
-              : lg
-                ? deformCubicChainsAlongSpine(lg.spines, customSpinePtsMm, {
-                    continuity: spineCont,
-                    thicknessScale: spineThick,
-                    foldDamping: 0.85,
-                  })
-                : [];
-          const deformedBounds: ComputedPartBounds = {
-            ...computePartBounds(worldSpines, rig.boundsKind, rig.paddingMm, 'pca'),
-            partId: bp.id,
-            role: bp.role,
-            rigidity: rig.rigidity,
-            overlapRule: rig.overlapRule,
-          };
+        const posePos = isRoot ? el.anchorPos : el.headPos;
+        const poseAng = isRoot ? el.launchAngleRad : el.headAngleRad;
+        // Strict invariance: rigid parts ALWAYS have semiShear = 0!
+        const shear =
+          !isRoot && rig.rigidity === 'semi' && !hasCustomSpine
+            ? clamp(baseSemiShear * rig.flexibility * 0.35, -0.35 * rig.flexibility, 0.35 * rig.flexibility)
+            : 0;
 
-          solvedParts.push({
-            partId: bp.id,
-            label: bp.label,
-            role: bp.role,
-            rigidity: rig,
-            spines: worldSpines,
-            entrySocket:
-              spineStartSocket ?? createSocket(el.headPos, unitFromAngle(el.headAngleRad), 'free', bp.continuity),
-            exitSocket:
-              spineEndSocket ?? createSocket(el.headPos, unitFromAngle(el.headAngleRad), 'free', bp.continuity),
-            bounds: deformedBounds,
-            penUpBefore: Boolean(lg?.penUpBefore),
-            inkColor: el.inkColor,
-          });
-        } else {
-          const posePos = isRoot ? el.anchorPos : el.headPos;
-          const poseAng = isRoot ? el.launchAngleRad : el.headAngleRad;
-          // Strict invariance: rigid parts ALWAYS have semiShear = 0!
-          const shear =
-            !isRoot && rig.rigidity === 'semi'
-              ? clamp(baseSemiShear * rig.flexibility * 0.35, -0.35 * rig.flexibility, 0.35 * rig.flexibility)
-              : 0;
+        const worldSpines = lg ? transformSpinesSE2(lg.spines, posePos, poseAng, shear) : [];
+        const exitLocalPos = lg ? lg.exitPort.pos : { x: 10, y: 0 };
+        const exitLocalDir = lg ? lg.exitPort.dir : { x: 1, y: 0 };
+        const exitWorldPos = addVec(posePos, rotVec(exitLocalPos, poseAng));
+        const exitWorldDir = normVec(rotVec(exitLocalDir, poseAng));
 
-          const worldSpines = lg ? transformSpinesSE2(lg.spines, posePos, poseAng, shear) : [];
-          const exitLocalPos = lg ? lg.exitPort.pos : { x: 10, y: 0 };
-          const exitLocalDir = lg ? lg.exitPort.dir : { x: 1, y: 0 };
-          const exitWorldPos = addVec(posePos, rotVec(exitLocalPos, poseAng));
-          const exitWorldDir = normVec(rotVec(exitLocalDir, poseAng));
+        const bounds: ComputedPartBounds = wp.worldBounds
+          ? { ...wp.worldBounds }
+          : {
+              ...computePartBounds(worldSpines, rig.boundsKind, rig.paddingMm, lg?.obbAlign ?? 'local-frame'),
+              partId: bp.id,
+              role: bp.role,
+              rigidity: rig.rigidity,
+              overlapRule: rig.overlapRule,
+            };
 
-          const bounds: ComputedPartBounds = wp.worldBounds
-            ? { ...wp.worldBounds }
-            : {
-                ...computePartBounds(worldSpines, rig.boundsKind, rig.paddingMm, lg?.obbAlign ?? 'local-frame'),
-                partId: bp.id,
-                role: bp.role,
-                rigidity: rig.rigidity,
-                overlapRule: rig.overlapRule,
-              };
-
-          solvedParts.push({
-            partId: bp.id,
-            label: bp.label,
-            role: bp.role,
-            rigidity: rig,
-            spines: worldSpines,
-            entrySocket: createSocket(posePos, unitFromAngle(poseAng), 'free', bp.continuity),
-            exitSocket: createSocket(exitWorldPos, exitWorldDir, 'free', bp.continuity),
-            bounds,
-            penUpBefore: Boolean(lg?.penUpBefore),
-            inkColor: el.inkColor,
-          });
-        }
+        solvedParts.push({
+          partId: bp.id,
+          label: bp.label,
+          role: bp.role,
+          rigidity: rig,
+          spines: worldSpines,
+          entrySocket:
+            (isPrimaryBody ? spineStartSocket : undefined) ??
+            createSocket(posePos, unitFromAngle(poseAng), 'free', bp.continuity),
+          exitSocket:
+            (isPrimaryBody ? spineEndSocket : undefined) ??
+            createSocket(exitWorldPos, exitWorldDir, 'free', bp.continuity),
+          bounds,
+          penUpBefore: Boolean(lg?.penUpBefore),
+          inkColor: el.inkColor,
+        });
       }
     }
 
@@ -4985,6 +5620,8 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
       loopCount: el.loopCount,
       locked: el.locked,
       hasManualOverride: el.hasManualOverride,
+      ...(el.stoppedBy ? { stoppedBy: el.stoppedBy } : {}),
+      seedKey: el.seedKey,
       inkColor: el.inkColor,
       evaluatedFields: { ...el.evaluatedFields },
       displacement,
@@ -5114,16 +5751,24 @@ export function solveScenePopulation(spec: ScenePopulationSpec): SolvedScenePopu
     dispSum += dLen;
     if (dLen > maxDisplacementMm) maxDisplacementMm = dLen;
 
-    const aabb = getElementHeadUnionAabb(working[i]);
-    if (
-      aabb &&
-      (aabb.minX < marginRectMm.minX - marginTol ||
-        aabb.maxX > marginRectMm.maxX + marginTol ||
-        aabb.minY < marginRectMm.minY - marginTol ||
-        aabb.maxY > marginRectMm.maxY + marginTol)
-    ) {
-      outOfMarginCount++;
-    }
+    const outside = (box: Aabb2D): boolean =>
+      box.minX < marginRectMm.minX - marginTol ||
+      box.maxX > marginRectMm.maxX + marginTol ||
+      box.minY < marginRectMm.minY - marginTol ||
+      box.maxY > marginRectMm.maxY + marginTol;
+    // La testa col suo respiro, e poi l'inchiostro vero di gambo e base.
+    const head = getElementHeadUnionAabb(working[i]);
+    const inkOut = (): boolean =>
+      solvedElements[i].parts.some(
+        (part) =>
+          (part.role === 'connector' || part.role === 'anchor-root') &&
+          part.spines.some((chain) => {
+            if (chain.length === 0) return false;
+            const b = computeSpineBounds(chain);
+            return outside({ minX: b.x, minY: b.y, maxX: b.x + b.width, maxY: b.y + b.height });
+          }),
+      );
+    if ((head && outside(head)) || inkOut()) outOfMarginCount++;
   }
 
   // 10×7 Spatial field visualization grid across marginRectMm
@@ -5432,7 +6077,7 @@ export function hitTestSolvedScene(
     const z = solved.zones[zi];
     if (!z.enabled) continue;
     const isPureCustomRibbon = Boolean(z.ribbonSpine?.isCustomSpine && z.anchorsMm.length === 0);
-    if (isPureCustomRibbon) continue;
+    if (isPureCustomRibbon || z.isSingleObject) continue;
     for (let hi = 0; hi < perimeterHandles.length; hi++) {
       const key = perimeterHandles[hi];
       const pos = z.handles[key];
@@ -5507,7 +6152,7 @@ export function hitTestSolvedScene(
   for (let zi = 0; zi < solved.zones.length; zi++) {
     const z = solved.zones[zi];
     if (!z.enabled) continue;
-    if (z.ribbonSpine?.isCustomSpine && z.anchorsMm.length === 0) continue;
+    if (z.isSingleObject || (z.ribbonSpine?.isCustomSpine && z.anchorsMm.length === 0)) continue;
     if (distVec(pointMm, z.handles.center) <= handleTol) {
       return { kind: 'zone-handle', zoneId: z.zoneId, handle: 'center' };
     }
@@ -5546,7 +6191,7 @@ export function hitTestSolvedScene(
 
   for (let zi = solved.zones.length - 1; zi >= 0; zi--) {
     const z = solved.zones[zi];
-    if (!z.enabled) continue;
+    if (!z.enabled || z.isSingleObject) continue;
     if (z.shape === 'line' || z.shape === 'arc-curve') {
       if (distToPolyline(pointMm, z.worldBoundaryMm) <= tol + 2.5) {
         return { kind: 'zone-body', zoneId: z.zoneId };

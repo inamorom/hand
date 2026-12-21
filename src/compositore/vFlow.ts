@@ -15,6 +15,7 @@
  */
 
 import {
+  removeZoneFromSpec,
   CANVAS_FORMATS,
   createDefaultSpawnZone,
   createDefaultSpatialField,
@@ -39,6 +40,10 @@ import {
   type TypeMixEntry,
   type TypeMixMode,
 } from '../core/scenePopulation';
+import {
+  duplicateZone,
+  setZoneCount,
+} from '../core/sceneEdits';
 import type { Continuity } from '../core/types';
 import type { EnvelopeKnot } from '../core/envelopes';
 import {
@@ -909,36 +914,10 @@ export function mountFlowVersion(
   zDupBtn.addEventListener('click', () => {
     const targetId = getSelectedZone()?.id;
     if (!targetId) return;
-    callbacks.onSpecChange(
-      (prev) => {
-        const src = prev.zones.find((z) => z.id === targetId);
-        if (!src) return prev;
-        const id = uniqueZoneId(prev.zones);
-        const copy: SpawnZone = {
-          ...src,
-          id,
-          label: `${src.label} copia`,
-          origin: { x: clamp(src.origin.x + 0.04, 0.05, 0.95), y: clamp(src.origin.y + 0.06, 0.05, 0.95) },
-          end: src.end
-            ? { x: clamp(src.end.x + 0.04, 0.05, 0.95), y: clamp(src.end.y + 0.06, 0.05, 0.95) }
-            : undefined,
-          size: { ...src.size },
-          groundRibbon: src.groundRibbon
-            ? {
-                ...src.groundRibbon,
-                spineControlPoints: src.groundRibbon.spineControlPoints?.map((pt) => ({
-                  x: clamp(pt.x + 0.04, 0.04, 0.96),
-                  y: clamp(pt.y + 0.06, 0.04, 0.96),
-                })),
-              }
-            : undefined,
-          assignedArchetypes: src.assignedArchetypes?.map((e) => ({ ...e })),
-        };
-        selectedZoneId = id;
-        return { ...prev, zones: [...prev.zones, copy] };
-      },
-      { historyLabel: 'Duplica area di partenza' },
-    );
+    const copy = duplicateZone(ctx.spec, targetId);
+    if (!copy) return;
+    selectedZoneId = copy.zoneId;
+    callbacks.onSpecChange(() => copy.spec, { historyLabel: 'Duplica area di partenza' });
     callbacks.onSelect({ kind: 'zone', zoneId: selectedZoneId });
     emitHighlight();
   });
@@ -951,9 +930,9 @@ export function mountFlowVersion(
     callbacks.onSpecChange(
       (prev) => {
         if (prev.zones.length <= 1) return prev;
-        const nextZones = prev.zones.filter((z) => z.id !== targetId);
-        selectedZoneId = nextZones[0].id;
-        return { ...prev, zones: nextZones };
+        const next = removeZoneFromSpec(prev, targetId);
+        selectedZoneId = next.zones[0].id;
+        return next;
       },
       { historyLabel: 'Elimina area di partenza' },
     );
@@ -1279,7 +1258,14 @@ export function mountFlowVersion(
     0,
     60,
     1,
-    (v) => mutateSelectedZone((z) => ({ ...z, count: Math.round(v) }), 'd-count'),
+    (v) => {
+      const zone = getSelectedZone();
+      if (!zone) return;
+      callbacks.onSpecChange((prev) => setZoneCount(prev, zone.id, v, ctx.solved), {
+        historyLabel: `Modifica ${zone.label}`,
+        coalesceKey: `d-count:${zone.id}`,
+      });
+    },
   );
   const dSpacing = makeSlider(
     'Spaziatura minima (mm)',

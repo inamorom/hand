@@ -13,12 +13,14 @@
     "build:compositore": "SINGLEFILE=1 ENTRY=compositore.html vite build --outDir dist-compositore",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:update": "vitest run -u"
+    "test:update": "vitest run -u",
+    "test:pagine": "playwright test"
   },
   "dependencies": {
     "polygon-clipping": "^0.15.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/node": "^22.10.2",
     "typescript": "^5.7.2",
     "vite": "^6.0.6",

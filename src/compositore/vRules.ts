@@ -18,6 +18,7 @@
 import type { EnvelopeKnot } from '../core/envelopes';
 import type { Continuity } from '../core/types';
 import {
+  removeZoneFromSpec,
   CANVAS_FORMATS,
   createDefaultSpawnZone,
   createDefaultSpatialField,
@@ -41,6 +42,11 @@ import {
   type TypeMixEntry,
   type TypeMixMode,
 } from '../core/scenePopulation';
+import {
+  duplicateZone,
+  setZoneCount,
+  translateZone,
+} from '../core/sceneEdits';
 import {
   mountDerivativeGraphEditor,
   type DerivativeGraphEditorHandle,
@@ -340,27 +346,10 @@ function getZoneRectMetrics(zone: SpawnZone): {
 function applyZoneCenter(zone: SpawnZone, nextCx: number, nextCy: number): SpawnZone {
   const cx = clamp(nextCx, 0.03, 0.97);
   const cy = clamp(nextCy, 0.03, 0.97);
-  if (isLinearShape(zone.shape) && zone.end) {
-    const curCx = 0.5 * (zone.origin.x + zone.end.x);
-    const curCy = 0.5 * (zone.origin.y + zone.end.y);
-    const dx = cx - curCx;
-    const dy = cy - curCy;
-    return {
-      ...zone,
-      origin: {
-        x: clamp(zone.origin.x + dx, 0.02, 0.98),
-        y: clamp(zone.origin.y + dy, 0.02, 0.98),
-      },
-      end: {
-        x: clamp(zone.end.x + dx, 0.02, 0.98),
-        y: clamp(zone.end.y + dy, 0.02, 0.98),
-      },
-    };
-  }
-  return {
-    ...zone,
-    origin: { x: cx, y: cy },
-  };
+  const linear = isLinearShape(zone.shape) && zone.end;
+  const curCx = linear ? 0.5 * (zone.origin.x + zone.end!.x) : zone.origin.x;
+  const curCy = linear ? 0.5 * (zone.origin.y + zone.end!.y) : zone.origin.y;
+  return translateZone(zone, { x: cx - curCx, y: cy - curCy });
 }
 
 function applyZoneWidth(zone: SpawnZone, nextW: number): SpawnZone {
@@ -1223,49 +1212,11 @@ export function mountRulesVersion(
   dupZoneBtn.addEventListener('click', () => {
     const cur = getActiveZone();
     if (!cur) return;
-    const newId = nextUniqueId(
-      'zone',
-      ctx.spec.zones.map((z) => z.id),
-    );
-    const dx = 0.05;
-    const dy = 0.06;
-    const copy: SpawnZone = {
-      ...cur,
-      id: newId,
-      label: `${cur.label} copia`,
-      origin: {
-        x: clamp(cur.origin.x + dx, 0.06, 0.94),
-        y: clamp(cur.origin.y + dy, 0.06, 0.94),
-      },
-      end: cur.end
-        ? {
-            x: clamp(cur.end.x + dx, 0.06, 0.94),
-            y: clamp(cur.end.y + dy, 0.06, 0.94),
-          }
-        : undefined,
-      size: { ...cur.size },
-      groundRibbon: cur.groundRibbon
-        ? {
-            ...cur.groundRibbon,
-            spineControlPoints: cur.groundRibbon.spineControlPoints?.map((pt) => ({
-              x: clamp(pt.x + dx, 0.04, 0.96),
-              y: clamp(pt.y + dy, 0.04, 0.96),
-            })),
-          }
-        : undefined,
-      assignedArchetypes: cur.assignedArchetypes
-        ? cur.assignedArchetypes.map((e) => ({ ...e }))
-        : undefined,
-    };
-    selectedZoneId = copy.id;
-    callbacks.onSpecChange(
-      (prev) => ({
-        ...prev,
-        zones: [...prev.zones, copy],
-      }),
-      { historyLabel: 'Duplica area di partenza' },
-    );
-    callbacks.onSelect({ kind: 'zone', zoneId: copy.id });
+    const copy = duplicateZone(ctx.spec, cur.id);
+    if (!copy) return;
+    selectedZoneId = copy.zoneId;
+    callbacks.onSpecChange(() => copy.spec, { historyLabel: 'Duplica area di partenza' });
+    callbacks.onSelect({ kind: 'zone', zoneId: copy.zoneId });
     if (openCard === 2) {
       callbacks.onSetHighlight(computeHighlightForCard(2));
     }
@@ -1283,17 +1234,7 @@ export function mountRulesVersion(
     const remaining = ctx.spec.zones.filter((z) => z.id !== targetId);
     selectedZoneId = remaining[0]?.id ?? '';
     callbacks.onSpecChange(
-      (prev) => {
-        const nextOverrides = { ...prev.manualOverrides };
-        for (const key of Object.keys(nextOverrides)) {
-          if (key.startsWith(`${targetId}:`)) delete nextOverrides[key];
-        }
-        return {
-          ...prev,
-          zones: prev.zones.filter((z) => z.id !== targetId),
-          manualOverrides: nextOverrides,
-        };
-      },
+      (prev) => removeZoneFromSpec(prev, targetId),
       { historyLabel: 'Elimina area di partenza' },
     );
     callbacks.onSelect(
@@ -1397,7 +1338,9 @@ export function mountRulesVersion(
     step: 1,
     testId: 'zone-count-slider',
     onInput: (count) => {
-      updateActiveZone((z) => ({ ...z, count: Math.round(count) }), {
+      const targetId = selectedZoneId || ctx.spec.zones[0]?.id;
+      if (!targetId) return;
+      callbacks.onSpecChange((prev) => setZoneCount(prev, targetId, count, ctx.solved), {
         historyLabel: 'Numero elementi area',
         coalesceKey: `zone-count:${selectedZoneId}`,
       });

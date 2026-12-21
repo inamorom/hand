@@ -11,6 +11,7 @@
  */
 
 import {
+  MAX_ZONE_COUNT,
   addSingleObjectToSpec,
   buildRibbonSpineCurve,
   createRibbonZoneSpec,
@@ -30,6 +31,14 @@ import {
   type SpawnZoneShape,
   type ZoneHandlePositions,
 } from '../core/scenePopulation';
+import {
+  moveInstance,
+  moveInstanceRoot,
+  setInstanceSpine,
+  setZoneCount,
+  translatePointsWithinSheet,
+  translateZone,
+} from '../core/sceneEdits';
 import type { CubicBezier, Vec2 } from '../core/types';
 import type {
   CanvasHighlightLayer,
@@ -133,10 +142,10 @@ type DragState =
       startClientX: number;
       startClientY: number;
       startWorld: Vec2;
-      startHeadOffset: Vec2;
+      startSpec: ScenePopulationSpec;
+      startSolved: SolvedScenePopulation;
       startRotationDeg: number;
       startSuspendRepulsion: boolean;
-      anchorPos: Vec2;
       finalHeadPos: Vec2;
       rotateMode: boolean;
       startedHistory: boolean;
@@ -163,7 +172,9 @@ type DragState =
       startClientX: number;
       startClientY: number;
       startWorld: Vec2;
-      startAnchorOffset: Vec2;
+      startSpec: ScenePopulationSpec;
+      startSolved: SolvedScenePopulation;
+      anchorPos: Vec2;
       startedHistory: boolean;
       prevHighlight: CanvasHighlightLayer | null;
     }
@@ -175,8 +186,7 @@ type DragState =
       startClientX: number;
       startClientY: number;
       startWorld: Vec2;
-      startOrigin: Vec2;
-      startEnd?: Vec2;
+      startZone: SpawnZone;
       startedHistory: boolean;
     }
   | {
@@ -189,6 +199,8 @@ type DragState =
       startClientY: number;
       startWorld: Vec2;
       startZone: SpawnZone;
+      startSpec: ScenePopulationSpec;
+      startSolved: SolvedScenePopulation;
       scrubDir: Vec2;
       startedHistory: boolean;
     }
@@ -508,6 +520,7 @@ function createTouchHalo(cx: number, cy: number): SVGCircleElement {
 
 function setRibbonControlPointsInSpec(
   spec: ScenePopulationSpec,
+  solved: SolvedScenePopulation,
   ownerKind: 'zone' | 'instance',
   ownerId: string,
   nextPts: Vec2[],
@@ -533,17 +546,21 @@ function setRibbonControlPointsInSpec(
       }),
     };
   }
-  const prev = spec.manualOverrides[ownerId] ?? { instanceId: ownerId };
+  return setInstanceSpine(spec, solved, ownerId, clampedPts);
+}
+
+/** Prende dal risultato di un gesto solo ciò che riguarda quell'oggetto. */
+function withGestureResult(
+  prev: ScenePopulationSpec,
+  result: ScenePopulationSpec,
+  instanceId: string,
+): ScenePopulationSpec {
   return {
-    ...spec,
+    ...prev,
+    settled: result.settled,
     manualOverrides: {
-      ...spec.manualOverrides,
-      [ownerId]: {
-        ...prev,
-        instanceId: ownerId,
-        spineControlPoints: clampedPts,
-        showSpineGuide: true,
-      },
+      ...prev.manualOverrides,
+      [instanceId]: result.manualOverrides[instanceId],
     },
   };
 }
@@ -740,6 +757,7 @@ export function mountComposerCanvas(
     window.matchMedia('(pointer: coarse)').matches;
   let drag: DragState | null = null;
   let readoutText: string | null = null;
+  let lastTap: { instanceId: string; at: number; x: number; y: number } | null = null;
   let readoutScreen: Vec2 | null = null;
   let pendingRibbonPts: Vec2[] = [];
   let ribbonHoverWorld: Vec2 | null = null;
@@ -830,7 +848,7 @@ export function mountComposerCanvas(
     const hint = document.createElement('div');
     hint.className = 'comp-hint-pill';
     hint.textContent =
-      opts.hintText ?? 'Trascina una zona o una testa · Shift ruota · Alt libera · Doppio clic reset';
+      opts.hintText ?? 'Trascina una zona o una testa · Shift ruota · Alt libera · Doppio clic rimette a posto';
     frame.appendChild(hint);
   }
 
@@ -1260,7 +1278,8 @@ export function mountComposerCanvas(
       if (!z.enabled) continue;
       // Pure custom ribbon zones use their teal ribbon-spine guide & vertex handles exclusively.
       const isPureCustomRibbon = Boolean(z.ribbonSpine?.isCustomSpine && z.anchorsMm.length === 0);
-      if (isPureCustomRibbon) continue;
+      // Un oggetto singolo si prende dal suo disegno: l'area che lo tiene non si vede.
+      if (isPureCustomRibbon || z.isSingleObject) continue;
 
       const isSelected = selection.kind === 'zone' && selection.zoneId === z.zoneId;
       const isHovered = hoveredZoneId === z.zoneId;
@@ -2353,10 +2372,10 @@ export function mountComposerCanvas(
         startClientX: evt.clientX,
         startClientY: evt.clientY,
         startWorld: world,
-        startHeadOffset: { ...(ov.headOffsetMm ?? { x: 0, y: 0 }) },
+        startSpec: ctx.spec,
+        startSolved: ctx.solved,
         startRotationDeg: ov.rotationDeg ?? 0,
         startSuspendRepulsion: Boolean(ov.suspendRepulsion),
-        anchorPos: { ...elem.anchorPos },
         finalHeadPos: { ...elem.finalHeadPos },
         rotateMode: evt.shiftKey,
         startedHistory: false,
@@ -2381,8 +2400,7 @@ export function mountComposerCanvas(
         startClientX: evt.clientX,
         startClientY: evt.clientY,
         startWorld: world,
-        startOrigin: { ...zone.origin },
-        startEnd: zone.end ? { ...zone.end } : undefined,
+        startZone: zone,
         startedHistory: false,
       };
       svg.classList.add('is-dragging');
@@ -2617,7 +2635,6 @@ export function mountComposerCanvas(
         evt.preventDefault();
         safeSetPointerCapture(svg, evt.pointerId);
         callbacks.onSelect({ kind: 'instance', instanceId: anchorInstId });
-        const ov = getManualOverride(ctx.spec, anchorInstId);
         drag = {
           kind: 'instance-anchor',
           pointerId: evt.pointerId,
@@ -2626,7 +2643,9 @@ export function mountComposerCanvas(
           startClientX: evt.clientX,
           startClientY: evt.clientY,
           startWorld: world,
-          startAnchorOffset: { ...(ov.anchorOffsetMm ?? { x: 0, y: 0 }) },
+          startSpec: ctx.spec,
+          startSolved: ctx.solved,
+          anchorPos: { ...elem.anchorPos },
           startedHistory: false,
           prevHighlight: cloneHighlight(ctx.highlight),
         };
@@ -2658,7 +2677,9 @@ export function mountComposerCanvas(
           startClientX: evt.clientX,
           startClientY: evt.clientY,
           startWorld: world,
-          startZone: structuredClone(zone),
+          startZone: zone,
+          startSpec: ctx.spec,
+          startSolved: ctx.solved,
           scrubDir: dl > 1 ? { x: dx / dl, y: dy / dl } : { x: 1, y: 0 },
           startedHistory: false,
         };
@@ -2713,10 +2734,10 @@ export function mountComposerCanvas(
           startClientX: evt.clientX,
           startClientY: evt.clientY,
           startWorld: world,
-          startHeadOffset: { ...(ov.headOffsetMm ?? { x: 0, y: 0 }) },
+          startSpec: ctx.spec,
+          startSolved: ctx.solved,
           startRotationDeg: ov.rotationDeg ?? 0,
           startSuspendRepulsion: Boolean(ov.suspendRepulsion),
-          anchorPos: { ...elem.anchorPos },
           finalHeadPos: { ...elem.finalHeadPos },
           rotateMode: evt.shiftKey,
           startedHistory: false,
@@ -2745,8 +2766,7 @@ export function mountComposerCanvas(
           startClientX: evt.clientX,
           startClientY: evt.clientY,
           startWorld: world,
-          startOrigin: { ...zone.origin },
-          startEnd: zone.end ? { ...zone.end } : undefined,
+          startZone: zone,
           startedHistory: false,
         };
         svg.classList.add('is-dragging');
@@ -2778,6 +2798,16 @@ export function mountComposerCanvas(
       d.startedHistory = true;
       callbacks.onBeginDrag(label);
     }
+  }
+
+  function showMoveReadout(instanceId: string, delta: Vec2, free: boolean): void {
+    const fmtMm = (v: number): string => `${v >= 0 ? '+' : ''}${Math.round(v * 10) / 10}`;
+    const stopped = findInstance(ctx.solved, instanceId)?.stoppedBy === 'margine';
+    readoutText =
+      `Δ ${fmtMm(delta.x)}, ${fmtMm(delta.y)} mm` +
+      (free ? ' · Libero (Alt)' : '') +
+      (stopped ? ' · fermo al margine' : '');
+    render();
   }
 
   function onPointerMove(evt: PointerEvent): void {
@@ -2932,7 +2962,7 @@ export function mountComposerCanvas(
           idx === d.pointIndex ? normPos : p,
         );
         callbacks.onSpecChange(
-          (prev) => setRibbonControlPointsInSpec(prev, d.ownerKind, d.ownerId, nextPts),
+          (prev) => setRibbonControlPointsInSpec(prev, ctx.solved, d.ownerKind, d.ownerId, nextPts),
           { recordHistory: false },
         );
       }
@@ -2979,11 +3009,12 @@ export function mountComposerCanvas(
       const dxNorm = deltaWorld.x / Math.max(1, sheet.widthMm);
       const dyNorm = deltaWorld.y / Math.max(1, sheet.heightMm);
       readoutText = 'Sposta nastro';
-      const nextPts = d.startControlPointsNorm.map((p) =>
-        clampNorm01({ x: p.x + dxNorm, y: p.y + dyNorm }),
-      );
+      const nextPts = translatePointsWithinSheet(d.startControlPointsNorm, {
+        x: dxNorm,
+        y: dyNorm,
+      });
       callbacks.onSpecChange(
-        (prev) => setRibbonControlPointsInSpec(prev, d.ownerKind, d.ownerId, nextPts),
+        (prev) => setRibbonControlPointsInSpec(prev, ctx.solved, d.ownerKind, d.ownerId, nextPts),
         { recordHistory: false },
       );
       return;
@@ -3019,21 +3050,21 @@ export function mountComposerCanvas(
           { recordHistory: false },
         );
       } else {
-        const nextOff = {
-          x: Math.round((d.startHeadOffset.x + deltaWorld.x) * 10) / 10,
-          y: Math.round((d.startHeadOffset.y + deltaWorld.y) * 10) / 10,
+        const target = {
+          x: d.finalHeadPos.x + deltaWorld.x,
+          y: d.finalHeadPos.y + deltaWorld.y,
         };
-        readoutText = evt.altKey
-          ? `Δ ${nextOff.x >= 0 ? '+' : ''}${nextOff.x}, ${nextOff.y >= 0 ? '+' : ''}${nextOff.y} mm · Libero (Alt)`
-          : `Δ ${nextOff.x >= 0 ? '+' : ''}${nextOff.x}, ${nextOff.y >= 0 ? '+' : ''}${nextOff.y} mm`;
+        const moved = moveInstance(d.startSpec, d.startSolved, d.instanceId, target);
         callbacks.onSpecChange(
           (prev) =>
-            updateOverrideInSpec(prev, d.instanceId, {
-              headOffsetMm: nextOff,
-              suspendRepulsion,
-            }),
+            updateOverrideInSpec(
+              withGestureResult(prev, moved, d.instanceId),
+              d.instanceId,
+              { suspendRepulsion: suspendRepulsion || undefined },
+            ),
           { recordHistory: false },
         );
+        showMoveReadout(d.instanceId, deltaWorld, evt.altKey);
       }
       return;
     }
@@ -3041,15 +3072,14 @@ export function mountComposerCanvas(
     if (drag.kind === 'instance-anchor') {
       ensureHistoryStarted(drag, 'Sposta ancoraggio');
       const d = drag;
-      const nextOff = {
-        x: Math.round((d.startAnchorOffset.x + deltaWorld.x) * 10) / 10,
-        y: Math.round((d.startAnchorOffset.y + deltaWorld.y) * 10) / 10,
-      };
-      readoutText = `Ancora ${nextOff.x >= 0 ? '+' : ''}${nextOff.x}, ${nextOff.y >= 0 ? '+' : ''}${nextOff.y} mm`;
-      callbacks.onSpecChange(
-        (prev) => updateOverrideInSpec(prev, d.instanceId, { anchorOffsetMm: nextOff }),
-        { recordHistory: false },
-      );
+      const moved = moveInstanceRoot(d.startSpec, d.startSolved, d.instanceId, {
+        x: d.anchorPos.x + deltaWorld.x,
+        y: d.anchorPos.y + deltaWorld.y,
+      });
+      callbacks.onSpecChange((prev) => withGestureResult(prev, moved, d.instanceId), {
+        recordHistory: false,
+      });
+      showMoveReadout(d.instanceId, deltaWorld, false);
       return;
     }
 
@@ -3057,29 +3087,10 @@ export function mountComposerCanvas(
       ensureHistoryStarted(drag, 'Sposta area di partenza');
       const d = drag;
       const sheet = ctx.solved.sheet;
-      const dxNorm = deltaWorld.x / Math.max(1, sheet.widthMm);
-      const dyNorm = deltaWorld.y / Math.max(1, sheet.heightMm);
       readoutText = 'Sposta area';
+      const moved = translateZone(d.startZone, worldMmToZoneNorm(deltaWorld, sheet));
       callbacks.onSpecChange(
-        (prev) => ({
-          ...prev,
-          zones: prev.zones.map((z) => {
-            if (z.id !== d.zoneId) return z;
-            return {
-              ...z,
-              origin: {
-                x: clamp(d.startOrigin.x + dxNorm, 0, 1),
-                y: clamp(d.startOrigin.y + dyNorm, 0, 1),
-              },
-              end: d.startEnd
-                ? {
-                    x: clamp(d.startEnd.x + dxNorm, 0, 1),
-                    y: clamp(d.startEnd.y + dyNorm, 0, 1),
-                  }
-                : z.end,
-            };
-          }),
-        }),
+        (prev) => ({ ...prev, zones: prev.zones.map((z) => (z.id === d.zoneId ? moved : z)) }),
         { recordHistory: false },
       );
       return;
@@ -3093,35 +3104,22 @@ export function mountComposerCanvas(
       const d = drag;
       const sheet = ctx.solved.sheet;
       const z0 = d.startZone;
+      if (d.handle === 'densityHandle') {
+        const proj = deltaWorld.x * d.scrubDir.x + deltaWorld.y * d.scrubDir.y;
+        const nextCount = Math.round(clamp(z0.count + proj / 3.5, 0, MAX_ZONE_COUNT));
+        readoutText = `${nextCount} elem.`;
+        const resized = setZoneCount(d.startSpec, d.zoneId, nextCount, d.startSolved);
+        callbacks.onSpecChange(() => resized, { recordHistory: false });
+        return;
+      }
       callbacks.onSpecChange(
         (prev) => ({
           ...prev,
           zones: prev.zones.map((z) => {
             if (z.id !== d.zoneId) return z;
-            if (d.handle === 'densityHandle') {
-              const proj =
-                deltaWorld.x * d.scrubDir.x + deltaWorld.y * d.scrubDir.y;
-              const nextCount = Math.round(clamp(z0.count + proj / 3.5, 0, 80));
-              readoutText = `${nextCount} elem.`;
-              return { ...z, count: nextCount };
-            }
             if (d.handle === 'center') {
-              const dxN = deltaWorld.x / Math.max(1, sheet.widthMm);
-              const dyN = deltaWorld.y / Math.max(1, sheet.heightMm);
               readoutText = 'Centro area';
-              return {
-                ...z,
-                origin: {
-                  x: clamp(z0.origin.x + dxN, 0, 1),
-                  y: clamp(z0.origin.y + dyN, 0, 1),
-                },
-                end: z0.end
-                  ? {
-                      x: clamp(z0.end.x + dxN, 0, 1),
-                      y: clamp(z0.end.y + dyN, 0, 1),
-                    }
-                  : z.end,
-              };
+              return translateZone(z0, worldMmToZoneNorm(deltaWorld, sheet));
             }
             if (d.handle === 'p0') {
               const n = worldMmToZoneNorm(world, sheet);
@@ -3215,7 +3213,7 @@ export function mountComposerCanvas(
             ...ended.startControlPointsNorm.slice(ended.insertAfterIndex + 1),
           ];
           callbacks.onSpecChange(
-            (prev) => setRibbonControlPointsInSpec(prev, ended.ownerKind, ended.ownerId, nextPts),
+            (prev) => setRibbonControlPointsInSpec(prev, ctx.solved, ended.ownerKind, ended.ownerId, nextPts),
             { historyLabel: 'Inserisci punto spina', recordHistory: true },
           );
         }
@@ -3324,6 +3322,21 @@ export function mountComposerCanvas(
     } else {
       render();
     }
+
+    // Il primo clic ridisegna il foglio, e il doppio clic del browser si perde:
+    // due tocchi fermi sullo stesso oggetto si riconoscono qui.
+    if (isCancel || wasPinchCooldown) return;
+    const tapped =
+      ended.kind === 'instance-body' && !ended.startedHistory ? ended.instanceId : null;
+    const again =
+      tapped !== null &&
+      lastTap?.instanceId === tapped &&
+      evt.timeStamp - lastTap.at < 400 &&
+      Math.hypot(evt.clientX - lastTap.x, evt.clientY - lastTap.y) < 10;
+    lastTap = again || !tapped
+      ? null
+      : { instanceId: tapped, at: evt.timeStamp, x: evt.clientX, y: evt.clientY };
+    if (again) callbacks.onResetInstanceOverride(tapped);
   }
 
   function onDoubleClick(evt: MouseEvent): void {
@@ -3339,23 +3352,14 @@ export function mountComposerCanvas(
       return;
     }
 
-    const target = evt.target as Element | null;
-    let instId = target?.closest?.('[data-instance-id]')?.getAttribute('data-instance-id') ?? null;
-    if (!instId) {
-      const local = clientToSvgLocal(evt.clientX, evt.clientY);
-      const world = screenToWorld(local.x, local.y);
-      const hit = hitTestSolvedScene(ctx.solved, world, 8 / Math.max(0.4, cam.pxPerMm));
-      if (hit?.kind === 'instance-body') {
-        instId = hit.instanceId;
-      }
-    }
-    if (instId) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      callbacks.onResetInstanceOverride(instId);
-    } else {
-      fitToBounds();
-    }
+    // Sugli oggetti ci pensa `finishDrag`; sul foglio vuoto si inquadra tutto.
+    const local = clientToSvgLocal(evt.clientX, evt.clientY);
+    const hit = hitTestSolvedScene(
+      ctx.solved,
+      screenToWorld(local.x, local.y),
+      8 / Math.max(0.4, cam.pxPerMm),
+    );
+    if (hit?.kind !== 'instance-body') fitToBounds();
   }
 
   function onKeyDown(evt: KeyboardEvent): void {

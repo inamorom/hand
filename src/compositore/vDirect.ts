@@ -21,6 +21,8 @@
  */
 
 import {
+  MAX_ZONE_COUNT,
+  removeZoneFromSpec,
   CANVAS_FORMATS,
   buildCustomArchetype,
   createDefaultCustomObjectDef,
@@ -47,6 +49,13 @@ import {
   type SpawnZone,
   type SpawnZoneShape,
 } from '../core/scenePopulation';
+import {
+  duplicateInstance,
+  duplicateZone,
+  removeInstance,
+  setInstanceSpine,
+  setZoneCount,
+} from '../core/sceneEdits';
 import type { Continuity, CubicBezier, Vec2 } from '../core/types';
 import { mountComposerCanvas, type ComposerCanvasCamera } from './canvasView';
 import type {
@@ -339,47 +348,6 @@ function formatNum(v: number, step: number): string {
   return v.toFixed(2);
 }
 
-function cloneZoneWithNewId(source: SpawnZone, existingIds: Set<string>): SpawnZone {
-  let n = existingIds.size + 1;
-  let nextId = isPureRibbonZone(source) ? `ribbon-${n}` : `zone-${n}`;
-  while (existingIds.has(nextId)) {
-    n += 1;
-    nextId = isPureRibbonZone(source) ? `ribbon-${n}` : `zone-${n}`;
-  }
-  const shiftX = 0.04;
-  const shiftY = -0.05;
-  return {
-    ...source,
-    id: nextId,
-    label: isPureRibbonZone(source) ? `Nastro ${n}` : `Area ${n}`,
-    origin: {
-      x: clamp(source.origin.x + shiftX, 0.06, 0.94),
-      y: clamp(source.origin.y + shiftY, 0.06, 0.94),
-    },
-    end: source.end
-      ? {
-          x: clamp(source.end.x + shiftX, 0.06, 0.94),
-          y: clamp(source.end.y + shiftY, 0.06, 0.94),
-        }
-      : undefined,
-    size: { ...source.size },
-    groundRibbon: source.groundRibbon
-      ? {
-          ...source.groundRibbon,
-          spineControlPoints: source.groundRibbon.spineControlPoints
-            ? source.groundRibbon.spineControlPoints.map((pt) => ({
-                x: clamp(pt.x + shiftX, 0.04, 0.96),
-                y: clamp(pt.y + shiftY, 0.04, 0.96),
-              }))
-            : undefined,
-        }
-      : undefined,
-    assignedArchetypes: source.assignedArchetypes
-      ? source.assignedArchetypes.map((e) => ({ ...e }))
-      : undefined,
-  };
-}
-
 function patchZoneShape(zone: SpawnZone, nextShape: SpawnZoneShape): SpawnZone {
   const wasLinear = isLinearShape(zone.shape);
   const nowLinear = isLinearShape(nextShape);
@@ -425,6 +393,11 @@ function updateInstanceOverride(
     },
   };
 }
+
+type InstanceSpinePatch = { points?: Vec2[] } & Pick<
+  ElementManualOverride,
+  'spineContinuity' | 'ribbonFoldStyle' | 'ribbonThicknessScale' | 'showSpineGuide'
+>;
 
 function renderArchetypeMiniSvg(
   arch: ElementArchetype,
@@ -1385,32 +1358,26 @@ export function mountDirectVersion(
   deleteInstBtn.addEventListener('click', () => {
     if (ctx.selection.kind !== 'instance') return;
     const targetInstId = ctx.selection.instanceId;
-    const elem = ctx.solved.elements.find((e) => e.instanceId === targetInstId);
-    if (!elem) return;
-    const zone = ctx.spec.zones.find((z) => z.id === elem.zoneId);
-    if (zone && (zone.isSingleObject || zone.count <= 1)) {
-      if (callbacks.onDeleteZone) {
-        callbacks.onDeleteZone(zone.id);
-      } else {
-        callbacks.onSpecChange(
-          (prev) => ({ ...prev, zones: prev.zones.filter((z) => z.id !== zone.id) }),
-          { historyLabel: 'Elimina oggetto' },
-        );
-        callbacks.onSelect({ kind: 'none' });
-      }
-    } else if (zone) {
-      callbacks.onSpecChange(
-        (prev) => ({
-          ...prev,
-          zones: prev.zones.map((z) => (z.id === zone.id ? { ...z, count: Math.max(0, z.count - 1) } : z)),
-        }),
-        { historyLabel: 'Riduci elemento' },
-      );
-      callbacks.onSelect({ kind: 'none' });
-    }
+    callbacks.onSpecChange((prev) => removeInstance(prev, targetInstId, ctx.solved), {
+      historyLabel: 'Elimina oggetto',
+    });
+    callbacks.onSelect({ kind: 'none' });
   });
 
-  instActionsRow.append(lockBtn, resetInstBtn, deleteInstBtn);
+  const dupInstBtn = document.createElement('button');
+  dupInstBtn.type = 'button';
+  dupInstBtn.className = 'comp-btn';
+  dupInstBtn.dataset.testid = 'insp-inst-duplicate';
+  dupInstBtn.textContent = 'Duplica';
+  dupInstBtn.addEventListener('click', () => {
+    if (ctx.selection.kind !== 'instance') return;
+    const copy = duplicateInstance(ctx.spec, ctx.solved, ctx.selection.instanceId);
+    if (!copy) return;
+    callbacks.onSpecChange(() => copy.spec, { historyLabel: 'Duplica oggetto' });
+    callbacks.onSelect({ kind: 'instance', instanceId: copy.instanceId });
+  });
+
+  instActionsRow.append(lockBtn, resetInstBtn, dupInstBtn, deleteInstBtn);
 
   const editRulesLink = document.createElement('button');
   editRulesLink.type = 'button';
@@ -1523,12 +1490,10 @@ export function mountDirectVersion(
     if (ctx.selection.kind !== 'zone') return;
     const targetId = ctx.selection.zoneId;
     callbacks.onSpecChange(
-      (prev) => ({
-        ...prev,
-        zones: prev.zones.map((z) =>
-          z.id === targetId ? { ...z, count: clamp(z.count + delta, 0, 80) } : z,
-        ),
-      }),
+      (prev) => {
+        const count = prev.zones.find((z) => z.id === targetId)?.count ?? 0;
+        return setZoneCount(prev, targetId, count + delta, ctx.solved);
+      },
       { historyLabel: 'Numero elementi', coalesceKey: `zone-count-${targetId}` },
     );
   };
@@ -1619,14 +1584,10 @@ export function mountDirectVersion(
   dupZoneBtn.textContent = 'Duplica';
   dupZoneBtn.addEventListener('click', () => {
     if (ctx.selection.kind !== 'zone') return;
-    const targetZoneId = ctx.selection.zoneId;
-    const src = ctx.spec.zones.find((z) => z.id === targetZoneId);
-    if (!src) return;
-    const clone = cloneZoneWithNewId(src, new Set(ctx.spec.zones.map((z) => z.id)));
-    callbacks.onSpecChange((prev) => ({ ...prev, zones: [...prev.zones, clone] }), {
-      historyLabel: 'Duplica area',
-    });
-    callbacks.onSelect({ kind: 'zone', zoneId: clone.id });
+    const copy = duplicateZone(ctx.spec, ctx.selection.zoneId);
+    if (!copy) return;
+    callbacks.onSpecChange(() => copy.spec, { historyLabel: 'Duplica area' });
+    callbacks.onSelect({ kind: 'zone', zoneId: copy.zoneId });
   });
 
   const delZoneBtn = document.createElement('button');
@@ -1641,7 +1602,7 @@ export function mountDirectVersion(
       callbacks.onDeleteZone(targetId);
     } else {
       callbacks.onSpecChange(
-        (prev) => ({ ...prev, zones: prev.zones.filter((z) => z.id !== targetId) }),
+        (prev) => removeZoneFromSpec(prev, targetId),
         { historyLabel: 'Elimina area' },
       );
       callbacks.onSelect({ kind: 'none' });
@@ -1703,12 +1664,6 @@ export function mountDirectVersion(
     if (owner.ownerKind === 'zone' && owner.zone?.groundRibbon?.spineControlPoints?.length && owner.zone.groundRibbon.spineControlPoints.length >= 2) {
       return owner.zone.groundRibbon.spineControlPoints.map((p) => ({ ...p }));
     }
-    if (owner.ownerKind === 'instance') {
-      const ov = ctx.spec.manualOverrides[owner.ownerId];
-      if (ov?.spineControlPoints && ov.spineControlPoints.length >= 2) {
-        return ov.spineControlPoints.map((p) => ({ ...p }));
-      }
-    }
     if (owner.ribbonSpine && owner.ribbonSpine.controlPointsMm.length >= 2) {
       return owner.ribbonSpine.controlPointsMm.map((p) => {
         const n = worldMmToZoneNorm(p, ctx.spec.sheet);
@@ -1726,7 +1681,8 @@ export function mountDirectVersion(
     label: string,
     coalesceKey: string | undefined,
     patchZone: (gr: NonNullable<SpawnZone['groundRibbon']>, z: SpawnZone) => SpawnZone,
-    patchInst: (ov: ElementManualOverride) => ElementManualOverride,
+    // I punti e i ritocchi della spina di un oggetto; `null` se il comando non lo riguarda.
+    patchInst: InstanceSpinePatch | null,
   ) => {
     const owner = getActiveRibbonOwner();
     if (!owner) return;
@@ -1749,9 +1705,13 @@ export function mountDirectVersion(
         { historyLabel: label, coalesceKey },
       );
     } else {
+      if (!patchInst) return;
       const id = owner.ownerId;
+      const { points = getOwnerSpineNormPts(owner), ...rest } = patchInst;
+      const guide = ctx.spec.manualOverrides[id]?.showSpineGuide;
       callbacks.onSpecChange(
-        (prev) => updateInstanceOverride(prev, id, patchInst),
+        (prev) =>
+          setInstanceSpine(prev, ctx.solved, id, points, { showSpineGuide: guide ?? true, ...rest }),
         { historyLabel: label, coalesceKey },
       );
     }
@@ -1771,7 +1731,7 @@ export function mountDirectVersion(
         ...z,
         groundRibbon: { ...gr, enabled: true, style, ribbonFoldStyle: style },
       }),
-      (ov) => ({ ...ov, ribbonFoldStyle: style }),
+      { ribbonFoldStyle: style },
     );
   });
 
@@ -1791,7 +1751,7 @@ export function mountDirectVersion(
         `Continuità ${c.label}`,
         undefined,
         (gr, z) => ({ ...z, groundRibbon: { ...gr, spineContinuity: c.value } }),
-        (ov) => ({ ...ov, spineContinuity: c.value }),
+        { spineContinuity: c.value },
       );
     });
     ribContBtns.set(c.value, b);
@@ -1804,7 +1764,7 @@ export function mountDirectVersion(
       'Ampiezza nastro',
       owner ? `rib-amp-${owner.ownerId}` : undefined,
       (gr, z) => ({ ...z, groundRibbon: { ...gr, amplitudeMm: v } }),
-      (ov) => ov,
+      null,
     );
   });
   const ribDensitySlider = makeSliderField('Densità', 0.3, 2.0, 0.05, '', 'insp-ribbon-density', (v) => {
@@ -1813,7 +1773,7 @@ export function mountDirectVersion(
       'Densità nastro',
       owner ? `rib-den-${owner.ownerId}` : undefined,
       (gr, z) => ({ ...z, groundRibbon: { ...gr, density: v } }),
-      (ov) => ov,
+      null,
     );
   });
   const ribThickSlider = makeSliderField('Spessore', 0.25, 3.0, 0.05, '×', 'insp-ribbon-thick', (v) => {
@@ -1822,7 +1782,7 @@ export function mountDirectVersion(
       'Spessore nastro',
       owner ? `rib-thk-${owner.ownerId}` : undefined,
       (gr, z) => ({ ...z, groundRibbon: { ...gr, ribbonThicknessScale: v } }),
-      (ov) => ({ ...ov, ribbonThicknessScale: v }),
+      { ribbonThicknessScale: v },
     );
   });
   const ribDampSlider = makeSliderField('Smorzamento pieghe', 0, 1, 0.05, '', 'insp-ribbon-damp', (v) => {
@@ -1831,7 +1791,7 @@ export function mountDirectVersion(
       'Smorzamento pieghe',
       owner ? `rib-dmp-${owner.ownerId}` : undefined,
       (gr, z) => ({ ...z, groundRibbon: { ...gr, foldDamping: v } }),
-      (ov) => ov,
+      null,
     );
   });
 
@@ -1845,7 +1805,7 @@ export function mountDirectVersion(
       'Mostra guida spina',
       undefined,
       (gr, z) => ({ ...z, groundRibbon: { ...gr, showSpineGuide: ribGuideCb.checked } }),
-      (ov) => ({ ...ov, showSpineGuide: ribGuideCb.checked }),
+      { showSpineGuide: ribGuideCb.checked },
     );
   });
   const ribGuideSpan = document.createElement('span');
@@ -1873,7 +1833,7 @@ export function mountDirectVersion(
       'Aggiungi punto spina',
       undefined,
       (gr, z) => ({ ...z, groundRibbon: { ...gr, spineControlPoints: nextPts, showSpineGuide: true } }),
-      (ov) => ({ ...ov, spineControlPoints: nextPts, showSpineGuide: true }),
+      { points: nextPts, showSpineGuide: true },
     );
   });
 
@@ -1891,11 +1851,13 @@ export function mountDirectVersion(
       undefined,
       (gr, z) => ({
         ...z,
-        origin: { ...nextPts[0] },
-        end: { ...nextPts[nextPts.length - 1] },
+        // In un'area il nastro è il terreno: l'area non cambia posto.
+        ...(isPureRibbonZone(z)
+          ? { origin: { ...nextPts[0] }, end: { ...nextPts[nextPts.length - 1] } }
+          : {}),
         groundRibbon: { ...gr, spineControlPoints: nextPts },
       }),
-      (ov) => ({ ...ov, spineControlPoints: nextPts }),
+      { points: nextPts },
     );
   });
 
@@ -1915,10 +1877,10 @@ export function mountDirectVersion(
       undefined,
       (gr, z) => ({
         ...z,
-        end: { ...nextPts[nextPts.length - 1] },
+        ...(isPureRibbonZone(z) ? { end: { ...nextPts[nextPts.length - 1] } } : {}),
         groundRibbon: { ...gr, spineControlPoints: nextPts },
       }),
-      (ov) => ({ ...ov, spineControlPoints: nextPts }),
+      { points: nextPts },
     );
   });
 
@@ -1935,7 +1897,7 @@ export function mountDirectVersion(
         if (callbacks.onDeleteZone) callbacks.onDeleteZone(owner.ownerId);
         else {
           callbacks.onSpecChange(
-            (prev) => ({ ...prev, zones: prev.zones.filter((z) => z.id !== owner.ownerId) }),
+            (prev) => removeZoneFromSpec(prev, owner.ownerId),
             { historyLabel: 'Elimina nastro' },
           );
           callbacks.onSelect({ kind: 'none' });
@@ -1945,7 +1907,7 @@ export function mountDirectVersion(
           'Disattiva nastro',
           undefined,
           (gr, z) => ({ ...z, groundRibbon: { ...gr, enabled: false } }),
-          (ov) => ov,
+          null,
         );
       }
     } else if (owner.ownerKind === 'instance') {
@@ -1954,6 +1916,7 @@ export function mountDirectVersion(
           updateInstanceOverride(prev, owner.ownerId, (ov) => ({
             ...ov,
             spineControlPoints: undefined,
+            spineFrame: undefined,
           })),
         { historyLabel: 'Rimuovi spina personalizzata' },
       );
@@ -2494,10 +2457,10 @@ export function mountDirectVersion(
         dupBtn.title = 'Duplica';
         dupBtn.addEventListener('click', (ev) => {
           ev.stopPropagation();
-          const clone = cloneZoneWithNewId(z, new Set(ctx.spec.zones.map((item) => item.id)));
-          callbacks.onSpecChange((prev) => ({ ...prev, zones: [...prev.zones, clone] }), {
-            historyLabel: 'Duplica livello',
-          });
+          const copy = z.isSingleObject
+            ? duplicateInstance(ctx.spec, ctx.solved, `${z.id}:0`)
+            : duplicateZone(ctx.spec, z.id);
+          if (copy) callbacks.onSpecChange(() => copy.spec, { historyLabel: 'Duplica livello' });
         });
 
         const delBtn = document.createElement('button');
@@ -2511,7 +2474,7 @@ export function mountDirectVersion(
             callbacks.onDeleteZone(z.id);
           } else {
             callbacks.onSpecChange(
-              (prev) => ({ ...prev, zones: prev.zones.filter((item) => item.id !== z.id) }),
+              (prev) => removeZoneFromSpec(prev, z.id),
               { historyLabel: 'Elimina livello' },
             );
           }
@@ -2804,7 +2767,7 @@ export function mountDirectVersion(
           if (zoneDistSel.value !== z.distribution) zoneDistSel.value = z.distribution;
           countValEl.textContent = String(z.count);
           countDecBtn.disabled = z.count <= 0;
-          countIncBtn.disabled = z.count >= 80;
+          countIncBtn.disabled = z.count >= MAX_ZONE_COUNT;
           zoneReachSlider.setValue(z.reachMm);
           zoneSpacingSlider.setValue(z.minSpacingMm);
           const mixVal = z.assignedArchetypes?.[0]?.archetypeId ?? '__scene__';

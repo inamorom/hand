@@ -11,3 +11,6 @@ coverage/
 .DS_Store
 dist-prove/
 dist-render/
+dist-compositore/
+dist-spine/
+test-results/

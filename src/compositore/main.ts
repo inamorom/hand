@@ -18,6 +18,7 @@ import './compositore.css';
 
 import { PROVENANCE_SPECTRUM } from '../studio/provenance';
 import {
+  settleScene,
   CANVAS_FORMATS,
   SCENE_POPULATION_PRESETS,
   addCustomObjectToSpec,
@@ -35,7 +36,6 @@ import {
   worldMmToZoneNorm,
   type CanvasFormatId,
   type CustomObjectDefinition,
-  type ElementManualOverride,
   type RibbonFoldStyle,
   type ScenePopulationSpec,
   type SheetSpec,
@@ -43,6 +43,12 @@ import {
   type SpawnZone,
   type SpawnZoneShape,
 } from '../core/scenePopulation';
+import {
+  lockInstance,
+  resetInstancePose,
+  setInstanceSpine,
+  unlockInstance,
+} from '../core/sceneEdits';
 import type { Continuity, Vec2 } from '../core/types';
 import { renderCompositionSvg } from './canvasView';
 import {
@@ -257,25 +263,6 @@ function selectionsEqual(a: ComposerSelection, b: ComposerSelection): boolean {
   return false;
 }
 
-function isOverrideEmpty(ov: ElementManualOverride): boolean {
-  return (
-    !ov.anchorOffsetMm &&
-    !ov.headOffsetMm &&
-    ov.rotationDeg === undefined &&
-    ov.scale === undefined &&
-    !ov.locked &&
-    !ov.suspendRepulsion &&
-    ov.archetypeId === undefined &&
-    ov.bodyRigidity === undefined &&
-    ov.connectorRigidity === undefined &&
-    (!ov.spineControlPoints || ov.spineControlPoints.length < 2) &&
-    ov.spineContinuity === undefined &&
-    ov.ribbonFoldStyle === undefined &&
-    ov.ribbonThicknessScale === undefined &&
-    ov.showSpineGuide === undefined
-  );
-}
-
 function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
@@ -403,7 +390,8 @@ function buildDrawnZone(
     growthAngleMode: 'fixed',
     fanSpreadDeg: 0,
     angleJitterDeg: 10,
-    reachMm: clamp(arch.defaultReachMm, 0, 120),
+    reachMm: arch.defaultReachMm,
+    reachLinkedMm: arch.defaultReachMm,
     respectSheetMargin: true,
     assignedArchetypes: [{ archetypeId: activeArchetypeId, weight: 1 }],
   };
@@ -1569,34 +1557,21 @@ function mountCompositoreApp(mountEl: HTMLElement): void {
   }
 
   function toggleInstanceLock(instanceId: string): void {
+    const locked = Boolean(spec.manualOverrides[instanceId]?.locked);
     applySpecMutation(
-      (prev) => {
-        const cur = prev.manualOverrides[instanceId] ?? { instanceId };
-        const nextLocked = !cur.locked;
-        const nextOv: ElementManualOverride = {
-          ...cur,
-          instanceId,
-          locked: nextLocked ? true : undefined,
-        };
-        const nextOverrides = { ...prev.manualOverrides };
-        if (isOverrideEmpty(nextOv)) delete nextOverrides[instanceId];
-        else nextOverrides[instanceId] = nextOv;
-        return { ...prev, manualOverrides: nextOverrides };
-      },
-      { historyLabel: 'Blocca / sblocca oggetto' },
+      (prev) =>
+        locked
+          ? unlockInstance(settleScene(prev, solved), instanceId)
+          : lockInstance(prev, solved, instanceId),
+      { historyLabel: locked ? 'Sblocca oggetto' : 'Blocca oggetto' },
     );
   }
 
   function resetInstanceOverride(instanceId: string): void {
     if (!spec.manualOverrides[instanceId]) return;
     applySpecMutation(
-      (prev) => {
-        if (!prev.manualOverrides[instanceId]) return prev;
-        const nextOverrides = { ...prev.manualOverrides };
-        delete nextOverrides[instanceId];
-        return { ...prev, manualOverrides: nextOverrides };
-      },
-      { historyLabel: 'Ripristina oggetto' },
+      (prev) => resetInstancePose(settleScene(prev, solved), instanceId),
+      { historyLabel: 'Ripristina posizione' },
     );
   }
 
@@ -1614,10 +1589,7 @@ function mountCompositoreApp(mountEl: HTMLElement): void {
         });
       }
     } else {
-      const ov = spec.manualOverrides[ownerId];
-      if (ov?.spineControlPoints && ov.spineControlPoints.length >= 2) {
-        return ov.spineControlPoints.map((p) => ({ ...p }));
-      }
+      // Dai punti come si vedono: la spina segue l'oggetto quando si sposta o gira.
       const el = solved.elements.find((e) => e.instanceId === ownerId);
       if (el?.ribbonSpine?.controlPointsMm && el.ribbonSpine.controlPointsMm.length >= 2) {
         return el.ribbonSpine.controlPointsMm.map((p) => {
@@ -1665,18 +1637,7 @@ function mountCompositoreApp(mountEl: HTMLElement): void {
         }),
       };
     }
-    const curOv = prev.manualOverrides[ownerId] ?? { instanceId: ownerId };
-    return {
-      ...prev,
-      manualOverrides: {
-        ...prev.manualOverrides,
-        [ownerId]: {
-          ...curOv,
-          spineControlPoints: pts,
-          showSpineGuide: true,
-        },
-      },
-    };
+    return setInstanceSpine(prev, solved, ownerId, pts);
   }
 
   // -------------------------------------------------------------------------
@@ -1832,7 +1793,12 @@ function mountCompositoreApp(mountEl: HTMLElement): void {
       createBlankSheet(sheet);
     },
     onPlaceSingleObject(archetypeId, anchorNorm, headNorm) {
-      const result = addSingleObjectToSpec(spec, archetypeId, anchorNorm, headNorm);
+      const result = addSingleObjectToSpec(
+        settleScene(spec, solved),
+        archetypeId,
+        anchorNorm,
+        headNorm,
+      );
       applySpecMutation(() => result.spec, {
         historyLabel: 'Posiziona oggetto',
         nextPresetKey: activePresetKey,
@@ -1919,7 +1885,7 @@ function mountCompositoreApp(mountEl: HTMLElement): void {
       applySpecMutation(() => next, { historyLabel: 'Elimina oggetto personalizzato' });
     },
     onDeleteZone(zoneId: string) {
-      const next = removeZoneFromSpec(spec, zoneId);
+      const next = removeZoneFromSpec(settleScene(spec, solved), zoneId);
       applySpecMutation(() => next, { historyLabel: 'Elimina livello' });
       if (selection.kind === 'zone' && selection.zoneId === zoneId) {
         selection = { kind: 'none' };
