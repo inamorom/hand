@@ -174,11 +174,11 @@ export function createCalligraphyView(
               <span class="card-subtitle" data-role="cal-subtitle" style="margin-left:8px;"></span>
             </div>
 
-            <div class="stage-toolbar-group" ${provAttrs('user-inherited', 'Esportazione Segno B1: SVG, PNG 2x, Stroke JSON e bundle Font JSON a 8 glifi pronto per .otf CFF con calt.', true)}>
+            <div class="stage-toolbar-group" ${provAttrs('user-inherited', 'Esportazione Segno B1: SVG, PNG alla risoluzione scelta, Stroke JSON e i contorni di 8 glifi di prova (non è un font: serve lo script tools/font per farne un .otf).', true)}>
               <button type="button" class="btn btn-sm" data-testid="calligraphy-export-svg">Export SVG</button>
-              <button type="button" class="btn btn-sm btn-primary" data-testid="calligraphy-export-png">Export PNG 2x</button>
+              <button type="button" class="btn btn-sm btn-primary" data-testid="calligraphy-export-png">Export PNG</button>
               <button type="button" class="btn btn-sm" data-testid="calligraphy-export-json">Stroke JSON</button>
-              <button type="button" class="btn btn-sm btn-teal" data-testid="calligraphy-export-font-json">B1 8-Glyph Font JSON</button>
+              <button type="button" class="btn btn-sm btn-teal" data-testid="calligraphy-export-font-json" title="Contorni degli 8 glifi di prova B1, sempre gli stessi qualunque testo sia scritto. Non è un font: serve lo script tools/font/build_test_font.py per farne un .otf.">8 Test Glyph Outlines (JSON, not a font)</button>
             </div>
           </div>
           <div class="stage-zoom-row" data-role="cal-zoom-host"></div>
@@ -298,6 +298,7 @@ export function createCalligraphyView(
     const c2d = canvas.getContext('2d');
     if (c2d) {
       renderSceneToCanvas(c2d, lastScene, lastEvaluated, {
+        guides: ctx.getScreenGuides(),
         widthPx: cssW,
         heightPx: cssH,
         dpr,
@@ -341,10 +342,22 @@ export function createCalligraphyView(
       .join('');
   }
 
-  function evaluateAndRender(): void {
+  /** One evaluation for the screen and for the exported files (lista unica 56). */
+  function evaluateForScreenAndFiles(
+    scene: CompositionScene,
+    rasterPxPerMm: number,
+  ): EvaluatedStroke[] {
     const paper = ctx.getPaperConfig();
     const isSlate = PAPER_SHEET_TONES[paper.sheetTone]?.isDark ?? false;
-    const mono = ctx.isMonochromeBlack() && !isSlate;
+    return evaluateScene(scene, undefined, undefined, {
+      rasterPxPerMm,
+      paperConfig: paper,
+      monochromeBlack: ctx.isMonochromeBlack() && !isSlate,
+    });
+  }
+
+  function evaluateAndRender(): void {
+    const paper = ctx.getPaperConfig();
     const visibleInk = ctx.resolveVisibleInkColor(penId, inkColor, paper.sheetTone);
 
     lastScene = synthesizeCalligraphy(text, {
@@ -364,11 +377,7 @@ export function createCalligraphyView(
     );
     cameraCtrl.noteEvaluatedPxPerMm(activeRasterPxPerMm);
 
-    lastEvaluated = evaluateScene(lastScene, undefined, undefined, {
-      rasterPxPerMm: activeRasterPxPerMm,
-      paperConfig: paper,
-      monochromeBlack: mono,
-    });
+    lastEvaluated = evaluateForScreenAndFiles(lastScene, activeRasterPxPerMm);
 
     let totalNodes = 0;
     let totalMs = 0;
@@ -516,23 +525,25 @@ export function createCalligraphyView(
     renderCanvasOnly();
   });
 
+  const exportOptions = (scene: CompositionScene) => ({
+    name: `calligraphy-${penId}`,
+    evaluate: (rasterPxPerMm: number) => evaluateForScreenAndFiles(scene, rasterPxPerMm),
+    overlays,
+  });
+
   exportSvgBtn.addEventListener('click', () => {
     if (!lastScene) return;
-    ctx.exportSceneSvg(lastScene, lastEvaluated, `calligraphy-${penId}.svg`);
+    ctx.exportSceneSvg(lastScene, exportOptions(lastScene));
   });
 
   exportPngBtn.addEventListener('click', () => {
     if (!lastScene) return;
-    ctx.exportScenePng2x(lastScene, {
-      filename: `calligraphy-${penId}-2x.png`,
-      overlays,
-      progress,
-    });
+    ctx.exportScenePng(lastScene, exportOptions(lastScene));
   });
 
   exportJsonBtn.addEventListener('click', () => {
     if (!lastScene) return;
-    ctx.exportStrokesJson(lastScene.strokes, `calligraphy-${penId}.segno.json`);
+    ctx.exportStrokesJson(lastScene.strokes, `calligraphy-${penId}`);
   });
 
   exportFontJsonBtn.addEventListener('click', () => {
@@ -567,13 +578,13 @@ export function createCalligraphyView(
     const fontJson = evaluatedGlyphsToFontJson(evaluatedMap, bundle.mmToUnits);
     ctx.downloadText(
       fontJson,
-      `segno-b1-8glyph-${vectorPen}-${scale}.font.json`,
+      `segno-b1-8-test-glyph-outlines-${vectorPen}-${scale}.json`,
       'application/json;charset=utf-8',
     );
     ctx.showToast(
       vectorPen === penId
-        ? `Exported B1 8-Glyph Font JSON (${Object.keys(evaluatedMap).length} glyphs)`
-        : `Exported B1 8-Glyph Font JSON using vector outline engine (${PEN_PRESETS[vectorPen].shortLabel})`,
+        ? `Exported the outlines of the ${Object.keys(evaluatedMap).length} test glyphs (JSON for tools/font, not a font)`
+        : `Exported the outlines of the test glyphs with the vector pen ${PEN_PRESETS[vectorPen].shortLabel} (JSON for tools/font, not a font)`,
     );
   });
 

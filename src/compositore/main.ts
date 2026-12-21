@@ -44,6 +44,7 @@ import {
   type SpawnZoneShape,
 } from '../core/scenePopulation';
 import type { Continuity, Vec2 } from '../core/types';
+import { workFileNames } from '../pen/exportScene';
 import { renderCompositionSvg } from './canvasView';
 import {
   getActiveDirectBridge,
@@ -1683,13 +1684,15 @@ function mountCompositoreApp(mountEl: HTMLElement): void {
   // Export, Clipboard & Provenance X-Ray
   // -------------------------------------------------------------------------
   function exportSvg(): void {
+    // The margins are a guide of the screen: the file is always the clean drawing
+    // (lista unica 55 / E14, B4). The file takes the name of the sheet (57 / W31).
     const svgString = renderCompositionSvg(solved, {
       monochromeBlack: spec.monochromeBlack,
       includeBackground: true,
-      includeMargins: overlays.margins,
+      includeMargins: false,
     });
-    const safeId = (spec.id || 'composizione').replace(/[^a-zA-Z0-9_-]/g, '-');
-    downloadTextFile(`hand-studio-${safeId}.svg`, svgString, 'image/svg+xml;charset=utf-8');
+    const filename = workFileNames(spec.title || spec.id || 'composizione').svg;
+    downloadTextFile(filename, svgString, 'image/svg+xml;charset=utf-8');
     setOpenMenu(null);
   }
 

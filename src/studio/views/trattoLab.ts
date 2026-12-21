@@ -30,6 +30,7 @@ import {
   getEngineProposal,
   getPenParams,
   renderSceneToCanvas,
+  resampleAlongDrawnLength,
 } from '../../pen/index';
 import { buildGamboS } from '../../composition/index';
 import {
@@ -1885,9 +1886,9 @@ export function createTrattoLabView(
               <label class="check-pill"><input type="checkbox" data-overlay="foldClamps" />Fold Clamps</label>
             </div>
 
-            <div class="stage-toolbar-group" ${provAttrs('user-inherited', 'Pipeline esportazione Nucleo + Uscite: SVG vettoriale/ibrido, PNG 2x e Segno Stroke JSON.', true)}>
+            <div class="stage-toolbar-group" ${provAttrs('user-inherited', 'Pipeline esportazione Nucleo + Uscite: SVG vettoriale/ibrido, PNG alla risoluzione scelta e Segno Stroke JSON.', true)}>
               <button type="button" class="btn btn-sm" data-testid="tratto-export-svg">Export SVG</button>
-              <button type="button" class="btn btn-sm btn-primary" data-testid="tratto-export-png">Export PNG 2x</button>
+              <button type="button" class="btn btn-sm btn-primary" data-testid="tratto-export-png">Export PNG</button>
               <button type="button" class="btn btn-sm" data-testid="tratto-export-json">Export Stroke JSON</button>
             </div>
           </div>
@@ -2785,6 +2786,7 @@ export function createTrattoLabView(
     const c2dA = canvasA.getContext('2d');
     if (c2dA) {
       renderSceneToCanvas(c2dA, lastSceneA, lastEvalsA, {
+        guides: ctx.getScreenGuides(),
         widthPx: cssWA,
         heightPx: cssHA,
         dpr: dprA,
@@ -2834,6 +2836,7 @@ export function createTrattoLabView(
       const c2dB = canvasB.getContext('2d');
       if (c2dB) {
         renderSceneToCanvas(c2dB, lastSceneB, lastEvalsB, {
+          guides: ctx.getScreenGuides(),
           widthPx: cssWB,
           heightPx: cssHB,
           dpr: dprB,
@@ -2891,19 +2894,46 @@ export function createTrattoLabView(
       .join('');
   }
 
+  /** Ink and parameter overrides of Canvas A as the screen shows them. */
+  function resolvePrimaryLook(): { ink: string; overrides: Partial<PenParams> } {
+    const paper = ctx.getPaperConfig();
+    const ink = ctx.resolveVisibleInkColor(primaryPen, primaryInkColor, paper.sheetTone);
+    return {
+      ink,
+      overrides: { ...paramOverrides, defaultInkColor: ink, secondaryInkColor },
+    };
+  }
+
+  /**
+   * The one evaluation of Canvas A: the screen calls it with the density of the
+   * current zoom, the export with the density of the file. Same ink, same paper,
+   * same recorded hand (lista unica 56 / E30).
+   */
+  function evaluatePrimaryScene(scene: CompositionScene, rasterPxPerMm: number): EvaluatedStroke[] {
+    const paper = ctx.getPaperConfig();
+    const isSlate = PAPER_SHEET_TONES[paper.sheetTone]?.isDark ?? false;
+    const mono = ctx.isMonochromeBlack() && !isSlate;
+    const isSingle = envelopeEditor.getScope() === 'single';
+    const { overrides } = resolvePrimaryLook();
+    const effectivePaperA = getEffectivePaperA();
+    return scene.strokes.map((st) =>
+      evaluateStrokeGeometry(st, overrides, {
+        rasterPxPerMm,
+        paperConfig: effectivePaperA,
+        monochromeBlack: mono,
+        recordedPressures: isSingle ? recordedPressures : undefined,
+        recordedTilts: isSingle ? recordedTilts : undefined,
+      }),
+    );
+  }
+
   function evaluateAndRender(): void {
     const paper = ctx.getPaperConfig();
-    const effectivePaperA = getEffectivePaperA();
     const isSlate = PAPER_SHEET_TONES[paper.sheetTone]?.isDark ?? false;
     const mono = ctx.isMonochromeBlack() && !isSlate;
     const isSingle = envelopeEditor.getScope() === 'single';
 
-    const resolvedInkA = ctx.resolveVisibleInkColor(primaryPen, primaryInkColor, paper.sheetTone);
-    const overridesA: Partial<PenParams> = {
-      ...paramOverrides,
-      defaultInkColor: resolvedInkA,
-      secondaryInkColor,
-    };
+    const { ink: resolvedInkA, overrides: overridesA } = resolvePrimaryLook();
 
     lastSceneA = buildLabScene(primaryPen, resolvedInkA, overridesA, true);
     activeRasterPxPerMm = computeMacroPxPerMm(
@@ -2913,15 +2943,7 @@ export function createTrattoLabView(
     );
     cameraCtrl.noteEvaluatedPxPerMm(activeRasterPxPerMm);
 
-    lastEvalsA = lastSceneA.strokes.map((st) =>
-      evaluateStrokeGeometry(st, overridesA, {
-        rasterPxPerMm: activeRasterPxPerMm,
-        paperConfig: effectivePaperA,
-        monochromeBlack: mono,
-        recordedPressures: isSingle ? recordedPressures : undefined,
-        recordedTilts: isSingle ? recordedTilts : undefined,
-      }),
-    );
+    lastEvalsA = evaluatePrimaryScene(lastSceneA, activeRasterPxPerMm);
     lastMetrologyA = aggregateChainMetrology(lastEvalsA);
 
     const presetA = PEN_PRESETS[primaryPen];
@@ -3419,15 +3441,21 @@ export function createTrattoLabView(
         maxP > 0 &&
         (maxP - minP > 0.025 || (Math.abs(maxP - 0.5) > 0.02 && maxP < 0.995));
 
+      // Every reading is placed where on the drawn line it happened, so that a
+      // slow passage no longer stretches its pressure over the fast one (lista 102).
       if (hasVariablePressure) {
-        recordedPressures = liveRecordedSamples.map((s) => clamp(s.pressure, 0.04, 1.0));
+        recordedPressures = resampleAlongDrawnLength(
+          liveRecordedSamples,
+          liveRecordedSamples.map((s) => clamp(s.pressure, 0.04, 1.0)),
+        );
       } else {
         recordedPressures = undefined;
       }
 
       if (isPen && hasRealTilt) {
-        recordedTilts = liveRecordedSamples.map((s) =>
-          pointerTiltToElevationRad(s.tiltX, s.tiltY),
+        recordedTilts = resampleAlongDrawnLength(
+          liveRecordedSamples,
+          liveRecordedSamples.map((s) => pointerTiltToElevationRad(s.tiltX, s.tiltY)),
         );
       } else {
         recordedTilts = undefined;
@@ -3562,24 +3590,27 @@ export function createTrattoLabView(
     renderOnlyCanvases();
   });
 
+  // The three files share one name and one evaluation: the one of the screen.
+  const exportOptions = (scene: CompositionScene) => ({
+    name: `tratto-${primaryPen}`,
+    evaluate: (rasterPxPerMm: number) => evaluatePrimaryScene(scene, rasterPxPerMm),
+    paperConfig: getEffectivePaperA(),
+    overlays,
+  });
+
   exportSvgBtn.addEventListener('click', () => {
-    if (!lastSceneA || lastEvalsA.length === 0) return;
-    ctx.exportSceneSvg(lastSceneA, lastEvalsA, `tratto-${primaryPen}.svg`);
+    if (!lastSceneA) return;
+    ctx.exportSceneSvg(lastSceneA, exportOptions(lastSceneA));
   });
 
   exportPngBtn.addEventListener('click', () => {
     if (!lastSceneA) return;
-    ctx.exportScenePng2x(lastSceneA, {
-      filename: `tratto-${primaryPen}-2x.png`,
-      overrideParams: { ...paramOverrides, defaultInkColor: primaryInkColor, secondaryInkColor },
-      overlays,
-      progress,
-    });
+    ctx.exportScenePng(lastSceneA, exportOptions(lastSceneA));
   });
 
   exportJsonBtn.addEventListener('click', () => {
     if (!lastSceneA) return;
-    ctx.exportStrokesJson(lastSceneA.strokes, `tratto-${primaryPen}.segno.json`);
+    ctx.exportStrokesJson(lastSceneA.strokes, `tratto-${primaryPen}`);
   });
 
   syncBreakModeUi();
