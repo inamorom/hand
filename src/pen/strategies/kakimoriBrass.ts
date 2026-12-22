@@ -319,7 +319,7 @@ export function generateKakimoriBrassStrategy(
     }
   }
 
-  const paper = getPaperField(params.paperKind);
+  const paper = getPaperField(params.paperKind, 512, params.paperGrainVariety);
   const tileScaleMm = resolvePaperTileScaleMm(params.paperScaleMm);
   const grainContrast = clamp(
     Number.isFinite(params.grainContrast) ? params.grainContrast : 0.72,

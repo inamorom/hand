@@ -55,6 +55,8 @@ const BASE_DEFAULTS: Omit<
   roughnessCorrMm: 0.6,
   capStyle: 'round',
   dwellPoolFactor: 0.15,
+  cuspLift: 0,
+  cuspLiftSpanMm: 3,
   haloWidthMul: 1.0,
   haloAlpha: 0,
   blendMode: 'normal',
@@ -65,6 +67,7 @@ const BASE_DEFAULTS: Omit<
   bristleLagMm: 0.9,
   paperKind: 'smooth',
   paperScaleMm: 1.2,
+  paperGrainVariety: 1,
   grainContrast: 0,
   pressureFill: 0.85,
   wetWaterAmount: 0,
@@ -208,7 +211,12 @@ export const PEN_PRESETS: Record<PenStrategyId, PenParams> = {
     bristleLagMm: 0.9,
     paperKind: 'cold-press',
     paperScaleMm: 1.35,
+    // Lista 105: at a sharp reversal the first gesture closes to a point and the second starts from one
+    cuspLift: 0.95,
+    cuspLiftSpanMm: 6,
     provenance: {
+      cuspLift: 'hypothesis',
+      cuspLiftSpanMm: 'hypothesis',
       minWidthMm: 'hypothesis',
       maxWidthMm: 'hypothesis',
       baseWidthMm: 'hypothesis',
@@ -250,7 +258,12 @@ export const PEN_PRESETS: Record<PenStrategyId, PenParams> = {
     paperScaleMm: 1.35,
     grainContrast: 0.72,
     pressureFill: 0.78,
+    // Lista 105: at a sharp reversal the first gesture closes to a point and the second starts from one
+    cuspLift: 0.95,
+    cuspLiftSpanMm: 6,
     provenance: {
+      cuspLift: 'hypothesis',
+      cuspLiftSpanMm: 'hypothesis',
       minWidthMm: 'hypothesis',
       maxWidthMm: 'hypothesis',
       bristleCount: 'hypothesis',
@@ -618,7 +631,12 @@ export const PEN_PRESETS: Record<PenStrategyId, PenParams> = {
     fudeBendDeg: 55,
     nibAngleDeg: 35,
     shadingIntensity: 0.82,
+    // Lista 105: at a sharp reversal the first gesture closes to a point and the second starts from one
+    cuspLift: 0.95,
+    cuspLiftSpanMm: 6,
     provenance: {
+      cuspLift: 'hypothesis',
+      cuspLiftSpanMm: 'hypothesis',
       fudeBendDeg: 'manufacturer',
       minWidthMm: 'hypothesis',
       maxWidthMm: 'hypothesis',

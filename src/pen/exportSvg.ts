@@ -2,10 +2,15 @@ import { ensureWinding, polygonSignedArea } from '../core/geometry';
 import type {
   CompositionScene,
   EvaluatedStroke,
+  PaperSheetTone,
   RasterStampLayer,
   Vec2,
   VectorContour,
 } from '../core/types';
+import { adjustInkForDarkMode, isDarkSheetTone, liftRasterRgbaForDarkGround } from './inkRules';
+import { DEFAULT_OUTLINE_CORNER_DEG, ringToCurveSegments } from './outlineCurves';
+import { PAPER_SHEET_TONES } from './pigment';
+import { encodeRgbaPng, encodeRgbaPngCompressed, pngBytesToDataUrl } from './png';
 import { cleanUnionContours } from './strategies/ribbon';
 
 function fmtNum(v: number, precision = 3): string {
@@ -24,30 +29,62 @@ function escapeXml(str: string): string {
     .replace(/'/g, '&apos;');
 }
 
+export interface SvgPathOptions {
+  /**
+   * `true` (default): outlines become cubic curves through the same points, with real
+   * corners kept sharp (lista unica 143). `false`: the plain polygon, point by point.
+   */
+  curves?: boolean;
+  /** A vertex that turns more than this many degrees stays a sharp corner. */
+  cornerAngleDeg?: number;
+}
+
 /**
  * Serializes closed polygon rings (`Vec2[][]`) to an SVG path `d` string.
  * When `yFlipTopMm` is provided, maps math y-up `y` to SVG y-down `yFlipTopMm - y`.
+ * By default the outline is written as true curves (`C`), not as straight pieces.
  */
 export function contoursToSvgPath(
   rings: Vec2[][],
   precision = 3,
-  yFlipTopMm?: number
+  yFlipTopMm?: number,
+  options?: SvgPathOptions,
 ): string {
   if (!rings || rings.length === 0) return '';
   const parts: string[] = [];
+  const curves = options?.curves !== false;
+  const fx = (x: number) => fmtNum(x, precision);
+  const fy = (y: number) => fmtNum(yFlipTopMm !== undefined ? yFlipTopMm - y : y, precision);
 
   for (let r = 0; r < rings.length; r++) {
     const ring = rings[r];
     if (!ring || ring.length < 3) continue;
 
+    if (curves) {
+      const chain = ringToCurveSegments(ring, options?.cornerAngleDeg ?? DEFAULT_OUTLINE_CORNER_DEG);
+      if (!chain) continue;
+      const segs: string[] = [`M ${fx(chain.startX)} ${fy(chain.startY)}`];
+      // The last segment returns to the start: `Z` closes a straight one by itself.
+      const count = chain.segments.length;
+      for (let i = 0; i < count; i++) {
+        const seg = chain.segments[i];
+        if (seg.c1x !== undefined && seg.c1y !== undefined && seg.c2x !== undefined && seg.c2y !== undefined) {
+          segs.push(
+            `C ${fx(seg.c1x)} ${fy(seg.c1y)} ${fx(seg.c2x)} ${fy(seg.c2y)} ${fx(seg.x)} ${fy(seg.y)}`,
+          );
+        } else if (i < count - 1) {
+          segs.push(`L ${fx(seg.x)} ${fy(seg.y)}`);
+        }
+      }
+      parts.push(`${segs.join(' ')} Z`);
+      continue;
+    }
+
     const segs: string[] = [];
     for (let i = 0; i < ring.length; i++) {
       const pt = ring[i];
       if (!Number.isFinite(pt.x) || !Number.isFinite(pt.y)) continue;
-      const sx = fmtNum(pt.x, precision);
-      const syVal = yFlipTopMm !== undefined ? yFlipTopMm - pt.y : pt.y;
-      const sy = fmtNum(syVal, precision);
-      segs.push(`${segs.length === 0 ? 'M' : 'L'} ${sx} ${sy}`);
+      segs.push(`${segs.length === 0 ? 'M' : 'L'} ${fx(pt.x)} ${fy(pt.y)}`);
     }
     if (segs.length >= 3) {
       parts.push(`${segs.join(' ')} Z`);
@@ -57,156 +94,17 @@ export function contoursToSvgPath(
   return parts.join(' ');
 }
 
-// --- Pure-TS uncompressed-DEFLATE PNG encoder (Node + Browser portable) ---
-
-const CRC_TABLE: Uint32Array = (() => {
-  const table = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) {
-      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    }
-    table[n] = c >>> 0;
-  }
-  return table;
-})();
-
-function crc32(bytes: Uint8Array): number {
-  let c = 0xffffffff;
-  for (let i = 0; i < bytes.length; i++) {
-    c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
-  }
-  return (c ^ 0xffffffff) >>> 0;
-}
-
-function adler32(bytes: Uint8Array): number {
-  let a = 1;
-  let b = 0;
-  const MOD = 65521;
-  for (let i = 0; i < bytes.length; i++) {
-    a = (a + bytes[i]) % MOD;
-    b = (b + a) % MOD;
-  }
-  return ((b << 16) | a) >>> 0;
-}
-
-function writeU32BE(buf: Uint8Array, offset: number, val: number): void {
-  buf[offset] = (val >>> 24) & 0xff;
-  buf[offset + 1] = (val >>> 16) & 0xff;
-  buf[offset + 2] = (val >>> 8) & 0xff;
-  buf[offset + 3] = val & 0xff;
-}
-
-function makePngChunk(type: string, data: Uint8Array): Uint8Array {
-  const out = new Uint8Array(12 + data.length);
-  writeU32BE(out, 0, data.length);
-  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
-  out.set(data, 8);
-  const crc = crc32(out.subarray(4, 8 + data.length));
-  writeU32BE(out, 8 + data.length, crc);
-  return out;
-}
-
-function uint8ToBase64(bytes: Uint8Array): string {
-  if (typeof Buffer !== 'undefined') {
-    return Buffer.from(bytes).toString('base64');
-  }
-  let binary = '';
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    const sub = bytes.subarray(i, Math.min(bytes.length, i + chunkSize));
-    binary += String.fromCharCode(...sub);
-  }
-  return btoa(binary);
-}
-
-function encodeRasterLayerToPngDataUrl(layer: RasterStampLayer): string {
-  const w = Math.max(1, layer.widthPx | 0);
-  const h = Math.max(1, layer.heightPx | 0);
-  const rowBytes = 1 + w * 4;
-  const raw = new Uint8Array(h * rowBytes);
-
-  for (let y = 0; y < h; y++) {
-    const dstRow = y * rowBytes;
-    raw[dstRow] = 0; // PNG filter type 0 (None)
-    const srcStart = y * w * 4;
-    const srcEnd = Math.min(layer.rgba.length, srcStart + w * 4);
-    if (srcEnd > srcStart) {
-      raw.set(layer.rgba.subarray(srcStart, srcEnd), dstRow + 1);
-    }
-  }
-
-  const maxBlock = 65535;
-  const blockCount = Math.max(1, Math.ceil(raw.length / maxBlock));
-  const zlibLen = 2 + raw.length + blockCount * 5 + 4;
-  const zlib = new Uint8Array(zlibLen);
-  zlib[0] = 0x78;
-  zlib[1] = 0x01;
-
-  let zPos = 2;
-  let rPos = 0;
-  while (rPos < raw.length || (raw.length === 0 && zPos === 2)) {
-    const chunkLen = Math.min(maxBlock, raw.length - rPos);
-    const isFinal = rPos + chunkLen >= raw.length ? 1 : 0;
-    zlib[zPos++] = isFinal;
-    zlib[zPos++] = chunkLen & 0xff;
-    zlib[zPos++] = (chunkLen >>> 8) & 0xff;
-    const nlen = ~chunkLen & 0xffff;
-    zlib[zPos++] = nlen & 0xff;
-    zlib[zPos++] = (nlen >>> 8) & 0xff;
-    if (chunkLen > 0) {
-      zlib.set(raw.subarray(rPos, rPos + chunkLen), zPos);
-      zPos += chunkLen;
-      rPos += chunkLen;
-    } else {
-      break;
-    }
-  }
-  writeU32BE(zlib, zPos, adler32(raw));
-
-  const ihdr = new Uint8Array(13);
-  writeU32BE(ihdr, 0, w);
-  writeU32BE(ihdr, 4, h);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // RGBA
-  ihdr[10] = 0;
-  ihdr[11] = 0;
-  ihdr[12] = 0;
-
-  const sig = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  const cIhdr = makePngChunk('IHDR', ihdr);
-  const cIdat = makePngChunk('IDAT', zlib);
-  const cIend = makePngChunk('IEND', new Uint8Array(0));
-
-  const total = new Uint8Array(
-    sig.length + cIhdr.length + cIdat.length + cIend.length
-  );
-  let off = 0;
-  total.set(sig, off);
-  off += sig.length;
-  total.set(cIhdr, off);
-  off += cIhdr.length;
-  total.set(cIdat, off);
-  off += cIdat.length;
-  total.set(cIend, off);
-
-  return `data:image/png;base64,${uint8ToBase64(total)}`;
-}
-
-function computeCombinedBounds(
-  scene: CompositionScene,
-  evaluated: EvaluatedStroke[]
-): { x: number; y: number; width: number; height: number } {
-  let minX = Number.isFinite(scene.boundsMm.x) ? scene.boundsMm.x : Infinity;
-  let minY = Number.isFinite(scene.boundsMm.y) ? scene.boundsMm.y : Infinity;
-  let maxX =
-    Number.isFinite(scene.boundsMm.x) && Number.isFinite(scene.boundsMm.width)
-      ? scene.boundsMm.x + scene.boundsMm.width
-      : -Infinity;
-  let maxY =
-    Number.isFinite(scene.boundsMm.y) && Number.isFinite(scene.boundsMm.height)
-      ? scene.boundsMm.y + scene.boundsMm.height
-      : -Infinity;
+/**
+ * Smallest rectangle (mm, y-up) that holds all the ink of the evaluated strokes:
+ * vector outlines and raster layers. Returns null when there is no ink.
+ */
+export function computeInkBoundsMm(
+  evaluated: EvaluatedStroke[],
+): { x: number; y: number; width: number; height: number } | null {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
 
   for (let s = 0; s < evaluated.length; s++) {
     const st = evaluated[s];
@@ -216,6 +114,7 @@ function computeCombinedBounds(
         const ring = rings[r];
         for (let k = 0; k < ring.length; k++) {
           const p = ring[k];
+          if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
           if (p.x < minX) minX = p.x;
           if (p.y < minY) minY = p.y;
           if (p.x > maxX) maxX = p.x;
@@ -232,6 +131,40 @@ function computeCombinedBounds(
     }
   }
 
+  if (!Number.isFinite(minX) || !Number.isFinite(maxX) || !Number.isFinite(minY) || !Number.isFinite(maxY)) {
+    return null;
+  }
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+/**
+ * The rectangle a file must show so that no ink is cut: the sheet of the scene
+ * grown to hold all the ink (lista unica 56 / E30: a 129 mm line lost 33 mm in the
+ * fixed 84 mm box). Screen-independent, shared by the SVG and the PNG export.
+ */
+export function computeSceneExportBoundsMm(
+  scene: CompositionScene,
+  evaluated: EvaluatedStroke[],
+): { x: number; y: number; width: number; height: number } {
+  const sb = scene.boundsMm;
+  const sceneOk =
+    Number.isFinite(sb.x) &&
+    Number.isFinite(sb.y) &&
+    Number.isFinite(sb.width) &&
+    Number.isFinite(sb.height);
+  let minX = sceneOk ? sb.x : Infinity;
+  let minY = sceneOk ? sb.y : Infinity;
+  let maxX = sceneOk ? sb.x + sb.width : -Infinity;
+  let maxY = sceneOk ? sb.y + sb.height : -Infinity;
+
+  const ink = computeInkBoundsMm(evaluated);
+  if (ink) {
+    minX = Math.min(minX, ink.x);
+    minY = Math.min(minY, ink.y);
+    maxX = Math.max(maxX, ink.x + ink.width);
+    maxY = Math.max(maxY, ink.y + ink.height);
+  }
+
   if (!Number.isFinite(minX) || !Number.isFinite(maxX)) {
     return { x: 0, y: 0, width: 100, height: 100 };
   }
@@ -243,20 +176,70 @@ function computeCombinedBounds(
   };
 }
 
+export interface SceneSvgOptions {
+  /**
+   * Explicit paper colour. Wins over `sheetTone`. `'none'` / `'transparent'` leaves
+   * the paper out. Without `background` and `sheetTone` the historical ivory is used.
+   */
+  background?: string;
+  paddingMm?: number;
+  /**
+   * The sheet on screen. Gives the paper colour and, on a dark sheet, switches on the
+   * same ink rules the screen uses: light chalk instead of near-black vector ink,
+   * lifted raster ink composited with `screen` (lista unica 56 / E31).
+   */
+  sheetTone?: PaperSheetTone;
+  /**
+   * Ready-made `href` for a raster layer (for example a compressed PNG prepared by
+   * `sceneToSvgCompressed`). Layers without an entry are encoded on the spot,
+   * uncompressed.
+   */
+  imageHrefs?: Map<RasterStampLayer, string>;
+}
+
+/** How a raster layer sits on the sheet: the rule `drawRasterLayers` applies on screen. */
+function rasterLayerBlend(
+  layer: RasterStampLayer,
+  dark: boolean,
+): { lift: boolean; blend: 'normal' | 'multiply' | 'screen' } {
+  const opaque = layer.blendMode === 'normal';
+  if (opaque) return { lift: false, blend: 'normal' };
+  return dark ? { lift: true, blend: 'screen' } : { lift: false, blend: 'multiply' };
+}
+
+/** The pixels of a raster layer as the file shows them (lifted on a dark sheet). */
+export function rasterLayerPixelsForSheet(
+  layer: RasterStampLayer,
+  dark: boolean,
+): Uint8ClampedArray {
+  return rasterLayerBlend(layer, dark).lift
+    ? liftRasterRgbaForDarkGround(layer.rgba)
+    : layer.rgba;
+}
+
+function resolveSvgSheet(options?: SceneSvgOptions): { background: string; dark: boolean } {
+  const tone = options?.sheetTone;
+  const dark = tone ? isDarkSheetTone(tone) : false;
+  const toneHex = tone ? PAPER_SHEET_TONES[tone]?.hex : undefined;
+  return { background: options?.background ?? toneHex ?? '#FAF7F0', dark };
+}
+
 /**
  * Exports a complete Segno `CompositionScene` and its evaluated strokes into a
  * valid SVG document in physical millimeter coordinates (y-up -> SVG y-down).
- * Supports `mix-blend-mode: multiply` vector contours and embedded PNG data URLs
- * for textured raster layers.
+ *
+ * The file follows the screen: same paper colour, same ink colour on dark paper,
+ * same way of laying translucent ink on the sheet, and a frame grown to hold all
+ * the ink. It never contains guides, grid or labels.
  */
 export function sceneToSvg(
   scene: CompositionScene,
   evaluated: EvaluatedStroke[],
-  options?: { background?: string; paddingMm?: number }
+  options?: SceneSvgOptions,
 ): string {
   const paddingMm = options?.paddingMm ?? 4;
-  const background = options?.background ?? '#FAF7F0';
-  const bounds = computeCombinedBounds(scene, evaluated);
+  const { background, dark } = resolveSvgSheet(options);
+  const bounds = computeSceneExportBoundsMm(scene, evaluated);
 
   const vbX = bounds.x - paddingMm;
   const vbW = bounds.width + paddingMm * 2;
@@ -270,28 +253,34 @@ export function sceneToSvg(
   );
   lines.push(`  <title>${escapeXml(scene.title || 'Segno Composition')}</title>`);
 
+  // Paper and ink live in one isolated group: blend modes mix with the paper of this
+  // file only, never with what lies under the SVG once it is placed in another document.
+  lines.push('  <g id="foglio" style="isolation: isolate">');
   if (background && background !== 'none' && background !== 'transparent') {
     lines.push(
-      `  <rect x="${fmtNum(vbX)}" y="0" width="${fmtNum(vbW)}" height="${fmtNum(vbH)}" fill="${escapeXml(background)}" />`
+      `    <rect x="${fmtNum(vbX)}" y="0" width="${fmtNum(vbW)}" height="${fmtNum(vbH)}" fill="${escapeXml(background)}" />`
     );
   }
 
   for (let i = 0; i < evaluated.length; i++) {
     const st = evaluated[i];
     lines.push(
-      `  <g id="${escapeXml(st.strokeId)}" data-pen-id="${escapeXml(st.penId)}" data-output-kind="${escapeXml(st.outputKind)}">`
+      `    <g id="${escapeXml(st.strokeId)}" data-pen-id="${escapeXml(st.penId)}" data-output-kind="${escapeXml(st.outputKind)}">`
     );
 
     for (let l = 0; l < st.rasterLayers.length; l++) {
       const layer = st.rasterLayers[l];
       const svgTop = topY - (layer.boundsMm.y + layer.boundsMm.height);
-      const dataUrl = encodeRasterLayerToPngDataUrl(layer);
+      const { blend } = rasterLayerBlend(layer, dark);
+      const dataUrl =
+        options?.imageHrefs?.get(layer) ??
+        pngBytesToDataUrl(
+          encodeRgbaPng(rasterLayerPixelsForSheet(layer, dark), layer.widthPx, layer.heightPx),
+        );
       const rasterBlendAttr =
-        layer.kind === 'woody-wet' || layer.kind === 'sumi-wick'
-          ? ' style="mix-blend-mode: multiply"'
-          : '';
+        blend === 'normal' ? '' : ` style="mix-blend-mode: ${blend}"`;
       lines.push(
-        `    <image x="${fmtNum(layer.boundsMm.x)}" y="${fmtNum(svgTop)}" width="${fmtNum(layer.boundsMm.width)}" height="${fmtNum(layer.boundsMm.height)}" href="${dataUrl}" preserveAspectRatio="none" data-kind="${escapeXml(layer.kind)}"${rasterBlendAttr} />`
+        `      <image x="${fmtNum(layer.boundsMm.x)}" y="${fmtNum(svgTop)}" width="${fmtNum(layer.boundsMm.width)}" height="${fmtNum(layer.boundsMm.height)}" href="${dataUrl}" preserveAspectRatio="none" data-kind="${escapeXml(layer.kind)}"${rasterBlendAttr} />`
       );
     }
 
@@ -304,22 +293,50 @@ export function sceneToSvg(
           ? ` fill-opacity="${fmtNum(contour.opacity, 3)}"`
           : '';
       const blendAttr =
-        contour.blendMode === 'multiply'
+        !dark && contour.blendMode === 'multiply'
           ? ' style="mix-blend-mode: multiply"'
           : '';
       const roleAttr = contour.role
         ? ` data-role="${escapeXml(contour.role)}"`
         : '';
+      const fill = adjustInkForDarkMode(contour.fill, dark);
       lines.push(
-        `    <path d="${d}" fill="${escapeXml(contour.fill)}"${opacityAttr} fill-rule="nonzero"${blendAttr}${roleAttr} />`
+        `      <path d="${d}" fill="${escapeXml(fill)}"${opacityAttr} fill-rule="nonzero"${blendAttr}${roleAttr} />`
       );
     }
 
-    lines.push('  </g>');
+    lines.push('    </g>');
   }
 
+  lines.push('  </g>');
   lines.push('</svg>');
   return lines.join('\n');
+}
+
+/**
+ * Same document as `sceneToSvg`, with the raster layers stored as compressed PNG.
+ * Meant to be called only when Gio presses "download": a grainy pen that weighed
+ * tens of megabytes now weighs a few (lista unica 142 / E34).
+ */
+export async function sceneToSvgCompressed(
+  scene: CompositionScene,
+  evaluated: EvaluatedStroke[],
+  options?: SceneSvgOptions,
+): Promise<string> {
+  const { dark } = resolveSvgSheet(options);
+  const imageHrefs = new Map<RasterStampLayer, string>(options?.imageHrefs ?? []);
+  for (const st of evaluated) {
+    for (const layer of st.rasterLayers) {
+      if (imageHrefs.has(layer)) continue;
+      const png = await encodeRgbaPngCompressed(
+        rasterLayerPixelsForSheet(layer, dark),
+        layer.widthPx,
+        layer.heightPx,
+      );
+      imageHrefs.set(layer, pngBytesToDataUrl(png));
+    }
+  }
+  return sceneToSvg(scene, evaluated, { ...options, imageHrefs });
 }
 
 /**

@@ -72,6 +72,8 @@ function sampleWidthOverride(
 
 export interface InternalKinematicsSample extends KinematicsSample {
   __widthOverrideMm?: number;
+  /** 0..1: how far the hand has lifted here on its way into or out of a sharp reversal. */
+  __cuspLift?: number;
   __tiltEnvelopeActive?: boolean;
   __azimuthEnvelopeRad?: number;
 }
@@ -154,6 +156,20 @@ export type KinematicLandmarkKind =
   | 'bend'
   | 'inflection'
   | 'cusp';
+
+/** Length in mm on each side of a sharp reversal over which the hand lifts, when the pen does not say. */
+export const DEFAULT_CUSP_LIFT_SPAN_MM = 3;
+/** Landmark strength (turn of about 30 degrees) below which a corner is not a reversal and the hand stays down. */
+const CUSP_LIFT_FROM_STRENGTH = 0.6;
+/** Landmark strength (turn of about 70 degrees) from which the hand lifts fully. */
+const CUSP_LIFT_FULL_STRENGTH = 1.4;
+/** Lightest touch at the tip of a reversal: the pen still marks, as thin as it can. */
+const CUSP_LIFT_FLOOR_PRESSURE = 0.02;
+/**
+ * Shape of the thinning toward the tip: 2 gives a straight-sided point at the tip that
+ * joins the full line without a shoulder (1 would be a wedge with a kink where it starts).
+ */
+const CUSP_LIFT_TIP_SHAPE = 2;
 
 export interface KinematicLandmark {
   index: number;
@@ -481,6 +497,47 @@ function evalPulses(pulses: LognormalPulse[], u: number): number {
   return clamp(sum, 0, 1.45);
 }
 
+/**
+ * The same line travelled the other way: last point first, tangent and left normal
+ * turned round, curvature with the opposite sign. Positions do not move.
+ *
+ * `evaluateStrokeGeometry` calls it once, before any pen, for a stroke with
+ * `direction: -1` ("Verso: indietro"): attack, tail, ink running out and every other
+ * thing a pen does along the way then follow the hand (lista unica 163 / G42).
+ */
+export function reverseSpineSamples(samples: SpineSample[]): SpineSample[] {
+  const n = samples.length;
+  if (n === 0) return [];
+  const total = samples[n - 1].s;
+  const out: SpineSample[] = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const src = samples[n - 1 - i];
+    out[i] = {
+      s: total - src.s,
+      u: 1 - src.u,
+      pos: { x: src.pos.x, y: src.pos.y },
+      tangent: { x: -src.tangent.x, y: -src.tangent.y },
+      normal: { x: -src.normal.x, y: -src.normal.y },
+      curvature: -src.curvature,
+    };
+  }
+  // Exact ends, free of rounding
+  out[0].s = 0;
+  out[0].u = 0;
+  out[n - 1].u = 1;
+  return out;
+}
+
+export interface SynthesizeKinematicsOptions {
+  /**
+   * The samples run against the line as it was drawn in the editor (`direction: -1`).
+   * Graphs along the line (width profile, parameter envelopes, solved splines) are
+   * then read at `1 - u`, so that what Gio placed at a point of the line stays at
+   * that point; only what the pen does by itself follows the hand.
+   */
+  lineReversed?: boolean;
+}
+
 export interface RecordedStylusTelemetry {
   pressures?: number[];
   tilts?: number[];
@@ -513,9 +570,11 @@ export function synthesizeKinematics(
   recorded?: RecordedStylusTelemetry,
   envelopes?: StrokeEnvelopeSet,
   solvedSplines?: Partial<Record<EnvelopeChannelId, SolvedSegmentSpline>>,
+  options?: SynthesizeKinematicsOptions,
 ): KinematicsSample[] {
   const n = samples.length;
   if (n === 0) return [];
+  const lineReversed = options?.lineReversed === true;
 
   const baseSeed = hashSeed(seed);
   const totalLen = Math.max(1e-4, samples[n - 1].s);
@@ -546,6 +605,19 @@ export function synthesizeKinematics(
     }
   }
 
+  // Sharp reversals where the hand lifts: a brush closes the first gesture to a point and
+  // starts the second from a point (lista 105). Only true reversals count, gentle corners do not.
+  const cuspLiftAmount = clamp(params.cuspLift ?? 0, 0, 1);
+  const cuspLiftSpanMm = Math.max(0.05, params.cuspLiftSpanMm ?? DEFAULT_CUSP_LIFT_SPAN_MM);
+  const liftCusps: Array<{ s: number; weight: number }> = [];
+  if (cuspLiftAmount > 0) {
+    for (const landmark of landmarks) {
+      if (landmark.kind !== 'cusp') continue;
+      const weight = smoothstep(CUSP_LIFT_FROM_STRENGTH, CUSP_LIFT_FULL_STRENGTH, landmark.strength);
+      if (weight > 0) liftCusps.push({ s: landmark.s, weight });
+    }
+  }
+
   const out: InternalKinematicsSample[] = new Array(n);
   const isFlick = params.capStyle === 'taper-flick';
   const isDwellPool = params.capStyle === 'dwell-pool';
@@ -568,6 +640,8 @@ export function synthesizeKinematics(
   for (let i = 0; i < n; i++) {
     const sample = samples[i];
     const u = clamp(sample.u, 0, 1);
+    // Where this sample sits on the line as authored (see `lineReversed`).
+    const uLine = lineReversed ? 1 - u : u;
     const s = sample.s;
 
     // 1. 2/3 power-law curvature deceleration + discrete corner braking
@@ -628,7 +702,7 @@ export function synthesizeKinematics(
         'speed',
         envelopes,
         solvedSplines,
-        u,
+        uLine,
         totalLen,
         sample.curvature,
       );
@@ -662,6 +736,23 @@ export function synthesizeKinematics(
     const basePressure = 0.56 + directionalPressure + speedPressure + microVar;
     let pressure = clamp(basePressure * attackPress * exitPress, 0.04, 1.0);
 
+    // The hand lifts into a sharp reversal and comes back down after it: the first gesture closes
+    // to a point and the second starts from a point. A real pen's own pressure, an authored width
+    // and the pressure graph, read just below, have the last word.
+    let cuspLiftHere = 0;
+    if (liftCusps.length > 0 && !hasRecordedPressures && !(widthOverride && widthOverride.length > 0)) {
+      for (const cusp of liftCusps) {
+        const near = 1 - Math.abs(s - cusp.s) / cuspLiftSpanMm;
+        if (near > 0) {
+          cuspLiftHere = Math.max(cuspLiftHere, cusp.weight * Math.pow(near, CUSP_LIFT_TIP_SHAPE));
+        }
+      }
+      cuspLiftHere *= cuspLiftAmount;
+      if (cuspLiftHere > 0) {
+        pressure = Math.max(CUSP_LIFT_FLOOR_PRESSURE, pressure * (1 - cuspLiftHere));
+      }
+    }
+
     if (hasRecordedPressures && recorded?.pressures) {
       const recP = clamp(sampleSeriesLinear(recorded.pressures, u), 0.03, 1.0);
       pressure = lerp(pressure, recP, 0.92);
@@ -669,7 +760,7 @@ export function synthesizeKinematics(
 
     let widthOverrideMm: number | undefined;
     if (widthOverride && widthOverride.length > 0) {
-      widthOverrideMm = Math.max(0.02, sampleWidthOverride(widthOverride, u));
+      widthOverrideMm = Math.max(0.02, sampleWidthOverride(widthOverride, uLine));
       const span = Math.max(0.05, params.maxWidthMm - params.minWidthMm);
       const mapped = clamp((widthOverrideMm - params.minWidthMm) / span, 0.04, 1.0);
       pressure = lerp(pressure, mapped, 0.85);
@@ -704,7 +795,7 @@ export function synthesizeKinematics(
         'pressure',
         envelopes,
         solvedSplines,
-        u,
+        uLine,
         totalLen,
         sample.curvature,
       );
@@ -714,13 +805,14 @@ export function synthesizeKinematics(
           0.02,
           1.0,
         );
+        cuspLiftHere *= 1 - clamp(pressEval.mix, 0, 1);
       }
 
       const tiltEval = evalActiveEnvelopeChannel(
         'tilt',
         envelopes,
         solvedSplines,
-        u,
+        uLine,
         totalLen,
         sample.curvature,
       );
@@ -738,7 +830,7 @@ export function synthesizeKinematics(
         'azimuth',
         envelopes,
         solvedSplines,
-        u,
+        uLine,
         totalLen,
         sample.curvature,
       );
@@ -762,7 +854,7 @@ export function synthesizeKinematics(
         'width',
         envelopes,
         solvedSplines,
-        u,
+        uLine,
         totalLen,
         sample.curvature,
       );
@@ -774,7 +866,7 @@ export function synthesizeKinematics(
         'wetness',
         envelopes,
         solvedSplines,
-        u,
+        uLine,
         totalLen,
         sample.curvature,
       );
@@ -806,6 +898,9 @@ export function synthesizeKinematics(
     if (widthOverrideMm !== undefined) {
       record.__widthOverrideMm = widthOverrideMm;
     }
+    if (cuspLiftHere > 0) {
+      record.__cuspLift = cuspLiftHere;
+    }
     if (widthScale !== undefined) {
       record.widthScale = widthScale;
     }
@@ -822,6 +917,15 @@ export function synthesizeKinematics(
   }
 
   return out;
+}
+
+/**
+ * How far the hand has lifted at this sample on its way into or out of a sharp reversal
+ * (0 = fully down, 1 = only the finest tip touches). For pens that make their own width.
+ */
+export function getCuspLift(sample: KinematicsSample): number {
+  const lift = (sample as InternalKinematicsSample).__cuspLift;
+  return lift !== undefined && Number.isFinite(lift) ? clamp(lift, 0, 1) : 0;
 }
 
 /**
@@ -892,6 +996,12 @@ export function computeStrokeWidthMm(
     const exitFade = smoothstep(0.76, 1.0, sample.u);
     const tipMin = Math.min(params.minWidthMm * 0.35, 0.07);
     width = lerp(width * entryRamp, tipMin, Math.pow(exitFade, 1.15));
+  }
+
+  // Lift at a sharp reversal: the line thins to the pen's finest tip, like the end of a flick.
+  if (internal.__cuspLift !== undefined && internal.__cuspLift > 0) {
+    const tipMin = Math.min(params.minWidthMm * 0.35, 0.07);
+    width = lerp(width, Math.min(width, tipMin), clamp(internal.__cuspLift, 0, 1));
   }
 
   const widthScale =

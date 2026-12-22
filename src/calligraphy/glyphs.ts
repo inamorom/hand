@@ -10,6 +10,7 @@ import {
   subVec,
 } from '../core/index';
 import {
+  ACCENTED_BASE_MAP,
   CALLIGRAPHY_SCALES,
   type CalligraphyScale,
   HIGH_EXIT_LETTERS,
@@ -24,7 +25,7 @@ import {
 export interface GlyphSubStrokeU {
   spine: CubicBezier[];
   penUpBefore: boolean;
-  role: 'body' | 'dot' | 'crossbar' | 'accent' | 'capital';
+  role: 'body' | 'dot' | 'crossbar' | 'accent' | 'capital' | 'missing';
 }
 
 export interface GlyphRecipeU {
@@ -36,6 +37,8 @@ export interface GlyphRecipeU {
   entryHigh?: { pos: Vec2; tangent: Vec2 };
   exit: { pos: Vec2; tangent: Vec2; heightClass: HeightClass };
   strokes: GlyphSubStrokeU[];
+  /** True when this character has no shape yet and the "missing letter" sign stands in for it. */
+  missing?: boolean;
 }
 
 export interface GlyphBuildOptions {
@@ -1225,6 +1228,105 @@ function buildPunctuationRecipe(rawChar: string): GlyphRecipeU {
   }
 }
 
+/** Punctuation that has a drawn shape. The other marks (`: ; ! ?`) are still missing letters. */
+const DRAWN_PUNCTUATION = new Set(['·', '.', ',', '-']);
+
+/** Accented capitals: the capital with the accent of the lowercase letter above it. */
+const ACCENTED_CAPITALS: Record<string, { base: string; accent: 'grave' | 'acute' }> = {
+  À: { base: 'A', accent: 'grave' },
+  È: { base: 'E', accent: 'grave' },
+  É: { base: 'E', accent: 'acute' },
+  Ì: { base: 'I', accent: 'grave' },
+  Ò: { base: 'O', accent: 'grave' },
+  Ù: { base: 'U', accent: 'grave' },
+};
+
+/** Name of the "missing letter" sign, the same a font uses. */
+export const MISSING_GLYPH_NAME = '.notdef';
+
+/** Gap in units between the top of a capital and its accent. */
+const CAPITAL_ACCENT_GAP_U = 70;
+
+/**
+ * True when the handwriting has a real shape for this character. Everything else
+ * (digits, symbols, letters of other alphabets) is drawn as the "missing letter" sign.
+ */
+export function isGlyphAvailable(ch: string): boolean {
+  if (ch.length !== 1) return false;
+  if (ch >= 'a' && ch <= 'z') return true;
+  if (ch >= 'A' && ch <= 'Z') return true;
+  if (ACCENTED_BASE_MAP[ch] !== undefined) return true;
+  if (ACCENTED_CAPITALS[ch] !== undefined) return true;
+  return DRAWN_PUNCTUATION.has(ch);
+}
+
+function straightSegment(a: Vec2, b: Vec2): CubicBezier {
+  return {
+    p0: { ...a },
+    p1: { x: a.x + (b.x - a.x) / 3, y: a.y + (b.y - a.y) / 3 },
+    p2: { x: a.x + ((b.x - a.x) * 2) / 3, y: a.y + ((b.y - a.y) * 2) / 3 },
+    p3: { ...b },
+  };
+}
+
+/**
+ * The "missing letter" sign: an upright box with a diagonal through it, tall enough not to be
+ * mistaken for a letter. It never joins its neighbours, so it cannot pass for part of a word.
+ */
+function buildMissingGlyphRecipe(rawChar: string): GlyphRecipeU {
+  const left = 70;
+  const right = 300;
+  const bottom = 0;
+  const top = 560;
+  const box: CubicBezier[] = [
+    straightSegment({ x: left, y: bottom }, { x: left, y: top }),
+    straightSegment({ x: left, y: top }, { x: right, y: top }),
+    straightSegment({ x: right, y: top }, { x: right, y: bottom }),
+    straightSegment({ x: right, y: bottom }, { x: left, y: bottom }),
+  ];
+  const slash: CubicBezier[] = [straightSegment({ x: left, y: bottom }, { x: right, y: top })];
+  return {
+    char: rawChar,
+    baseChar: rawChar,
+    glyphName: MISSING_GLYPH_NAME,
+    advanceWidth: 380,
+    entryLow: { pos: { x: left, y: bottom }, tangent: { x: 0, y: 1 } },
+    exit: { pos: { x: right, y: bottom }, tangent: { x: 1, y: 0 }, heightClass: 'free' },
+    strokes: [
+      { spine: box, penUpBefore: true, role: 'missing' },
+      { spine: slash, penUpBefore: true, role: 'missing' },
+    ],
+    missing: true,
+  };
+}
+
+/** A capital with its accent above: the dot of the I goes away, as on the lowercase letter. */
+function buildAccentedCapitalRecipe(
+  rawChar: string,
+  variantIndex: number,
+  seed: string | number,
+): GlyphRecipeU {
+  const spec = ACCENTED_CAPITALS[rawChar];
+  const capital = buildUppercaseRecipe(spec.base, variantIndex, seed);
+  const strokes = capital.strokes.filter((st) => st.role !== 'dot');
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let top = -Infinity;
+  for (const st of strokes) {
+    for (const seg of st.spine) {
+      for (const pt of [seg.p0, seg.p3]) {
+        if (pt.x < minX) minX = pt.x;
+        if (pt.x > maxX) maxX = pt.x;
+        if (pt.y > top) top = pt.y;
+      }
+    }
+  }
+  const cx = Number.isFinite(minX) ? (minX + maxX) / 2 : capital.advanceWidth / 2;
+  const cy = (Number.isFinite(top) ? top : SEGNO_B1_METRICS.capHeight) + CAPITAL_ACCENT_GAP_U;
+  strokes.push(spec.accent === 'acute' ? makeAcuteAccent(cx, cy) : makeGraveAccent(cx, cy));
+  return { ...capital, char: rawChar, baseChar: rawChar, glyphName: rawChar, strokes };
+}
+
 export function isPunctuationChar(ch: string): boolean {
   return (
     ch === '·' ||
@@ -1239,7 +1341,7 @@ export function isPunctuationChar(ch: string): boolean {
 }
 
 export function isUppercaseLetter(ch: string): boolean {
-  return ch.length === 1 && ch >= 'A' && ch <= 'Z';
+  return ch.length === 1 && ((ch >= 'A' && ch <= 'Z') || ACCENTED_CAPITALS[ch] !== undefined);
 }
 
 export function buildGlyphRecipe(char: string, options: GlyphBuildOptions = {}): GlyphRecipeU {
@@ -1247,8 +1349,16 @@ export function buildGlyphRecipe(char: string, options: GlyphBuildOptions = {}):
   const variantIndex = options.variantIndex ?? 0;
   const seed = options.seed ?? 'segno-glyph';
 
+  // A character with no shape yet gets the "missing letter" sign, never a stand-in wave or dot
+  // that would read as a letter drawn badly (lista 144).
+  if (!isGlyphAvailable(char)) {
+    return buildMissingGlyphRecipe(char);
+  }
   if (isPunctuationChar(char)) {
     return buildPunctuationRecipe(char);
+  }
+  if (ACCENTED_CAPITALS[char] !== undefined) {
+    return buildAccentedCapitalRecipe(char, variantIndex, seed);
   }
   if (isUppercaseLetter(char)) {
     return buildUppercaseRecipe(char, variantIndex, seed);

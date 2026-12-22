@@ -98,6 +98,11 @@ inamorom/hand/
 │   │   ├── engineProposals.ts               # 5 SOTA Engine Architecture Proposals (A–E)
 │   │   ├── metrology.ts                     # Width stats, LER RMS, coverage %, nodes, computeMs
 │   │   ├── exportSvg.ts                     # Clean vector SVG + Segno/Font glyph JSON export
+│   │   ├── inkRules.ts                      # One place for ink-on-paper colour rules (screen, SVG, PNG, every page)
+│   │   ├── exportScene.ts                   # The one export for every page: SVG in mm, PNG with dpi, work file, file names
+│   │   ├── png.ts                           # PNG writer (dpi in the file, compressed pictures)
+│   │   ├── stylus.ts                        # Recorded pressure/tilt placed where on the line they happened
+│   │   ├── outlineCurves.ts                 # Polygon outlines -> true cubic curves (screen and SVG)
 │   │   ├── renderer.ts                      # 30-engine dispatch, camera/zoom projection, overlays
 │   │   └── strategies/                      # 27 strategy modules implementing all 30 engines (Wave 1 calibrated)
 │   ├── calligraphy/                         # Segno B1 metrics (UPM 1000, x=400, low=100, high=400),
@@ -120,7 +125,7 @@ inamorom/hand/
 │       └── views/                           # trattoLab (with 100% params + Break Mode), envelopeEditor,
 │                                            # experimentMatrix, proposalsView, calligraphyView, compositionView, notesView
 │                                            # (Wave 2 PAUSED: objectsView.ts not created yet)
-├── tests/                                   # Vitest suites (segno, scene-fingerprints + helpers/fingerprint.ts, prove-pieces, one-model, object-fingerprints, grammatica, grammatica-disegni, grammatica-impronte, core, envelopes, object-nesting,
+├── tests/                                   # Vitest suites (segno, pen-export, scene-fingerprints + helpers/fingerprint.ts, prove-pieces, one-model, object-fingerprints, grammatica, grammatica-disegni, grammatica-impronte, core, envelopes, object-nesting,
 │                                            # curve-generators, pen-vector, pen-texture, pen-hyperreal,
 │                                            # pen-explorations, calligraphy-composition)
 └── tools/

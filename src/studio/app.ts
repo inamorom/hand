@@ -6,23 +6,28 @@ import type {
   PaperConfig,
   PaperKind,
   PaperSheetTone,
-  PenParams,
   PenStrategyId,
   ProvenanceTag,
   Stroke,
   StrokeMetrology,
   StrokeRenderOverlays,
 } from '../core/index';
-import { serializeStrokesJson } from '../core/index';
 import {
+  DEFAULT_PNG_DPI,
   PAPER_SHEET_TONES,
   PEN_PRESETS,
   PEN_STRATEGY_ORDER,
-  evaluateScene,
+  PNG_DPI_CHOICES,
+  buildScenePngFile,
+  buildSceneSvgFile,
+  buildStrokesWorkFile,
+  downloadBytes,
   getPaperPhysicalProps,
-  renderSceneToCanvas,
-  sceneToSvg,
+  inkModeAfterManualChoice,
+  inkModeAfterToneChange,
+  resolveVisibleInkColor as resolveVisibleInkColorShared,
 } from '../pen/index';
+import type { SceneGuides } from '../pen/index';
 import {
   PROVENANCE_MAP,
   PROVENANCE_SPECTRUM,
@@ -181,14 +186,20 @@ export interface StudioViewController {
   getCamera?(): { zoom: number; panXMm: number; panYMm: number };
 }
 
-export interface ExportPngOptions {
-  filename: string;
-  overridePenId?: PenStrategyId;
-  overrideParams?: Partial<PenParams>;
-  sheetTone?: PaperSheetTone;
+/**
+ * What a view hands over when Gio exports: the name of the work and the very
+ * function the view uses to evaluate its own screen. The shared export
+ * (`src/pen/exportScene.ts`) does the rest, so file and screen cannot differ.
+ */
+export interface ExportSceneOptions {
+  /** Name of the work; the files are `<name>.svg` and `<name>.png`. */
+  name: string;
+  evaluate: (rasterPxPerMm: number) => EvaluatedStroke[];
+  /** Paper the view really shows (a view may differ from the global paper bar). */
+  paperConfig?: PaperConfig;
+  /** Study overlays, drawn in the PNG only when "Guides in files" is on. */
   overlays?: StrokeRenderOverlays;
   paddingMm?: number;
-  progress?: number;
 }
 
 export interface StudioContext {
@@ -217,14 +228,12 @@ export interface StudioContext {
     sheetTone: PaperSheetTone,
   ): string;
   sizeCanvas(canvas: HTMLCanvasElement, cssW: number, cssH: number): number;
-  exportSceneSvg(
-    scene: CompositionScene,
-    evaluated: EvaluatedStroke[],
-    filename: string,
-    sheetTone?: PaperSheetTone,
-  ): void;
-  exportScenePng2x(scene: CompositionScene, options: ExportPngOptions): void;
-  exportStrokesJson(strokes: Stroke[], filename: string): void;
+  /** Frame and grid for the screen, as chosen in the paper bar. */
+  getScreenGuides(): SceneGuides;
+  exportSceneSvg(scene: CompositionScene, options: ExportSceneOptions): void;
+  exportScenePng(scene: CompositionScene, options: ExportSceneOptions): void;
+  /** Work file of the strokes, named `<name>.segno.json`. */
+  exportStrokesJson(strokes: Stroke[], name: string): void;
   downloadText(content: string, filename: string, mimeType: string): void;
   escapeHtml(text: string): string;
 }
@@ -285,26 +294,6 @@ function getPrimaryProvenance(penId: PenStrategyId): ProvenanceTag {
   return 'hypothesis';
 }
 
-function hexLuminance(color: string): number | null {
-  const c = color.trim();
-  if (!c.startsWith('#') || c.length < 7) return null;
-  const r = parseInt(c.slice(1, 3), 16);
-  const g = parseInt(c.slice(3, 5), 16);
-  const b = parseInt(c.slice(5, 7), 16);
-  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return null;
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-}
-
-function isNearWhiteHex(color: string): boolean {
-  const lum = hexLuminance(color);
-  return lum !== null && lum > 0.82;
-}
-
-function isNearBlackHex(color: string): boolean {
-  const lum = hexLuminance(color);
-  return lum !== null && lum < 0.14;
-}
-
 function populatePenSelect(
   select: HTMLSelectElement,
   selectedId: PenStrategyId,
@@ -336,8 +325,19 @@ function populatePenSelect(
     select.appendChild(optgroup);
   }
 
-  if (!foundSelected && select.options.length > 0) {
-    select.options[0].selected = true;
+  // The filter only filters: the pen in use stays in use, and stays visible in the
+  // list even when it belongs to another group (lista unica 51 / W25).
+  if (!foundSelected) {
+    const preset = PEN_PRESETS[selectedId];
+    if (preset) {
+      const opt = document.createElement('option');
+      opt.value = selectedId;
+      opt.textContent = `${preset.shortLabel} — in use (outside this filter)`;
+      opt.selected = true;
+      select.insertBefore(opt, select.firstChild);
+    } else if (select.options.length > 0) {
+      select.options[0].selected = true;
+    }
   }
 }
 
@@ -419,6 +419,12 @@ export function mountStudioApp(root: HTMLElement): HandStudioApi {
   let activeTab: StudioTabId = 'tratto-lab';
   let darkTheme = false;
   let monochromeBlack = true;
+  // True while a dark sheet, not Gio, is keeping black-on-white off (lista unica 164).
+  let monoSuspendedByDarkPaper = false;
+  // Drafting guides: on screen by default, never in files unless asked (lista unica 55).
+  let guidesOnScreen = true;
+  let guidesInFiles = false;
+  let exportDpi: number = DEFAULT_PNG_DPI;
   let provenanceViewActive = false;
   let provenanceFilter: FeatureProvenanceId | 'all' = 'all';
 
@@ -541,6 +547,26 @@ export function mountStudioApp(root: HTMLElement): HandStudioApi {
             <span class="paper-slider-val" data-role="paper-absorbency-val">${paperConfig.absorbency.toFixed(2)}</span>
           </label>
         </div>
+
+        <div class="paper-bar-group" ${provAttrs('agent-math-infra', 'Riparazione del guasto 55 della lista dei problemi (riparazioni approvate da Gio il 22/12): griglia e cornice sono guide dello schermo, nei file entrano solo se lo chiedi. La risoluzione del PNG è scritta nel file.', true)}>
+          <span class="paper-bar-label">Guides</span>
+          <label class="paper-check-inline" title="Cornice del foglio e griglia da 10 mm sullo schermo">
+            <input type="checkbox" data-testid="toggle-guides-screen" checked />
+            <span>On screen</span>
+          </label>
+          <label class="paper-check-inline" title="Cornice, griglia e guide di studio anche nei file PNG esportati">
+            <input type="checkbox" data-testid="toggle-guides-files" />
+            <span>In files</span>
+          </label>
+          <label class="paper-check-inline" title="Risoluzione del PNG esportato, scritta nel file">
+            <span>PNG</span>
+            <select class="atelier-select paper-dpi-select" data-testid="export-png-dpi" aria-label="PNG export resolution">
+              ${PNG_DPI_CHOICES.map(
+                (dpi) => `<option value="${dpi}"${dpi === exportDpi ? ' selected' : ''}>${dpi} dpi</option>`,
+              ).join('')}
+            </select>
+          </label>
+        </div>
       </section>
 
       <section class="provenance-bar" data-testid="provenance-bar" aria-label="Provenance X-Ray Spectrum Bar">
@@ -630,6 +656,15 @@ export function mountStudioApp(root: HTMLElement): HandStudioApi {
   )!;
   const paperAbsorbVal = root.querySelector<HTMLElement>(
     '[data-role="paper-absorbency-val"]',
+  )!;
+  const guidesScreenInput = root.querySelector<HTMLInputElement>(
+    '[data-testid="toggle-guides-screen"]',
+  )!;
+  const guidesFilesInput = root.querySelector<HTMLInputElement>(
+    '[data-testid="toggle-guides-files"]',
+  )!;
+  const exportDpiSelect = root.querySelector<HTMLSelectElement>(
+    '[data-testid="export-png-dpi"]',
   )!;
   const toastEl = root.querySelector<HTMLElement>('[data-role="toast"]')!;
 
@@ -769,24 +804,7 @@ export function mountStudioApp(root: HTMLElement): HandStudioApi {
     rawColor: string,
     sheetTone: PaperSheetTone,
   ): string {
-    const isDarkGround = PAPER_SHEET_TONES[sheetTone]?.isDark ?? false;
-    if (monochromeBlack && !isDarkGround) {
-      return '#111214';
-    }
-    if (isDarkGround) {
-      // Never let dark/black chalk turn invisible on dark slate paper
-      if (
-        (penId === 's-gesso-pastel' || penId === 's-gesso-conte') &&
-        isNearBlackHex(rawColor)
-      ) {
-        return '#F4F0E6';
-      }
-      return rawColor;
-    }
-    if (isNearWhiteHex(rawColor)) {
-      return penId === 's-gesso-conte' ? '#C95A3A' : '#1533A8';
-    }
-    return rawColor;
+    return resolveVisibleInkColorShared(penId, rawColor, sheetTone, monochromeBlack);
   }
 
   const views = new Map<StudioTabId, StudioViewController>();
@@ -811,7 +829,8 @@ export function mountStudioApp(root: HTMLElement): HandStudioApi {
       paperConfig = { ...paperConfig, sheetTone: 'white' };
       switchedTone = true;
     }
-    monochromeBlack = nextOn;
+    ({ monochromeBlack, suspendedByDarkPaper: monoSuspendedByDarkPaper } =
+      inkModeAfterManualChoice(nextOn));
     notifyPaperChange();
     if (!silent) {
       if (switchedTone) {
@@ -844,18 +863,21 @@ export function mountStudioApp(root: HTMLElement): HandStudioApi {
     if (patch.absorbency !== undefined && Number.isFinite(patch.absorbency)) {
       next.absorbency = Math.max(0.05, Math.min(1.5, patch.absorbency));
     }
-    let autoDisabledMonoForSlate = false;
+    const wasMonochrome = monochromeBlack;
     if (patch.sheetTone !== undefined) {
       next.sheetTone = patch.sheetTone;
-      if (patch.sheetTone === 'slate' && monochromeBlack) {
-        monochromeBlack = false;
-        autoDisabledMonoForSlate = true;
-      }
+      ({ monochromeBlack, suspendedByDarkPaper: monoSuspendedByDarkPaper } =
+        inkModeAfterToneChange(
+          { monochromeBlack, suspendedByDarkPaper: monoSuspendedByDarkPaper },
+          patch.sheetTone,
+        ));
     }
     paperConfig = next;
     notifyPaperChange();
-    if (autoDisabledMonoForSlate) {
+    if (wasMonochrome && !monochromeBlack) {
       showToast('Switched to Instrument Colors for Slate paper');
+    } else if (!wasMonochrome && monochromeBlack) {
+      showToast('Black on White is back on light paper');
     }
   }
 
@@ -888,6 +910,21 @@ export function mountStudioApp(root: HTMLElement): HandStudioApi {
     if (ctrl) ctrl.onThemeChange();
   }
 
+  function toExportRequest(scene: CompositionScene, options: ExportSceneOptions) {
+    const paper = options.paperConfig ?? paperConfig;
+    return {
+      name: options.name,
+      scene,
+      evaluate: options.evaluate,
+      sheetTone: paper.sheetTone,
+      paperConfig: paper,
+      guides: guidesInFiles,
+      overlays: options.overlays,
+      dpi: exportDpi,
+      paddingMm: options.paddingMm ?? 6,
+    };
+  }
+
   const ctx: StudioContext = {
     penGroups: PEN_GROUPS,
     getPaperConfig: () => ({ ...paperConfig }),
@@ -913,82 +950,33 @@ export function mountStudioApp(root: HTMLElement): HandStudioApi {
     populatePenSelect,
     resolveVisibleInkColor,
     sizeCanvas,
-    exportSceneSvg: (scene, evaluated, filename, sheetTone) => {
-      const tone = sheetTone ?? paperConfig.sheetTone;
-      const bg = PAPER_SHEET_TONES[tone]?.hex ?? '#FFFFFF';
-      const svg = sceneToSvg(scene, evaluated, { background: bg, paddingMm: 6 });
-      downloadText(svg, filename, 'image/svg+xml;charset=utf-8');
-      showToast(`Exported ${filename}`);
+    getScreenGuides: () => ({ frame: guidesOnScreen, grid: guidesOnScreen }),
+    exportSceneSvg: (scene, options) => {
+      void buildSceneSvgFile(toExportRequest(scene, options))
+        .then((file) => {
+          downloadBytes(file.text, file.filename, 'image/svg+xml;charset=utf-8');
+          const kb = Math.max(1, Math.round(file.text.length / 1024));
+          showToast(`Exported ${file.filename} (${kb} KB)`);
+        })
+        .catch(() => showToast('Could not build the SVG file'));
     },
-    exportScenePng2x: (scene, options) => {
-      const tone = options.sheetTone ?? paperConfig.sheetTone;
-      const isToneDark = PAPER_SHEET_TONES[tone]?.isDark ?? false;
-      const pad = options.paddingMm ?? 6;
-      const worldW = Math.max(10, scene.boundsMm.width + pad * 2);
-      const worldH = Math.max(10, scene.boundsMm.height + pad * 2);
-      const aspect = worldW / worldH;
-
-      let cssW = 1120;
-      let cssH = Math.round(cssW / aspect);
-      if (cssH > 960) {
-        cssH = 960;
-        cssW = Math.round(cssH * aspect);
-      }
-      cssW = Math.max(480, Math.min(1600, cssW));
-      cssH = Math.max(360, Math.min(1200, cssH));
-
-      const evalStrokes = evaluateScene(
-        scene,
-        options.overridePenId,
-        options.overrideParams,
-        {
-          rasterPxPerMm: 16,
-          paperConfig,
-          monochromeBlack: monochromeBlack && !isToneDark,
-        },
-      );
-
-      const exportCanvas = document.createElement('canvas');
-      const dpr = 2;
-      exportCanvas.width = cssW * dpr;
-      exportCanvas.height = cssH * dpr;
-      const exportCtx = exportCanvas.getContext('2d');
-      if (!exportCtx) {
-        showToast('Could not initialize PNG export canvas');
-        return;
-      }
-
-      renderSceneToCanvas(exportCtx, scene, evalStrokes, {
-        widthPx: cssW,
-        heightPx: cssH,
-        dpr,
-        dark: isToneDark,
-        sheetTone: tone,
-        paperConfig,
-        progress: options.progress ?? 1,
-        overlays: options.overlays,
-        paddingMm: pad,
-      });
-
-      if (typeof exportCanvas.toBlob === 'function') {
-        exportCanvas.toBlob((blob) => {
-          if (blob) {
-            triggerDownloadBlob(blob, options.filename);
-            showToast(`Exported 2x PNG (${exportCanvas.width}×${exportCanvas.height}px)`);
-          }
-        }, 'image/png');
-      } else {
-        const a = document.createElement('a');
-        a.href = exportCanvas.toDataURL('image/png');
-        a.download = options.filename;
-        a.click();
-        showToast(`Exported 2x PNG (${options.filename})`);
-      }
+    exportScenePng: (scene, options) => {
+      void buildScenePngFile(toExportRequest(scene, options))
+        .then((file) => {
+          downloadBytes(file.bytes, file.filename, 'image/png');
+          const { widthPx, heightPx, dpi, reducedFromDpi } = file.plan;
+          showToast(
+            reducedFromDpi !== undefined
+              ? `Exported ${file.filename} (${widthPx}×${heightPx}px at ${Math.round(dpi)} dpi: ${reducedFromDpi} dpi was too large for this sheet)`
+              : `Exported ${file.filename} (${widthPx}×${heightPx}px, ${Math.round(dpi)} dpi)`,
+          );
+        })
+        .catch(() => showToast('Could not build the PNG file'));
     },
-    exportStrokesJson: (strokes, filename) => {
-      const json = serializeStrokesJson(strokes);
-      downloadText(json, filename, 'application/json;charset=utf-8');
-      showToast(`Exported ${strokes.length} Segno strokes (${filename})`);
+    exportStrokesJson: (strokes, name) => {
+      const file = buildStrokesWorkFile(name, strokes);
+      downloadText(file.text, file.filename, 'application/json;charset=utf-8');
+      showToast(`Exported ${strokes.length} Segno strokes (${file.filename})`);
     },
     downloadText,
     escapeHtml,
@@ -1069,6 +1057,20 @@ export function mountStudioApp(root: HTMLElement): HandStudioApi {
 
   paperAbsorbInput.addEventListener('input', () => {
     setPaperConfig({ absorbency: parseFloat(paperAbsorbInput.value) });
+  });
+
+  guidesScreenInput.addEventListener('change', () => {
+    guidesOnScreen = guidesScreenInput.checked;
+    notifyPaperChange();
+  });
+
+  guidesFilesInput.addEventListener('change', () => {
+    guidesInFiles = guidesFilesInput.checked;
+  });
+
+  exportDpiSelect.addEventListener('change', () => {
+    const dpi = parseFloat(exportDpiSelect.value);
+    if (Number.isFinite(dpi) && dpi > 0) exportDpi = dpi;
   });
 
   // Resize listener refreshes active canvas view cleanly
