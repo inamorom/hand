@@ -203,6 +203,13 @@ export interface PenParams {
   roughnessCorrMm: number;
   capStyle: CapStyle;
   dwellPoolFactor: number;
+  /**
+   * How much the hand lifts at a sharp reversal of the line (0 = stays down and the tip swells,
+   * 1 = the first gesture closes to a point and the second starts from a point). Missing = 0.
+   */
+  cuspLift?: number;
+  /** Length in mm, on each side of the reversal, over which the hand lifts and comes back down. Missing = 3. */
+  cuspLiftSpanMm?: number;
   // S1-halo
   haloWidthMul: number;
   haloAlpha: number;

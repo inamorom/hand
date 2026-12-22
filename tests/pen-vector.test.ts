@@ -36,6 +36,7 @@ import {
   generatePointedFlexStrategy,
 } from '../src/pen/strategies/calligraphyNib';
 import { generateInkHatchStrategy } from '../src/pen/strategies/inkHatch';
+import { generateSailorFudeStrategy } from '../src/pen/strategies/sailorFude';
 import { generateMarkerHaloStrategy } from '../src/pen/strategies/markerHalo';
 import {
   cleanUnionPolygons,
@@ -1256,5 +1257,111 @@ describe('skeletal mm-anchoring, ruling pen spatter, ink hatch, sketchy multipas
     const brushA = generateBristleStrategy(kinA, brushParams, '#121316', 'det-seed');
     const brushB = generateBristleStrategy(kinB, brushParams, '#121316', 'det-seed');
     expect(brushA.contours[0].rings).toEqual(brushB.contours[0].rings);
+  });
+});
+
+describe('brush tips at a sharp reversal (lista 105, B5)', () => {
+  const vSpine = (halfAngleDeg: number): CubicBezier[] => {
+    const a = (halfAngleDeg * Math.PI) / 180;
+    const corner: Vec2 = { x: 26 * Math.sin(a), y: -26 * Math.cos(a) };
+    return [
+      ...makeLineSpine({ x: 0, y: 0 }, corner),
+      ...makeLineSpine(corner, { x: 2 * corner.x, y: 0 }),
+    ];
+  };
+  const widthsAlong = (penId: PenStrategyId, spine: CubicBezier[], overrides: Partial<ReturnType<typeof getPenParams>> = {}) => {
+    const params = { ...getPenParams(penId), ...overrides };
+    const samples = sampleSpineByArcLength(spine, params.sampleStepMm);
+    const kin = synthesizeKinematics(samples, params, 'punta');
+    return kin.map((k) => ({ s: k.s, pressure: k.pressure, width: computeStrokeWidthMm(k, params) }));
+  };
+  const at = (rows: Array<{ s: number; width: number; pressure: number }>, sMm: number) =>
+    rows.reduce((best, r) => (Math.abs(r.s - sMm) < Math.abs(best.s - sMm) ? r : best));
+
+  it('the two Pentels close the first gesture to a point and start the second from a point', () => {
+    for (const penId of ['s2-pocket-brush', 's-pentel-hyperreal'] as PenStrategyId[]) {
+      const sharp = vSpine(42); // legs 84 degrees apart, like the Studio "Sharp Cusp V"
+      const lifted = widthsAlong(penId, sharp);
+      const held = widthsAlong(penId, sharp, { cuspLift: 0 });
+      const tip = 26;
+      expect(at(held, tip).width).toBeGreaterThan(0.8);
+      expect(at(lifted, tip).width).toBeLessThan(0.2);
+      // Thinner the closer to the tip, on both sides: a point, not a ball and not a neck
+      for (const side of [-1, 1]) {
+        const w1 = at(lifted, tip + side * 1).width;
+        const w3 = at(lifted, tip + side * 3).width;
+        const w5 = at(lifted, tip + side * 5).width;
+        expect(w1).toBeLessThan(w3);
+        expect(w3).toBeLessThan(w5);
+        expect(w1).toBeLessThan(at(held, tip + side * 1).width * 0.5);
+      }
+      // Away from the tip nothing changes
+      for (const far of [6, 14, 38, 46]) {
+        expect(at(lifted, far).width).toBeCloseTo(at(held, far).width, 9);
+        expect(at(lifted, far).pressure).toBeCloseTo(at(held, far).pressure, 9);
+      }
+    }
+  });
+
+  it('a gentle corner is not a reversal: the hand stays down', () => {
+    const gentle = vSpine(78); // legs turn by 24 degrees
+    const lifted = widthsAlong('s2-pocket-brush', gentle);
+    const held = widthsAlong('s2-pocket-brush', gentle, { cuspLift: 0 });
+    lifted.forEach((row, i) => expect(row.width).toBeCloseTo(held[i].width, 9));
+  });
+
+  it('is a parameter of every pen, off unless the pen asks for it, with its own length', () => {
+    expect(getPenParams('s2-pocket-brush').cuspLift).toBeGreaterThan(0.5);
+    expect(getPenParams('s-pentel-hyperreal').cuspLift).toBeGreaterThan(0.5);
+    expect(getPenParams('s-sailor-fude').cuspLift).toBeGreaterThan(0.5);
+    for (const penId of PEN_STRATEGY_ORDER) {
+      if (['s2-pocket-brush', 's-pentel-hyperreal', 's-sailor-fude'].includes(penId)) continue;
+      expect(getPenParams(penId).cuspLift ?? 0).toBe(0);
+    }
+    // Any pen can be given the lift, and a longer length makes a longer point
+    const sharp = vSpine(42);
+    const short = widthsAlong('s1-fineliner-308', sharp, { cuspLift: 1, cuspLiftSpanMm: 2 });
+    const long = widthsAlong('s1-fineliner-308', sharp, { cuspLift: 1, cuspLiftSpanMm: 8 });
+    const plain = widthsAlong('s1-fineliner-308', sharp);
+    expect(at(short, 26).width).toBeLessThan(at(plain, 26).width * 0.5);
+    expect(at(short, 26 - 4).width).toBeCloseTo(at(plain, 26 - 4).width, 9);
+    expect(at(long, 26 - 4).width).toBeLessThan(at(plain, 26 - 4).width * 0.9);
+  });
+
+  it('a real pen recording and an authored width keep the last word', () => {
+    const params = getPenParams('s2-pocket-brush');
+    const samples = sampleSpineByArcLength(vSpine(42), params.sampleStepMm);
+    const flat = { pressures: new Array(32).fill(0.8) };
+    const withLift = synthesizeKinematics(samples, params, 'punta', undefined, flat);
+    const noLift = synthesizeKinematics(samples, { ...params, cuspLift: 0 }, 'punta', undefined, flat);
+    withLift.forEach((k, i) => {
+      expect(k.pressure).toBeCloseTo(noLift[i].pressure, 9);
+      expect(computeStrokeWidthMm(k, params)).toBeCloseTo(computeStrokeWidthMm(noLift[i], params), 9);
+    });
+    const authored = [
+      { u: 0, widthMm: 2 },
+      { u: 1, widthMm: 2 },
+    ];
+    const drawn = synthesizeKinematics(samples, params, 'punta', authored);
+    const tipRow = drawn.reduce((best, k) => (Math.abs(k.s - 26) < Math.abs(best.s - 26) ? k : best));
+    expect(computeStrokeWidthMm(tipRow, params)).toBeGreaterThan(1.5);
+  });
+
+  it('the Sailor Fude tilts upright onto its hairline at the reversal instead of leaving a ball', () => {
+    const measure = (overrides: Partial<ReturnType<typeof getPenParams>>) => {
+      const params = { ...getPenParams('s-sailor-fude'), ...overrides };
+      const samples = sampleSpineByArcLength(vSpine(42), params.sampleStepMm);
+      const kin = synthesizeKinematics(samples, params, 'punta');
+      const out = generateSailorFudeStrategy(kin, params, '#111214', 'punta');
+      const i = kin.reduce((best, k, idx) => (Math.abs(k.s - 26) < Math.abs(kin[best].s - 26) ? idx : best), 0);
+      const l = out.leftEdge[i];
+      const r = out.rightEdge[i];
+      return Math.hypot(l.x - r.x, l.y - r.y);
+    };
+    const held = measure({ cuspLift: 0 });
+    const lifted = measure({});
+    expect(held).toBeGreaterThan(0.8);
+    expect(lifted).toBeLessThan(0.45);
+    expect(lifted).toBeLessThan(held * 0.5);
   });
 });
