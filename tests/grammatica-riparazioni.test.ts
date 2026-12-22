@@ -656,3 +656,76 @@ describe('146 (E39) · un raccordo "in curvatura" non arriva mai con uno spigolo
     }
   });
 });
+
+describe('145 (G25, E38) · un giunto G2 o G3 di una catena di grafici lo è davvero, o dice che cosa ha ottenuto', () => {
+  const nodi = (valori: number[]) => valori.map((v, i) => ({ u: i / (valori.length - 1), v, continuity: 'C2' as const, spanMode: 'auto' as const }));
+  const catena = (giunto: 'G1' | 'G2' | 'G3', secondo: 'angle' | 'curvature', altro: object = {}) =>
+    spineChains.generateDerivativeChainSpine({
+      startAngleDeg: 0,
+      links: [
+        { id: 'a', label: 'a', lengthMm: 40, driveOrder: 'curvature', scale: 1, knots: nodi([10, 30, 45]), joinContinuity: 'G1' },
+        { id: 'b', label: 'b', lengthMm: 40, driveOrder: secondo, scale: 1, knots: secondo === 'angle' ? nodi([0, -20, -70]) : nodi([5, -20, 10]), joinContinuity: giunto, ...altro },
+      ],
+    });
+  const salti = (r: ReturnType<typeof catena>): { curvatura: number; tasso: number } => {
+    const b = r.linkBoundaries[0];
+    return { curvatura: Math.abs(b.kappaRadMm - (b.prevKappaRadMm ?? 0)), tasso: Math.abs(b.dkappaDsRadMm2 - (b.prevDkappaDsRadMm2 ?? 0)) };
+  };
+  const fine = (r: ReturnType<typeof catena>) => r.telemetry[r.telemetry.length - 1];
+
+  it('tratto guidato dall\'angolo: G1, G2 e G3 non danno più la stessa linea, e la curvatura non salta', () => {
+    const [g1, g2, g3] = (['G1', 'G2', 'G3'] as const).map((g) => catena(g, 'angle'));
+    // Before: the three joins drew the same line, with the same jump of about 50 °/cm.
+    expect(salti(g1).curvatura).toBeGreaterThan(0.05);
+    expect(salti(g2).curvatura).toBeLessThan(1e-6);
+    expect(salti(g2).tasso).toBeGreaterThan(1e-4);
+    expect(salti(g3).curvatura).toBeLessThan(1e-6);
+    expect(salti(g3).tasso).toBeLessThan(1e-7);
+    expect([g1, g2, g3].map((r) => r.linkBoundaries[0].achievedContinuity)).toEqual(['G1', 'G2', 'G3']);
+    expect(Math.hypot(fine(g2).x - fine(g1).x, fine(g2).y - fine(g1).y)).toBeGreaterThan(0.1);
+    // The link goes back to its own graph: same direction at the end, whatever the join.
+    expect(fine(g2).thetaRad).toBeCloseTo(fine(g1).thetaRad, 6);
+    expect(fine(g3).thetaRad).toBeCloseTo(fine(g1).thetaRad, 6);
+    // And after the blend (5 mm) the direction along the link is the graph's again.
+    const dopo = (r: ReturnType<typeof catena>) => r.telemetry.find((p) => p.linkIndex === 1 && p.sMm >= 40 + 6)!;
+    expect(dopo(g3).thetaRad).toBeCloseTo(dopo(g1).thetaRad, 6);
+  });
+
+  it('tratto guidato dalla curvatura: chiesto G3, anche il tasso di curvatura continua', () => {
+    const g2 = catena('G2', 'curvature');
+    const g3 = catena('G3', 'curvature');
+    expect(salti(g2).curvatura).toBeLessThan(1e-6);
+    expect(salti(g2).tasso).toBeGreaterThan(1e-4);
+    expect(g2.linkBoundaries[0].achievedContinuity).toBe('G2');
+    expect(salti(g3).tasso).toBeLessThan(1e-7);
+    expect(g3.linkBoundaries[0].achievedContinuity).toBe('G3');
+  });
+
+  it('dove la linea fa meno di quanto chiesto, il giunto lo dice (anche sul disegno)', () => {
+    // The blend switched off: the join keeps only what the graph carries.
+    const spenta = catena('G3', 'angle', { joinBlendMm: 0 });
+    expect(spenta.linkBoundaries[0].joinContinuity).toBe('G3');
+    expect(spenta.linkBoundaries[0].achievedContinuity).toBe('G1');
+    // A graph left absolute: the direction itself jumps.
+    const assoluta = spineChains.generateDerivativeChainSpine({
+      startAngleDeg: 0,
+      links: [
+        { id: 'a', label: 'a', lengthMm: 40, driveOrder: 'curvature', scale: 1, knots: nodi([10, 30, 45]), joinContinuity: 'G1' },
+        { id: 'b', label: 'b', lengthMm: 40, driveOrder: 'angle', scale: 1, knots: nodi([30, 0, -40]), joinContinuity: 'G2', anchorGraphToJoin: false },
+      ],
+    });
+    expect(assoluta.linkBoundaries[0].achievedContinuity).toBe('G0');
+    // Never shown higher than asked: a G1 join that happens to be smoother stays G1.
+    for (const r of [catena('G1', 'angle'), catena('G1', 'curvature')]) expect(r.linkBoundaries[0].achievedContinuity).toBe('G1');
+    // The badge on the drawing carries both: what was asked and what the line does.
+    const guide = spenta.guides.filter((g) => g.kind === 'point' && g.role === 'junction');
+    expect(guide).toHaveLength(1);
+    expect(guide[0]).toMatchObject({ label: 'G3', junctionAchieved: 'G1' });
+  });
+
+  it('gli esempi della catena ottengono tutti quello che chiedono', () => {
+    for (const [nome, esempio] of Object.entries(spineChains.DERIVATIVE_CHAIN_PRESETS)) {
+      for (const b of spineChains.generateDerivativeChainSpine(esempio.params).linkBoundaries) expect(b.achievedContinuity, `${nome}, tratto ${b.linkIndex}`).toBe(b.joinContinuity);
+    }
+  });
+});
