@@ -58,6 +58,7 @@ import {
   type DerivativeDriveOrder,
   type SpineChainLink,
 } from '../core/spineChains';
+import { refitChainLink, unlockLineIntoChain } from '../core/spineChainFit';
 import {
   DEFAULT_SPINE_OVERLAY_FLAGS,
   mountSpineCanvasView,
@@ -69,7 +70,6 @@ import {
   type SpineOverlayFlags,
 } from './canvasView';
 import {
-  fitPolylineToRule3Knots,
   mountDerivativeGraphEditor,
   type DerivativeGraphEditorHandle,
   type DerivativeGraphEditorOptions,
@@ -928,38 +928,6 @@ function resolveAnchorFlag(link: SpineChainLink): boolean {
   return false;
 }
 
-function remapKnotsForDriveOrder(
-  knots: EnvelopeKnot[],
-  oldOrder: DerivativeDriveOrder,
-  newOrder: DerivativeDriveOrder,
-): EnvelopeKnot[] {
-  if (oldOrder === newOrder) return cloneKnots(knots);
-  const oldSpec = DRIVE_SPEC_MAP[oldOrder];
-  const newSpec = DRIVE_SPEC_MAP[newOrder];
-  const ratio = newSpec.safeScale / oldSpec.safeScale;
-  const decimals = newSpec.yMax <= 20 ? 1 : 0;
-  const factor = Math.pow(10, decimals);
-
-  return knots.map((k) => {
-    const scaledV = clamp(
-      Math.round(k.v * ratio * factor) / factor,
-      newSpec.yMin,
-      newSpec.yMax,
-    );
-    const next: EnvelopeKnot = {
-      ...k,
-      v: scaledV,
-    };
-    if (typeof k.slope === 'number' && Number.isFinite(k.slope)) {
-      next.slope = Math.round(k.slope * ratio * 100) / 100;
-    }
-    if (typeof k.outSlope === 'number' && Number.isFinite(k.outSlope)) {
-      next.outSlope = Math.round(k.outSlope * ratio * 100) / 100;
-    }
-    return next;
-  });
-}
-
 function computeGraphYBounds(
   order: DerivativeDriveOrder,
   knots: EnvelopeKnot[],
@@ -1510,6 +1478,14 @@ function mountSpineLab(mountEl: HTMLElement): void {
   let canvasHandle: SpineCanvasViewHandle | null = null;
   let graphHandle: DerivativeGraphEditorHandle | null = null;
   let unlockedFromState: { label: string; onReturn: () => void } | null = null;
+  /** A change of driving graph that was not made because the line would have moved (list 85). */
+  let driveOrderNote: { linkId: string; order: DerivativeDriveOrder; errorMm: number } | null = null;
+  /**
+   * For each link, the graphs it has been looked at through since its last edit (as JSON),
+   * and the link as the last switch left it (`now`). As long as the link is still `now`,
+   * switching back restores the earlier graph exactly instead of fitting a new one.
+   */
+  const driveOrderViews = new Map<string, { now: string; byOrder: Partial<Record<DerivativeDriveOrder, string>> }>();
   let syncedParamKeys: string[] = [];
   let exportMenuOpen = false;
   let viewMenuOpen = false;
@@ -2208,6 +2184,8 @@ function mountSpineLab(mountEl: HTMLElement): void {
   }
 
   function markPresetCustom(id: SpineParadigmId): void {
+    // Any edit makes a note about the line as it was out of date.
+    driveOrderNote = null;
     if (state.activePresets[id] === null) return;
     state.activePresets[id] = null;
     if (id === state.activeParadigm) {
@@ -2364,106 +2342,44 @@ function mountSpineLab(mountEl: HTMLElement): void {
     recomputeAndUpdateCanvas(true);
   }
 
-  function changeActiveLinkDriveOrder(nextOrder: DerivativeDriveOrder): void {
+  /**
+   * The graph that drives the selected link becomes another one, drawing the same line
+   * (list 85). The four buttons read as four ways of looking at one curve: so the curve
+   * must not move. The link is refitted until the whole chain stays within 0.3 mm of what
+   * it was; when no graph of that kind can do it, nothing changes and a note under the
+   * buttons says by how much the line would move, with a button to change it anyway.
+   */
+  function changeActiveLinkDriveOrder(nextOrder: DerivativeDriveOrder, evenIfItMoves = false): void {
     const chain = state.params['derivative-graph-chain'];
     const selIdx = clamp(state.selectedLinkIndex, 0, chain.links.length - 1);
     const selLink = chain.links[selIdx];
     if (!selLink || selLink.driveOrder === nextOrder) return;
-    recordDiscreteUndo();
 
-    const oldOrder = selLink.driveOrder;
-    const chainRes = currentResult as DerivativeChainResult;
-    const linkPts = chainRes.telemetry.filter((pt) => pt.linkIndex === selIdx);
-    let fittedKnots: EnvelopeKnot[] | null = null;
-
-    if (linkPts.length >= 2) {
-      const s0 = linkPts[0].sMm;
-      const sLen = Math.max(1e-6, linkPts[linkPts.length - 1].sMm - s0);
-      const localU = (pt: SpineTelemetryPoint) => clamp((pt.sMm - s0) / sLen, 0, 1);
-
-      if (nextOrder === 'angle') {
-        const b = chainRes.linkBoundaries.find((item) => item.linkIndex === selIdx);
-        const prevTheta =
-          selIdx === 0
-            ? chain.startAngleDeg * DEG
-            : b?.prevThetaRad ?? linkPts[0].thetaRad;
-        const thetaInRad =
-          selIdx > 0 && selLink.joinContinuity === 'G0'
-            ? prevTheta + (selLink.cornerTurnDeg ?? 0) * DEG
-            : prevTheta;
-        const unwrapped = unwrapTelemetryAnglesDeg(linkPts);
-        const d0 = wrapAngleRad(linkPts[0].thetaRad - thetaInRad) * RAD_TO_DEG;
-        const samples: GraphSamplePoint[] = linkPts.map((pt, i) => ({
-          u: localU(pt),
-          v: d0 + (unwrapped[i] - unwrapped[0]),
-        }));
-        const maxAbs = samples.reduce((m, s) => Math.max(m, Math.abs(s.v)), 0);
-        if (maxAbs > 0.5) {
-          fittedKnots = fitPolylineToRule3Knots(samples, {
-            maxKnots: 7,
-            relTolerance: 0.025,
-            yMin: -180,
-            yMax: 180,
-          });
-          selLink.scale = 1;
-        }
-      } else if (nextOrder === 'curvature') {
-        const samples: GraphSamplePoint[] = linkPts.map((pt) => ({
-          u: localU(pt),
-          v: pt.kappa * RAD_MM_TO_DEG_PER_CM,
-        }));
-        const maxAbs = samples.reduce((m, s) => Math.max(m, Math.abs(s.v)), 0);
-        if (maxAbs > 0.2) {
-          fittedKnots = fitPolylineToRule3Knots(samples, {
-            maxKnots: 7,
-            relTolerance: 0.025,
-            yMin: -120,
-            yMax: 120,
-          });
-          selLink.scale = 1;
-        }
-      } else if (nextOrder === 'curvature-rate') {
-        const k0DegCm = clamp(roundHalf(linkPts[0].kappa * RAD_MM_TO_DEG_PER_CM), -80, 80);
-        selLink.startKappaDegPerCm = k0DegCm;
-        const samples: GraphSamplePoint[] = linkPts.map((pt) => ({
-          u: localU(pt),
-          v: pt.dkappaDs * RAD_MM2_TO_DEG_PER_CM2,
-        }));
-        const maxAbs = samples.reduce((m, s) => Math.max(m, Math.abs(s.v)), 0);
-        if (maxAbs > 0.15) {
-          fittedKnots = fitPolylineToRule3Knots(samples, {
-            maxKnots: 7,
-            relTolerance: 0.03,
-            yMin: -60,
-            yMax: 60,
-          });
-          selLink.scale = 1;
-        } else if (Math.abs(k0DegCm) > 0.5) {
-          // Constant curvature arc: exact zero κ′ with seeded κ₀ preserves geometry 1:1
-          fittedKnots = [
-            { u: 0, v: 0, continuity: 'C2', spanMode: 'auto' },
-            { u: 1, v: 0, continuity: 'C2', spanMode: 'auto' },
-          ];
-          selLink.scale = 1;
-        }
-      } else {
-        // curvature-accel: seed entry constants and remap smoothly
-        selLink.startKappaDegPerCm = clamp(
-          roundHalf(linkPts[0].kappa * RAD_MM_TO_DEG_PER_CM),
-          -80,
-          80,
-        );
-        selLink.startKappaRateDegPerCm2 = clamp(
-          roundHalf(linkPts[0].dkappaDs * RAD_MM2_TO_DEG_PER_CM2),
-          -30,
-          30,
-        );
+    // Going back to a graph the link already had, with nothing edited in between, gives back
+    // that very graph: looking at κ″ and then at κ again leaves no trace at all.
+    const seen = driveOrderViews.get(selLink.id);
+    const untouched = seen !== undefined && seen.now === JSON.stringify(selLink);
+    const remembered = untouched ? seen.byOrder[nextOrder] : undefined;
+    let nextLink: SpineChainLink;
+    if (remembered) {
+      nextLink = JSON.parse(remembered) as SpineChainLink;
+    } else {
+      const fit = refitChainLink(chain, selIdx, nextOrder);
+      if (!Number.isFinite(fit.errorMm) || (!fit.withinTolerance && !evenIfItMoves)) {
+        driveOrderNote = { linkId: selLink.id, order: nextOrder, errorMm: fit.errorMm };
+        renderInspector();
+        return;
       }
+      nextLink = fit.params.links[selIdx];
     }
-
-    selLink.knots = fittedKnots ?? remapKnotsForDriveOrder(selLink.knots, oldOrder, nextOrder);
-    selLink.driveOrder = nextOrder;
+    recordDiscreteUndo();
+    const byOrder = untouched ? seen.byOrder : {};
+    byOrder[selLink.driveOrder] = JSON.stringify(selLink);
+    byOrder[nextOrder] = JSON.stringify(nextLink);
+    driveOrderViews.set(selLink.id, { now: byOrder[nextOrder]!, byOrder });
+    chain.links[selIdx] = nextLink;
     markPresetCustom('derivative-graph-chain');
+    driveOrderNote = null;
     renderInspector();
     recomputeAndUpdateCanvas(false);
   }
@@ -4242,6 +4158,12 @@ function mountSpineLab(mountEl: HTMLElement): void {
     }
   }
 
+  /**
+   * "Sblocca nel Grafico Libero": the curve of another method becomes links of the free
+   * graph chain, the same curve (list 86). Knots are added until the redrawn line stays
+   * within 0.3 mm; a long line is cut in several links instead of being shortened; and a
+   * chain the artist already built is kept, with the line added after it.
+   */
   function unlockToFreeGraph(): void {
     if (state.activeParadigm === 'derivative-graph-chain') return;
     const sourceId = state.activeParadigm;
@@ -4250,40 +4172,22 @@ function mountSpineLab(mountEl: HTMLElement): void {
     if (tel.length < 2) return;
     recordDiscreteUndo();
 
-    const useDkappa = state.activeGraphChannel === 'dkappa';
-    const driveOrder: DerivativeDriveOrder = useDkappa ? 'curvature-rate' : 'curvature';
-    const samples: GraphSamplePoint[] = tel.map((pt) => ({
-      u: clamp(pt.u, 0, 1),
-      v: useDkappa ? pt.dkappaDs * RAD_MM2_TO_DEG_PER_CM2 : pt.kappa * RAD_MM_TO_DEG_PER_CM,
-    }));
-    const fittedKnots = fitPolylineToRule3Knots(samples, {
-      maxKnots: 7,
-      relTolerance: 0.02,
-    });
-    const th0Deg = clamp(Math.round(tel[0].thetaRad * RAD_TO_DEG), -180, 180);
-    const arcLen = clamp(Math.round(currentResult.arcLengthMm), 10, 200);
-    const startKappaDegPerCm = useDkappa
-      ? clamp(roundHalf(tel[0].kappa * RAD_MM_TO_DEG_PER_CM), -80, 80)
-      : undefined;
+    const preferred: DerivativeDriveOrder = state.activeGraphChannel === 'dkappa' ? 'curvature-rate' : 'curvature';
+    // An example nobody touched is not the artist's work: the line takes its place.
+    const own = state.activePresets['derivative-graph-chain'] === null ? state.params['derivative-graph-chain'] : null;
+    const unlocked = unlockLineIntoChain(
+      tel,
+      preferred,
+      { id: sourceId, label: `Da ${sourceMeta.title}` },
+      own,
+      Date.now().toString(36),
+    );
 
     // Source paradigm params stay completely untouched for 1-click return
-    state.params['derivative-graph-chain'] = {
-      startAngleDeg: th0Deg,
-      links: [
-        {
-          id: `unlocked-${Date.now().toString(36)}`,
-          label: `Da ${sourceMeta.title}`,
-          lengthMm: arcLen,
-          driveOrder,
-          scale: 1,
-          joinContinuity: 'G2',
-          startKappaDegPerCm,
-          knots: fittedKnots,
-        },
-      ],
-    };
+    state.params['derivative-graph-chain'] = unlocked.params;
     state.activePresets['derivative-graph-chain'] = null;
-    state.selectedLinkIndex = 0;
+    state.selectedLinkIndex = unlocked.firstNewLink;
+    driveOrderNote = null;
 
     unlockedFromState = {
       label: sourceMeta.title,
@@ -5061,6 +4965,29 @@ function mountSpineLab(mountEl: HTMLElement): void {
       driveGroup.append(btn);
     }
     driveWrap.append(driveLabel, driveGroup);
+    if (driveOrderNote && driveOrderNote.linkId === selLink.id) {
+      const asked = driveOrderNote;
+      const spec = DRIVE_SPEC_MAP[asked.order];
+      const note = document.createElement('p');
+      note.className = 'spine-drive-note';
+      note.setAttribute('role', 'status');
+      note.dataset.testid = 'drive-order-note';
+      const far = Number.isFinite(asked.errorMm) ? asked.errorMm.toFixed(1).replace('.', ',') : null;
+      note.textContent = far
+        ? `Questa linea non si riesce a riscrivere come «${spec.btnLabel}» senza cambiarla: si sposterebbe di ${far} mm. È rimasta com’era.`
+        : `Questa linea non si riesce a riscrivere come «${spec.btnLabel}». È rimasta com’era.`;
+      if (far) {
+        const anyway = document.createElement('button');
+        anyway.type = 'button';
+        anyway.className = 'spine-drive-note-btn';
+        anyway.dataset.testid = 'drive-order-anyway';
+        anyway.textContent = 'Cambia lo stesso';
+        anyway.title = `Passa a «${spec.btnLabel}» anche se la linea si sposta di ${far} mm (Annulla la riporta).`;
+        anyway.addEventListener('click', () => changeActiveLinkDriveOrder(asked.order, true));
+        note.append(' ', anyway);
+      }
+      driveWrap.append(note);
+    }
     linkSec.body.append(driveWrap);
 
     linkSec.body.append(

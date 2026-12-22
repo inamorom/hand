@@ -1309,6 +1309,24 @@ textarea {
   min-width: 0;
 }
 
+.spine-drive-note {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--spine-ink);
+}
+
+.spine-drive-note-btn {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
 .spine-control-label {
   font-size: 12.5px;
   font-weight: 500;
