@@ -268,10 +268,12 @@ describe('5 parametric paper substrates (src/pen/paper.ts)', () => {
       expect(mean).toBeGreaterThan(0.32);
       expect(mean).toBeLessThan(0.68);
 
-      // Seamless periodic tile wrap check
+      // Seamless periodic tile wrap check: the bare tile (grain variety 0) wraps without a seam.
+      // With the default variety the sheet no longer repeats (lista 166): see pen-texture.test.ts.
       const scaleMm = 18;
-      const hA = samplePaperHeight(field, 4.37, -2.81, scaleMm);
-      const hB = samplePaperHeight(field, 4.37 + scaleMm, -2.81 + 2 * scaleMm, scaleMm);
+      const tile = getPaperField(kind, 256, 0);
+      const hA = samplePaperHeight(tile, 4.37, -2.81, scaleMm);
+      const hB = samplePaperHeight(tile, 4.37 + scaleMm, -2.81 + 2 * scaleMm, scaleMm);
       expect(Math.abs(hA - hB)).toBeLessThan(1e-5);
 
       const gA = samplePaperGradient(field, 4.37, -2.81, scaleMm);

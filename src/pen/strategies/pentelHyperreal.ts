@@ -211,7 +211,7 @@ export function generatePentelHyperrealStrategy(
   const depletion = clamp(params.inkDepletion ?? 0.52, 0, 3.0);
   const spreadFactor = clamp(params.bristleSpreadFactor ?? 0.44, 0, 5.0);
 
-  const paper = getPaperField(params.paperKind);
+  const paper = getPaperField(params.paperKind, 512, params.paperGrainVariety);
   const paperProps = getPaperPhysicalProps(params.paperKind);
   const tileScaleMm = resolvePaperTileScaleMm(params.paperScaleMm);
   const grainAmp = clamp(

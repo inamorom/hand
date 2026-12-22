@@ -30,6 +30,7 @@ import {
   getEngineProposal,
   getPenParams,
   renderSceneToCanvas,
+  resampleAlongDrawnLength,
 } from '../../pen/index';
 import { buildGamboS } from '../../composition/index';
 import {
@@ -79,7 +80,7 @@ interface RecordedPointerSample {
   t: number;
 }
 
-interface SliderDef {
+export interface SliderDef {
   key: keyof PenParams;
   label: string;
   min: number;
@@ -96,7 +97,7 @@ interface SliderDef {
   subGroup?: MaterialSubGroupId;
 }
 
-interface SelectDef {
+export interface SelectDef {
   key: PenSelectKey;
   label: string;
   subGroup: MaterialSubGroupId;
@@ -129,7 +130,7 @@ const DEFAULT_LAB_WOBBLE: WobbleConfig = {
   endpointWindowPower: 2,
 };
 
-const WIDTH_DYNAMICS_SLIDERS: readonly SliderDef[] = [
+export const WIDTH_DYNAMICS_SLIDERS: readonly SliderDef[] = [
   {
     key: 'baseWidthMm',
     label: 'Base Width',
@@ -219,6 +220,32 @@ const WIDTH_DYNAMICS_SLIDERS: readonly SliderDef[] = [
     hardMax: 8.0,
   },
   {
+    // 0 = the hand stays down at a sharp reversal, 1 = it closes to a point and starts again
+    key: 'cuspLift',
+    label: 'Lift at Sharp Tips',
+    min: 0,
+    max: 1,
+    step: 0.05,
+    breakMin: 0,
+    breakMax: 1,
+    breakStep: 0.01,
+    hardMin: 0,
+    hardMax: 1,
+  },
+  {
+    key: 'cuspLiftSpanMm',
+    label: 'Lift Length at Sharp Tips',
+    min: 0.5,
+    max: 8,
+    step: 0.1,
+    breakMin: 0.1,
+    breakMax: 30,
+    breakStep: 0.1,
+    hardMin: 0.05,
+    hardMax: 60,
+    unit: 'mm',
+  },
+  {
     key: 'sampleStepMm',
     label: 'Spine Sample Step',
     min: 0.12,
@@ -243,7 +270,7 @@ const MATERIAL_SUBGROUPS: ReadonlyArray<{ id: MaterialSubGroupId; label: string 
   { id: 'skeletal-graphic', label: 'Skeletal, Hybrid & Graphic Engines (S5 / S6)' },
 ];
 
-const MATERIAL_SELECTS: readonly SelectDef[] = [
+export const MATERIAL_SELECTS: readonly SelectDef[] = [
   {
     key: 'capStyle',
     label: 'Cap Style',
@@ -288,7 +315,7 @@ const MATERIAL_SELECTS: readonly SelectDef[] = [
   },
 ];
 
-const MATERIAL_SLIDERS: readonly SliderDef[] = [
+export const MATERIAL_SLIDERS: readonly SliderDef[] = [
   // Caps, Blending & Edge Grain
   {
     key: 'roughnessCorrMm',
@@ -414,6 +441,20 @@ const MATERIAL_SLIDERS: readonly SliderDef[] = [
     hardMin: 0.1,
     hardMax: 30.0,
     unit: 'mm',
+    subGroup: 'paper-wax-wash',
+  },
+  {
+    // 0 = the grain tile comes back every few cm, 1 = every patch of the sheet is different
+    key: 'paperGrainVariety',
+    label: 'Paper Grain Variety (0 = repeats)',
+    min: 0,
+    max: 1,
+    step: 0.05,
+    breakMin: 0,
+    breakMax: 1,
+    breakStep: 0.01,
+    hardMin: 0,
+    hardMax: 1,
     subGroup: 'paper-wax-wash',
   },
   {
@@ -1200,6 +1241,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'grainContrast',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
     'capStyle',
     'blendMode',
   ],
@@ -1213,6 +1255,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
   ],
   's3-woody-dry-side': [
     'waxTiltRatio',
@@ -1224,6 +1267,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
   ],
   's3-woody-wet': [
     'wetWaterAmount',
@@ -1246,6 +1290,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
   ],
   's-bic-ballpoint': [
     'globIntensity',
@@ -1253,6 +1298,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'grainContrast',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
     'blendMode',
   ],
   's-gesso-pastel': [
@@ -1263,6 +1309,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
   ],
   's-gesso-conte': [
     'chalkOpacity',
@@ -1274,6 +1321,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
   ],
   's4-quilted-exemplar': [
     'quiltPatchMm',
@@ -1281,6 +1329,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
     'capStyle',
   ],
   's-sumi-wick': [
@@ -1291,6 +1340,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
     'capStyle',
   ],
   's-sailor-fude': [
@@ -1306,6 +1356,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'grainContrast',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
     'roughnessCorrMm',
     'blendMode',
   ],
@@ -1315,6 +1366,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'grainContrast',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
     'blendMode',
   ],
   's-ruling-pen': [
@@ -1361,6 +1413,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'smudgeAmount',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
   ],
   's-charcoal-vine': [
     'dustScatterMm',
@@ -1369,6 +1422,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
   ],
   's5-skeletal-brush': [
     'skeletalTemplate',
@@ -1383,6 +1437,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
     'roughnessCorrMm',
     'blendMode',
   ],
@@ -1677,6 +1732,9 @@ export function createTrattoLabView(
 
   let isDrawing = false;
   let liveRecordedSamples: RecordedPointerSample[] = [];
+  // True after "Clear Canvas": the sheet has no stroke at all, not a hidden dot
+  // that ends up in the exported files (lista unica 53 / W28).
+  let sheetCleared = false;
 
   const initialPenProv = getPenProvenance(primaryPen);
 
@@ -1885,9 +1943,9 @@ export function createTrattoLabView(
               <label class="check-pill"><input type="checkbox" data-overlay="foldClamps" />Fold Clamps</label>
             </div>
 
-            <div class="stage-toolbar-group" ${provAttrs('user-inherited', 'Pipeline esportazione Nucleo + Uscite: SVG vettoriale/ibrido, PNG 2x e Segno Stroke JSON.', true)}>
+            <div class="stage-toolbar-group" ${provAttrs('user-inherited', 'Pipeline esportazione Nucleo + Uscite: SVG vettoriale/ibrido, PNG alla risoluzione scelta e Segno Stroke JSON.', true)}>
               <button type="button" class="btn btn-sm" data-testid="tratto-export-svg">Export SVG</button>
-              <button type="button" class="btn btn-sm btn-primary" data-testid="tratto-export-png">Export PNG 2x</button>
+              <button type="button" class="btn btn-sm btn-primary" data-testid="tratto-export-png">Export PNG</button>
               <button type="button" class="btn btn-sm" data-testid="tratto-export-json">Export Stroke JSON</button>
             </div>
           </div>
@@ -2748,7 +2806,7 @@ export function createTrattoLabView(
       title: `Tratto Lab · ${PEN_PRESETS[penId]?.label ?? penId}`,
       subtitle: `${spinePreset} · ${ctx.getPaperConfig().kind}`,
       boundsMm,
-      strokes: [stroke],
+      strokes: sheetCleared ? [] : [stroke],
       metadata: {
         envelopeScope: 'single',
         solvedEnvelopeChains: built.solvedChainsByChannel,
@@ -2772,7 +2830,7 @@ export function createTrattoLabView(
   }
 
   function renderOnlyCanvases(): void {
-    if (!lastSceneA || lastEvalsA.length === 0) return;
+    if (!lastSceneA || (lastEvalsA.length === 0 && !sheetCleared)) return;
     overlays.paramEnvelope = envelopeEditor.getOverlayConfig();
     const paper = ctx.getPaperConfig();
     const effectivePaperA = getEffectivePaperA();
@@ -2785,6 +2843,7 @@ export function createTrattoLabView(
     const c2dA = canvasA.getContext('2d');
     if (c2dA) {
       renderSceneToCanvas(c2dA, lastSceneA, lastEvalsA, {
+        guides: ctx.getScreenGuides(),
         widthPx: cssWA,
         heightPx: cssHA,
         dpr: dprA,
@@ -2834,6 +2893,7 @@ export function createTrattoLabView(
       const c2dB = canvasB.getContext('2d');
       if (c2dB) {
         renderSceneToCanvas(c2dB, lastSceneB, lastEvalsB, {
+          guides: ctx.getScreenGuides(),
           widthPx: cssWB,
           heightPx: cssHB,
           dpr: dprB,
@@ -2891,19 +2951,46 @@ export function createTrattoLabView(
       .join('');
   }
 
+  /** Ink and parameter overrides of Canvas A as the screen shows them. */
+  function resolvePrimaryLook(): { ink: string; overrides: Partial<PenParams> } {
+    const paper = ctx.getPaperConfig();
+    const ink = ctx.resolveVisibleInkColor(primaryPen, primaryInkColor, paper.sheetTone);
+    return {
+      ink,
+      overrides: { ...paramOverrides, defaultInkColor: ink, secondaryInkColor },
+    };
+  }
+
+  /**
+   * The one evaluation of Canvas A: the screen calls it with the density of the
+   * current zoom, the export with the density of the file. Same ink, same paper,
+   * same recorded hand (lista unica 56 / E30).
+   */
+  function evaluatePrimaryScene(scene: CompositionScene, rasterPxPerMm: number): EvaluatedStroke[] {
+    const paper = ctx.getPaperConfig();
+    const isSlate = PAPER_SHEET_TONES[paper.sheetTone]?.isDark ?? false;
+    const mono = ctx.isMonochromeBlack() && !isSlate;
+    const isSingle = envelopeEditor.getScope() === 'single';
+    const { overrides } = resolvePrimaryLook();
+    const effectivePaperA = getEffectivePaperA();
+    return scene.strokes.map((st) =>
+      evaluateStrokeGeometry(st, overrides, {
+        rasterPxPerMm,
+        paperConfig: effectivePaperA,
+        monochromeBlack: mono,
+        recordedPressures: isSingle ? recordedPressures : undefined,
+        recordedTilts: isSingle ? recordedTilts : undefined,
+      }),
+    );
+  }
+
   function evaluateAndRender(): void {
     const paper = ctx.getPaperConfig();
-    const effectivePaperA = getEffectivePaperA();
     const isSlate = PAPER_SHEET_TONES[paper.sheetTone]?.isDark ?? false;
     const mono = ctx.isMonochromeBlack() && !isSlate;
     const isSingle = envelopeEditor.getScope() === 'single';
 
-    const resolvedInkA = ctx.resolveVisibleInkColor(primaryPen, primaryInkColor, paper.sheetTone);
-    const overridesA: Partial<PenParams> = {
-      ...paramOverrides,
-      defaultInkColor: resolvedInkA,
-      secondaryInkColor,
-    };
+    const { ink: resolvedInkA, overrides: overridesA } = resolvePrimaryLook();
 
     lastSceneA = buildLabScene(primaryPen, resolvedInkA, overridesA, true);
     activeRasterPxPerMm = computeMacroPxPerMm(
@@ -2913,15 +3000,7 @@ export function createTrattoLabView(
     );
     cameraCtrl.noteEvaluatedPxPerMm(activeRasterPxPerMm);
 
-    lastEvalsA = lastSceneA.strokes.map((st) =>
-      evaluateStrokeGeometry(st, overridesA, {
-        rasterPxPerMm: activeRasterPxPerMm,
-        paperConfig: effectivePaperA,
-        monochromeBlack: mono,
-        recordedPressures: isSingle ? recordedPressures : undefined,
-        recordedTilts: isSingle ? recordedTilts : undefined,
-      }),
-    );
+    lastEvalsA = evaluatePrimaryScene(lastSceneA, activeRasterPxPerMm);
     lastMetrologyA = aggregateChainMetrology(lastEvalsA);
 
     const presetA = PEN_PRESETS[primaryPen];
@@ -2933,6 +3012,9 @@ export function createTrattoLabView(
     if (lastMetrologyA) {
       canvasAMeta.textContent = `W ${lastMetrologyA.meanWidthMm.toFixed(2)} mm · Cov ${(lastMetrologyA.coverageFraction * 100).toFixed(0)}% · ${lastMetrologyA.computeMs.toFixed(1)} ms`;
       canvasAFootR.textContent = `${lastMetrologyA.nodeCount} nodes · ${lastMetrologyA.foldClampCount} clamps`;
+    } else if (sheetCleared) {
+      canvasAMeta.textContent = 'Empty sheet';
+      canvasAFootR.textContent = '0 nodes';
     }
 
     if (abCompare) {
@@ -2971,6 +3053,7 @@ export function createTrattoLabView(
   }
 
   function resetToRealPenDefault(): void {
+    penMemory.delete(primaryPen);
     paramOverrides = {};
     primaryInkColor = PEN_PRESETS[primaryPen].defaultInkColor;
     secondaryInkColor = PEN_PRESETS[primaryPen].secondaryInkColor ?? '#1533A8';
@@ -3094,17 +3177,36 @@ export function createTrattoLabView(
     );
   }
 
+  /**
+   * Every pen remembers its own adjustments: leaving a pen and coming back gives it
+   * back as it was left (lista unica 51 / W25). "Reset to real pen" forgets them.
+   */
+  const penMemory = new Map<
+    PenStrategyId,
+    { overrides: Partial<PenParams>; ink: string; secondaryInk: string }
+  >();
+
+  function rememberActivePen(): void {
+    penMemory.set(primaryPen, {
+      overrides: { ...paramOverrides },
+      ink: primaryInkColor,
+      secondaryInk: secondaryInkColor,
+    });
+  }
+
   function selectPen(penId: PenStrategyId): void {
     if (!PEN_PRESETS[penId]) return;
-    primaryPen = penId;
-    paramOverrides = {};
-    primaryInkColor = PEN_PRESETS[penId].defaultInkColor;
-    secondaryInkColor = PEN_PRESETS[penId].secondaryInkColor ?? '#1533A8';
-    filterGroup = 'all';
-    for (const c of groupChips) {
-      c.classList.toggle('is-active', c.dataset.group === 'all');
+    if (penId !== primaryPen) {
+      rememberActivePen();
+      const remembered = penMemory.get(penId);
+      primaryPen = penId;
+      paramOverrides = remembered ? { ...remembered.overrides } : {};
+      primaryInkColor = remembered?.ink ?? PEN_PRESETS[penId].defaultInkColor;
+      secondaryInkColor =
+        remembered?.secondaryInk ?? PEN_PRESETS[penId].secondaryInkColor ?? '#1533A8';
     }
-    ctx.populatePenSelect(penSelect, primaryPen, 'all');
+    // Choosing the pen already in use (for example "Inspect in Lab") changes nothing.
+    ctx.populatePenSelect(penSelect, primaryPen, filterGroup);
     syncSlidersToActivePen();
     evaluateAndRender();
   }
@@ -3239,16 +3341,8 @@ export function createTrattoLabView(
     chip.addEventListener('click', () => {
       filterGroup = (chip.dataset.group as PenGroupId | 'all') ?? 'all';
       for (const c of groupChips) c.classList.toggle('is-active', c === chip);
+      // The filter only filters the list: pen and adjustments stay as they are.
       ctx.populatePenSelect(penSelect, primaryPen, filterGroup);
-      const nextVal = penSelect.value as PenStrategyId;
-      if (nextVal && nextVal !== primaryPen) {
-        primaryPen = nextVal;
-        paramOverrides = {};
-        primaryInkColor = PEN_PRESETS[primaryPen].defaultInkColor;
-        secondaryInkColor = PEN_PRESETS[primaryPen].secondaryInkColor ?? '#1533A8';
-        syncSlidersToActivePen();
-        evaluateAndRender();
-      }
     });
   }
 
@@ -3292,6 +3386,7 @@ export function createTrattoLabView(
     chip.addEventListener('click', () => {
       spinePreset = chip.dataset.spine as SpinePresetId;
       customSpine = null;
+      sheetCleared = false;
       customFreehandPoints = [];
       recordedPressures = undefined;
       recordedTilts = undefined;
@@ -3326,9 +3421,11 @@ export function createTrattoLabView(
     customFreehandPoints = [];
     recordedPressures = undefined;
     recordedTilts = undefined;
+    // The placeholder keeps the graph editor alive; no stroke is drawn or exported.
     customSpine = [
       { p0: { x: 42, y: 24 }, p1: { x: 42.1, y: 24 }, p2: { x: 42.2, y: 24 }, p3: { x: 42.3, y: 24 } },
     ];
+    sheetCleared = true;
     freehandHint.textContent = 'Canvas cleared — draw on Canvas A or Restore Preset';
     evaluateAndRender();
   });
@@ -3336,6 +3433,7 @@ export function createTrattoLabView(
   restorePresetBtn.addEventListener('click', () => {
     customFreehandPoints = [];
     customSpine = null;
+    sheetCleared = false;
     recordedPressures = undefined;
     recordedTilts = undefined;
     updateStylusPill('Desktop Pointer · Plamondon', false);
@@ -3419,15 +3517,21 @@ export function createTrattoLabView(
         maxP > 0 &&
         (maxP - minP > 0.025 || (Math.abs(maxP - 0.5) > 0.02 && maxP < 0.995));
 
+      // Every reading is placed where on the drawn line it happened, so that a
+      // slow passage no longer stretches its pressure over the fast one (lista 102).
       if (hasVariablePressure) {
-        recordedPressures = liveRecordedSamples.map((s) => clamp(s.pressure, 0.04, 1.0));
+        recordedPressures = resampleAlongDrawnLength(
+          liveRecordedSamples,
+          liveRecordedSamples.map((s) => clamp(s.pressure, 0.04, 1.0)),
+        );
       } else {
         recordedPressures = undefined;
       }
 
       if (isPen && hasRealTilt) {
-        recordedTilts = liveRecordedSamples.map((s) =>
-          pointerTiltToElevationRad(s.tiltX, s.tiltY),
+        recordedTilts = resampleAlongDrawnLength(
+          liveRecordedSamples,
+          liveRecordedSamples.map((s) => pointerTiltToElevationRad(s.tiltX, s.tiltY)),
         );
       } else {
         recordedTilts = undefined;
@@ -3461,6 +3565,7 @@ export function createTrattoLabView(
       const tail = liveRecordedSamples[liveRecordedSamples.length - 1];
       simplified.push({ x: tail.x, y: tail.y });
       customFreehandPoints = simplified;
+      sheetCleared = false;
       refitFreehandPoints();
     }
     liveRecordedSamples = [];
@@ -3562,24 +3667,27 @@ export function createTrattoLabView(
     renderOnlyCanvases();
   });
 
+  // The three files share one name and one evaluation: the one of the screen.
+  const exportOptions = (scene: CompositionScene) => ({
+    name: `tratto-${primaryPen}`,
+    evaluate: (rasterPxPerMm: number) => evaluatePrimaryScene(scene, rasterPxPerMm),
+    paperConfig: getEffectivePaperA(),
+    overlays,
+  });
+
   exportSvgBtn.addEventListener('click', () => {
-    if (!lastSceneA || lastEvalsA.length === 0) return;
-    ctx.exportSceneSvg(lastSceneA, lastEvalsA, `tratto-${primaryPen}.svg`);
+    if (!lastSceneA) return;
+    ctx.exportSceneSvg(lastSceneA, exportOptions(lastSceneA));
   });
 
   exportPngBtn.addEventListener('click', () => {
     if (!lastSceneA) return;
-    ctx.exportScenePng2x(lastSceneA, {
-      filename: `tratto-${primaryPen}-2x.png`,
-      overrideParams: { ...paramOverrides, defaultInkColor: primaryInkColor, secondaryInkColor },
-      overlays,
-      progress,
-    });
+    ctx.exportScenePng(lastSceneA, exportOptions(lastSceneA));
   });
 
   exportJsonBtn.addEventListener('click', () => {
     if (!lastSceneA) return;
-    ctx.exportStrokesJson(lastSceneA.strokes, `tratto-${primaryPen}.segno.json`);
+    ctx.exportStrokesJson(lastSceneA.strokes, `tratto-${primaryPen}`);
   });
 
   syncBreakModeUi();

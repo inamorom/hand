@@ -138,6 +138,8 @@ export type SpineConstructionGuide =
       handle?: SpineHandleMeta;
       junctionLinkIndex?: number;
       junctionAnchored?: boolean;
+      /** Continuity the line really has at this junction; the pill shows it when it is less than the one asked (`label`). */
+      junctionAchieved?: 'G0' | 'G1' | 'G2' | 'G3';
       linkIndex?: number;
     }
   | {
@@ -403,6 +405,21 @@ export function compileSpineGraph(knots: EnvelopeKnot[]): CompiledSpineGraph {
   return { knots: ks, spanSlopes };
 }
 
+/**
+ * Second derivative of the graph at one end of a span (`t` 0 or 1). At the two ends of the
+ * whole graph it used to be given as 0 whatever the span did: true for a natural smooth
+ * graph, false for a span with tangents, whose line then claimed a rate of curvature it
+ * did not have, and the link after it (joined G3) started from the wrong one.
+ */
+function endSecondDerivative(compiled: CompiledSpineGraph, seg: number, t: 0 | 1): number {
+  const sp = compiled.spanSlopes[seg];
+  if (!sp || sp.isStep || sp.isLinear) return 0;
+  const k0 = compiled.knots[seg];
+  const k1 = compiled.knots[seg + 1];
+  const h = Math.max(1e-6, k1.u - k0.u);
+  return ((12 * t - 6) * k0.v + (-12 * t + 6) * k1.v) / (h * h) + ((6 * t - 4) * sp.m0 + (6 * t - 2) * sp.m1) / h;
+}
+
 export function evalCompiledSpineGraph(
   compiled: CompiledSpineGraph,
   uRaw: number,
@@ -415,12 +432,12 @@ export function evalCompiledSpineGraph(
   const u = Math.max(0, Math.min(1, uRaw));
   if (u <= ks[0].u) {
     const first = compiled.spanSlopes[0];
-    return { value: ks[0].v, dvDu: first.isStep ? 0 : first.m0, d2vDu2: 0 };
+    return { value: ks[0].v, dvDu: first.isStep ? 0 : first.m0, d2vDu2: endSecondDerivative(compiled, 0, 0) };
   }
   const lastIdx = ks.length - 1;
   if (u >= ks[lastIdx].u) {
     const last = compiled.spanSlopes[lastIdx - 1];
-    return { value: ks[lastIdx].v, dvDu: last.isStep ? 0 : last.m1, d2vDu2: 0 };
+    return { value: ks[lastIdx].v, dvDu: last.isStep ? 0 : last.m1, d2vDu2: endSecondDerivative(compiled, lastIdx - 1, 1) };
   }
 
   let seg = 0;

@@ -58,11 +58,12 @@ Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric 
 ```text
 inamorom/hand/
 ├── CLAUDE.md                                # Auto-loaded project rules & PR workflow
-├── INTENTO.md                               # Gio's organized creative intent & literal messages (#1..#74)
+├── INTENTO.md                               # Gio's organized creative intent & literal messages (#1..#106)
 ├── PIANO.md                                 # Single living plan (where we are, decisions, open questions)
 ├── README.md                                # Quickstart, scripts, and system overview
 ├── index.html                               # Vite SPA shell (100% offline, 0 external CDNs)
-├── prove.html                               # [S1] Shell of the trial page (dev: /prove.html; `npm run build:prove` -> dist-prove/)
+├── prove.html                               # [S1/S2] Shell of the trial page (dev: /prove.html; `npm run build:prove` -> dist-prove/)
+├── segno.html                               # [S4] The one interface Gio chose, four phases: oggetto, tela, inchiostro, esporta (dev: /segno.html; `npm run build:segno` -> dist-segno/)
 ├── package.json                             # Vite + Vitest + TypeScript + polygon-clipping
 ├── docs/
 │   ├── handoff/                             # Reserved slot if Gio adds extra local excerpts
@@ -97,6 +98,11 @@ inamorom/hand/
 │   │   ├── engineProposals.ts               # 5 SOTA Engine Architecture Proposals (A–E)
 │   │   ├── metrology.ts                     # Width stats, LER RMS, coverage %, nodes, computeMs
 │   │   ├── exportSvg.ts                     # Clean vector SVG + Segno/Font glyph JSON export
+│   │   ├── inkRules.ts                      # One place for ink-on-paper colour rules (screen, SVG, PNG, every page)
+│   │   ├── exportScene.ts                   # The one export for every page: SVG in mm, PNG with dpi, work file, file names
+│   │   ├── png.ts                           # PNG writer (dpi in the file, compressed pictures)
+│   │   ├── stylus.ts                        # Recorded pressure/tilt placed where on the line they happened
+│   │   ├── outlineCurves.ts                 # Polygon outlines -> true cubic curves (screen and SVG)
 │   │   ├── renderer.ts                      # 30-engine dispatch, camera/zoom projection, overlays
 │   │   └── strategies/                      # 27 strategy modules implementing all 30 engines (Wave 1 calibrated)
 │   ├── calligraphy/                         # Segno B1 metrics (UPM 1000, x=400, low=100, high=400),
@@ -105,8 +111,14 @@ inamorom/hand/
 │   │                                        # Solver, and 10 preset scenes (default: abstract-bw-study)
 │   │                                        # nestedChain.ts: [S2] 1:1 module sizes of the Studio nested chain (rule 7)
 │   │                                        # disegni/: [S2] Gio's drawings written as data for the grammar (cascade, meadow flower, anemones, dandelion, ribbon); index.ts lists them with who chose their numbers
-│   ├── prove/                               # [S1] Trial page (NOT the Studio): Gio's anemone from base pieces in two interfaces
-│   │                                        # (nodes first, direct click beside it: #65) sharing one state + one control list (campi.ts)
+│   ├── prove/                               # [S2] Trial page (NOT the Studio): the map of each of Gio's drawings on the one grammar (#65).
+│   │                                        # modello.ts = the one list of variables (cards, rows, map; no DOM); nodi.ts (node map), disegno.ts (click on the drawing),
+│   │                                        # scheda.ts (the card), valoreUi.ts + graficoUi.ts (one control for every Valore, graphs with per-knot/per-span continuity)
+│   ├── segno/                               # [S4] Page segno.html. No model of its own: a drawing is an `Oggetto` of core/grammatica, a "mossa" is one of its rules
+│   │                                        # modello.ts (edits write addresses, unknown ones survive; cheVaria/cheStaFermo), calcolo.ts (one object), foglio.ts (endless canvas, copies cached one by one),
+│   │                                        # area.ts (where each point can fall, and its orange handles), vivo.ts (the object that keeps varying), pittore.ts (quick lines), mano.ts (freehand -> moves),
+│   │                                        # stato.ts (document, undo, autosave, file), esempi.ts, inchiostro.ts + campioni.ts + esporta.ts (real pens, swatches, PNG/SVG),
+│   │                                        # palco.ts (drawing), partitura.ts (score + graphs), pannelli.ts (commands of the four phases), pagina.ts (DOM, view, redraw), azioni.ts (buttons), mani.ts (gestures), main.ts
 │   └── studio/                              # 6-tab offline Atelier Studio UI (`>=12px` typography)
 │       ├── app.ts                           # Header, Global Paper Bar, Monochrome/Slate, __HAND_APP__
 │       ├── camera.ts                        # Macro Microscope Zoom (0.75x–12x), Pan, 48px/mm re-eval
@@ -115,7 +127,7 @@ inamorom/hand/
 │       └── views/                           # trattoLab (with 100% params + Break Mode), envelopeEditor,
 │                                            # experimentMatrix, proposalsView, calligraphyView, compositionView, notesView
 │                                            # (Wave 2 PAUSED: objectsView.ts not created yet)
-├── tests/                                   # Vitest suites (scene-fingerprints + helpers/fingerprint.ts, prove-pieces, one-model, object-fingerprints, grammatica, grammatica-disegni, grammatica-impronte, core, envelopes, object-nesting,
+├── tests/                                   # Vitest suites (segno, pen-export, prove-mappa, scene-fingerprints + helpers/fingerprint.ts, prove-pieces, one-model, object-fingerprints, grammatica, grammatica-disegni, grammatica-impronte, core, envelopes, object-nesting,
 │                                            # curve-generators, pen-vector, pen-texture, pen-hyperreal,
 │                                            # pen-explorations, calligraphy-composition)
 └── tools/
@@ -163,7 +175,8 @@ npm test                     # Vitest (all suites, incl. scene fingerprints; fon
 npm run test:update          # Re-record fingerprints after an INTENDED drawing change (explain why in the PR)
 npm run build                # Multi-file production build -> dist/
 npm run build:single         # Self-contained offline single HTML -> dist-single/index.html
-npm run build:prove          # S1 trial page as one self-contained HTML -> dist-prove/prove.html
+npm run build:segno          # The new interface as one self-contained HTML -> dist-segno/segno.html
+npm run build:prove          # Trial page (map of the drawings) as one self-contained HTML -> dist-prove/prove.html
 
 # 3. Optional Python tools (separate venv recommended, never commit binaries)
 python3 tools/font/build_test_font.py --input contours.json --output out.otf

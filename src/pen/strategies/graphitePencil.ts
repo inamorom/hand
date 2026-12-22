@@ -286,7 +286,7 @@ export function generateGraphitePencilStrategy(
     }
   }
 
-  const paper = getPaperField(params.paperKind);
+  const paper = getPaperField(params.paperKind, 512, params.paperGrainVariety);
   const paperProps = getPaperPhysicalProps(params.paperKind);
   const tileScaleMm = resolvePaperTileScaleMm(params.paperScaleMm);
   const rawGrain = finiteOr(params.grainContrast, 0.76);

@@ -68,7 +68,7 @@
 - **`[#57]`** *(scelta parametrica / casuale dell'oggetto alla connessione)*:
   > i also want the choiche at the connection to be parametric i can be able to choose randomly what object
 
-- **`[#75]`** *(16/12/2026, 11:25 UTC, quindi prima di `[#65]`; ha il numero 75 perché è stato trascritto dopo. Risposte `1–3` alle domande della guida del compositore sul piano: le uscite, l'intento, le informazioni)*:
+- **`[#75]`** *(16/12/2026, 11:25 UTC, quindi prima di `[#65]`; ha il numero 75 perché è stato trascritto dopo. Risposte `1–3` alle tre domande della guida del compositore sul piano: quali uscite servono, come guidare il disegno, che posto hanno i fiori)*:
   > 1. non pensiamo troppo ora all'output a patto che non sia fondamentale pensarci ora, ma mi immagino dei raster/ pdf/ svg... niente di troppo coomplicato per ora
   > 2. questa domanda mi sembra che non hai capito bene l'intento del progetto
   > 3. ribadisco che forse non hai tutte le info di cui hai bisogno
@@ -223,6 +223,39 @@
 
 - **`[#97]`** *(19/12/2026 — interfaccia mobile ottimizzata per Google Pixel 10a sempre chiara su cosa si fa con strumenti utili sempre visibili; priorità al workflow creazione singolo oggetto → posizionamento nel campo; nastri con spina propria su cui il nastro si può piegare; sito strutturato come software professionale "Illustrator parametrico" da canvas bianco con scelta dimensione, mantenendo gli esempi di Gio; cicli persistenti di giudizio e sviluppo)*:
   > Mi sembra ottimo, migliora il più possibile l'interfaccia da telefono, da mobile, perché non funziona benissimo. Non è molto chiaro quello che sta facendo. A schermo devono essere sempre visibili le cose utili. Ottimizzalo, che ne so, per un Google Pixel 10a. Poi continua con lo sviluppo del software dando priorità al workflow da creazione di singoli oggetti e il loro posizionamento all'interno del campo. I nastri a loro volta devono avere una spina su cui poi il nastro si può piegare. Tanto te la punto là già. Mantieni i miei esempi, ma prepara il sito come se fosse un software professionale con gli strumenti organizzati che si parte quindi da un canvas bianco e si arriva poi a fare la composizione che si vuole, si può scegliere la dimensione. Ispirati un po' a Illustrator. Una sorta di Illustrator parametrico, non deve essere uguale, ecco, però deve essere intuitivo perlomeno. E qui fai una serie di passaggi di giudizio e di sviluppo. Sii persistente su questo. Dopodiché, quando hai finito, avvisami in qualche modo, non so se puoi, altrimenti ignora quest'ultima parte.
+
+---
+
+### Tema 4d · Interfaccia nuova: chiara, con un percorso definito, potente e libera *(21–22/12/2026 · `#98–#106`)*
+
+- **`[#98]`** *(21/12/2026 — cerca dei problemi: almeno 50, su interfaccia, percorso, generalizzazione, esecuzione, bellezza)*:
+  > Ora ti farò condividere tutto l'ultimo lavoro da Agy Continua con il lavoro. Fammi delle domande. Il nostro obiettivo è quello di... Cioè, trova almeno 50 problemi da risolvere. Non capisco se la interfaccia grafica è chiara. A me non sembra chiara. Trova 50 problemi da risolvere anche sull'interfaccia grafica, sul workflow, sulla chiarezza del workflow, sulla generalizzazione, sull'esecuzione, sulla bellezza, su tutto quello che vuoi. Estremizza la parallelizzazione dei problemi, vai, divertiti.
+
+- **`[#99]`** *(21/12/2026 — vuole scegliere l'interfaccia guardando dei mockup)*:
+  > proponimi dei mokup non c'è l'ho chiara
+
+- **`[#100]`** *(21/12/2026 — conta che sia utilizzabile, prima della grafica)*:
+  > Gli intenti dell'interfaccia comunque, a parte la grafica che sono brutte quelle che ho visto, vabbè, quelle è un conto. Però l'intento dell'interfaccia è che sia utilizzabile, cioè non ho... Da qualche parte Antigravity ti avrebbe dovuto mettere i miei messaggi, me li recuperi, mi riesce a dire quello che gli avevo detto. Punto interrogativo.
+
+- **`[#101]`** *(21/12/2026 — per chi è hand)*:
+  > un misto tra programma professionale e una cosa per me più sul programma professionale
+
+- **`[#102]`** *(21/12/2026 — tirando un petalo ripetuto, cambia uno o cambiano tutti?)*:
+  > deve poter essere gestito non so
+
+- **`[#103]`** *(21/12/2026 — la nuova interfaccia non deve togliere possibilità)*:
+  > Mi raccomando che la nuova interfaccia non faccia da... non sia un ostacolo alle feature che vogliamo implementare.
+
+- **`[#104]`** *(21/12/2026 — il problema maggiore è il percorso)*:
+  > Per me il problema maggiore è avere un workflow ben definito. L'interfaccia grafica deve permettere un workflow definito, ben chiaro, ma comunque potente e, e libero.
+
+- **`[#105]`** *(21/12/2026 — sulle cinque macrofasi segno, oggetto, foglio, inchiostro, esporta)*:
+  > Per me così va bene per adesso. La parte disegno oggetto che non è ben chiara. Il punto che poi queste sono le macrofasi nel workflow. Tu devi avere delle idee precise di tutti i momenti in cui puoi decidere qualcosa.
+
+- **`[#106]`** *(22/12/2026, dopo aver provato `segno.html` — la variazione si deve vedere e gestire a mano, segno e oggetto sono la stessa cosa, canvas infinito, pressione e inclinazione visibili, è lento)*:
+  > è ancora poco intuitivo non capisco come gestico la variazione manualmente, Immagino tipo che ci sia un cerchio che posso rendere più grande intorno ad ogni punto per dire a questo punto si può spostare in quest'area, o questo dico una cazzata, oppure dei fan che dicono ma questo è l'angolo in cui varia, cioè quello che voglio visualizzare è non solo la forma definita ma anche come varia. Quella che mi interessa di più vedere magari a destra, quindi per vedere un'animazione costante del jitter che il singolo oggetto ha. Poi tu mi dai già una libreria di oggetti predefiniti, ma che sono, a parte che sono brutti, ma poi non mi permette, non ho capito come li creo. E l'aggiunzione tra diversi oggetti deve essere studiata meglio, e non lo so, non sono sicuro della separazione delle prime due fasi tra segno e oggetto, quando nella mia testa sono la stessa cosa. La disposizione in un canvas mettila che è infinita, che magari poi puoi inquadrare con la dimensione di un foglio. Avevamo detto che anche i valori tipo di inclinazione, di pressione della penna poi sono parametrizzabili all'interno della curva, quindi anche quelli devo poter vedere. Per adesso questo già mi sembra tanto da fare, e poi è lento, ottimizzalo, rendilo più veloce.
+
+Su due schede con risposte pronte, il 21/12, Gio ha scelto l'interfaccia "A con la partitura di B" (dita sul disegno, partitura sotto per la precisione) e "Sì, riparali" per i guasti che non chiedono scelte sue, in bozze separate: in `main` non entra niente senza di lui.
 
 ---
 

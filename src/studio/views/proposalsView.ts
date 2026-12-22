@@ -468,6 +468,7 @@ export function createProposalsView(
       const c2d = canvas.getContext('2d');
       if (c2d) {
         renderSceneToCanvas(c2d, cached.scene, cached.evaluated, {
+          guides: ctx.getScreenGuides(),
           widthPx: cssW,
           heightPx: cssH,
           dpr,

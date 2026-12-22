@@ -54,9 +54,9 @@ exports[`Impronte delle scene preset (geometria del compositore) > continuity-st
 
 exports[`Impronte delle scene preset (geometria del compositore) > cursive-grows-flower: la geometria non è cambiata 1`] = `
 {
-  "improntaScena": "0cff9443b97481e0",
-  "improntaSpine": "24dac6ceead025e0",
-  "improntaTratti": "cb80e64ee13b1cb3",
+  "improntaScena": "89cd91c3d4e170cb",
+  "improntaSpine": "d30bfac3af7ca09c",
+  "improntaTratti": "ae2117f49f84cef1",
   "penne": 4,
   "segmenti": 202,
   "stacchiDiPenna": 49,

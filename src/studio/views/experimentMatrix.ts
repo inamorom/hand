@@ -214,7 +214,7 @@ export function createExperimentMatrixView(
           <h2 class="card-title">30-Engine Tratto Atlas</h2>
           <p class="card-subtitle" data-role="atlas-summary">Live side-by-side wall of all 30 physical &amp; analytical stroke engines on current Global Paper (8 px/mm atlas budget).</p>
         </div>
-        <div class="stage-toolbar-group" ${provAttrs('user-inherited', 'Esportazione dell’intero atlante 30 motori in PNG 2x o SVG ibrido.', true)}>
+        <div class="stage-toolbar-group" ${provAttrs('user-inherited', 'Esportazione dell’intero atlante 30 motori in PNG alla risoluzione scelta o SVG ibrido.', true)}>
           <button type="button" class="btn btn-sm btn-primary" data-testid="matrix-export-png">
             Export Full 30-Engine Atlas PNG
           </button>
@@ -421,6 +421,7 @@ export function createExperimentMatrixView(
       const c2d = h.canvas.getContext('2d');
       if (c2d) {
         renderSceneToCanvas(c2d, scene, evaluated, {
+          guides: ctx.getScreenGuides(),
           widthPx: cssW,
           heightPx: cssH,
           dpr,
@@ -469,24 +470,30 @@ export function createExperimentMatrixView(
     });
   }
 
+  // The atlas is exported with the same evaluation for both files; its 30 cells are
+  // dense, so the raster budget stays at the atlas density whatever the file asks.
+  const atlasExportOptions = (atlasScene: CompositionScene) => ({
+    name: 'inamorom-30-engine-atlas',
+    evaluate: (rasterPxPerMm: number) => {
+      const paper = ctx.getPaperConfig();
+      const isSlate = PAPER_SHEET_TONES[paper.sheetTone]?.isDark ?? false;
+      return evaluateScene(atlasScene, undefined, undefined, {
+        rasterPxPerMm: Math.min(rasterPxPerMm, 12),
+        paperConfig: paper,
+        monochromeBlack: ctx.isMonochromeBlack() && !isSlate,
+      });
+    },
+    paddingMm: 8,
+  });
+
   exportPngBtn.addEventListener('click', () => {
     const atlasScene = buildPresetScene('tratto-matrix');
-    ctx.exportScenePng2x(atlasScene, {
-      filename: 'inamorom-30-engine-atlas-2x.png',
-      paddingMm: 8,
-    });
+    ctx.exportScenePng(atlasScene, atlasExportOptions(atlasScene));
   });
 
   exportSvgBtn.addEventListener('click', () => {
-    const paper = ctx.getPaperConfig();
-    const isSlate = PAPER_SHEET_TONES[paper.sheetTone]?.isDark ?? false;
     const atlasScene = buildPresetScene('tratto-matrix');
-    const evals = evaluateScene(atlasScene, undefined, undefined, {
-      rasterPxPerMm: 8,
-      paperConfig: paper,
-      monochromeBlack: ctx.isMonochromeBlack() && !isSlate,
-    });
-    ctx.exportSceneSvg(atlasScene, evals, 'inamorom-30-engine-atlas.svg');
+    ctx.exportSceneSvg(atlasScene, atlasExportOptions(atlasScene));
   });
 
   return {

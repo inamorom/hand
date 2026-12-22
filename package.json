@@ -11,6 +11,7 @@
     "build:prove": "SINGLEFILE=1 ENTRY=prove.html vite build --outDir dist-prove",
     "build:spine": "SINGLEFILE=1 ENTRY=spine.html vite build --outDir dist-spine",
     "build:compositore": "SINGLEFILE=1 ENTRY=compositore.html vite build --outDir dist-compositore",
+    "build:segno": "SINGLEFILE=1 ENTRY=segno.html vite build --outDir dist-segno",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:update": "vitest run -u"

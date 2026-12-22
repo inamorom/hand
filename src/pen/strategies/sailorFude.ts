@@ -15,7 +15,10 @@ import type {
   Vec2,
   VectorContour,
 } from '../../core/types';
-import { getEnvelopeAzimuthDeltaRad, hasTiltEnvelope } from '../dynamics';
+import { getCuspLift, getEnvelopeAzimuthDeltaRad, hasTiltEnvelope } from '../dynamics';
+
+/** How strongly a full lift at a sharp reversal pulls the wrist upright (1 = fully onto the hairline point). */
+const SAILOR_CUSP_LIFT_GAIN = 1.4;
 import {
   buildDiscPolygon,
   buildRibbonPolygonsFromEdges,
@@ -282,6 +285,8 @@ export function generateSailorFudeStrategy(
           0.46 * curvLift +
           0.28 * speedLift +
           0.52 * endLift +
+          // At a sharp reversal the wrist tilts upright onto the hairline point (lista 105)
+          SAILOR_CUSP_LIFT_GAIN * getCuspLift(k) +
           wristNoise,
         0,
         1

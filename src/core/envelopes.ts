@@ -727,6 +727,44 @@ export function evaluateKnotGraph(
   return Number.isFinite(out.value) ? out.value : fallbackValue;
 }
 
+/**
+ * The same graph as `evaluateKnotGraph`, prepared once and read many times:
+ * for whoever reads one graph at every point of a line. Same numbers, the
+ * knots are tidied and compiled a single time instead of at every reading.
+ * The knots are read when this is called: a later edit needs a new call.
+ */
+export function compileKnotGraph(knots: EnvelopeKnot[], fallbackValue = 0): (u: number) => number {
+  if (!knots || knots.length === 0) return () => fallbackValue;
+  const sanitized = sanitizeKnots(knots, UNBOUNDED_GRAPH_META);
+  const n = sanitized.length;
+  if (n < 2) {
+    return (u) => {
+      const out = evaluateManualKnotsPhysical(sanitized, u, 1, fallbackValue);
+      return Number.isFinite(out.value) ? out.value : fallbackValue;
+    };
+  }
+  const L = safeLengthMm(1);
+  const compiled = compilePhysicalSpline(
+    sanitized.map((k) => ({
+      s: k.u * L,
+      v: k.v,
+      continuity: k.continuity,
+      spanMode: k.spanMode,
+      handleMode: k.handleMode,
+      slopePerMm: k.slope !== undefined ? k.slope / L : undefined,
+      outSlopePerMm: k.outSlope !== undefined ? k.outSlope / L : undefined,
+    })),
+  );
+  return (uRaw) => {
+    const u = clamp(Number.isFinite(uRaw) ? uRaw : 0, 0, 1);
+    let value: number;
+    if (u < sanitized[0].u - 1e-12) value = sanitized[0].v;
+    else if (u > sanitized[n - 1].u + 1e-12) value = sanitized[n - 1].v;
+    else value = evalCompiledPiecesAtS(compiled.pieces, u * L, fallbackValue).value;
+    return Number.isFinite(value) ? value : fallbackValue;
+  };
+}
+
 const UNBOUNDED_GRAPH_META: EnvelopeChannelMeta = {
   id: 'width',
   label: 'graph',

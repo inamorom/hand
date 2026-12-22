@@ -93,6 +93,14 @@ export interface SpineChainLink {
   startKappaOverrideDegPerCm?: number;
   /** Explicit override for initial curvature rate (deg/cm^2) on link `i > 0`, independent of link `i - 1`. */
   startKappaRateOverrideDegPerCm2?: number;
+  /**
+   * Over how many mm a link that joins `G2` / `G3` takes over what its own graph does not carry
+   * (the curvature for an `angle` graph, the curvature rate for an `angle` or `curvature` graph):
+   * the link starts turning as the previous one was turning and comes back to its own graph within
+   * this length (default 5 mm, never more than half the link). `0` switches it off: the join then
+   * keeps only what the graph carries, and `achievedContinuity` says so.
+   */
+  joinBlendMm?: number;
 }
 
 export interface DerivativeChainParams {
@@ -109,6 +117,12 @@ export interface ChainLinkBoundary {
   sMm: number;
   pos: Vec2;
   joinContinuity: ChainJoinContinuity;
+  /**
+   * What the line really does at this join, measured on the two sides. It can be less than
+   * `joinContinuity` (an explicit start value, a graph left absolute, a blend switched off);
+   * it is never shown higher than what was asked.
+   */
+  achievedContinuity: ChainJoinContinuity;
   /** Whether this link's driven graph was anchored/shifted to the incoming join state. */
   anchoredToJoin?: boolean;
   thetaDeg: number;
@@ -415,6 +429,53 @@ function buildAngleSampleGrid(
   return dedup;
 }
 
+const JOIN_ORDER: readonly ChainJoinContinuity[] = ['G0', 'G1', 'G2', 'G3'];
+
+/** The lower of two continuities: a join asked G1 that happens to be G3 is still shown as G1. */
+function lowerContinuity(a: ChainJoinContinuity, b: ChainJoinContinuity): ChainJoinContinuity {
+  return JOIN_ORDER[Math.min(JOIN_ORDER.indexOf(a), JOIN_ORDER.indexOf(b))];
+}
+
+/** Default length, in mm, of the stretch where a `G2` / `G3` link takes over the turning of the previous one. */
+export const DEFAULT_JOIN_BLEND_MM = 5;
+
+/**
+ * Weight of the join correction along the blend: 1 at the join with flat first and second
+ * derivative (so the correction gives exactly the asked curvature and rate there), 0 with
+ * flat derivatives at the end (so the link goes back to its own graph without a jump).
+ */
+function joinEase(t: number): { w: number; d1: number; d2: number } {
+  if (t >= 1) return { w: 0, d1: 0, d2: 0 };
+  const m = 1 - t;
+  return { w: m * m * m * (1 + 3 * t + 6 * t * t), d1: -30 * t * t * m * m, d2: -60 * t * m * (1 - 2 * t) };
+}
+
+/**
+ * Length of the blend for one link: its own value or the default, at most half the link, and
+ * short enough that the correction never swings the line by more than about 45 degrees
+ * (`calmMm`, from the size of the jump it has to take over).
+ */
+function resolveJoinBlendMm(link: SpineChainLink, lengthMm: number, calmMm: number): number {
+  const asked = finiteOr(link.joinBlendMm, DEFAULT_JOIN_BLEND_MM);
+  if (!(asked > 0)) return 0;
+  return Math.max(0, Math.min(asked, lengthMm / 2, calmMm));
+}
+
+/** What a join really keeps, from the state on its two sides. */
+export function measureJoinContinuity(
+  thetaBefore: number,
+  kappaBefore: number,
+  dkappaBefore: number,
+  thetaAfter: number,
+  kappaAfter: number,
+  dkappaAfter: number,
+): ChainJoinContinuity {
+  if (Math.abs(wrapAngle(thetaAfter - thetaBefore)) > 1e-3) return 'G0';
+  if (Math.abs(kappaAfter - kappaBefore) > 1e-4) return 'G1';
+  if (Math.abs(dkappaAfter - dkappaBefore) > 1e-5) return 'G2';
+  return 'G3';
+}
+
 function resolveAnchorToJoin(link: SpineChainLink, join: ChainJoinContinuity): boolean {
   if (typeof link.anchorGraphToJoin === 'boolean') {
     return link.anchorGraphToJoin;
@@ -535,6 +596,10 @@ export function generateDerivativeChainSpine(
         : 'G2',
     anchorGraphToJoin:
       typeof link.anchorGraphToJoin === 'boolean' ? link.anchorGraphToJoin : undefined,
+    joinBlendMm:
+      typeof link.joinBlendMm === 'number' && Number.isFinite(link.joinBlendMm)
+        ? clamp(link.joinBlendMm, 0, 120)
+        : undefined,
     cornerTurnDeg:
       typeof link.cornerTurnDeg === 'number' && Number.isFinite(link.cornerTurnDeg)
         ? link.cornerTurnDeg
@@ -602,16 +667,41 @@ export function generateDerivativeChainSpine(
       const g0 = evalCompiledSpineGraph(compiled, 0, 0);
       const anchorVal = linkIdx > 0 && join !== 'G0' && anchor ? g0.value : 0;
 
+      // An angle graph carries the direction, not the turning: asked for G2 or G3, the link takes the
+      // curvature (and for G3 its rate) of the previous link at the join and goes back to its own
+      // graph within the blend length. Without this the three labels G1, G2, G3 drew the same line.
+      const joinsInCurvature = linkIdx > 0 && anchor && (join === 'G2' || join === 'G3');
+      const kappaGap = joinsInCurvature
+        ? prevKappa - clamp((scale * g0.dvDu * DEG) / L, -MAX_ABS_KAPPA, MAX_ABS_KAPPA)
+        : 0;
+      const rateGap =
+        joinsInCurvature && join === 'G3'
+          ? prevDkappa - clamp((scale * g0.d2vDu2 * DEG) / (L * L), -MAX_ABS_DKAPPA, MAX_ABS_DKAPPA)
+          : 0;
+      // The correction turns the line by about a fifth of (jump of curvature x length).
+      const blendMm = joinsInCurvature
+        ? resolveJoinBlendMm(link, L, Math.abs(kappaGap) > 1e-12 ? Math.PI / 4 / (0.2 * Math.abs(kappaGap)) : Infinity)
+        : 0;
+
       const evalAngleAt = (u: number): { theta: number; kappa: number; dkappaDs: number } => {
         const g = evalCompiledSpineGraph(compiled, u, 0);
-        const theta = thetaIn + scale * (g.value - anchorVal) * DEG;
-        const kappa = clamp((scale * g.dvDu * DEG) / L, -MAX_ABS_KAPPA, MAX_ABS_KAPPA);
-        const dkappaDs = clamp(
-          (scale * g.d2vDu2 * DEG) / (L * L),
-          -MAX_ABS_DKAPPA,
-          MAX_ABS_DKAPPA,
-        );
-        return { theta, kappa, dkappaDs };
+        let theta = thetaIn + scale * (g.value - anchorVal) * DEG;
+        let kappa = (scale * g.dvDu * DEG) / L;
+        let dkappaDs = (scale * g.d2vDu2 * DEG) / (L * L);
+        const s = u * L;
+        if (blendMm > 0 && s < blendMm) {
+          const e = joinEase(s / blendMm);
+          const reach = kappaGap * s + 0.5 * rateGap * s * s;
+          const reach1 = kappaGap + rateGap * s;
+          theta += reach * e.w;
+          kappa += reach1 * e.w + (reach * e.d1) / blendMm;
+          dkappaDs += rateGap * e.w + (2 * reach1 * e.d1) / blendMm + (reach * e.d2) / (blendMm * blendMm);
+        }
+        return {
+          theta,
+          kappa: clamp(kappa, -MAX_ABS_KAPPA, MAX_ABS_KAPPA),
+          dkappaDs: clamp(dkappaDs, -MAX_ABS_DKAPPA, MAX_ABS_DKAPPA),
+        };
       };
 
       // Locate any interior step discontinuities so we split RK4 intervals cleanly at exact u
@@ -716,19 +806,30 @@ export function generateDerivativeChainSpine(
       const kOffset =
         linkIdx > 0 && (join === 'G2' || join === 'G3') && anchor ? prevKappa - kRaw0 : 0;
 
+      // A curvature graph carries the curvature, not how fast it changes: asked for G3, the link
+      // takes the rate of the previous link at the join and goes back to its own graph within the blend.
+      const rateGapK =
+        linkIdx > 0 && join === 'G3' && anchor
+          ? prevDkappa - clamp((scale * g0.dvDu * DEG_PER_CM_TO_RAD_MM) / L, -MAX_ABS_DKAPPA, MAX_ABS_DKAPPA)
+          : 0;
+      // The correction turns the line by about a fourteenth of (jump of rate x length squared).
+      const blendMmK =
+        rateGapK !== 0 ? resolveJoinBlendMm(link, L, Math.sqrt(Math.PI / 4 / (0.07 * Math.abs(rateGapK)))) : 0;
+
       const evalK = (u: number): { k: number; dk: number } => {
         const g = evalCompiledSpineGraph(compiled, u, 0);
-        const k = clamp(
-          scale * g.value * DEG_PER_CM_TO_RAD_MM + kOffset,
-          -MAX_ABS_KAPPA,
-          MAX_ABS_KAPPA,
-        );
-        const dk = clamp(
-          (scale * g.dvDu * DEG_PER_CM_TO_RAD_MM) / L,
-          -MAX_ABS_DKAPPA,
-          MAX_ABS_DKAPPA,
-        );
-        return { k, dk };
+        let k = scale * g.value * DEG_PER_CM_TO_RAD_MM + kOffset;
+        let dk = (scale * g.dvDu * DEG_PER_CM_TO_RAD_MM) / L;
+        const s = u * L;
+        if (blendMmK > 0 && s < blendMmK) {
+          const e = joinEase(s / blendMmK);
+          k += rateGapK * s * e.w;
+          dk += rateGapK * (e.w + (s * e.d1) / blendMmK);
+        }
+        return {
+          k: clamp(k, -MAX_ABS_KAPPA, MAX_ABS_KAPPA),
+          dk: clamp(dk, -MAX_ABS_DKAPPA, MAX_ABS_DKAPPA),
+        };
       };
 
       let th = thetaIn;
@@ -1012,6 +1113,10 @@ export function generateDerivativeChainSpine(
         sMm: sStart,
         pos: boundaryPos,
         joinContinuity: join,
+        achievedContinuity: lowerContinuity(
+          join,
+          measureJoinContinuity(prevTheta, prevKappa, prevDkappa, entryTheta, entryKappa, entryDkappa),
+        ),
         anchoredToJoin: anchor,
         thetaDeg: entryTheta * RAD_TO_DEG,
         kappaRadMm: entryKappa,
@@ -1087,6 +1192,7 @@ export function generateDerivativeChainSpine(
       pos: { ...b.pos },
       label: b.joinContinuity,
       role: 'junction',
+      junctionAchieved: b.achievedContinuity,
       junctionLinkIndex: b.linkIndex,
       junctionAnchored: Boolean(b.anchoredToJoin),
       linkIndex: b.linkIndex,

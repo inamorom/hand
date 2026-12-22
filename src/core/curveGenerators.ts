@@ -101,6 +101,9 @@ export type CurveGeneratorFamily =
   | 'hodograph'
   | 'custom';
 
+/** A quantity every line has, whatever family draws it (list 149). */
+export type CommonCurveRole = 'length' | 'startAngle';
+
 export interface CurveGeneratorDescriptor {
   id: string;
   name: string;
@@ -110,6 +113,12 @@ export interface CurveGeneratorDescriptor {
   paramSchema: CurveParamSchemaField[];
   /** Optional per-preset canonical parameter defaults merged before caller overrides */
   presetDefaults?: Record<string, Record<string, unknown>>;
+  /**
+   * The parameter of this family that plays a role every line has (how long it is, which way
+   * it starts). A family says it here when its name is not one of the usual ones; see
+   * `commonCurveParam`.
+   */
+  commonParams?: Partial<Record<CommonCurveRole, string>>;
   generate: (
     params: Record<string, unknown>,
     options?: CurveGenerateOptions,
@@ -2624,3 +2633,122 @@ registerCurveGenerator(cesaroCurvatureGenerator);
 registerCurveGenerator(parametricEquationGenerator);
 registerCurveGenerator(vectorFieldStreamlineGenerator);
 registerCurveGenerator(pythagoreanHodographGenerator);
+
+// ---------------------------------------------------------------------------
+// What every line has: one name for the same quantity (list 149)
+// ---------------------------------------------------------------------------
+
+/**
+ * The names the families use for the same quantity, in the order they are looked for.
+ * How long a line is depends on `lengthMm` in one family, on `maxLengthMm`, `spanMm`,
+ * `scaleMm` or a plain scale in others; the direction it starts with has four names too.
+ * A new family that uses one of these names is recognised with no other step; one that
+ * uses another name declares it in `commonParams`.
+ */
+export const COMMON_CURVE_PARAM_NAMES: Record<CommonCurveRole, readonly string[]> = {
+  length: ['lengthMm', 'maxLengthMm', 'spanMm', 'scaleMm', 'lengthScale', 'scale'],
+  startAngle: ['startAngleDeg', 'initialAngleDeg', 'rootAngleDeg', 'launchAngleDeg'],
+};
+
+/** The parameter that plays `role` in a family, or `null` when the family has none. */
+export function commonCurveParam(familyId: string, role: CommonCurveRole): string | null {
+  const desc = getCurveGenerator(familyId);
+  if (!desc) return null;
+  const declared = desc.commonParams?.[role];
+  if (declared && desc.paramSchema.some((f) => f.key === declared)) return declared;
+  for (const name of COMMON_CURVE_PARAM_NAMES[role]) {
+    if (desc.paramSchema.some((f) => f.key === name && typeof f.default === 'number')) return name;
+  }
+  return null;
+}
+
+/** A parameter as a plain number: itself, or the fixed part of a value that varies (`{ fisso }`). */
+function plainNumber(value: unknown): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (value && typeof value === 'object' && typeof (value as { fisso?: unknown }).fisso === 'number') {
+    return (value as { fisso: number }).fisso;
+  }
+  return undefined;
+}
+
+/** How long the line of a family comes out, in mm, with the plain numbers of `params`; `null` if it cannot be drawn. */
+function drawnLengthMm(familyId: string, params: Readonly<Record<string, unknown>>): number | null {
+  try {
+    const plain: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(params)) plain[k] = plainNumber(v) ?? v;
+    const length = spineArcLength(generateCurve(familyId, plain, {}).spine);
+    return Number.isFinite(length) && length > 1e-6 ? length : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The parameters a line keeps when its family changes: how long it is and which way it
+ * starts, written under the names of the new family (list 149).
+ *
+ * - The direction is the one the old family was using (written, or its own default).
+ * - The length is the one the old line really has on the sheet. Where the new family has a
+ *   true length it gets that number; where it has a span or a scale, that is set so that
+ *   the new line comes out as long as the old one (measured, a few tries).
+ * - A value that varies from copy to copy is carried as it is between two true lengths or
+ *   two directions; a plain number stays inside the range of the new family.
+ * - What the new family does not have is left out.
+ */
+export function carryCommonCurveParams(
+  fromFamilyId: string,
+  fromParams: Readonly<Record<string, unknown>> | undefined,
+  toFamilyId: string,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const from = getCurveGenerator(fromFamilyId);
+  const to = getCurveGenerator(toFamilyId);
+  if (!from || !to) return out;
+  const inRange = (key: string, value: number): number => {
+    const field = to.paramSchema.find((f) => f.key === key);
+    return Math.max(field?.min ?? -Infinity, Math.min(field?.max ?? Infinity, value));
+  };
+
+  const fromAngle = commonCurveParam(fromFamilyId, 'startAngle');
+  const toAngle = commonCurveParam(toFamilyId, 'startAngle');
+  if (fromAngle && toAngle) {
+    const written = fromParams?.[fromAngle];
+    const value = written !== undefined ? written : from.paramSchema.find((f) => f.key === fromAngle)?.default;
+    if (typeof value === 'number') out[toAngle] = inRange(toAngle, value);
+    else if (value !== undefined) out[toAngle] = value;
+  }
+
+  const fromLength = commonCurveParam(fromFamilyId, 'length');
+  const toLength = commonCurveParam(toFamilyId, 'length');
+  if (toLength) {
+    const TRUE_LENGTHS = ['lengthMm', 'maxLengthMm'];
+    const written = fromLength ? fromParams?.[fromLength] : undefined;
+    if (written !== undefined && typeof written !== 'number' && fromLength && TRUE_LENGTHS.includes(fromLength) && TRUE_LENGTHS.includes(toLength)) {
+      out[toLength] = written;
+      return out;
+    }
+    // A length written as a number is the length: no need to measure it back from the drawing.
+    const target =
+      typeof written === 'number' && Number.isFinite(written) && fromLength && TRUE_LENGTHS.includes(fromLength)
+        ? written
+        : drawnLengthMm(fromFamilyId, fromParams ?? {});
+    if (target !== null) {
+      // A family with a true length gets the number. One with a span or a scale is resized
+      // whole: every measure in mm it has grows or shrinks together, so its shape stays its own.
+      const sizes = TRUE_LENGTHS.includes(toLength)
+        ? [toLength]
+        : to.paramSchema.filter((f) => typeof f.default === 'number' && (f.key === toLength || f.unit === 'mm' || /Mm$/.test(f.key))).map((f) => f.key);
+      const starts = new Map(sizes.map((key) => [key, to.paramSchema.find((f) => f.key === key)!.default as number]));
+      const sized = (factor: number): Record<string, number> =>
+        Object.fromEntries(sizes.map((key) => [key, inRange(key, TRUE_LENGTHS.includes(toLength) ? target * factor : starts.get(key)! * factor)]));
+      let factor = 1;
+      for (let i = 0; i < 8; i++) {
+        const drawn = drawnLengthMm(toFamilyId, { ...out, ...sized(factor) });
+        if (drawn === null || Math.abs(drawn - target) < 0.05) break;
+        factor *= target / drawn;
+      }
+      for (const [key, value] of Object.entries(sized(factor))) out[key] = Math.round(value * 1000) / 1000;
+    }
+  }
+  return out;
+}
