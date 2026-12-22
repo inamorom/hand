@@ -1,7 +1,7 @@
 /** The Valore: one way to say how a number or a choice changes from copy to copy. */
 
 import { compileKnotGraph, evaluateKnotGraph } from '../envelopes';
-import { hashSeed, mulberry32 } from '../prng';
+import { HASH_SEED_START, hashSeedContinue, mulberry32 } from '../prng';
 import type { Grafico, Num, Ordine, Scelta } from './tipi';
 
 export interface Contesto {
@@ -24,12 +24,25 @@ export function dadiDi(ctx: Contesto): string {
   return ctx.dadi ?? ctx.percorso;
 }
 
+let semeLetto: string | undefined;
+let dadiLetti: string | undefined;
+let finQui = HASH_SEED_START;
+
 /**
  * A number between 0 and 1, always the same for the same seed, copy and
  * variable address: touching one variable never reshuffles the others.
  */
 export function caso01(ctx: Contesto, indirizzo: string): number {
-  const rng = mulberry32(hashSeed(`${ctx.seme}|${dadiDi(ctx)}|${indirizzo}|${ctx.tentativo}`));
+  // The seed is the hash of `seme|dadi|indirizzo|tentativo`. A copy throws many numbers one
+  // after the other, and the first two (long) pieces are the same for all of them: their part
+  // of the hash is kept from one throw to the next. The number thrown is the same.
+  const dadi = dadiDi(ctx);
+  if (ctx.seme !== semeLetto || dadi !== dadiLetti) {
+    semeLetto = ctx.seme;
+    dadiLetti = dadi;
+    finQui = hashSeedContinue(HASH_SEED_START, `${ctx.seme}|${dadi}|`);
+  }
+  const rng = mulberry32(hashSeedContinue(hashSeedContinue(finQui, indirizzo), `|${ctx.tentativo}`) >>> 0);
   rng();
   return rng();
 }
