@@ -63,7 +63,7 @@ import type {
   Tratto,
   ValoreSpiegato,
 } from './tipi';
-import { caso01, scegli, val, type Contesto } from './valore';
+import { caso01, dadiDi, scegli, val, type Contesto } from './valore';
 import { indirizzoNoto } from './variabili';
 
 const RAD = Math.PI / 180;
@@ -665,7 +665,7 @@ function valutaLinea(giro: Giro, def: Linea, posa: Posa, ctx0: Contesto, rits: R
       else problema(giro, dove, `Il parametro «${chiave}» di «${def.nome}» non si legge: la famiglia usa il suo valore di partenza.`);
     }
     try {
-      const nata = formaDaFamiglia(famiglia, parametri, `${ctx.seme}|${ctx.percorso}`);
+      const nata = formaDaFamiglia(famiglia, parametri, `${ctx.seme}|${dadiDi(ctx)}`);
       p = nata.punti;
       if (nata.avviso) problema(giro, dove, `La formula di «${def.nome}» non si legge (${nata.avviso}): la linea tiene una forma buona finché non la correggi.`);
     } catch (errore) {
@@ -732,7 +732,7 @@ function valutaLinea(giro: Giro, def: Linea, posa: Posa, ctx0: Contesto, rits: R
       spine: spina,
       direction: lettore.fisso('penna/verso', def.penna?.verso, 'avanti') === 'indietro' ? -1 : 1,
       order: 0,
-      seed: `${ctx.seme}|${ctx.percorso}`,
+      seed: `${ctx.seme}|${dadiDi(ctx)}`,
       penId: penna,
       inkColor: lettore.fisso('penna/colore', def.penna?.colore, giro.colore),
       penUpBefore: !tratto.legatoInizio,
@@ -790,7 +790,7 @@ function valutaLinea(giro: Giro, def: Linea, posa: Posa, ctx0: Contesto, rits: R
     let nuove: AperturaPosata[] = [];
     for (let k = 0; k < n; k++) {
       // Order is counted inside the nearest repetition: here, the group.
-      const ctxK: Contesto = { ...ctx, percorso: `${ctx.percorso}/${base}/${k}`, ord: { k, n } };
+      const ctxK: Contesto = { ...ctx, percorso: `${ctx.percorso}/${base}/${k}`, dadi: `${dadiDi(ctx)}/${base}/${k}`, ord: { k, n } };
       const sola = singole?.[k + 1];
       let u = n === 1 ? (da + a) / 2 : da + ((a - da) * k) / (n - 1);
       if (irregolarita && n > 1) u += ((irregolarita / 100) * (a - da) * (caso01(ctxK, 'irregolarita') * 2 - 1)) / (n - 1);
@@ -899,7 +899,7 @@ function sta(a: AperturaPosata, radice: string, parte: string): boolean {
 }
 
 /** What a retouch `parte/<id>/…` says about the part itself, not about what is inside it. */
-const DELLA_PARTE = new Set(['x', 'y', 'angolo', 'oggetto']);
+const DELLA_PARTE = new Set(['x', 'y', 'angolo', 'oggetto', 'tiriDelPadre']);
 
 // --- Oggetto -----------------------------------------------------------------
 
@@ -991,8 +991,10 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
       dichiara(giro, parte.ritocchi, `${quiDentro}, parte «${parte.id}»`),
       Object.fromEntries(Object.entries(entra(rits, `parte/${parte.id}/`)).filter(([indirizzo]) => !DELLA_PARTE.has(indirizzo))),
     );
+    const tiriDelPadre = lettore.fisso(`parte/${parte.id}/tiriDelPadre`, parte.tiriDelPadre, false) === true;
     const posaLa = (tentativo: number): Parziale => {
-      const ctxP: Contesto = { ...ctx, percorso: `${ctx.percorso}/${parte.id}`, tentativo };
+      // A part that draws "as its parent" has its name on the sheet, not in the dice.
+      const ctxP: Contesto = { ...ctx, percorso: `${ctx.percorso}/${parte.id}`, dadi: tiriDelPadre ? dadiDi(ctx) : `${dadiDi(ctx)}/${parte.id}`, tentativo };
       const leggi = (campo: 'x' | 'y' | 'angolo'): number => {
         const n = lettore.num(`parte/${parte.id}/${campo}`, parte[campo], 0, ctxP);
         if (Number.isFinite(n)) return n;
@@ -1080,7 +1082,7 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
         // the turn; among sisters it is their order; a rule that attaches one thing only
         // is not a repetition, and the order stays the parent's.
         const ord = volte > 1 ? { k: volta, n: volte } : scelte.length > 1 ? { k, n: scelte.length } : ctx.ord;
-        const ctxR: Contesto = { ...ctx, percorso: `${ctx.percorso}/${regola.nome}.${volta}.${k}`, ord };
+        const ctxR: Contesto = { ...ctx, percorso: `${ctx.percorso}/${regola.nome}.${volta}.${k}`, dadi: `${dadiDi(ctx)}/${regola.nome}.${volta}.${k}`, ord };
         const numero = candidate.indexOf(ap) + 1;
         const lettoreR = new Lettore(giro, rits, ctxR, quiDentro);
         const figlio = scegli(lettoreR.crudo<Scelta<string | null>>(`${base}/scelta`, regola.cosa).v, ctxR, 'cosa', null);
@@ -1215,7 +1217,7 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
               spine: curve,
               direction: 1,
               order: 0,
-              seed: `${ctx.seme}|${id}`,
+              seed: `${ctx.seme}|${dadiDi(ctxR)}/raccordo`,
               penId: ap.tratto.stroke?.penId ?? giro.penna,
               inkColor: ap.tratto.stroke?.inkColor ?? giro.colore,
               penUpBefore: false,

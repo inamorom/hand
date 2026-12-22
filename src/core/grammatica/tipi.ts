@@ -281,6 +281,14 @@ export interface Parte {
   y?: Num;
   angolo?: Num;
   ritocchi?: Ritocchi;
+  /**
+   * The part draws its random numbers as its parent would: its name does not enter the path
+   * the dice are thrown from. For a piece that was inside an object and becomes an object of
+   * its own: written on the one part that holds what was there, it keeps every throw where it
+   * was, so separating the piece does not change the drawing. Two parts of one object should
+   * not both have it, or they would throw the same dice.
+   */
+  tiriDelPadre?: boolean;
 }
 
 export interface Oggetto {

@@ -867,7 +867,7 @@ export function bersaglio(lib: Libreria, id: string | null, indirizzo: string, p
   const def = lib[id];
   const parte = /^parte\/([^/]+)\/(.+)$/.exec(indirizzo);
   // Dove sta la parte (x, y, angolo) e che cosa è sono righe dell'oggetto che la contiene, non della parte.
-  if (parte && def.tipo === 'oggetto' && !['x', 'y', 'angolo', 'oggetto'].includes(parte[2])) {
+  if (parte && def.tipo === 'oggetto' && !['x', 'y', 'angolo', 'oggetto', 'tiriDelPadre'].includes(parte[2])) {
     const p = def.parti.find((x) => x.id === parte[1]);
     const sotto = p ? bersaglio(lib, p.oggetto, parte[2], profondita + 1) : null;
     return sotto ? { riga: sotto.riga, parole: `parte «${parte[1]}» › ${sotto.parole}` } : null;
@@ -1147,6 +1147,7 @@ function schedaOggetto(lib: Libreria, id: string, def: Oggetto): Scheda {
       riga(id, ['parti', i, 'x'], { nome: 'x', indirizzo: `parte/${p.id}/x`, nellaMappa: `parte/${p.id}`, unita: 'mm', controllo: { t: 'numero' }, partenza: 0 }),
       riga(id, ['parti', i, 'y'], { nome: 'y', indirizzo: `parte/${p.id}/y`, nellaMappa: `parte/${p.id}`, unita: 'mm', controllo: { t: 'numero' }, partenza: 0 }),
       riga(id, ['parti', i, 'angolo'], { nome: 'angolo', indirizzo: `parte/${p.id}/angolo`, nellaMappa: `parte/${p.id}`, unita: '°', controllo: { t: 'numero', min: -360, max: 360 }, partenza: 0 }),
+      riga(id, ['parti', i, 'tiriDelPadre'], { nome: 'tira i numeri a caso come il padre', indirizzo: `parte/${p.id}/tiriDelPadre`, nellaMappa: `parte/${p.id}`, controllo: { t: 'si-no' }, partenza: false }),
       ...righeRitocchi(lib, id, ['parti', i, 'ritocchi'], p.ritocchi, [p.oggetto], (a) => `parte/${p.id}/${a}`, `parte/${p.id}/x`),
     ],
     azioni: [
