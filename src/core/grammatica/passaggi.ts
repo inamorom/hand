@@ -27,7 +27,7 @@ import {
   type PuntoLinea,
 } from './forma';
 import type { AperturaPosata, Grafico, Ingombro, Posto, Punto } from './tipi';
-import type { Contesto } from './valore';
+import { dadiDi, type Contesto } from './valore';
 
 export interface SchemaValore {
   chiave: string;
@@ -123,7 +123,7 @@ function dalRegistroDeiNodi(tipo: string): DefPassaggio | undefined {
         const dopo = applyNodeBehaviorChain(
           createNodeBehaviorContext({
             nodeId: aiuti.ctx.percorso,
-            seed: `${aiuti.ctx.seme}|${aiuti.ctx.percorso}|${tipo}|${aiuti.ctx.tentativo}${quale > 0 ? `|${quale}` : ''}`,
+            seed: `${aiuti.ctx.seme}|${dadiDi(aiuti.ctx)}|${tipo}|${aiuti.ctx.tentativo}${quale > 0 ? `|${quale}` : ''}`,
             instanceIndex: aiuti.ctx.ord.k,
             spine: spinaDa(pezzo),
             lockedSockets: { entry: true, exit: false },

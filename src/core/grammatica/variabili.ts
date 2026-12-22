@@ -188,6 +188,7 @@ export const VARIABILI: Variabile[] = [
   riga('oggetto', 'Parti', 'parte/<id>/y', 'dove sta la parte: y', 'mm', '0', SI, agente('C\'era già come numero fisso; è un Valore perché ogni numero lo è.')),
   riga('oggetto', 'Parti', 'parte/<id>/angolo', 'come è girata la parte', '°', '0', SI, agente('C\'era già come numero fisso; è un Valore perché ogni numero lo è.')),
   riga('oggetto', 'Parti', 'parte/<id>/oggetto', 'quale linea o oggetto è la parte', 'un nome della libreria', '—', NO, gio([50])),
+  riga('oggetto', 'Parti', 'parte/<id>/tiriDelPadre', 'la parte tira i suoi numeri a caso come se fosse ancora dentro il padre: separare un pezzo in un oggetto a sé non cambia il disegno', 'sì o no', 'no', SI, agente('Chiesto dalla pagina nuova: con "da qui è un pezzo" un pezzo che varia cambiava di qualche millimetro nel momento in cui lo si separava.')),
   riga('oggetto', 'Parti', 'parte/<id>/<indirizzo>', 'ritocchi a una parte', 'qualsiasi variabile, per indirizzo', 'nessuno', SI, gio([50])),
   riga('oggetto', 'Regole', 'regole', 'regole, in ordine', 'elenco', 'vuoto', NO, gio([50])),
   riga('oggetto', 'Valori con un nome', 'valori/<nome>', 'un numero solo per copia, dato a più posti', 'la sua', '—', SI, agente('Proposta dell\'architettura dopo il prato: due archi uno sotto l\'altro devono restare larghi uguale.')),
@@ -261,7 +262,7 @@ export function indirizzoNoto(indirizzo: string): true | string | null {
 function cercaIndirizzo(indirizzo: string): true | string | null {
   const dentro = /^(parte\/[^/]+\/|regole\/[^/]+\/cosa\/)(.+)$/.exec(indirizzo);
   if (dentro) {
-    if (dentro[1].startsWith('parte/') && ['x', 'y', 'angolo', 'oggetto'].includes(dentro[2])) return true;
+    if (dentro[1].startsWith('parte/') && ['x', 'y', 'angolo', 'oggetto', 'tiriDelPadre'].includes(dentro[2])) return true;
     const sotto = indirizzoNoto(dentro[2]);
     return typeof sotto === 'string' ? dentro[1] + sotto : sotto;
   }

@@ -920,3 +920,94 @@ describe('149 (G28) · cambiando famiglia la linea tiene lunghezza e direzione d
     expect(lunghezza(valuta(dopo, 'L').tratti[0].punti)).toBeCloseTo(42, 0);
   });
 });
+
+describe('i tiri a caso restano fermi quando un pezzo diventa un oggetto a sé (chiesto dalla pagina nuova)', () => {
+  // A stem with five openings; on each a twig that changes from copy to copy in every way the
+  // engine can throw dice: a value "± a caso", a step with its own randomness, a family with a seed.
+  const stelo: Linea = dritta('S', 60, { aperture: [{ etichetta: 'ramo', quante: 5, da: 0.15, a: 0.9, irregolarita: 40 }] });
+  const rametto: Linea = {
+    tipo: 'linea',
+    nome: 'R',
+    forma: { famiglia: 'start-jet', parametri: { lengthMm: { fisso: 14, caso: 6 }, swayAmpDegPerCm: 30 } },
+    passaggi: [{ tipo: 'piega', valori: { gradi: { fisso: 20, caso: 40 } } }, { tipo: 'tremolio', valori: { forza: 0.4 } }],
+    aperture: [{ etichetta: 'punta', quante: 1, da: 1, a: 1 }],
+  };
+  const foglia: Linea = dritta('F', 4, { passaggi: [{ tipo: 'piega', valori: { gradi: { fisso: 0, caso: 80 } } }] });
+  const come = { angolo: { fisso: 40, caso: 25 }, distanza: 0 };
+  const insieme: Libreria = {
+    S: stelo,
+    R: rametto,
+    F: foglia,
+    O: oggetto('O', {
+      parti: [{ id: 's', oggetto: 'S' }],
+      regole: [{ nome: 'rami', dove: { parte: 's', etichetta: 'ramo' }, cosa: 'R', come }],
+    }),
+  };
+  /** The same drawing with the twig taken out into an object of its own, as "da qui è un pezzo" does. */
+  const separato = (tiriDelPadre: boolean | undefined): Libreria => ({
+    ...insieme,
+    P: oggetto('P', { parti: [{ id: 'p', oggetto: 'R', ...(tiriDelPadre === undefined ? {} : { tiriDelPadre }) }] }),
+    O: oggetto('O', {
+      parti: [{ id: 's', oggetto: 'S' }],
+      regole: [{ nome: 'rami', dove: { parte: 's', etichetta: 'ramo' }, cosa: 'P', come }],
+    }),
+  });
+  const punti = (r: Risultato): number[][] => r.tratti.filter((t) => !t.costruzione).map((t) => t.punti.flatMap((p) => [p.x, p.y]));
+  const scarto = (a: Risultato, b: Risultato): number => {
+    const pa = punti(a);
+    const pb = punti(b);
+    if (pa.length !== pb.length) return Infinity;
+    let peggio = 0;
+    pa.forEach((t, i) => {
+      if (t.length !== pb[i].length) peggio = Infinity;
+      else t.forEach((v, j) => (peggio = Math.max(peggio, Math.abs(v - pb[i][j]))));
+    });
+    return peggio;
+  };
+
+  it('senza dirlo, separare il pezzo lo cambia: è il guasto', () => {
+    expect(valuta(insieme, 'O').problemi).toEqual([]);
+    expect(scarto(valuta(insieme, 'O'), valuta(separato(undefined), 'O'))).toBeGreaterThan(1);
+  });
+
+  it('con "tira come il padre" il disegno è lo stesso punto per punto, con ogni seme', () => {
+    for (const seme of ['a', 'b', 'gio', '7']) {
+      const prima = valuta(insieme, 'O', seme);
+      const dopo = valuta(separato(true), 'O', seme);
+      expect(dopo.problemi).toEqual([]);
+      expect(scarto(prima, dopo), seme).toBeLessThan(1e-9);
+      // The grain of the pen is thrown from the same dice too.
+      expect(dopo.strokes.map((s) => s.seed)).toEqual(prima.strokes.map((s) => s.seed));
+      // The copies keep their own names on the sheet: the piece is there, one level down.
+      expect(dopo.copie.some((c) => c.percorso.endsWith('/p'))).toBe(true);
+      expect(new Set(dopo.strokes.map((s) => s.id)).size).toBe(dopo.strokes.length);
+    }
+  });
+
+  it('si può dire anche da fuori, e spento torna a tirare per conto suo', () => {
+    const daFuori: Libreria = { ...separato(undefined), X: oggetto('X', { parti: [{ id: 'o', oggetto: 'O', ritocchi: { 'regole/rami/cosa/parte/p/tiriDelPadre': true } }] }) };
+    const dentro: Libreria = { ...insieme, X: oggetto('X', { parti: [{ id: 'o', oggetto: 'O' }] }) };
+    expect(valuta(daFuori, 'X').problemi).toEqual([]);
+    expect(scarto(valuta(dentro, 'X'), valuta(daFuori, 'X'))).toBeLessThan(1e-9);
+    expect(scarto(valuta(separato(false), 'O'), valuta(separato(undefined), 'O'))).toBeLessThan(1e-9);
+  });
+
+  it('quello che il pezzo porta con sé (una foglia in punta) tira ancora per conto suo, e resta fermo cambiando altro', () => {
+    const conFoglia = (lib: Libreria, dove: 'O' | 'P'): Libreria => {
+      const o = lib[dove] as Oggetto;
+      const parte = dove === 'P' ? 'p' : 'rami';
+      return { ...lib, [dove]: { ...o, regole: [...o.regole, { nome: 'foglie', dove: { parte, etichetta: 'punta' }, cosa: 'F', come: { angolo: { fisso: 0, caso: 60 } } }] } };
+    };
+    const dopo = valuta(conFoglia(separato(true), 'P'), 'O');
+    expect(dopo.problemi).toEqual([]);
+    // Five twigs, five leaves, all different from each other.
+    const foglie = dopo.tratti.filter((t) => t.percorso.includes('foglie'));
+    expect(foglie).toHaveLength(5);
+    const angoli = foglie.map((t) => Math.round(Math.atan2(t.punti[t.punti.length - 1].y - t.punti[0].y, t.punti[t.punti.length - 1].x - t.punti[0].x) * 100));
+    expect(new Set(angoli).size).toBeGreaterThan(3);
+    // The twigs are where they were without leaves.
+    const senza = valuta(separato(true), 'O');
+    const rami = (r: Risultato) => ({ ...r, tratti: r.tratti.filter((t) => !t.percorso.includes('foglie')) });
+    expect(scarto(rami(dopo) as Risultato, senza)).toBeLessThan(1e-9);
+  });
+});

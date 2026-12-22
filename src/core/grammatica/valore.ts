@@ -6,11 +6,22 @@ import type { Grafico, Num, Ordine, Scelta } from './tipi';
 
 export interface Contesto {
   seme: string;
-  /** Path of the copy: keeps random numbers stable and independent. */
+  /** Path of the copy: its name on the sheet, and, unless `dadi` says otherwise, what keeps its random numbers stable and independent. */
   percorso: string;
+  /**
+   * Path the random numbers are drawn from, when it is not the path of the copy: a part that
+   * draws "as its parent" (`Parte.tiriDelPadre`) has its own name on the sheet but not in the
+   * dice, so separating a piece into an object of its own does not reshuffle it.
+   */
+  dadi?: string;
   ord: Ordine;
   /** Attempt of the "non si toccano" search: reshuffles the randomness of this branch. */
   tentativo: number;
+}
+
+/** The path the random numbers of a copy are drawn from. */
+export function dadiDi(ctx: Contesto): string {
+  return ctx.dadi ?? ctx.percorso;
 }
 
 /**
@@ -18,7 +29,7 @@ export interface Contesto {
  * variable address: touching one variable never reshuffles the others.
  */
 export function caso01(ctx: Contesto, indirizzo: string): number {
-  const rng = mulberry32(hashSeed(`${ctx.seme}|${ctx.percorso}|${indirizzo}|${ctx.tentativo}`));
+  const rng = mulberry32(hashSeed(`${ctx.seme}|${dadiDi(ctx)}|${indirizzo}|${ctx.tentativo}`));
   rng();
   return rng();
 }
