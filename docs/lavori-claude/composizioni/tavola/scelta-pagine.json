@@ -1,0 +1,39 @@
+{
+ "titolo": "Pagine: nastri e fiori insieme",
+ "sotto": "Un quarto artista ha messo insieme sulla stessa pagina il tuo nastro, i fiori di nastro e i gesti, con le parti che tengono le distanze tra loro. Tre giri con i giudici.",
+ "colonne": 4,
+ "celle": [
+  {
+   "modulo": "giochi/pagine.ts",
+   "export": "PAGINE",
+   "radice": "Sopra il nastro",
+   "seme": "d",
+   "nome": "Sopra il nastro",
+   "riga": "Una girandola grande galleggia sopra un nastro corto: tanto bianco, quattro incroci."
+  },
+  {
+   "modulo": "giochi/pagine.ts",
+   "export": "PAGINE",
+   "radice": "Ghirlanda",
+   "seme": "b",
+   "nome": "Ghirlanda",
+   "riga": "Il nastro a pieghe piccole fa il bordo di un vuoto, con il passo regolare tra le anse e una stella dentro."
+  },
+  {
+   "modulo": "giochi/pagine.ts",
+   "export": "PAGINE",
+   "radice": "Gesto e briciole",
+   "seme": "a",
+   "nome": "Gesto e briciole",
+   "riga": "Un arco largo di nastro domina e poche cose piccole gli stanno attorno, staccate."
+  },
+  {
+   "modulo": "giochi/pagine.ts",
+   "export": "PAGINE",
+   "radice": "Gesto e briciole",
+   "seme": "b",
+   "nome": "Gesto e briciole, altro seme",
+   "riga": "La stessa regola: una diagonale di nastro con tre briciole."
+  }
+ ]
+}

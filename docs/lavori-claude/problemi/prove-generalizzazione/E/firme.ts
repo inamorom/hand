@@ -1,0 +1,4 @@
+import { grammatica as G } from '@/core'; import { DISEGNI } from '@/composition/disegni';
+// i cinque formati salvati, riaperti con la forma che ogni versione tiene in memoria {radice,libreria}
+const d=DISEGNI[2];const f:any={foglio:{nome:d.nome,radice:d.radice,libreria:d.libreria},banco:{radice:d.radice,libreria:d.libreria},lente:{radici:[d.radice],seme:'x7',libreria:d.libreria},albero:{radice:d.radice,libreria:d.libreria},nodi:{radice:d.radice,libreria:d.libreria}};
+for(const [k,v] of Object.entries(f) as any){const j=JSON.parse(JSON.stringify(v));try{const r=G.valuta(j.libreria,j.radice,{seme:j.seme??'a'});console.log(k,'campi',Object.keys(j).join(','),'tratti',r.strokes.length,'problemi',r.problemi.length,'seme salvato',!!j.seme)}catch(e){console.log(k,'campi',Object.keys(j).join(','),'ERRORE',(e as Error).message)}}

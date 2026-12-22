@@ -1,0 +1,12 @@
+import { grammatica as G, generateCurve } from '@/core'; import * as R from '@/core/spineRules'; import * as C from '@/core/spineChains';
+const e=(s:any[])=>{const a=s[0].p0,b=s.at(-1).p3;const d=Math.atan2(s[0].p1.y-a.y,s[0].p1.x-a.x)*180/Math.PI;let L=0;for(const c of s)L+=Math.hypot(c.p3.x-c.p0.x,c.p3.y-c.p0.y);return `corda ${Math.hypot(b.x-a.x,b.y-a.y).toFixed(2)} lung ${L.toFixed(1)} dir ${d.toFixed(1)} fine-rel ${((Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI-d+540)%360-180).toFixed(1)}`};
+const run=(id:string,p:any,sp:any)=>{const g=G.valuta({L:{tipo:'linea',nome:'L',forma:{famiglia:id,parametri:p}}} as any,'L',{seme:'a'}).strokes[0].spine;console.log(id,'\n  lab  ',e(sp),'\n  curva',e(generateCurve(id,p,{normalizeOrigin:true}).spine),'\n  gramm',e(g))};
+const m=(d:any)=>Object.fromEntries(Object.entries(d).map(([k,v])=>[k,typeof v==='number'?(v as number)*1.2+(v===0?.3:0):v]));
+let p:any=m(R.DEFAULT_START_JET_PARAMS);run('start-jet',p,R.generateStartJetSpine(p).spine);
+p=m(R.DEFAULT_SHAPE_TRAITS_PARAMS);run('shape-traits',p,R.generateShapeTraitsSpine(p).spine);
+p=m(R.DEFAULT_TWO_END_BRIDGE_PARAMS);run('two-end-bridge',p,R.generateTwoEndBridgeSpine(p).spine);
+p=m(R.DEFAULT_HOMING_STEERING_PARAMS);run('homing-steering',p,R.generateHomingSteeringSpine(p).spine);
+p=m(R.DEFAULT_CORRIDOR_GLIDE_PARAMS);run('corridor-glide',p,R.generateCorridorGlideSpine(p).spine);
+p=m(R.DEFAULT_AESTHETIC_LAW_PARAMS);run('aesthetic-law',p,R.generateAestheticLawSpine(p).spine);
+p=m(R.DEFAULT_HEAVY_ELASTICA_PARAMS);run('heavy-elastica',p,R.generateHeavyElasticaSpine(p).spine);
+const k=Object.keys(C.DERIVATIVE_CHAIN_PRESETS).at(-1)!;const q=JSON.parse(JSON.stringify(C.DERIVATIVE_CHAIN_PRESETS[k].params));q.links[0].knots.forEach((x:any,i:number)=>x.v=x.v*1.5+i);q.links[0].lengthMm*=1.4;run('derivative-graph-chain',q,C.generateDerivativeChainSpine(q).spine);

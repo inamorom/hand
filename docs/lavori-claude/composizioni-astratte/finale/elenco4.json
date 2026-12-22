@@ -1,0 +1,6 @@
+[
+ {"modulo":"/home/user/hand/src/composition/disegni/astratti/mazzi.ts","export":"MAZZI","radice":"Due vortici","seme":"a","nota":"Il nodo al centro sciolto: due partenze a 32 mm, riccioli ai lati come petali. Da 42 a 3 incroci."},
+ {"modulo":"/home/user/hand/src/composition/disegni/astratti/costellazioni.ts","export":"COSTELLAZIONI","radice":"Vortice a bracci","seme":"d","nota":"Ogni braccio è una linea lunga che gira, con pochi gesti attaccati verso la punta."},
+ {"modulo":"/home/user/hand/src/composition/disegni/astratti/costellazioni.ts","export":"COSTELLAZIONI","radice":"Vortice a bracci","seme":"a","nota":"Stessa regola, altro seme."},
+ {"modulo":"/home/user/hand/src/composition/disegni/astratti/nastri.ts","export":"NASTRI","radice":"Corona di nastro","seme":"e","nota":"Il gambo ora è una linea morbida; le pieghe del nastro restano solo nella corona."}
+]
