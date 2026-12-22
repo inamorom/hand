@@ -138,6 +138,8 @@ export interface AperturaSingola {
   direzione?: Num;
   attacchi?: Num;
   giunto?: Partial<Giunto>;
+  /** The circle of this one point (see `Gruppo.area`). */
+  area?: Num;
 }
 
 /** A group of openings on a line. Always the same variables. */
@@ -161,6 +163,27 @@ export interface Gruppo {
   continuitaPermesse?: Continuita[];
   passaggi?: Passaggio[];
   singole?: Record<number, AperturaSingola>;
+  /**
+   * The circle (Gio, 22/12: «un cerchio che posso rendere più grande intorno ad ogni punto per
+   * dire a questo punto si può spostare in quest'area»). Radius, in mm, of the area each point
+   * of the group may move in; 0, or not written, and the point stays where it is. Only that
+   * point moves: the line adapts before and after it without a corner (direction and curvature
+   * at the point are kept). A line that carries the line on from its end, pen down, comes back
+   * to where it would have been, so what follows does not move. A branch from a point along
+   * the line, an object, or anything attached with the pen lifted, goes with the point, in its
+   * own shape. The point by which a line is attached is its parent's to move, not its own.
+   */
+  area?: Num;
+  /**
+   * How far (mm) before and after the point the line adapts. Not written: as far as the next
+   * point with a circle on each side, or the end of the line; then every point lands exactly
+   * in its own circle, whatever the others do.
+   */
+  areaPortata?: Num;
+  /** Shape of the area: 0 round; towards 1 flat along the line (the point moves across it); towards −1 the other way. */
+  areaSchiacciata?: Num;
+  /** Where in the area: 1 more often near the centre, 0 anywhere in the circle, more than 1 closer and closer to the centre. */
+  areaAlCentro?: Num;
 }
 
 // --- Linea -------------------------------------------------------------------
@@ -373,6 +396,13 @@ export interface AperturaPosata {
   curvatura: number;
   /** How many objects deep it has travelled (internal). */
   livello: number;
+  /**
+   * For a point that has moved in its circle (`Gruppo.area`): where it would be, and how the
+   * line would run there, with no circle. A line that carries the line on from its end comes back to that.
+   */
+  naturale?: { pos: Punto; dir: number; tangente: number; velocita: number; curvatura: number };
+  /** How far (mm) a line that continues from a moved point takes to come back; not there: its whole length. */
+  portata?: number;
 }
 
 /**

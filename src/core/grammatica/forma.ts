@@ -280,6 +280,63 @@ export function tremolio(p: PuntoLinea[], mm: number, ondaMm: number, caso: (i: 
   });
 }
 
+/** From 0 to 1 with no slope and no curvature at either end: what passes through it keeps direction and curvature there. */
+const morbido5 = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * t * (10 + t * (6 * t - 15)));
+
+/** A point of a line that moves in its circle: where it is along the line, by how much it moves, how far the line adapts on each side. */
+export interface PuntoSpostato {
+  /** Arc length of the point on the line as it is before moving. */
+  s: number;
+  dx: number;
+  dy: number;
+  /** Reach before and after the point, mm of line. */
+  prima: number;
+  dopo: number;
+}
+
+/**
+ * Il cerchio: moves some points of a line, each by its own vector, and the line with them.
+ * Each point carries the line around it, all of it at the point and less and less up to its
+ * reach, where the line is as it was. The line passes through the moved point with the
+ * direction and the curvature it had there, so nothing attached on either side sees a corner.
+ * `s` are the arc lengths of `p` (see `lunghezze`).
+ */
+export function spostaIPunti(p: PuntoLinea[], s: number[], spostati: PuntoSpostato[]): PuntoLinea[] {
+  if (spostati.length === 0) return p;
+  return p.map((q, i) => {
+    let dx = 0;
+    let dy = 0;
+    for (const c of spostati) {
+      const lontano = s[i] - c.s;
+      const portata = lontano < 0 ? c.prima : c.dopo;
+      const peso = lontano === 0 ? 1 : portata > 0 ? morbido5(1 - Math.abs(lontano) / portata) : 0;
+      dx += c.dx * peso;
+      dy += c.dy * peso;
+    }
+    return dx === 0 && dy === 0 ? q : { ...q, x: q.x + dx, y: q.y + dy };
+  });
+}
+
+/**
+ * A line that continues from a moved point: it starts where the point is now (`spostata`, the
+ * line placed on the moved point) and comes back, over `portata` mm, to where it would have
+ * been (`naturale`, the same line placed where the point was). Past that it is the natural
+ * line exactly, in place, direction and curvature. `dallaFine`: the line is attached by its end.
+ */
+export function tornaAlPosto(spostata: PuntoLinea[], naturale: PuntoLinea[], portata: number, dallaFine: boolean): PuntoLinea[] {
+  if (spostata.length !== naturale.length || spostata.length < 2) return spostata;
+  const s = lunghezze(spostata);
+  const L = s[s.length - 1];
+  const tratto = Math.min(portata, L);
+  if (!(tratto > 0)) return spostata;
+  return spostata.map((q, i) => {
+    const peso = morbido5((dallaFine ? L - s[i] : s[i]) / tratto);
+    if (peso === 0) return q;
+    const n = naturale[i];
+    return { ...q, x: q.x + (n.x - q.x) * peso, y: q.y + (n.y - q.y) * peso };
+  });
+}
+
 export function puntoIn(p: Punto[], s: number[], dove: number): Punto {
   if (p.length === 1 || dove <= 0) return { x: p[0].x, y: p[0].y };
   for (let i = 1; i < p.length; i++) {
