@@ -147,7 +147,7 @@ export function disegnaSopra(v: Vista, w: number, h: number, gesto: string, ferm
     // Ogni punto ha la sua area; quella della mossa toccata si vede bene e si tira.
     for (const q of s.mosse) {
       const a = area(s, q, quanto, false);
-      if (a?.forme.length) o += `<path d="${a.forme.map((f) => `${via(f, v)}Z`).join('')}" fill-rule="evenodd" class="area-varia${q === m ? ' su' : ''}${a.mia ? ' mia' : ''}"/>`;
+      if (a?.forme.length) for (const f of eLinea(q) ? a.forme.map((x) => [x]) : [a.forme]) o += `<path d="${f.map((x) => `${via(x, v)}Z`).join('')}" fill-rule="evenodd" class="area-varia${q === m ? ' su' : ''}${a.mia ? ' mia' : ''}"/>`;
     }
   }
   const primo = s.mosse[0] && s.capi.get(s.mosse[0].id)?.inizio;

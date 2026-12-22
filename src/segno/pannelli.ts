@@ -12,7 +12,7 @@ import { CORSIE, corsia } from './partitura';
 import { TASTI, TUTTE_LE_COSE } from './cose';
 import { ESEMPI } from './esempi';
 import { POSATE } from './foglio';
-import { casoDeiRami, casoVero, graficoDi, leggiValore, numero, valoreAlGiunto, type Modo, type Mossa, type Pesata } from './modello';
+import { casoDeiRami, casoVero, comeVaria, conIlCerchio, graficoDi, leggiValore, numero, valoreAlGiunto, type ComeVaria, type Modo, type Mossa, type Pesata } from './modello';
 import { FOGLI, eVuoto, quantoVaria, usa, usatoDa } from './stato';
 import { S, doc, eLinea, lib, memoria, miniatura, mossa, segno, tela, ui, type Ambito, type Scheda } from './ui';
 import { IC, esc } from './vista';
@@ -140,12 +140,25 @@ const ALTRO = '<svg viewBox="0 0 24 24"><path d="M5 8h8M17 8h2M5 16h2M11 16h8"/>
 const volte = (m: Mossa): string => (m.sede === 'regola' && m.tipo !== 'salto' && m.tipo !== 'corona' ? `<div class="n fermo">${contatore('volte', m.volte, 'volte di seguito')}<span>volte</span></div>` : '');
 const suo = (m: Mossa): boolean => Object.values(m.caso).some((x) => x !== null);
 
+/** Quando varia, chi si muove: quello che segue, solo il punto nel suo cerchio, o niente. */
+const CHI: Array<[ComeVaria, string, string]> = [
+  ['segue', 'segue il resto', '<svg viewBox="0 0 24 24"><path d="M4 20c1-5 3-8 7-10"/><circle cx="11" cy="10" r="2"/><path d="M12.500 8.500L18 3M13 10l7-1M12 12l6 4" stroke-dasharray="2 2"/></svg>'],
+  ['punto', 'solo il punto', '<svg viewBox="0 0 24 24"><path d="M4 20c1-5 3-7 8-8s7-4 8-8"/><circle cx="12" cy="12" r="1.800" fill="currentColor"/><circle cx="12" cy="12" r="6.500" stroke-dasharray="2 2"/></svg>'],
+  ['niente', 'non varia', IC.ferma],
+];
+const chiSiMuove = (m: Mossa): string => {
+  const ora = comeVaria(m);
+  return `<span class="q4 chi-varia" ${p('user-explicit', 'Il cerchio attorno a ogni punto che dice in che area si può spostare (#106). Che il resto stia fermo o segua lo scegli tu.')}>${CHI.map(([id, nome, ic]) => conNome(`come-varia:${id}`, nome, ic, ora === id)).join('')}</span>`;
+};
+const ilCerchio = (m: Mossa): string =>
+  m.caso.p ? `<span class="q4 chi-varia"><i>cerchio</i>${piuOMeno('caso-p', m.caso.p ?? 0, 'mm', 'quanto si sposta il punto', true)}</span><span class="q4"><i>schiacciato</i>${numeroIn('schiacciato', m.schiacciato, '', 'forma del cerchio: 0 tondo, 1 solo di traverso, −1 solo avanti e indietro', 0.1)}</span>` : '';
+
 function comandiMossa(m: Mossa): string {
   return `<div class="riga scorri comandi" data-scorri="comandi">
-    ${conNome('togli', 'togli', IC.togli)}
+    ${conIlCerchio(m) ? chiSiMuove(m) : ''}${conNome('togli', 'togli', IC.togli)}${conIlCerchio(m) ? ilCerchio(m) : ''}
     ${eLinea(m) ? conNome('specchia', 'gira di là', IC.specchia) : ''}${volte(m)}
     ${m.tipo === 'curva' && m.volte === 1 ? conNome('dividi', 'dividi', '<svg viewBox="0 0 24 24"><path d="M3 17c3-7 6-9 9-9M12 8c3 0 6 2 9 9M12 4v8"/></svg>') : ''}
-    ${suo(m) ? conNome('caso-via', 'varia col resto', IC.annulla) : conNome('caso-zero', 'non varia', IC.ferma)}
+    ${conIlCerchio(m) ? '' : suo(m) ? conNome('caso-via', 'varia col resto', IC.annulla) : conNome('caso-zero', 'non varia', IC.ferma)}
     ${eLinea(m) ? conNome('fermo', m.bloccata ? 'rigida' : 'morbida', m.bloccata ? IC.ferma : IC.sciolta, m.bloccata) : ''}
     ${separa(m)}${conNome('valori', 'altro', ALTRO)}
   </div>`;

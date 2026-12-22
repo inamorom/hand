@@ -11,7 +11,8 @@ import { richiesta, scarica, svgLinee } from './esporta';
 import { POSATE } from './foglio';
 import { inchiostra, larghezzaPenna } from './inchiostro';
 import {
-  aggiungi, casoDeiRami, casoVero, conAttacco, conCaso, conCasoDeiRami, conFerma, conForma, conGrafico, conGrandezza, conPassaggio, conRami, conScelte, conValore, conValoreAlGiunto, conVolte, daElenco, dividi,
+  SCHIACCIATO, type ComeVaria,
+  aggiungi, casoDeiRami, casoVero, conAttacco, conComeVaria, conCaso, conCasoDeiRami, conFerma, conForma, conGrafico, conGrandezza, conPassaggio, conRami, conScelte, conValore, conValoreAlGiunto, conVolte, daElenco, dividi,
   graficoDi, leggiValore, mosse, numero, riunisci, separa, specchiata, togli, type Corsia, type Modo, type Mossa, type MossaNuova, type Passaggio4, type Pesata, type Rami,
 } from './modello';
 import { avviso, chiedi, lasciaVista, palco, chiaveVista, q, riprendi, riquadroFoglio, riquadroTela, seguiNumeri, viste, vivo } from './pagina';
@@ -206,7 +207,8 @@ export const AZIONI: Record<string, (a: string) => void> = {
   specchia: () => suMossa((s, m) => specchiata(lib(), s, m)),
   volte: (a) => suMossa((s, m) => conVolte(s, m, m.volte + Number(a))),
   fermo: () => suMossa((s, m) => conFerma(s, m, !m.bloccata)),
-  'caso-via': () => suMossa((s, m) => conCaso(lib(), s, m, { l: null, g: null, k: null, a: null })),
+  'caso-via': () => suMossa((s, m) => conCaso(lib(), s, m, { l: null, g: null, k: null, a: null, p: null })),
+  'come-varia': (a) => suMossa((s, m) => conComeVaria(lib(), s, m, a as ComeVaria, quantoVaria(doc(), doc().aperto))),
   'caso-zero': () => suMossa((s, m) => conCaso(lib(), s, m, eLinea(m) ? { l: 0, g: 0 } : { k: 0 })),
   dividi: () => {
     const m = mossa();
@@ -596,6 +598,7 @@ export function scritto(id: string, v: string): ((d: Lavoro) => Lavoro) | null {
   if (id === 'l') return s((o, m) => conForma(lib(), o, m, n, m.g));
   if (id === 'g') return s((o, m) => conForma(lib(), o, m, m.l, n));
   if (id === 'grandezza') return s((o, m) => conGrandezza(o, m, n));
+  if (id === 'schiacciato') return s((o, m) => conValore(o, m, SCHIACCIATO, Math.abs(n) < 0.02 ? undefined : Math.max(-1, Math.min(1, n))));
   if (id === 'giunto-distanza') return s((o, m) => conAttacco(o, m, n, m.angolo));
   if (id === 'giunto-angolo') return s((o, m) => conAttacco(o, m, m.passaggio === 'stacco' ? m.distanza : 0, n));
   if (id === 'nodo-v') {
@@ -628,7 +631,7 @@ seguiNumeri((m) => {
   const quanto = quantoVaria(doc(), doc().aperto);
   const c = casoVero(m, quanto);
   const r = m.rami && casoDeiRami(m.rami, quanto);
-  return [['l', m.l], ['g', m.g], ['grandezza', m.grandezza], ['giunto-distanza', m.distanza], ['giunto-angolo', m.angolo], ['caso-l', c.l], ['caso-g', c.g], ['caso-k', c.k], ['caso-a', c.a], ...(r ? [['rami-caso-a', r.a], ['rami-caso-k', r.k]] as Array<[string, number]> : [])];
+  return [['l', m.l], ['g', m.g], ['grandezza', m.grandezza], ['giunto-distanza', m.distanza], ['giunto-angolo', m.angolo], ['caso-l', c.l], ['caso-g', c.g], ['caso-k', c.k], ['caso-a', c.a], ['caso-p', c.p], ...(r ? [['rami-caso-a', r.a], ['rami-caso-k', r.k]] as Array<[string, number]> : [])];
 });
 
 /** Un bottone toccato. */

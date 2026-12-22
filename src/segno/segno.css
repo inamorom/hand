@@ -136,6 +136,8 @@ i { font-style: normal; }
 .n { min-width: 62px; padding: 6px 7px 5px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; background: var(--fondo); white-space: nowrap; min-height: 52px; justify-content: space-between; }
 .n > svg { width: 25px; height: 25px; }
 .n.su { background: var(--blu); color: #fff; }
+.chi-varia .n.su { background: #c03c08; }
+.chi-varia .num.varia { border-radius: 11px; margin-left: 0; }
 .n.fermo { cursor: default; padding: 2px 4px 5px; }
 .n .conta .t { width: 34px; height: 30px; }
 .n .conta { background: none; }

@@ -7,7 +7,7 @@ import { ESEMPI } from '../src/segno/esempi';
 import { POSATE, Tela, calcolaFoglio } from '../src/segno/foglio';
 import { leggiGesto } from '../src/segno/mano';
 import {
-  aggiungi, cheStaFermo, cheVaria, conAttacco, conCaso, conFerma, conForma, conGrafico, conPassaggio, conRami, conScelte, conValore, conVolte, corona, curva, daElenco, dividi, graficoDi, mosse, riunisci, separa, togli, type Mossa, type Rami,
+  aggiungi, cheStaFermo, cheVaria, conAttacco, conCaso, conComeVaria, conFerma, conForma, conGrafico, conPassaggio, conRami, conScelte, conValore, conVolte, corona, curva, daElenco, dividi, graficoDi, mosse, riunisci, separa, togli, type Mossa, type Rami,
 } from '../src/segno/modello';
 import { LIBRERIA } from '../src/segno/pezzi';
 import { Memoria, Storia, accogli, foglioNuovo, lavoroNuovo, leggiLavoro, libreriaDi, rinomina, scrivi, usatoDa } from '../src/segno/stato';
@@ -160,6 +160,29 @@ describe('come varia', () => {
       const largo = (c: Array<{ x: number; y: number }>): number => Math.max(...c.map((q) => q.x)) - Math.min(...c.map((q) => q.x));
       expect(largo(p)).toBeGreaterThan(largo(forma) * 0.7);
     }
+  });
+  it('"solo il punto": sta nel suo cerchio, e quello che segue non si muove', () => {
+    const s = daElenco([curva(40, 30), curva(30, -50), curva(20, 20)]);
+    const [a, b] = mosse(LIBRERIA, s);
+    let o = conComeVaria(LIBRERIA, s, a, 'punto', 0.5);
+    for (const m of mosse(LIBRERIA, o).slice(1)) o = conComeVaria(LIBRERIA, o, m, 'niente', 0.5);
+    const r = mossa(o, a.id).caso.p as number;
+    expect(r).toBeGreaterThan(3);
+    expect(area(calcola(cheStaFermo(o)), mossa(o, a.id), 0.5, false)?.forme.length).toBe(1);
+    const fermo = calcola(s);
+    const v = cheVaria(LIBRERIA, o, 0.5);
+    let largo = 0;
+    for (let i = 0; i < 40; i++) {
+      const c = calcolaSegno(LIBRERIA, v, undefined, `cerchio ${i}`);
+      const d = (id: string): number => Math.hypot((c.capi.get(id)?.fine.x ?? 0) - (fermo.capi.get(id)?.fine.x ?? 0), (c.capi.get(id)?.fine.y ?? 0) - (fermo.capi.get(id)?.fine.y ?? 0));
+      expect(d(a.id)).toBeLessThan(r + 0.01);
+      expect(d(b.id)).toBeLessThan(0.05);
+      largo = Math.max(largo, d(a.id));
+    }
+    expect(largo).toBeGreaterThan(r * 0.6);
+    // La forma definita non sente il cerchio, e tornare a "segue il resto" lo toglie.
+    vicini(calcola(cheStaFermo(o)).tratti.flatMap((t) => t.punti), punti(s));
+    expect(mossa(conComeVaria(LIBRERIA, o, mossa(o, a.id), 'segue', 0.5), a.id).caso).toEqual({ l: null, g: null, k: null, a: null, p: null });
   });
   it('la forma definita non si muove; quella che varia cambia', () => {
     const v = cheVaria(LIBRERIA, fiore(), 0.5);

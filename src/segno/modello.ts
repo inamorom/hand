@@ -30,6 +30,9 @@ export type TipoMossa = 'curva' | 'occhiello' | 'punto' | 'baffi' | 'corona' | '
 export type Pesata = [string | null, number];
 /** Tra piu' cose: a caso, una per volta in giro, o dalla prima all'ultima. */
 export type Modo = 'caso' | 'turno' | 'ordine';
+/** Il cerchio attorno al punto dove finisce una mossa (vedi `Gruppo.area` nella grammatica). */
+export const CERCHIO = 'aperture/fine/area';
+export const SCHIACCIATO = 'aperture/fine/areaSchiacciata';
 /** I quattro modi di passare da una mossa alla prossima (regola 3): penna alzata, spigolo, liscio, molto liscio. */
 export type Passaggio4 = 'stacco' | 'spigolo' | 'liscio' | 'molto-liscio';
 
@@ -42,6 +45,8 @@ export interface CasoDellaMossa {
   k: number | null;
   /** ± gradi su come si attacca. */
   a: number | null;
+  /** Il cerchio: di quanti mm si sposta il punto da solo, senza portarsi dietro quello che segue. */
+  p: number | null;
 }
 
 export interface Mossa {
@@ -60,6 +65,8 @@ export interface Mossa {
   grandezza: number;
   /** Quanto varia da una copia all'altra, se l'ha deciso Gio per questa mossa; `null` = decide "quanto varia" dell'oggetto. */
   caso: CasoDellaMossa;
+  /** Forma del cerchio: 0 tondo, verso 1 il punto va solo di traverso, verso −1 solo avanti e indietro. */
+  schiacciato: number;
   specchiato: boolean;
   passaggio: Passaggio4;
   distanza: number;
@@ -203,7 +210,9 @@ function leggi(lib: Libreria, segno: Oggetto, id: string, sede: 'parte' | 'regol
       g: casoScritto(r['passaggi/piega/gradi']),
       k: casoScritto(r['oggetto/grandezza']),
       a: casoScritto(come.angolo),
+      p: r[CERCHIO] === undefined ? null : numero(r[CERCHIO]),
     },
+    schiacciato: numero(r[SCHIACCIATO]),
     specchiato: r['oggetto/specchiato'] === true,
     passaggio: come.stacco === true ? 'stacco' : GIU[continuita],
     distanza: numero(come.distanza),
@@ -368,6 +377,7 @@ export function conCaso(lib: Libreria, segno: Oggetto, m: Mossa, c: Partial<Caso
     if (c.l !== undefined) r['passaggi/allunga/di'] = conIlCaso(r['passaggi/allunga/di'] ?? delPasso(def, 'allunga', 'di'), 1, c.l === null ? null : stringi(c.l, 0, LUNGHEZZA.max) / base);
     if (c.g !== undefined) r['passaggi/piega/gradi'] = conIlCaso(r['passaggi/piega/gradi'] ?? delPasso(def, 'piega', 'gradi'), 0, c.g === null ? null : stringi(c.g, 0, 360));
     if (c.k !== undefined) r['oggetto/grandezza'] = conIlCaso(r['oggetto/grandezza'], 1, c.k === null ? null : stringi(c.k, 0, 3));
+    if (c.p !== undefined) r[CERCHIO] = c.p === null ? undefined : stringi(c.p, 0, LUNGHEZZA.max);
   });
   if (c.a !== undefined) {
     const a = c.a === null ? null : stringi(c.a, 0, 180);
@@ -382,13 +392,14 @@ export function conCaso(lib: Libreria, segno: Oggetto, m: Mossa, c: Partial<Caso
 }
 
 /** Quanto varia davvero: quello scritto nella mossa, altrimenti quello che chiede "quanto varia" dell'oggetto (0…1). */
-export function casoVero(m: Mossa, quanto: number): { l: number; g: number; k: number; a: number } {
+export function casoVero(m: Mossa, quanto: number): { l: number; g: number; k: number; a: number; p: number } {
   const linea = m.tipo === 'curva' || m.tipo === 'occhiello';
   return {
     l: m.caso.l ?? (linea ? m.l * 0.3 * quanto : 0),
     g: m.caso.g ?? (linea ? (Math.abs(m.g) * 0.12 + 14) * quanto : 0),
     k: m.caso.k ?? (linea || m.tipo === 'salto' ? 0 : m.grandezza * 0.3 * quanto),
     a: m.caso.a ?? 0,
+    p: m.caso.p ?? 0,
   };
 }
 export const casoDeiRami = (r: Rami, quanto: number): { a: number; k: number } => ({ a: r.casoA ?? 16 * quanto, k: r.casoK ?? r.grandezza * 0.3 * quanto });
@@ -416,13 +427,23 @@ export function cheVaria(lib: Libreria, segno: Oggetto, quanto: number): Oggetto
   return s;
 }
 
+/**
+ * Chi si muove quando varia: tutto quello che segue, solo questo punto dentro il
+ * suo cerchio, o niente. Il cerchio nasce grande quanto l'oggetto varia adesso.
+ */
+export type ComeVaria = 'segue' | 'punto' | 'niente';
+export const conIlCerchio = (m: Mossa): boolean => (m.tipo === 'curva' || m.tipo === 'occhiello') && m.volte === 1;
+export const comeVaria = (m: Mossa): ComeVaria => (m.caso.p ? 'punto' : m.caso.l === 0 && m.caso.g === 0 ? 'niente' : 'segue');
+export const conComeVaria = (lib: Libreria, segno: Oggetto, m: Mossa, come: ComeVaria, quanto: number): Oggetto =>
+  conCaso(lib, segno, m, come === 'segue' ? { l: null, g: null, p: null } : come === 'niente' ? { l: 0, g: 0, p: null } : { l: 0, g: 0, p: m.caso.p || Math.max(5, m.l * 0.3 * quanto) });
+
 /** Lo stesso oggetto senza niente a caso: la forma definita, quella che si tocca e si tira. */
 export function cheStaFermo<T>(v: T): T {
   if (Array.isArray(v)) return v.map(cheStaFermo) as T;
   if (!v || typeof v !== 'object') return v;
   const o = v as Record<string, unknown>;
   const fuori: Record<string, unknown> = {};
-  for (const [k, x] of Object.entries(o)) if (!(k === 'caso' && typeof x === 'number')) fuori[k] = cheStaFermo(x);
+  for (const [k, x] of Object.entries(o)) if (!(k === 'caso' && typeof x === 'number') && k !== 'area' && !k.endsWith('/area')) fuori[k] = cheStaFermo(x);
   return fuori as T;
 }
 
@@ -536,7 +557,8 @@ export const conValore = (segno: Oggetto, m: Pick<Mossa, 'id' | 'sede'>, dove: s
 /** Un pallino in mezzo a una curva: due mosse al posto di una, e la forma non cambia (#4). Restituisce `null` se quella mossa non si puo' dividere cosi'. */
 export function dividi(lib: Libreria, segno: Oggetto, m: Mossa, u: number): { segno: Oggetto; id: string } | null {
   if (m.tipo !== 'curva' || m.volte !== 1 || graficoDi(lib, segno, m, 'piega') || u <= 0.03 || u >= 0.97) return null;
-  const prima = conForma(lib, segno, m, m.l * u, m.g * u);
+  // Il cerchio resta al punto dov'era: in fondo alla seconda meta'.
+  const prima = conCaso(lib, conForma(lib, segno, m, m.l * u, m.g * u), m, { p: null });
   const { segno: dopo, id } = aggiungi(prima, m.id, { cosa: m.cosa, come: { continuita: 'liscio' }, ritocchi: { ...ritocchiDi(segno, m) } });
   const nuova = mosse(lib, dopo).find((q) => q.id === id);
   return nuova ? { segno: conForma(lib, dopo, nuova, m.l * (1 - u), m.g * (1 - u)), id } : null;

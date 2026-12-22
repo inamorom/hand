@@ -18,7 +18,7 @@ const RAD = Math.PI / 180;
 
 /** Una maniglia della variazione, in pixel. */
 export interface Presa {
-  cosa: 'l' | 'g' | 'k' | 'a';
+  cosa: 'l' | 'g' | 'k' | 'a' | 'p';
   x: number;
   y: number;
   /** Verso in cui si tira. */
@@ -74,7 +74,7 @@ export function area(s: SegnoCalcolato, m: Mossa, quanto: number, conAttacco: bo
   const da = capi.inizio;
   const forme: Punto[][] = [];
   let centro: Punto = capi.fine;
-  let mia = m.caso.l !== null || m.caso.g !== null || m.caso.k !== null;
+  let mia = m.caso.l !== null || m.caso.g !== null || m.caso.k !== null || m.caso.p !== null;
   const prese: Array<(v: Vista) => Presa> = [];
   const suoi = s.tratti.filter((t) => t.mossa === m.id && (m.tipo === 'corona' || !t.ramo));
 
@@ -104,13 +104,27 @@ export function area(s: SegnoCalcolato, m: Mossa, quanto: number, conAttacco: bo
     /** Quanto si sposta il punto per ogni grado e per ogni mm. */
     const mmPerGrado = Math.hypot(piu.x - meno.x, piu.y - meno.y) / (2 * e);
     const mmPerMm = Math.hypot(centro.x - da.x, centro.y - da.y) / Math.max(0.1, m.l);
-    const tira = (cosa: 'l' | 'g', dir: number, valore: number, perUno: number, max: number) => (v: Vista): Presa => {
+    const tira = (cosa: 'l' | 'g' | 'p', dir: number, valore: number, perUno: number, max: number, dove = centro) => (v: Vista): Presa => {
       const d = valore * perUno * v.k + FUORI;
-      const [cx, cy] = [X(v, centro.x), Y(v, centro.y)];
+      const [cx, cy] = [X(v, dove.x), Y(v, dove.y)];
       return { cosa, dir, x: cx + Math.cos(dir) * d, y: cy - Math.sin(dir) * d, leggi: (q) => Math.min(max, Math.max(0, ((q.x - cx) * Math.cos(dir) - (q.y - cy) * Math.sin(dir) - FUORI) / Math.max(1e-3, perUno * v.k))) };
     };
-    if (mmPerMm > 0.05) prese.push(tira('l', lungo, c.l, mmPerMm, m.l * 0.95));
-    if (mmPerGrado > 0.005) prese.push(tira('g', lati, c.g, mmPerGrado, 180));
+    if (mmPerMm > 0.05 && (c.p === 0 || c.l > 0)) prese.push(tira('l', lungo, c.l, mmPerMm, m.l * 0.95));
+    if (mmPerGrado > 0.005 && (c.p === 0 || c.g > 0)) prese.push(tira('g', lati, c.g, mmPerGrado, 180));
+    if (c.p > 0) {
+      // Il cerchio del punto da solo: attorno a dove la linea finisce, schiacciato lungo o di traverso.
+      const q = capi.fine;
+      const [avanti, traverso] = [c.p * (1 - Math.max(0, m.schiacciato)), c.p * (1 - Math.max(0, -m.schiacciato))];
+      const [cs, sn] = [Math.cos(q.dir), Math.sin(q.dir)];
+      forme.push(Array.from({ length: 48 }, (_, i) => {
+        const [a, t] = [avanti * Math.cos((i / 24) * Math.PI), traverso * Math.sin((i / 24) * Math.PI)];
+        return { x: q.x + cs * a - sn * t, y: q.y + sn * a + cs * t };
+      }));
+      // Si tira dal lato lungo, cosi' un cerchio schiacciato si prende ancora.
+      const dir = traverso >= avanti ? q.dir - Math.PI / 2 : q.dir - 0.6;
+      const perUno = Math.max(0.15, traverso >= avanti ? traverso / c.p : 1 / Math.hypot(Math.cos(0.6) / Math.max(0.05, avanti / c.p), Math.sin(0.6) / Math.max(0.05, traverso / c.p)));
+      prese.push(tira('p', dir, c.p, perUno, m.l, q));
+    }
   } else if (m.tipo !== 'salto' && m.tipo !== 'curva' && m.tipo !== 'occhiello' && suoi.length) {
     // Un oggetto intero varia di grandezza: fra il cerchio piccolo e quello grande.
     let r = 1;
