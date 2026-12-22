@@ -2,7 +2,7 @@
 
 Questo è l'unico file operativo del progetto: dove siamo, cosa facciamo dopo, cosa abbiamo deciso, cosa chiediamo a Gio. La voce di Gio, con i suoi messaggi parola per parola e la mappa tra intento e specifica, sta in [`INTENTO.md`](INTENTO.md): leggilo prima di questo. Chi comincia un lavoro lo legge, chi lo finisce lo aggiorna sul posto. Niente altri file di handoff, niente file numerati. Il codice passa sempre da un ramo e da una PR rivista dall'altro agente. Foto, scansioni e render vanno su Drive [`HAND`](https://drive.google.com/drive/folders/1SBKg4uzT5HRe70u5vvcs0P9hP7ElUr2U), mai in git.
 
-*Ultimo aggiornamento: 19/12/2026, Claude (elenco dei lavori aperti in §1, materiale dei thread in `docs/lavori-claude/`).*
+*Ultimo aggiornamento: 22/12/2026, Claude (elenco dei lavori aperti in §1 con le PR 17–21, lista dei problemi e mappa delle decisioni in `docs/lavori-claude/`).*
 
 ---
 
@@ -16,7 +16,7 @@ Gio (16/12) ha chiesto di lavorare su **due filoni separati: l'editor dei segni 
 
 **Correzione di rotta (16/12).** Dopo aver letto le parole di Gio in `INTENTO.md`, alcune proposte della review del Round 1 risultano contrarie a ciò che Gio ha chiesto: scartare l'interfaccia a nodi (contro `#2` e `#4`), ridurre i suoi disegni a ricette con pochi cursori e nascondere annidamento e formule (contro `#50` e `#52`), togliere la continuità dei valori tra tratti diversi (contro `#26`). Nel filone S sono state tolte. Regola: si taglia solo ciò che Gio non ha mai chiesto, e "chiaro" non vuol dire "con meno controlli".
 
-### Dove sono i lavori aperti (19/12/2026)
+### Dove sono i lavori aperti (aggiornato 22/12/2026)
 
 Gio ha chiesto che tutto il lavoro di Claude sia pubblicato e leggibile da Antigravity. Niente di questo è in `main`: ogni ramo ha la sua PR, e si unisce solo con il via di Gio. Il materiale di lavoro dei thread (ragionamenti, brief, verdetti dei giudici, strumenti delle tavole) è copiato, solo testo, in [`docs/lavori-claude/`](docs/lavori-claude/LEGGIMI.md); le immagini sono su Drive `HAND`.
 
@@ -32,8 +32,15 @@ Gio ha chiesto che tutto il lavoro di Claude sia pubblicato e leggibile da Antig
 | [15](https://github.com/inamorom/hand/pull/15) | `claude/project-thread-e6ze4g` | Composizioni casuali sul prototipo: nastri, fiori di nastro, liberi, pagine | Bozza, prova, non si unisce |
 | [16](https://github.com/inamorom/hand/pull/16) | `claude/project-thread-2vihis` | Variazioni libere sul nastro sul prototipo (rose, ghirlande, intrecci, nastro largo) | Bozza, prova, non si unisce |
 | [8](https://github.com/inamorom/hand/pull/8) | `feat/parametric-spine-lab` | Spine Lab di Antigravity (8 paradigmi di spina) | Di Antigravity |
+| [17](https://github.com/inamorom/hand/pull/17) | `feat/scene-population-lab` | Compositore di popolazione di Antigravity (`compositore.html`, `src/core/scenePopulation.ts`, preset Copia/Variazione); contiene le PR 7 e 8 | Di Antigravity, non bozza; base delle PR 18–21 |
+| [21](https://github.com/inamorom/hand/pull/21) | `claude/riparazioni-grammatica` | Riparazioni del motore della grammatica e dei grafici (gruppi L, K, C della lista unica); sotto ci sono la pagina come mappa e i 25 casi | Bozza sopra la 17; si rivede e si unisce prima della 18 |
+| [19](https://github.com/inamorom/hand/pull/19) | `claude/project-thread-pjqelk` | Riparazioni di penne ed esportazione (gruppi J e N della lista unica: file puliti, PNG/SVG comuni, pressione salvata, grana della carta, cuspidi) | Bozza sopra la 17; si rivede e si unisce prima della 18 |
+| [20](https://github.com/inamorom/hand/pull/20) | `claude/project-thread-n6ogzh` | Oggetti sul foglio del Compositore: identità fissa per ogni fiore, gesti in `src/core/sceneEdits.ts`, prove delle pagine con clic veri | Bozza sopra la 17; domande aperte per Gio in `docs/lavori-claude/oggetti-sul-foglio/` |
+| [18](https://github.com/inamorom/hand/pull/18) | `claude/project-thread-vw6h9r` | L'interfaccia unica scelta da Gio, `segno.html` (segno, oggetto, foglio, inchiostro, esporta), sulla grammatica | Bozza sopra la 17; contiene già gran parte della 19 e della 21 (fino a `8a442ec`): dopo di loro mostra solo il suo |
 
-Ordine consigliato: unire la PR 7, poi la pagina come mappa come PR a sé su `main`, poi la PR che toglie `objects.ts` e `pieces.ts` dopo aver provato uno per uno i 25 casi (`docs/lavori-claude/compositore/casi-oggetti.ts`). Le altre bozze sono prove da cui Gio sceglie; non vanno unite così come sono.
+Dal 22/12 il lavoro nuovo parte dalla PR 17 di Antigravity. Ordine consigliato lì: la 17, poi la 21 e la 19, poi la 20 e la 18. Le guide del lavoro di questi giorni sono la lista unica dei problemi (`docs/lavori-claude/problemi/lista-unica.md`, 202 voci, con i sei elenchi da cui viene) e la mappa delle decisioni dal foglio bianco al file (`docs/lavori-claude/workflow/mappa-decisioni.md`, 53 momenti nelle cinque fasi di `segno.html`).
+
+Prima, sul ramo vecchio: unire la PR 7, poi la pagina come mappa come PR a sé su `main`, poi la PR che toglie `objects.ts` e `pieces.ts` dopo aver provato uno per uno i 25 casi (`docs/lavori-claude/compositore/casi-oggetti.ts`). Le altre bozze sono prove da cui Gio sceglie; non vanno unite così come sono.
 
 ---
 

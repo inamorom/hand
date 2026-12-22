@@ -1,0 +1,252 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "A2.dc.html": {
+      "h": 915,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "A2 · Il segno in mano",
+      "w": 412,
+      "x": 492,
+      "y": 0
+    },
+    "A3.dc.html": {
+      "h": 915,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "A3 · Cosa cresce sulla punta",
+      "w": 412,
+      "x": 984,
+      "y": 0
+    },
+    "A3b.dc.html": {
+      "h": 915,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "A3b · Tutti, alcuni o solo questo",
+      "w": 412,
+      "x": 1476,
+      "y": 0
+    },
+    "A4.dc.html": {
+      "h": 915,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "A4 · Nel foglio",
+      "w": 412,
+      "x": 1968,
+      "y": 0
+    },
+    "A5.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "radius": 12,
+      "title": "A5 · Al computer",
+      "w": 1440,
+      "x": 2460,
+      "y": 0
+    },
+    "B1.dc.html": {
+      "h": 915,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "B1 · Foglio bianco",
+      "w": 412,
+      "x": 0,
+      "y": 1420
+    },
+    "B2.dc.html": {
+      "h": 915,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "B2 · Il segno è una partitura",
+      "w": 412,
+      "x": 492,
+      "y": 1420
+    },
+    "B3.dc.html": {
+      "h": 915,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "B3 · Come si ripete",
+      "w": 412,
+      "x": 984,
+      "y": 1420
+    },
+    "B4.dc.html": {
+      "h": 915,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "B4 · Il foglio è una partitura",
+      "w": 412,
+      "x": 1476,
+      "y": 1420
+    },
+    "B5.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "radius": 12,
+      "title": "B5 · Al computer",
+      "w": 1440,
+      "x": 1968,
+      "y": 1420
+    },
+    "C1.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "C1 · Da cosa parti",
+      "w": 412,
+      "x": 0,
+      "y": 2840
+    },
+    "C2.dc.html": {
+      "h": 915,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "C2 · Vai verso quello che ti piace",
+      "w": 412,
+      "x": 492,
+      "y": 2840
+    },
+    "C3.dc.html": {
+      "h": 915,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "C3 · Tieni una parte, cambia il resto",
+      "w": 412,
+      "x": 984,
+      "y": 2840
+    },
+    "C4.dc.html": {
+      "h": 915,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "C4 · Pagine da scegliere",
+      "w": 412,
+      "x": 1476,
+      "y": 2840
+    },
+    "C5.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "radius": 12,
+      "title": "C5 · Al computer",
+      "w": 1440,
+      "x": 1968,
+      "y": 2840
+    },
+    "Insieme.dc.html": {
+      "h": 915,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "1 · Disegna",
+      "w": 412,
+      "x": 0,
+      "y": -1420
+    },
+    "Insieme2.dc.html": {
+      "h": 915,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "2 · La stessa cosa, con la partitura aperta",
+      "w": 412,
+      "x": 492,
+      "y": -1420
+    },
+    "Insieme3.dc.html": {
+      "h": 915,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "3 · Nel foglio",
+      "w": 412,
+      "x": 984,
+      "y": -1420
+    },
+    "Insieme4.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "radius": 12,
+      "title": "Al computer · segno, foglio e partitura insieme",
+      "w": 1440,
+      "x": 1476,
+      "y": -1420
+    },
+    "Main.dc.html": {
+      "h": 915,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "A1 · Foglio bianco",
+      "w": 412,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-21T22:51:19Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "tA": {
+      "kind": "title1",
+      "maxW": 3400,
+      "text": "A · Sul segno: le mani vanno direttamente sul disegno",
+      "w": 240,
+      "x": 0,
+      "y": -270
+    },
+    "tB": {
+      "kind": "title1",
+      "maxW": 3400,
+      "text": "B · La partitura: il segno è una fila di mosse, si suona da sinistra",
+      "w": 240,
+      "x": 0,
+      "y": 1150
+    },
+    "tC": {
+      "kind": "title1",
+      "maxW": 3400,
+      "text": "C · I provini: scegli guardando, e vai verso quello che ti piace",
+      "w": 240,
+      "x": 0,
+      "y": 2570
+    },
+    "tU": {
+      "kind": "title1",
+      "maxW": 3400,
+      "text": "La tua scelta · A con la partitura di B, in un pezzo solo",
+      "w": 240,
+      "x": 0,
+      "y": -1690
+    }
+  },
+  "order": [
+    "Insieme.dc.html",
+    "Insieme2.dc.html",
+    "Insieme3.dc.html",
+    "Insieme4.dc.html",
+    "Main.dc.html",
+    "A2.dc.html",
+    "A3.dc.html",
+    "A3b.dc.html",
+    "A4.dc.html",
+    "A5.dc.html",
+    "B1.dc.html",
+    "B2.dc.html",
+    "B3.dc.html",
+    "B4.dc.html",
+    "B5.dc.html",
+    "C1.dc.html",
+    "C2.dc.html",
+    "C3.dc.html",
+    "C4.dc.html",
+    "C5.dc.html"
+  ],
+  "pages": [],
+  "title": "hand · tre idee di interfaccia"
+}

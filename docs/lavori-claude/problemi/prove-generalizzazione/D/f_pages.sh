@@ -1,0 +1,4 @@
+S=/tmp/claude-0/-home-user/397a8c1d-aa1c-5bf1-83b0-4e75939828bf/scratchpad
+cd $S/pr17
+grep -o 'src="/src[^"]*"' index.html prove.html spine.html compositore.html
+for p in studio/main prove/main spine/main compositore/main; do f=src/$p.ts; [ -f $f ] || f=src/main.ts; [ -f $f ] || { echo "no $p"; continue; }; node_modules/.bin/esbuild $f --bundle --outfile=$S/exp/D/tmp.js --metafile=$S/exp/D/meta.json --loader:.css=empty --log-level=error; echo "$f: $(node -e "const m=require('$S/exp/D/meta.json');const i=Object.values(m.outputs)[0].inputs;const w=['core/curveGenerators','core/spineRules','core/spineChains','core/pieces','core/objects','core/scenePopulation','core/envelopes','grammatica/valuta'];console.log(w.map(x=>{const k=Object.keys(i).find(z=>z.includes(x));return x.split('/')[1]+':'+(k?i[k].bytesInOutput:'-')}).join(' '))")"; done

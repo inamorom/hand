@@ -1,0 +1,12 @@
+export * from '@core/grammatica';
+import * as C from '@core/index';
+export { C };
+import { evalCubic, evalCubicDeriv1 } from '@core/geometry';
+export const linea=(nome:string,punti:any[],x:any={}):any=>({tipo:'linea',nome,forma:{punti},...x});
+export const curvK=(c:any,t:number)=>{const u=1-t;const d=(a:any,b:any)=>({x:b.x-a.x,y:b.y-a.y});const a=d(c.p0,c.p1),b=d(c.p1,c.p2),e=d(c.p2,c.p3);
+ const v={x:3*(u*u*a.x+2*u*t*b.x+t*t*e.x),y:3*(u*u*a.y+2*u*t*b.y+t*t*e.y)};
+ const w={x:6*(u*(b.x-a.x)+t*(e.x-b.x)),y:6*(u*(b.y-a.y)+t*(e.y-b.y))};
+ const s=Math.hypot(v.x,v.y);return {ang:Math.atan2(v.y,v.x),speed:s,k:(v.x*w.y-v.y*w.x)/(s**3),pos:evalCubic(c,t)}};
+export const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
+export const deg=(r:number)=>r*180/Math.PI;
+export const maxKink=(sp:any[])=>{let m=0;for(let i=1;i<sp.length;i++)m=Math.max(m,Math.abs(deg(wrap(curvK(sp[i],0).ang-curvK(sp[i-1],1).ang))));return m};
