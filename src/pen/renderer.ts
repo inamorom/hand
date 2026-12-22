@@ -33,7 +33,14 @@ import type {
   VectorContour,
 } from '../core/types';
 import { applyWobbleToSamples } from '../core/wobble';
-import { synthesizeKinematics } from './dynamics';
+import { reverseSpineSamples, synthesizeKinematics } from './dynamics';
+import {
+  MONOCHROME_INK,
+  MONOCHROME_SECONDARY_INK,
+  adjustInkForDarkMode,
+  liftRasterRgbaForDarkGround,
+} from './inkRules';
+import { getRingCurveSegments } from './outlineCurves';
 import { PAPER_SHEET_TONES, parseInkColorRgb } from './pigment';
 import { getPenParams } from './presets';
 import { generateArchitectNibStrategy } from './strategies/architectNib';
@@ -185,37 +192,7 @@ function getOffscreenCanvasForRaster(
   if (!darkLift) {
     imgData.data.set(layer.rgba);
   } else {
-    const src = layer.rgba;
-    const dst = imgData.data;
-    for (let i = 0; i < src.length; i += 4) {
-      const a = src[i + 3];
-      if (a === 0) continue;
-      const r = src[i];
-      const g = src[i + 1];
-      const b = src[i + 2];
-      const maxC = Math.max(r, g, b);
-      const minC = Math.min(r, g, b);
-      const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
-      const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-
-      if (sat < 0.25 && lum < 0.45) {
-        // Near-black sumi / ink -> crisp luminous archival chalk on dark ground
-        const inv = 1 - lum;
-        dst[i] = clamp(Math.round(140 + inv * 98), 0, 255);
-        dst[i + 1] = clamp(Math.round(138 + inv * 96), 0, 255);
-        dst[i + 2] = clamp(Math.round(134 + inv * 92), 0, 255);
-      } else if (lum < 0.45) {
-        // Chromatic dark inks (e.g. STABILO ultramarine #1533A8) -> bright vibrant cobalt lift
-        dst[i] = clamp(Math.round(r + (235 - r) * 0.42), 0, 255);
-        dst[i + 1] = clamp(Math.round(g + (242 - g) * 0.4), 0, 255);
-        dst[i + 2] = clamp(Math.round(b + (255 - b) * 0.48), 0, 255);
-      } else {
-        dst[i] = r;
-        dst[i + 1] = g;
-        dst[i + 2] = b;
-      }
-      dst[i + 3] = a;
-    }
+    liftRasterRgbaForDarkGround(layer.rgba, imgData.data);
   }
   offCtx.putImageData(imgData, 0, 0);
 
@@ -305,24 +282,6 @@ function getSheetPaperPattern(
   return ctx.createPattern(tile, 'repeat');
 }
 
-function adjustInkForDarkMode(color: string, dark: boolean): string {
-  if (!dark) return color;
-  const [r, g, b] = parseInkColorRgb(color);
-  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-  if (lum < 0.14) {
-    // Lift near-black pigment inks cleanly onto drafting slate
-    return '#EAE6DC';
-  }
-  if (lum < 0.32) {
-    // Preserve hue (e.g. STABILO ultramarine #1533A8) while boosting legibility
-    const lr = Math.min(255, Math.round(r + (235 - r) * 0.34));
-    const lg = Math.min(255, Math.round(g + (240 - g) * 0.32));
-    const lb = Math.min(255, Math.round(b + (255 - b) * 0.38));
-    return `rgb(${lr}, ${lg}, ${lb})`;
-  }
-  return color;
-}
-
 /**
  * Evaluates a single parametric stroke from its pure Bezier spine through
  * arc-length resampling, optional wobble perturbation, synthetic hand kinematics,
@@ -343,16 +302,20 @@ export function evaluateStrokeGeometry(
   let inkColor =
     overrideParams?.defaultInkColor ?? (stroke.inkColor || params.defaultInkColor);
   if (monochromeBlack) {
-    inkColor = '#111214';
-    params.defaultInkColor = '#111214';
-    params.secondaryInkColor = '#3A3D45';
+    inkColor = MONOCHROME_INK;
+    params.defaultInkColor = MONOCHROME_INK;
+    params.secondaryInkColor = MONOCHROME_SECONDARY_INK;
   }
   const rasterPxPerMm = options?.rasterPxPerMm ?? 14;
 
   const pureSamples = sampleSpineByArcLength(stroke.spine, params.sampleStepMm);
-  const samples = stroke.wobble
+  const drawnSamples = stroke.wobble
     ? applyWobbleToSamples(pureSamples, stroke.wobble, stroke.seed)
     : pureSamples;
+  // "Verso: indietro": the line is turned round once, here, before any pen. The path
+  // (wobble included) does not move; attack, tail and ink follow the hand.
+  const lineReversed = stroke.direction === -1;
+  const samples = lineReversed ? reverseSpineSamples(drawnSamples) : drawnSamples;
 
   const recordedPressures = options?.recordedPressures ?? stroke.recordedPressures;
   const recordedTilts = options?.recordedTilts ?? stroke.recordedTilts;
@@ -368,6 +331,7 @@ export function evaluateStrokeGeometry(
       : undefined,
     stroke.envelopes,
     solvedSplines,
+    { lineReversed },
   );
 
   let contours: VectorContour[] = [];
@@ -845,9 +809,30 @@ function drawContours(
     for (let rIdx = 0; rIdx < contour.rings.length; rIdx++) {
       const ring = contour.rings[rIdx];
       if (ring.length < 3) continue;
-      ctx.moveTo(toX(ring[0].x), toY(ring[0].y));
-      for (let p = 1; p < ring.length; p++) {
-        ctx.lineTo(toX(ring[p].x), toY(ring[p].y));
+      // True curves through the points of the outline, the same the SVG writes
+      // (lista unica 143): no straight pieces at 8× or in a large print.
+      const chain = getRingCurveSegments(ring);
+      if (!chain) continue;
+      ctx.moveTo(toX(chain.startX), toY(chain.startY));
+      for (let p = 0; p < chain.segments.length; p++) {
+        const seg = chain.segments[p];
+        if (
+          seg.c1x !== undefined &&
+          seg.c1y !== undefined &&
+          seg.c2x !== undefined &&
+          seg.c2y !== undefined
+        ) {
+          ctx.bezierCurveTo(
+            toX(seg.c1x),
+            toY(seg.c1y),
+            toX(seg.c2x),
+            toY(seg.c2y),
+            toX(seg.x),
+            toY(seg.y),
+          );
+        } else {
+          ctx.lineTo(toX(seg.x), toY(seg.y));
+        }
       }
       ctx.closePath();
     }
@@ -888,6 +873,45 @@ function drawRasterLayers(
     ctx.drawImage(offscreen, sx, sy, sw, sh);
     ctx.restore();
   }
+}
+
+/**
+ * Lays evaluated strokes on a canvas with the caller's own projection: the one painter
+ * of the ink, for a page with its own view as for `renderSceneToCanvas`.
+ * `scale` is px per mm; `dark` says whether the sheet under the ink is a dark one.
+ */
+export function paintInk(
+  ctx: CanvasRenderingContext2D,
+  evaluated: EvaluatedStroke[],
+  toX: (x: number) => number,
+  toY: (y: number) => number,
+  scale: number,
+  dark: boolean,
+): void {
+  for (const ev of evaluated) {
+    drawRasterLayers(ctx, ev.rasterLayers, toX, toY, scale, dark);
+    drawContours(ctx, ev.contours, toX, toY, dark);
+  }
+}
+
+/** Fills a rectangle (canvas units) with the paper: its tone and its visible fibres. */
+export function paintSheet(
+  ctx: CanvasRenderingContext2D,
+  rect: { x: number; y: number; width: number; height: number },
+  sheetTone: PaperSheetTone,
+  paperKind?: PaperKind,
+): void {
+  ctx.save();
+  ctx.fillStyle = (PAPER_SHEET_TONES[sheetTone] ?? PAPER_SHEET_TONES.cotton).hex;
+  ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+  // Pure White (`'white'`) stays crisp `#FFFFFF` with zero beige/tinted paper pattern wash
+  const pat = sheetTone === 'white' ? null : getSheetPaperPattern(ctx, sheetTone, paperKind);
+  if (pat) {
+    ctx.globalAlpha = sheetTone === 'slate' ? 0.72 : 0.65;
+    ctx.fillStyle = pat;
+    ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+  }
+  ctx.restore();
 }
 
 function findSampleIndexAtS(
@@ -1273,6 +1297,16 @@ function drawMillimeterScaleBar(
  * `kraft` / `slate`), progressive animation slicing, opaque normal vs
  * multiply/screen raster blending, and legible >=12px Microscope Overlays.
  */
+/** Which drafting guides `renderSceneToCanvas` draws under the ink. */
+export interface SceneGuides {
+  /** Hairline rectangle around `scene.boundsMm`. Default: on. */
+  frame?: boolean;
+  /** 10 mm reference grid, plus the 1–2 mm sub-grid at macro zoom. Default: on. */
+  grid?: boolean;
+  /** Millimetre scale bar in the corner at macro zoom. Default: on. */
+  scaleBar?: boolean;
+}
+
 export function renderSceneToCanvas(
   ctx: CanvasRenderingContext2D,
   scene: CompositionScene,
@@ -1288,6 +1322,14 @@ export function renderSceneToCanvas(
     overlays?: StrokeRenderOverlays;
     paddingMm?: number;
     camera?: Partial<CanvasCamera>;
+    /**
+     * Drafting guides under the ink: the hairline frame of the sheet and the 10 mm
+     * grid (with its fine sub-grid at macro zoom). Both are on by default on screen.
+     * Exported files switch them off unless Gio asks for them (lista unica 55).
+     */
+    guides?: SceneGuides;
+    /** `false` leaves the sheet out: ink on a transparent ground. Default `true`. */
+    paper?: boolean;
   },
 ): void {
   const widthPx = Math.max(1, view.widthPx);
@@ -1301,7 +1343,6 @@ export function renderSceneToCanvas(
   const explicitDark = view.dark === true;
   const toneSpec = PAPER_SHEET_TONES[effectiveSheetTone] ?? PAPER_SHEET_TONES.cotton;
   const dark = explicitDark || toneSpec.isDark;
-  const bgHex = explicitDark && !toneSpec.isDark ? '#12151C' : toneSpec.hex;
   const overlays = view.overlays ?? {};
   // Reserve generous vertical/horizontal clearance when On-Line Parameter Envelope ribbon is active
   const basePad = view.paddingMm ?? 6;
@@ -1312,19 +1353,13 @@ export function renderSceneToCanvas(
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   // 1. Tactile paper (`white`, `cotton`, `bristol`, `kraft`, `slate`) or explicit dark drafting ground
-  ctx.fillStyle = bgHex;
-  ctx.fillRect(0, 0, widthPx, heightPx);
-
-  // Pure White (`'white'`) stays crisp `#FFFFFF` with zero beige/tinted paper pattern wash
-  if (effectiveSheetTone !== 'white' && !(explicitDark && !toneSpec.isDark)) {
-    const pat = getSheetPaperPattern(ctx, effectiveSheetTone, view.paperConfig?.kind);
-    if (pat) {
-      ctx.save();
-      ctx.globalAlpha = effectiveSheetTone === 'slate' ? 0.72 : 0.65;
-      ctx.fillStyle = pat;
-      ctx.fillRect(0, 0, widthPx, heightPx);
-      ctx.restore();
-    }
+  if (view.paper === false) {
+    ctx.clearRect(0, 0, widthPx, heightPx);
+  } else if (explicitDark && !toneSpec.isDark) {
+    ctx.fillStyle = '#12151C';
+    ctx.fillRect(0, 0, widthPx, heightPx);
+  } else {
+    paintSheet(ctx, { x: 0, y: 0, width: widthPx, height: heightPx }, effectiveSheetTone, view.paperConfig?.kind);
   }
 
   // 2. Fit-to-bounds mm -> px projection with optional microscope camera zoom/pan
@@ -1338,8 +1373,12 @@ export function renderSceneToCanvas(
   const frameW = b.width * scale;
   const frameH = b.height * scale;
 
+  const showFrame = view.guides?.frame !== false;
+  const showGrid = view.guides?.grid !== false;
+  const showScaleBar = view.guides?.scaleBar !== false;
+
   ctx.save();
-  if (zoom >= 3.5 && scale >= 16) {
+  if (showGrid && zoom >= 3.5 && scale >= 16) {
     ctx.strokeStyle = dark
       ? 'rgba(148, 163, 184, 0.045)'
       : effectiveSheetTone === 'white'
@@ -1369,36 +1408,40 @@ export function renderSceneToCanvas(
     }
   }
 
-  ctx.strokeStyle = dark
-    ? 'rgba(148, 163, 184, 0.08)'
-    : effectiveSheetTone === 'white'
-      ? 'rgba(15, 23, 42, 0.055)'
-      : 'rgba(120, 113, 108, 0.08)';
-  ctx.lineWidth = 1;
-  const startGridX = Math.ceil(b.x / 10) * 10;
-  for (let gx = startGridX; gx <= b.x + b.width; gx += 10) {
-    const sx = toX(gx);
-    ctx.beginPath();
-    ctx.moveTo(sx, frameY);
-    ctx.lineTo(sx, frameY + frameH);
-    ctx.stroke();
-  }
-  const startGridY = Math.ceil(b.y / 10) * 10;
-  for (let gy = startGridY; gy <= b.y + b.height; gy += 10) {
-    const sy = toY(gy);
-    ctx.beginPath();
-    ctx.moveTo(frameX, sy);
-    ctx.lineTo(frameX + frameW, sy);
-    ctx.stroke();
+  if (showGrid) {
+    ctx.strokeStyle = dark
+      ? 'rgba(148, 163, 184, 0.08)'
+      : effectiveSheetTone === 'white'
+        ? 'rgba(15, 23, 42, 0.055)'
+        : 'rgba(120, 113, 108, 0.08)';
+    ctx.lineWidth = 1;
+    const startGridX = Math.ceil(b.x / 10) * 10;
+    for (let gx = startGridX; gx <= b.x + b.width; gx += 10) {
+      const sx = toX(gx);
+      ctx.beginPath();
+      ctx.moveTo(sx, frameY);
+      ctx.lineTo(sx, frameY + frameH);
+      ctx.stroke();
+    }
+    const startGridY = Math.ceil(b.y / 10) * 10;
+    for (let gy = startGridY; gy <= b.y + b.height; gy += 10) {
+      const sy = toY(gy);
+      ctx.beginPath();
+      ctx.moveTo(frameX, sy);
+      ctx.lineTo(frameX + frameW, sy);
+      ctx.stroke();
+    }
   }
 
-  ctx.strokeStyle = dark
-    ? 'rgba(148, 163, 184, 0.24)'
-    : effectiveSheetTone === 'white'
-      ? 'rgba(15, 23, 42, 0.16)'
-      : 'rgba(120, 113, 108, 0.25)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(frameX, frameY, frameW, frameH);
+  if (showFrame) {
+    ctx.strokeStyle = dark
+      ? 'rgba(148, 163, 184, 0.24)'
+      : effectiveSheetTone === 'white'
+        ? 'rgba(15, 23, 42, 0.16)'
+        : 'rgba(120, 113, 108, 0.25)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(frameX, frameY, frameW, frameH);
+  }
   ctx.restore();
 
   // 3. Metric Lines overlay (behind calligraphy/botanical strokes)
@@ -1514,8 +1557,7 @@ export function renderSceneToCanvas(
     }
 
     if (progress >= 1 || cumLenMm + strokeLen <= targetLenMm + 1e-6) {
-      drawRasterLayers(ctx, ev.rasterLayers, toX, toY, scale, dark);
-      drawContours(ctx, ev.contours, toX, toY, dark);
+      paintInk(ctx, [ev], toX, toY, scale, dark);
       prevEndPos = ev.samples[ev.samples.length - 1]?.pos ?? prevEndPos;
     } else {
       const localS = targetLenMm - cumLenMm;
@@ -1524,8 +1566,7 @@ export function renderSceneToCanvas(
 
       ctx.save();
       applyProgressiveStrokeClip(ctx, ev, idx, pos, toX, toY, scale);
-      drawRasterLayers(ctx, ev.rasterLayers, toX, toY, scale, dark);
-      drawContours(ctx, ev.contours, toX, toY, dark);
+      paintInk(ctx, [ev], toX, toY, scale, dark);
       ctx.restore();
       break;
     }
@@ -1752,7 +1793,7 @@ export function renderSceneToCanvas(
   }
 
   // 7. Physical Millimeter Scale Bar when zoomed into Microscope view (> 1.05x)
-  if (zoom > 1.05) {
+  if (showScaleBar && zoom > 1.05) {
     drawMillimeterScaleBar(ctx, scale, zoom, widthPx, heightPx, dark);
   }
 
@@ -2123,14 +2164,16 @@ function drawParamEnvelopeOverlay(
     k: KinematicsSample,
     solvedSeg: SolvedSegmentSpline | undefined,
   ): number => {
+    // Graphs are read where they were placed on the line, whichever way the hand goes.
+    const uLine = stroke.direction === -1 ? 1 - k.u : k.u;
     if (solvedSeg) {
-      return evaluateSolvedSegment(solvedSeg, k.u, k.curvature).value;
+      return evaluateSolvedSegment(solvedSeg, uLine, k.curvature).value;
     }
     const env = stroke.envelopes?.channels?.[channel];
     if (env) {
       return evaluateParamEnvelope(
         env,
-        k.u,
+        uLine,
         Math.max(1e-4, ev.stats.lengthMm),
         k.curvature,
       ).value;

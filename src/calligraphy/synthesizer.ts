@@ -18,6 +18,7 @@ import {
 import { PEN_PRESETS } from '../pen/presets';
 import {
   buildGlyphRecipe,
+  isGlyphAvailable,
   isPunctuationChar,
   isUppercaseLetter,
   recipeSocketToMm,
@@ -97,6 +98,7 @@ export function synthesizeCalligraphy(
   const sockets: Array<SocketFrame & { label?: string }> = [];
   const metricLinesMm: NonNullable<CompositionScene['metricLinesMm']> = [];
   const tokens: SynthesizedGlyphToken[] = [];
+  const missingChars: string[] = [];
 
   // Rolling 4-slot variant tracker across whole passage (mirrors OpenType `calt` cyclic rotation)
   const charOccurrence = new Map<string, number>();
@@ -213,11 +215,14 @@ export function synthesizeCalligraphy(
       const entrySpec =
         highEntry && recipe.entryHigh ? recipe.entryHigh : recipe.entryLow;
 
+      if (recipe.missing && !missingChars.includes(ch)) missingChars.push(ch);
+
       const canJoinFromPrev =
         prevExitSocket !== null &&
         prevExitSocket.heightClass !== 'free' &&
         !isPunct &&
-        !isUpper;
+        !isUpper &&
+        !recipe.missing;
 
       // Never allow tight tracking (< 1.0) to push nextEntry behind prevExit and create Z-loops
       if (canJoinFromPrev && prevExitRightU !== null) {
@@ -265,6 +270,7 @@ export function synthesizeCalligraphy(
         nextCh !== '\t' &&
         !isPunctuationChar(nextCh) &&
         !isUppercaseLetter(nextCh) &&
+        isGlyphAvailable(nextCh) &&
         recipe.exit.heightClass !== 'free';
 
       if (canJoinFromPrev && prevExitSocket) {
@@ -422,6 +428,8 @@ export function synthesizeCalligraphy(
       slantDeg,
       variantRotation,
       tokens,
+      // Characters of the text that have no shape yet, in order of appearance, each once
+      ...(missingChars.length > 0 ? { missingChars } : {}),
       ...(lastExitSocket ? { lastExitSocket } : {}),
     },
   };

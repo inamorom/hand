@@ -355,7 +355,7 @@ export function computeWoodyWaxField(
     }
   }
 
-  const paper = getPaperField(params.paperKind);
+  const paper = getPaperField(params.paperKind, 512, params.paperGrainVariety);
   const paperProps = getPaperPhysicalProps(params.paperKind);
   const tileScaleMm = resolvePaperTileScaleMm(params.paperScaleMm);
   const roughnessScale = clamp(0.45 + 0.65 * paperProps.roughness, 0.42, 1.15);

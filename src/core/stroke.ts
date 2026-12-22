@@ -71,6 +71,23 @@ function parseCubic(raw: unknown, idx: number, strokeId: string): CubicBezier {
   };
 }
 
+function parseNumberList(
+  raw: unknown,
+  field: string,
+  strokeId: string,
+): number[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    throw new Error(`Stroke "${strokeId}" ${field} must be an array of numbers`);
+  }
+  return raw.map((v, i) => {
+    if (typeof v !== 'number' || !Number.isFinite(v)) {
+      throw new Error(`Stroke "${strokeId}" ${field}[${i}] must be a finite number`);
+    }
+    return v;
+  });
+}
+
 function validateAndCloneStroke(raw: unknown, index: number): Stroke {
   if (typeof raw !== 'object' || raw === null) {
     throw new Error(`Stroke at index ${index} must be an object`);
@@ -144,6 +161,13 @@ function validateAndCloneStroke(raw: unknown, index: number): Stroke {
     });
   }
 
+  // What the hand did (Apple Pencil pressure and tilt). Without these two lists a
+  // saved stroke comes back as a different stroke (lista unica 103 / E28, G44).
+  const recordedPressures = parseNumberList(obj.recordedPressures, 'recordedPressures', id);
+  if (recordedPressures) out.recordedPressures = recordedPressures;
+  const recordedTilts = parseNumberList(obj.recordedTilts, 'recordedTilts', id);
+  if (recordedTilts) out.recordedTilts = recordedTilts;
+
   if (obj.penUpBefore !== undefined) {
     if (typeof obj.penUpBefore !== 'boolean') {
       throw new Error(`Stroke "${id}" penUpBefore must be boolean`);
@@ -178,6 +202,19 @@ function validateAndCloneStroke(raw: unknown, index: number): Stroke {
       throw new Error(`Stroke "${id}" envelopes must be an object`);
     }
     out.envelopes = JSON.parse(JSON.stringify(obj.envelopes)) as Stroke['envelopes'];
+  }
+
+  if (obj.solvedEnvelopeSplines !== undefined) {
+    if (
+      typeof obj.solvedEnvelopeSplines !== 'object' ||
+      obj.solvedEnvelopeSplines === null ||
+      Array.isArray(obj.solvedEnvelopeSplines)
+    ) {
+      throw new Error(`Stroke "${id}" solvedEnvelopeSplines must be an object`);
+    }
+    out.solvedEnvelopeSplines = JSON.parse(
+      JSON.stringify(obj.solvedEnvelopeSplines),
+    ) as Stroke['solvedEnvelopeSplines'];
   }
 
   if (obj.meta !== undefined) {

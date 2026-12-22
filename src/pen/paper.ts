@@ -4,7 +4,39 @@ export interface PaperField {
   kind: PaperKind;
   size: number;
   data: Float32Array;
+  /**
+   * How much each patch of the sheet differs from the next (0 = the one tile repeated
+   * edge to edge, 1 = every patch shows a different part of the tile). Missing = 0.
+   */
+  variety?: number;
+  /** Mean height of the tile, kept so blended patches stay as contrasted as the tile. */
+  mean?: number;
 }
+
+/**
+ * Default grain variety. With 0 the same blotches came back every tile period (2-4 cm),
+ * and on a broad chalk or Woody line the eye saw the tile.
+ */
+export const DEFAULT_PAPER_GRAIN_VARIETY = 1;
+
+/** Side of one patch of grain, as a fraction of the tile period. Not a round fraction on purpose. */
+export const PAPER_PATCH_SIZE_IN_TILES = 0.618;
+
+/** Part of each patch side (0..0.5) that shows the tile untouched before it starts mixing with its neighbour. */
+export const PAPER_PATCH_PURE_FRACTION = 0.25;
+
+/**
+ * Papers with a ruled structure can only be shifted by whole steps of that structure,
+ * otherwise the lines would break at every patch. Counts are per tile.
+ */
+const PAPER_SHIFT_LATTICE: Partial<
+  Record<PaperKind, { u: number; v: number; sharedStructure: number }>
+> = {
+  // 5 chain lines across, 52 wire lines down (see generateLaid). The lines are the same in
+  // every patch (measured likeness between shifted patches about 0.6), and the mix has to
+  // know it or it would make the lines stronger where two patches meet.
+  laid: { u: 5, v: 52, sharedStructure: 0.6 },
+};
 
 const PAPER_CACHE = new Map<string, PaperField>();
 
@@ -545,9 +577,27 @@ function generateSmooth(size: number, seed: number): Float32Array {
 /**
  * Generates or retrieves a cached seamless periodic paper height-field tile in [0, 1].
  */
-export function getPaperField(kind: PaperKind, size = 512): PaperField {
+export function getPaperField(
+  kind: PaperKind,
+  size = 512,
+  variety: number = DEFAULT_PAPER_GRAIN_VARIETY,
+): PaperField {
   const clampedSize = Math.max(16, Math.round(size));
-  const key = `${kind}:${clampedSize}`;
+  const safeVariety = Number.isFinite(variety) ? Math.min(1, Math.max(0, variety)) : 0;
+  const varietyKey = Math.round(safeVariety * 1000);
+  const key = `${kind}:${clampedSize}:${varietyKey}`;
+  const existing = PAPER_CACHE.get(key);
+  if (existing) return existing;
+
+  const tile = getPaperTile(kind, clampedSize);
+  const field: PaperField = { ...tile, variety: varietyKey / 1000 };
+  PAPER_CACHE.set(key, field);
+  return field;
+}
+
+/** The bare seamless tile, generated once per paper and size. */
+function getPaperTile(kind: PaperKind, clampedSize: number): PaperField {
+  const key = `${kind}:${clampedSize}:tile`;
   const existing = PAPER_CACHE.get(key);
   if (existing) return existing;
 
@@ -572,30 +622,20 @@ export function getPaperField(kind: PaperKind, size = 512): PaperField {
       break;
   }
 
-  const field: PaperField = { kind, size: clampedSize, data };
+  let sum = 0;
+  for (let i = 0; i < data.length; i++) sum += data[i];
+  const mean = data.length > 0 ? sum / data.length : 0.5;
+
+  const field: PaperField = { kind, size: clampedSize, data, variety: 0, mean };
   PAPER_CACHE.set(key, field);
   return field;
 }
 
-/**
- * Bilinearly samples the paper height-field strictly in world/sheet coordinates (mm),
- * ensuring intersecting strokes share identical fixed paper tooth positions.
- */
-export function samplePaperHeight(
-  field: PaperField,
-  xMm: number,
-  yMm: number,
-  scaleMm = 18,
-): number {
+/** Bilinear read of the tile at a position given in tile periods (any real number). */
+function sampleTile(field: PaperField, uTiles: number, vTiles: number): number {
   const { size, data } = field;
-  if (size <= 0 || data.length === 0) return 0.5;
-
-  const period = Math.max(0.25, scaleMm);
-  const u = posMod(xMm / period, 1);
-  const v = posMod(yMm / period, 1);
-
-  const fx = u * size;
-  const fy = v * size;
+  const fx = posMod(uTiles, 1) * size;
+  const fy = posMod(vTiles, 1) * size;
   const ix = Math.floor(fx);
   const iy = Math.floor(fy);
 
@@ -617,8 +657,114 @@ export function samplePaperHeight(
 
   const top = h00 + (h10 - h00) * tx;
   const bot = h01 + (h11 - h01) * tx;
-  return clamp01(top + (bot - top) * ty);
+  return top + (bot - top) * ty;
 }
+
+/** Two repeatable numbers in [0, 1) for one corner of the patch grid. */
+function patchCornerRandom(cx: number, cy: number, salt: number): number {
+  let h = Math.imul(cx | 0, 0x27d4eb2d) ^ Math.imul(cy | 0, 0x165667b1) ^ Math.imul(salt, 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+function patchShift(random01: number, variety: number, latticeCount: number | undefined): number {
+  if (latticeCount && latticeCount > 0) {
+    // Whole steps of the ruled structure only, so the lines stay lines.
+    return Math.round(random01 * variety * latticeCount) / latticeCount;
+  }
+  return random01 * variety;
+}
+
+function patchBlend(t: number): number {
+  const a = PAPER_PATCH_PURE_FRACTION;
+  if (t <= a) return 0;
+  if (t >= 1 - a) return 1;
+  const k = (t - a) / (1 - 2 * a);
+  return k * k * (3 - 2 * k);
+}
+
+/**
+ * Bilinearly samples the paper height-field strictly in world/sheet coordinates (mm),
+ * ensuring intersecting strokes share identical fixed paper tooth positions.
+ *
+ * With `field.variety` above 0 the sheet is not one tile repeated: it is a grid of patches,
+ * each showing the tile shifted by its own amount, mixed softly where two patches meet.
+ * The mix keeps the contrast of the tile, so the tooth looks the same but the same blotch
+ * never comes back at a fixed distance. The answer depends only on the place on the sheet.
+ */
+export function samplePaperHeight(
+  field: PaperField,
+  xMm: number,
+  yMm: number,
+  scaleMm = 18,
+): number {
+  const { size, data } = field;
+  if (size <= 0 || data.length === 0) return 0.5;
+
+  const period = Math.max(0.25, scaleMm);
+  const u = xMm / period;
+  const v = yMm / period;
+
+  const variety = field.variety ?? 0;
+  if (!(variety > 0)) return clamp01(sampleTile(field, u, v));
+
+  const gx = u / PAPER_PATCH_SIZE_IN_TILES;
+  const gy = v / PAPER_PATCH_SIZE_IN_TILES;
+  const cx = Math.floor(gx);
+  const cy = Math.floor(gy);
+  const bx = patchBlend(gx - cx);
+  const by = patchBlend(gy - cy);
+
+  const lattice = PAPER_SHIFT_LATTICE[field.kind];
+  const mean = field.mean ?? 0.5;
+
+  // A raster is read row by row, so nearly every sample falls in the same patch as the one
+  // before it: the four corner shifts are remembered until the patch changes.
+  if (lastPatchField !== field || lastPatchCx !== cx || lastPatchCy !== cy) {
+    for (let j = 0; j < 2; j++) {
+      for (let i = 0; i < 2; i++) {
+        const k = (j * 2 + i) * 2;
+        lastPatchShifts[k] = patchShift(patchCornerRandom(cx + i, cy + j, 1), variety, lattice?.u);
+        lastPatchShifts[k + 1] = patchShift(
+          patchCornerRandom(cx + i, cy + j, 2),
+          variety,
+          lattice?.v,
+        );
+      }
+    }
+    lastPatchField = field;
+    lastPatchCx = cx;
+    lastPatchCy = cy;
+  }
+
+  let sum = 0;
+  let weightSq = 0;
+  for (let j = 0; j < 2; j++) {
+    const wy = j === 0 ? 1 - by : by;
+    if (wy <= 0) continue;
+    for (let i = 0; i < 2; i++) {
+      const wx = i === 0 ? 1 - bx : bx;
+      if (wx <= 0) continue;
+      const w = wx * wy;
+      const k = (j * 2 + i) * 2;
+      sum += w * (sampleTile(field, u + lastPatchShifts[k], v + lastPatchShifts[k + 1]) - mean);
+      weightSq += w * w;
+    }
+  }
+  if (weightSq <= 0) return clamp01(sampleTile(field, u, v));
+  // Mixing unrelated grain flattens it, so the mix is brought back to the contrast of the tile.
+  // The part two patches have in common (ruled lines) is not flattened and is left alone.
+  const shared = lattice?.sharedStructure ?? 0;
+  const spread = Math.sqrt(weightSq + shared * (1 - weightSq));
+  return clamp01(mean + sum / spread);
+}
+
+let lastPatchField: PaperField | null = null;
+let lastPatchCx = 0;
+let lastPatchCy = 0;
+const lastPatchShifts = new Float64Array(8);
 
 /**
  * Estimates the world-space height gradient (dh/dx, dh/dy) of the paper tooth

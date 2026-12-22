@@ -1047,6 +1047,7 @@ describe('physics engine, strategies & Canvas 2D envelope integration', () => {
       beginPath: () => {},
       moveTo: () => {},
       lineTo: () => {},
+      bezierCurveTo: () => {},
       closePath: () => {},
       fill: () => {},
       stroke: () => {},

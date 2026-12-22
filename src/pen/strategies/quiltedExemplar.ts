@@ -760,7 +760,7 @@ export function generateQuiltedExemplarStrategy(
     }
   }
 
-  const paper = getPaperField(params.paperKind);
+  const paper = getPaperField(params.paperKind, 512, params.paperGrainVariety);
   const tileScaleMm = resolvePaperTileScaleMm(params.paperScaleMm);
   const rawGrainContrast = clamp(finiteOr(params.grainContrast, 0.72), 0, 3.5);
   const effectiveContrast =

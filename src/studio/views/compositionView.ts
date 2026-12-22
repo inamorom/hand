@@ -270,9 +270,9 @@ export function createCompositionView(
               <strong data-role="comp-title" style="font-family:var(--font-serif);font-size:16px;">Studio Astratto B&amp;W · Connessioni</strong>
               <div class="card-subtitle" data-role="comp-subtitle"></div>
             </div>
-            <div class="stage-toolbar-group" ${provAttrs('user-inherited', 'Esportazione composizione completa in SVG, PNG 2x ad alta risoluzione e Segno Stroke JSON.', true)}>
+            <div class="stage-toolbar-group" ${provAttrs('user-inherited', 'Esportazione composizione completa in SVG, PNG alla risoluzione scelta e Segno Stroke JSON.', true)}>
               <button type="button" class="btn btn-sm" data-testid="composition-export-svg">Export SVG</button>
-              <button type="button" class="btn btn-sm btn-primary" data-testid="composition-export-png">Export PNG 2x</button>
+              <button type="button" class="btn btn-sm btn-primary" data-testid="composition-export-png">Export PNG</button>
               <button type="button" class="btn btn-sm" data-testid="composition-export-json">Export Stroke JSON</button>
             </div>
           </div>
@@ -643,6 +643,7 @@ export function createCompositionView(
     const c2d = canvas.getContext('2d');
     if (c2d) {
       renderSceneToCanvas(c2d, lastScene, lastEvaluated, {
+        guides: ctx.getScreenGuides(),
         widthPx: cssW,
         heightPx: cssH,
         dpr,
@@ -655,6 +656,20 @@ export function createCompositionView(
         camera: cameraCtrl.getCamera(),
       });
     }
+  }
+
+  /** One evaluation for the screen and for the exported files (lista unica 56). */
+  function evaluateForScreenAndFiles(
+    scene: CompositionScene,
+    rasterPxPerMm: number,
+  ): EvaluatedStroke[] {
+    const paper = ctx.getPaperConfig();
+    const isSlate = PAPER_SHEET_TONES[paper.sheetTone]?.isDark ?? false;
+    return evaluateScene(scene, undefined, undefined, {
+      rasterPxPerMm,
+      paperConfig: paper,
+      monochromeBlack: ctx.isMonochromeBlack() && !isSlate,
+    });
   }
 
   function evaluateAndRender(): void {
@@ -671,11 +686,7 @@ export function createCompositionView(
     );
     cameraCtrl.noteEvaluatedPxPerMm(activeRasterPxPerMm);
 
-    lastEvaluated = evaluateScene(lastScene, undefined, undefined, {
-      rasterPxPerMm: activeRasterPxPerMm,
-      paperConfig: paper,
-      monochromeBlack: mono,
-    });
+    lastEvaluated = evaluateForScreenAndFiles(lastScene, activeRasterPxPerMm);
 
     let totalNodes = 0;
     let totalMs = 0;
@@ -868,23 +879,25 @@ export function createCompositionView(
     renderCanvasOnly();
   });
 
+  const exportOptions = (scene: CompositionScene) => ({
+    name: `composition-${activePreset}`,
+    evaluate: (rasterPxPerMm: number) => evaluateForScreenAndFiles(scene, rasterPxPerMm),
+    overlays,
+  });
+
   exportSvgBtn.addEventListener('click', () => {
     if (!lastScene) return;
-    ctx.exportSceneSvg(lastScene, lastEvaluated, `composition-${activePreset}.svg`);
+    ctx.exportSceneSvg(lastScene, exportOptions(lastScene));
   });
 
   exportPngBtn.addEventListener('click', () => {
     if (!lastScene) return;
-    ctx.exportScenePng2x(lastScene, {
-      filename: `composition-${activePreset}-2x.png`,
-      overlays,
-      progress,
-    });
+    ctx.exportScenePng(lastScene, exportOptions(lastScene));
   });
 
   exportJsonBtn.addEventListener('click', () => {
     if (!lastScene) return;
-    ctx.exportStrokesJson(lastScene.strokes, `composition-${activePreset}.segno.json`);
+    ctx.exportStrokesJson(lastScene.strokes, `composition-${activePreset}`);
   });
 
   applyRecommendedDefaultsForPreset(activePreset);
