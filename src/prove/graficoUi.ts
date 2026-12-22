@@ -161,7 +161,8 @@ export function editorGrafico(o: OpzioniGrafico): Editor<G.Grafico> {
     aggiungi(uDi(p.x), vDi(p.y));
   });
   selNodo.addEventListener('change', () =>
-    scrivi(knots.map((k, i) => (i === scelto ? { ...k, continuity: selNodo.value as KnotContinuity, handleMode: 'auto' } : k))));
+    // Un tratto dritto vince sul nodo: scegliendo liscio (C1 o C2) i due tratti accanto tornano ad "auto", così il modo si vede.
+    scrivi(G.continuitaAlNodo(knots, scelto, selNodo.value as KnotContinuity)));
   selTratto.addEventListener('change', () => scrivi(knots.map((k, i) => (i === scelto ? { ...k, spanMode: selTratto.value as SpanInterpMode } : k))));
   inU.addEventListener('change', () => {
     const n = leggiNumero(inU.value);

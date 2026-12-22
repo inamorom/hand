@@ -28,6 +28,23 @@ export function grafico(punti: Array<[number, number]>): Grafico {
   return punti.map(([u, v]) => ({ u, v, continuity: 'C0', spanMode: 'linear' }));
 }
 
+/**
+ * Sets the continuity of one knot of a graph so that it shows (CLAUDE.md rule 3).
+ * A span drawn as a straight ramp wins over its knots: asking a knot to be smooth
+ * (`C1`) or smooth in curvature (`C2`) would change nothing. So the two spans beside
+ * the knot go from `linear` to `auto`; a span set to `step` or `smooth` by hand stays.
+ */
+export function continuitaAlNodo(g: Grafico, i: number, modo: NonNullable<Grafico[number]['continuity']>): Grafico {
+  const curva = modo === 'C1' || modo === 'C2';
+  return g.map((k, j) => {
+    let nodo = k;
+    if (j === i) nodo = { ...nodo, continuity: modo, handleMode: 'auto' };
+    // The span after knot j is written on knot j: the spans beside knot i are those of i − 1 and of i.
+    if (curva && (j === i || j === i - 1) && nodo.spanMode === 'linear') nodo = { ...nodo, spanMode: 'auto' };
+    return nodo;
+  });
+}
+
 /** Equal bands along the line or along the order: one value per band, read at its middle. */
 export function fasce(v: number[]): Grafico {
   return grafico(v.map((y, i) => [(i + 0.5) / v.length, y]));

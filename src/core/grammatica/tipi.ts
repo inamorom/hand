@@ -170,10 +170,17 @@ export interface PuntoForma extends Punto {
   continuita?: ContinuitaPunto;
 }
 
+/**
+ * A parameter of a family of curves: a number (a Valore, so it can change from copy to
+ * copy), a text, a yes/no, or a piece of the drawing itself that the family reads as it
+ * is: a graph, a list of points, the stretches of a chain drawn with graphs (#80).
+ */
+export type ParametroDiFamiglia = Num | string | boolean | readonly unknown[] | { readonly [chiave: string]: unknown };
+
 /** Where the shape comes from: points placed by hand, or a family of the curve registry. */
 export type Forma =
   | { punti: PuntoForma[] }
-  | { famiglia: string; parametri?: Record<string, Num | string | boolean> };
+  | { famiglia: string; parametri?: Record<string, ParametroDiFamiglia> };
 
 /** A value that lives along the line: a graph (u from 0 to 1) and a per-copy multiplier. */
 export interface LungoLaLinea {
