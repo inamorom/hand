@@ -57,7 +57,7 @@ export interface SceneExportRequest {
   overlays?: StrokeRenderOverlays;
   /** Resolution of the PNG. Default 300 dpi. */
   dpi?: number;
-  /** White margin around the drawing, in mm. Default 6. */
+  /** White margin around the drawing, in mm. Default 6, or 0 with `frame: 'sheet'` (the sheet at its exact size). */
   paddingMm?: number;
   /** `false` leaves the paper out of the file (transparent ground). Default `true`. */
   paper?: boolean;
@@ -113,6 +113,15 @@ export function rasterPxPerMmForDpi(dpi: number): number {
   return Math.min(MAX_RASTER_PX_PER_MM, Math.max(MIN_RASTER_PX_PER_MM, Math.round(px)));
 }
 
+/** Margin when the caller gives none: 6 mm around the ink, none around an exact sheet. */
+export const DEFAULT_EXPORT_PADDING_MM = 6;
+
+/** The margin of a file in mm: what was asked, or the default for that kind of frame. */
+export function exportPaddingMm(askedMm: number | undefined, frame?: ExportFrame): number {
+  if (askedMm !== undefined && Number.isFinite(askedMm)) return Math.max(0, askedMm);
+  return frame === 'sheet' ? 0 : DEFAULT_EXPORT_PADDING_MM;
+}
+
 /**
  * Size of the PNG for a scene: the real ink decides the frame, the resolution decides
  * the pixels. If the bitmap would be larger than `MAX_PNG_SIDE_PX` the resolution is
@@ -127,10 +136,7 @@ export function planScenePng(
     options?.dpi !== undefined && Number.isFinite(options.dpi) && options.dpi > 0
       ? options.dpi
       : DEFAULT_PNG_DPI;
-  const paddingMm =
-    options?.paddingMm !== undefined && Number.isFinite(options.paddingMm)
-      ? Math.max(0, options.paddingMm)
-      : 6;
+  const paddingMm = exportPaddingMm(options?.paddingMm, options?.frame);
   const maxSide = Math.max(64, options?.maxSidePx ?? MAX_PNG_SIDE_PX);
   const boundsMm = computeSceneExportBoundsMm(scene, evaluated, options?.frame);
   const worldW = boundsMm.width + paddingMm * 2;
@@ -266,7 +272,7 @@ export async function buildSceneSvgFile(request: SceneExportRequest): Promise<Sc
   const evaluated = request.evaluate(rasterPxPerMmForDpi(request.dpi ?? DEFAULT_PNG_DPI));
   const text = await sceneToSvgCompressed(request.scene, evaluated, {
     sheetTone: request.sheetTone,
-    paddingMm: request.paddingMm ?? 6,
+    paddingMm: exportPaddingMm(request.paddingMm, request.frame),
     frame: request.frame,
     ...(request.paper === false ? { background: 'none' } : {}),
   });
