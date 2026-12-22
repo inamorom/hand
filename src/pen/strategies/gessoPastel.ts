@@ -471,7 +471,7 @@ export function generateGessoPastelStrategy(
     }
   }
 
-  const paper = getPaperField(params.paperKind);
+  const paper = getPaperField(params.paperKind, 512, params.paperGrainVariety);
   const paperProps = getPaperPhysicalProps(params.paperKind);
   const tileScaleMm = resolvePaperTileScaleMm(params.paperScaleMm);
   const rawGrainContrast = finiteOr(params.grainContrast, isConte ? 0.84 : 0.78);

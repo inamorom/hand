@@ -10,6 +10,7 @@ import type {
   PenStrategyId,
   RasterStampLayer,
   Stroke,
+  PaperKind,
 } from '../src/core/types';
 import {
   PRESET_SCENE_CATALOG,
@@ -294,7 +295,8 @@ describe('paper height-field', () => {
   });
 
   it('samples seamlessly across periodic tile wraps and computes finite world gradients', () => {
-    const field = getPaperField('cold-press');
+    // The bare tile (grain variety 0) wraps without a seam. The default sheet does not repeat.
+    const field = getPaperField('cold-press', 512, 0);
     const scaleMm = 18;
     const hA = samplePaperHeight(field, 5.25, -3.4, scaleMm);
     const hB = samplePaperHeight(field, 5.25 + scaleMm, -3.4 + scaleMm * 2, scaleMm);
@@ -307,10 +309,118 @@ describe('paper height-field', () => {
     expect(Math.abs(gA.gx - gB.gx)).toBeLessThan(1e-4);
     expect(Math.abs(gA.gy - gB.gy)).toBeLessThan(1e-4);
 
-    const laid = getPaperField('laid');
+    const laid = getPaperField('laid', 512, 0);
     const hLaidA = samplePaperHeight(laid, 2.1, 7.3, scaleMm);
     const hLaidB = samplePaperHeight(laid, 2.1 + scaleMm, 7.3, scaleMm);
     expect(Math.abs(hLaidA - hLaidB)).toBeLessThan(1e-5);
+  });
+});
+
+describe('paper grain that does not come back every few cm (lista 166, B11)', () => {
+  const PERIOD = 21.7;
+  const patch = (field: ReturnType<typeof getPaperField>, x0: number, y0: number): number[] => {
+    const out: number[] = [];
+    for (let j = 0; j < 40; j++) {
+      for (let i = 0; i < 160; i++) {
+        out.push(samplePaperHeight(field, x0 + i * 0.1, y0 + j * 0.1, PERIOD));
+      }
+    }
+    return out;
+  };
+  const likeness = (a: number[], b: number[]): number => {
+    const ma = a.reduce((s, v) => s + v, 0) / a.length;
+    const mb = b.reduce((s, v) => s + v, 0) / b.length;
+    let sab = 0;
+    let saa = 0;
+    let sbb = 0;
+    for (let i = 0; i < a.length; i++) {
+      sab += (a[i] - ma) * (b[i] - mb);
+      saa += (a[i] - ma) ** 2;
+      sbb += (b[i] - mb) ** 2;
+    }
+    return sab / Math.sqrt(saa * sbb);
+  };
+  const spread = (a: number[]): { mean: number; sd: number } => {
+    const mean = a.reduce((s, v) => s + v, 0) / a.length;
+    const sd = Math.sqrt(a.reduce((s, v) => s + (v - mean) ** 2, 0) / a.length);
+    return { mean, sd };
+  };
+  const LOOSE: PaperKind[] = ['cold-press', 'sketch', 'smooth', 'raw-rice'];
+
+  it('variety 0 is the old tile exactly; the default sheet shows a different patch one period away', () => {
+    for (const kind of LOOSE) {
+      const tile = getPaperField(kind, 512, 0);
+      const sheet = getPaperField(kind);
+      expect(sheet.variety).toBe(1);
+      const here = patch(tile, 13.3, 40.1);
+      expect(likeness(here, patch(tile, 13.3 + PERIOD, 40.1))).toBeGreaterThan(0.999);
+      const there = patch(sheet, 13.3, 40.1);
+      for (const k of [1, 2, 3]) {
+        expect(Math.abs(likeness(there, patch(sheet, 13.3 + k * PERIOD, 40.1)))).toBeLessThan(0.15);
+        expect(Math.abs(likeness(there, patch(sheet, 13.3, 40.1 + k * PERIOD)))).toBeLessThan(0.15);
+      }
+    }
+  });
+
+  it('keeps the tooth as it was: same average height and same contrast as the tile', () => {
+    for (const kind of [...LOOSE, 'laid'] as PaperKind[]) {
+      // Several places far apart, so the comparison is about the paper and not about one spot.
+      const places: Array<[number, number]> = [[55, -60], [5, 90], [-31, 7], [140, 33], [-80, -120], [210, 170]];
+      const tile = getPaperField(kind, 512, 0);
+      const sheet = getPaperField(kind);
+      const wideA = spread(places.flatMap(([x, y]) => patch(tile, x, y)));
+      const wideB = spread(places.flatMap(([x, y]) => patch(sheet, x, y)));
+      expect(Math.abs(wideA.mean - wideB.mean)).toBeLessThan(0.04);
+      expect(wideB.sd / wideA.sd).toBeGreaterThan(0.85);
+      expect(wideB.sd / wideA.sd).toBeLessThan(1.15);
+    }
+  });
+
+  it('has no seams between patches and depends only on the place on the sheet', () => {
+    const sheet = getPaperField('cold-press');
+    const tile = getPaperField('cold-press', 512, 0);
+    let maxStepSheet = 0;
+    let maxStepTile = 0;
+    for (let i = 1; i < 6000; i++) {
+      const x = i * 0.01;
+      maxStepSheet = Math.max(
+        maxStepSheet,
+        Math.abs(samplePaperHeight(sheet, x, 3.3, PERIOD) - samplePaperHeight(sheet, x - 0.01, 3.3, PERIOD)),
+      );
+      maxStepTile = Math.max(
+        maxStepTile,
+        Math.abs(samplePaperHeight(tile, x, 3.3, PERIOD) - samplePaperHeight(tile, x - 0.01, 3.3, PERIOD)),
+      );
+    }
+    expect(maxStepSheet).toBeLessThan(maxStepTile * 1.6);
+
+    // Same answer whatever was asked just before (two strokes crossing share the same tooth).
+    const first = samplePaperHeight(sheet, 12.34, 56.78, PERIOD);
+    samplePaperHeight(sheet, 900.1, -400.2, PERIOD);
+    samplePaperHeight(getPaperField('laid'), 12.34, 56.78, PERIOD);
+    expect(samplePaperHeight(sheet, 12.34, 56.78, PERIOD)).toBe(first);
+  });
+
+  it('laid paper keeps its ruled lines whole while the pulp between them changes', () => {
+    const tile = getPaperField('laid', 512, 0);
+    const sheet = getPaperField('laid');
+    const there = patch(sheet, 13.3, 40.1);
+    const back = likeness(there, patch(sheet, 13.3 + PERIOD, 40.1));
+    // The lines are the same everywhere (strong likeness), the pulp is not (no longer identical).
+    expect(back).toBeGreaterThan(0.3);
+    expect(back).toBeLessThan(0.9);
+    const a = spread(patch(tile, 0, 0));
+    const b = spread(patch(sheet, 0, 0));
+    expect(b.sd / a.sd).toBeGreaterThan(0.85);
+    expect(b.sd / a.sd).toBeLessThan(1.15);
+  });
+
+  it('a pen can ask for the old repeating tile with paperGrainVariety 0', () => {
+    expect(getPaperField('sketch', 512, 0).variety).toBe(0);
+    expect(getPaperField('sketch', 512, 0.5).variety).toBe(0.5);
+    expect(getPaperField('sketch', 512, 7).variety).toBe(1);
+    expect(getPaperField('sketch', 512, 0.5)).toBe(getPaperField('sketch', 512, 0.5));
+    expect(getPaperField('sketch', 512, 0.5).data).toBe(getPaperField('sketch', 512, 0).data);
   });
 });
 

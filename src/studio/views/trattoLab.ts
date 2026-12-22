@@ -418,6 +418,20 @@ const MATERIAL_SLIDERS: readonly SliderDef[] = [
     subGroup: 'paper-wax-wash',
   },
   {
+    // 0 = the grain tile comes back every few cm, 1 = every patch of the sheet is different
+    key: 'paperGrainVariety',
+    label: 'Paper Grain Variety (0 = repeats)',
+    min: 0,
+    max: 1,
+    step: 0.05,
+    breakMin: 0,
+    breakMax: 1,
+    breakStep: 0.01,
+    hardMin: 0,
+    hardMax: 1,
+    subGroup: 'paper-wax-wash',
+  },
+  {
     key: 'grainContrast',
     label: 'Paper Grain Contrast',
     min: 0,
@@ -1201,6 +1215,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'grainContrast',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
     'capStyle',
     'blendMode',
   ],
@@ -1214,6 +1229,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
   ],
   's3-woody-dry-side': [
     'waxTiltRatio',
@@ -1225,6 +1241,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
   ],
   's3-woody-wet': [
     'wetWaterAmount',
@@ -1247,6 +1264,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
   ],
   's-bic-ballpoint': [
     'globIntensity',
@@ -1254,6 +1272,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'grainContrast',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
     'blendMode',
   ],
   's-gesso-pastel': [
@@ -1264,6 +1283,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
   ],
   's-gesso-conte': [
     'chalkOpacity',
@@ -1275,6 +1295,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
   ],
   's4-quilted-exemplar': [
     'quiltPatchMm',
@@ -1282,6 +1303,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
     'capStyle',
   ],
   's-sumi-wick': [
@@ -1292,6 +1314,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
     'capStyle',
   ],
   's-sailor-fude': [
@@ -1307,6 +1330,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'grainContrast',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
     'roughnessCorrMm',
     'blendMode',
   ],
@@ -1316,6 +1340,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'grainContrast',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
     'blendMode',
   ],
   's-ruling-pen': [
@@ -1362,6 +1387,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'smudgeAmount',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
   ],
   's-charcoal-vine': [
     'dustScatterMm',
@@ -1370,6 +1396,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
   ],
   's5-skeletal-brush': [
     'skeletalTemplate',
@@ -1384,6 +1411,7 @@ const RELEVANT_MATERIAL_KEYS: Record<PenStrategyId, ReadonlyArray<keyof PenParam
     'pressureFill',
     'paperKind',
     'paperScaleMm',
+    'paperGrainVariety',
     'roughnessCorrMm',
     'blendMode',
   ],

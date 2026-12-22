@@ -235,7 +235,7 @@ export function generateSumiWickStrategy(
   };
   const topMm = boundsMm.y + boundsMm.height;
 
-  const paper = getPaperField(params.paperKind);
+  const paper = getPaperField(params.paperKind, 512, params.paperGrainVariety);
   const tileScaleMm = resolvePaperTileScaleMm(params.paperScaleMm);
   const segCount = Math.max(1, n - 1);
 

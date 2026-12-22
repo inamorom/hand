@@ -65,6 +65,7 @@ const BASE_DEFAULTS: Omit<
   bristleLagMm: 0.9,
   paperKind: 'smooth',
   paperScaleMm: 1.2,
+  paperGrainVariety: 1,
   grainContrast: 0,
   pressureFill: 0.85,
   wetWaterAmount: 0,

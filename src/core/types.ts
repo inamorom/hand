@@ -216,6 +216,8 @@ export interface PenParams {
   // S3-woody, S4-quilt, Sumi & S6-hybrid
   paperKind: PaperKind;
   paperScaleMm: number;
+  /** 0 = the grain tile repeats every few cm, 1 = every patch of the sheet is different. Missing = 1. */
+  paperGrainVariety?: number;
   grainContrast: number;
   pressureFill: number;
   wetWaterAmount: number;
