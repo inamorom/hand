@@ -1028,6 +1028,8 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
     const base = `regole/${regola.nome}`;
     const quiRegola = `${quiDentro}, regola «${regola.nome}»`;
     const volte = Math.max(1, Math.round(lettore.num(`${base}/volte`, regola.volte, 1)));
+    // A rule that has taken the place of rules moved into an object of their own (see `Regola.tiriDelPadre`).
+    const tiriDelPadre = lettore.fisso(`${base}/tiriDelPadre`, regola.tiriDelPadre, false) === true;
     // Retouches from outside for this rule: `…/come/<variabile>` changes the joint,
     // `…/cosa/<indirizzo>` reaches what the rule attaches.
     const comeDaFuori = entra(rits, `${base}/come/`);
@@ -1248,7 +1250,7 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
               genitore: continua && ap.tratto?.stroke ? { id: ap.tratto.stroke.id, valori: g.valori ?? {} } : undefined,
             },
             // A piece separated from its object throws the dice from where it was: only the first copy, or all would be equal.
-            { ...ctxR, dadi: regola.tiriDelPadre === true && volta === 0 && k === 0 ? dadiDi(ctx) : ctxR.dadi, tentativo },
+            { ...ctxR, dadi: tiriDelPadre && volta === 0 && k === 0 ? dadiDi(ctx) : ctxR.dadi, tentativo },
             copri(giro, copri(giro, suoiRitocchi, cosaDaFuori), Object.fromEntries(Object.entries(diQuestaCopia).filter(([indirizzo]) => !indirizzo.startsWith('giunto/')))),
             profondita + 1,
           );

@@ -180,6 +180,7 @@ export const VARIABILI: Variabile[] = [
   riga('regola', 'Come', 'regole/<nome>/cosa/<indirizzo>', 'ritocchi a ciò che attacca', 'qualsiasi variabile, per indirizzo', 'nessuno', SI, gio([50])),
   riga('regola', 'Come', 'regole/<nome>/singoli', 'ritocchi di una singola apertura', 'gli stessi, per la numero k', 'nessuno', NO, agente('C\'era già per le aperture; esteso a ogni indirizzo per i disegni ricalcati.')),
   riga('regola', 'Quante volte', 'regole/<nome>/volte', 'quante volte, una dopo l\'altra', 'numero intero', '1', SI, gio([4, 50], 'Come numero è una proposta dell\'agente.')),
+  riga('regola', 'Tiri a caso', 'regole/<nome>/tiriDelPadre', 'ciò che la regola attacca tira i suoi numeri a caso come se le sue regole fossero ancora in questo oggetto; vale per la prima copia', 'sì o no', 'no', SI, agente('Chiesto e scritto dalla pagina nuova: "da qui è un pezzo" sposta una catena di regole in un oggetto a sé, e ogni tiro deve restare dov\'era.')),
 
   // --- Oggetto -----------------------------------------------------------------
   ...diOgniOggetto('oggetto'),
