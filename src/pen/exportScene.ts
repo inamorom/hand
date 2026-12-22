@@ -26,7 +26,7 @@ import type {
   Stroke,
   StrokeRenderOverlays,
 } from '../core/types';
-import { computeSceneExportBoundsMm, sceneToSvgCompressed } from './exportSvg';
+import { computeSceneExportBoundsMm, sceneToSvgCompressed, type ExportFrame } from './exportSvg';
 import { isDarkSheetTone } from './inkRules';
 import { dpiToPxPerMm, pxPerMmToDpi, setPngDpi } from './png';
 import { renderSceneToCanvas } from './renderer';
@@ -59,6 +59,10 @@ export interface SceneExportRequest {
   dpi?: number;
   /** White margin around the drawing, in mm. Default 6. */
   paddingMm?: number;
+  /** `false` leaves the paper out of the file (transparent ground). Default `true`. */
+  paper?: boolean;
+  /** `'ink'` (default) grows the frame to hold all the ink, `'sheet'` keeps the sheet's exact size. */
+  frame?: ExportFrame;
 }
 
 const ILLEGAL_FILE_CHARS = /[\\/:*?"<>|\u0000-\u001f]+/g;
@@ -117,7 +121,7 @@ export function rasterPxPerMmForDpi(dpi: number): number {
 export function planScenePng(
   scene: CompositionScene,
   evaluated: EvaluatedStroke[],
-  options?: { dpi?: number; paddingMm?: number; maxSidePx?: number },
+  options?: { dpi?: number; paddingMm?: number; maxSidePx?: number; frame?: ExportFrame },
 ): ScenePngPlan {
   const askedDpi =
     options?.dpi !== undefined && Number.isFinite(options.dpi) && options.dpi > 0
@@ -128,7 +132,7 @@ export function planScenePng(
       ? Math.max(0, options.paddingMm)
       : 6;
   const maxSide = Math.max(64, options?.maxSidePx ?? MAX_PNG_SIDE_PX);
-  const boundsMm = computeSceneExportBoundsMm(scene, evaluated);
+  const boundsMm = computeSceneExportBoundsMm(scene, evaluated, options?.frame);
   const worldW = boundsMm.width + paddingMm * 2;
   const worldH = boundsMm.height + paddingMm * 2;
 
@@ -167,6 +171,7 @@ export function renderSceneForExport(
     paperConfig?: Partial<PaperConfig>;
     guides?: boolean;
     overlays?: StrokeRenderOverlays;
+    paper?: boolean;
   },
 ): void {
   const guides = look.guides === true;
@@ -181,6 +186,7 @@ export function renderSceneForExport(
     overlays: guides ? look.overlays : undefined,
     paddingMm: plan.paddingMm,
     guides: { frame: guides, grid: guides, scaleBar: false },
+    paper: look.paper,
   });
 }
 
@@ -231,6 +237,7 @@ export async function buildScenePngFile(
   const plan = planScenePng(request.scene, evaluated, {
     dpi: request.dpi,
     paddingMm: request.paddingMm,
+    frame: request.frame,
   });
   if (plan.rasterPxPerMm !== rasterPxPerMm) {
     rasterPxPerMm = plan.rasterPxPerMm;
@@ -260,6 +267,8 @@ export async function buildSceneSvgFile(request: SceneExportRequest): Promise<Sc
   const text = await sceneToSvgCompressed(request.scene, evaluated, {
     sheetTone: request.sheetTone,
     paddingMm: request.paddingMm ?? 6,
+    frame: request.frame,
+    ...(request.paper === false ? { background: 'none' } : {}),
   });
   return { filename: workFileNames(request.name).svg, text };
 }

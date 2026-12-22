@@ -138,6 +138,13 @@ export function computeInkBoundsMm(
 }
 
 /**
+ * What decides the size of a file. `'ink'` (default): the sheet, grown so that no ink is
+ * cut. `'sheet'`: exactly the sheet of the scene, as a real A4 that has to be printed at
+ * its size; a stroke that runs over the edge ends at the edge, as on paper.
+ */
+export type ExportFrame = 'ink' | 'sheet';
+
+/**
  * The rectangle a file must show so that no ink is cut: the sheet of the scene
  * grown to hold all the ink (lista unica 56 / E30: a 129 mm line lost 33 mm in the
  * fixed 84 mm box). Screen-independent, shared by the SVG and the PNG export.
@@ -145,6 +152,7 @@ export function computeInkBoundsMm(
 export function computeSceneExportBoundsMm(
   scene: CompositionScene,
   evaluated: EvaluatedStroke[],
+  frame: ExportFrame = 'ink',
 ): { x: number; y: number; width: number; height: number } {
   const sb = scene.boundsMm;
   const sceneOk =
@@ -156,6 +164,8 @@ export function computeSceneExportBoundsMm(
   let minY = sceneOk ? sb.y : Infinity;
   let maxX = sceneOk ? sb.x + sb.width : -Infinity;
   let maxY = sceneOk ? sb.y + sb.height : -Infinity;
+
+  if (sceneOk && frame === 'sheet') return { ...sb };
 
   const ink = computeInkBoundsMm(evaluated);
   if (ink) {
@@ -189,6 +199,8 @@ export interface SceneSvgOptions {
    * lifted raster ink composited with `screen` (lista unica 56 / E31).
    */
   sheetTone?: PaperSheetTone;
+  /** What decides the size of the file. Default `'ink'`: nothing is cut. */
+  frame?: ExportFrame;
   /**
    * Ready-made `href` for a raster layer (for example a compressed PNG prepared by
    * `sceneToSvgCompressed`). Layers without an entry are encoded on the spot,
@@ -239,7 +251,7 @@ export function sceneToSvg(
 ): string {
   const paddingMm = options?.paddingMm ?? 4;
   const { background, dark } = resolveSvgSheet(options);
-  const bounds = computeSceneExportBoundsMm(scene, evaluated);
+  const bounds = computeSceneExportBoundsMm(scene, evaluated, options?.frame);
 
   const vbX = bounds.x - paddingMm;
   const vbW = bounds.width + paddingMm * 2;

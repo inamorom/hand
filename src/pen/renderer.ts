@@ -875,6 +875,45 @@ function drawRasterLayers(
   }
 }
 
+/**
+ * Lays evaluated strokes on a canvas with the caller's own projection: the one painter
+ * of the ink, for a page with its own view as for `renderSceneToCanvas`.
+ * `scale` is px per mm; `dark` says whether the sheet under the ink is a dark one.
+ */
+export function paintInk(
+  ctx: CanvasRenderingContext2D,
+  evaluated: EvaluatedStroke[],
+  toX: (x: number) => number,
+  toY: (y: number) => number,
+  scale: number,
+  dark: boolean,
+): void {
+  for (const ev of evaluated) {
+    drawRasterLayers(ctx, ev.rasterLayers, toX, toY, scale, dark);
+    drawContours(ctx, ev.contours, toX, toY, dark);
+  }
+}
+
+/** Fills a rectangle (canvas units) with the paper: its tone and its visible fibres. */
+export function paintSheet(
+  ctx: CanvasRenderingContext2D,
+  rect: { x: number; y: number; width: number; height: number },
+  sheetTone: PaperSheetTone,
+  paperKind?: PaperKind,
+): void {
+  ctx.save();
+  ctx.fillStyle = (PAPER_SHEET_TONES[sheetTone] ?? PAPER_SHEET_TONES.cotton).hex;
+  ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+  // Pure White (`'white'`) stays crisp `#FFFFFF` with zero beige/tinted paper pattern wash
+  const pat = sheetTone === 'white' ? null : getSheetPaperPattern(ctx, sheetTone, paperKind);
+  if (pat) {
+    ctx.globalAlpha = sheetTone === 'slate' ? 0.72 : 0.65;
+    ctx.fillStyle = pat;
+    ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+  }
+  ctx.restore();
+}
+
 function findSampleIndexAtS(
   samples: SpineSample[],
   localS: number,
@@ -1289,6 +1328,8 @@ export function renderSceneToCanvas(
      * Exported files switch them off unless Gio asks for them (lista unica 55).
      */
     guides?: SceneGuides;
+    /** `false` leaves the sheet out: ink on a transparent ground. Default `true`. */
+    paper?: boolean;
   },
 ): void {
   const widthPx = Math.max(1, view.widthPx);
@@ -1302,7 +1343,6 @@ export function renderSceneToCanvas(
   const explicitDark = view.dark === true;
   const toneSpec = PAPER_SHEET_TONES[effectiveSheetTone] ?? PAPER_SHEET_TONES.cotton;
   const dark = explicitDark || toneSpec.isDark;
-  const bgHex = explicitDark && !toneSpec.isDark ? '#12151C' : toneSpec.hex;
   const overlays = view.overlays ?? {};
   // Reserve generous vertical/horizontal clearance when On-Line Parameter Envelope ribbon is active
   const basePad = view.paddingMm ?? 6;
@@ -1313,19 +1353,13 @@ export function renderSceneToCanvas(
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   // 1. Tactile paper (`white`, `cotton`, `bristol`, `kraft`, `slate`) or explicit dark drafting ground
-  ctx.fillStyle = bgHex;
-  ctx.fillRect(0, 0, widthPx, heightPx);
-
-  // Pure White (`'white'`) stays crisp `#FFFFFF` with zero beige/tinted paper pattern wash
-  if (effectiveSheetTone !== 'white' && !(explicitDark && !toneSpec.isDark)) {
-    const pat = getSheetPaperPattern(ctx, effectiveSheetTone, view.paperConfig?.kind);
-    if (pat) {
-      ctx.save();
-      ctx.globalAlpha = effectiveSheetTone === 'slate' ? 0.72 : 0.65;
-      ctx.fillStyle = pat;
-      ctx.fillRect(0, 0, widthPx, heightPx);
-      ctx.restore();
-    }
+  if (view.paper === false) {
+    ctx.clearRect(0, 0, widthPx, heightPx);
+  } else if (explicitDark && !toneSpec.isDark) {
+    ctx.fillStyle = '#12151C';
+    ctx.fillRect(0, 0, widthPx, heightPx);
+  } else {
+    paintSheet(ctx, { x: 0, y: 0, width: widthPx, height: heightPx }, effectiveSheetTone, view.paperConfig?.kind);
   }
 
   // 2. Fit-to-bounds mm -> px projection with optional microscope camera zoom/pan
@@ -1523,8 +1557,7 @@ export function renderSceneToCanvas(
     }
 
     if (progress >= 1 || cumLenMm + strokeLen <= targetLenMm + 1e-6) {
-      drawRasterLayers(ctx, ev.rasterLayers, toX, toY, scale, dark);
-      drawContours(ctx, ev.contours, toX, toY, dark);
+      paintInk(ctx, [ev], toX, toY, scale, dark);
       prevEndPos = ev.samples[ev.samples.length - 1]?.pos ?? prevEndPos;
     } else {
       const localS = targetLenMm - cumLenMm;
@@ -1533,8 +1566,7 @@ export function renderSceneToCanvas(
 
       ctx.save();
       applyProgressiveStrokeClip(ctx, ev, idx, pos, toX, toY, scale);
-      drawRasterLayers(ctx, ev.rasterLayers, toX, toY, scale, dark);
-      drawContours(ctx, ev.contours, toX, toY, dark);
+      paintInk(ctx, [ev], toX, toY, scale, dark);
       ctx.restore();
       break;
     }
