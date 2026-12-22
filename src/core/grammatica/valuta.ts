@@ -21,6 +21,7 @@ import {
   formaDaFamiglia,
   formaDaPunti,
   lunghezza,
+  PASSI_DELLA_MISURA,
   spinaDa,
   velocitaIn,
   type PuntoLinea,
@@ -396,6 +397,17 @@ interface Messa {
   indietro: (p: PuntoLinea[]) => PuntoLinea[];
 }
 
+/** Whether the line, at the size of the copy, is shorter than a millionth of a micron: read without measuring all of it. */
+function lineaSenzaLunghezza(p: PuntoLinea[], sx: number, sy: number): boolean {
+  let L = 0;
+  for (let i = 1; i < p.length; i++) {
+    L += Math.hypot(p[i].x * sx - p[i - 1].x * sx, p[i].y * sy - p[i - 1].y * sy);
+    // Lengths only add up: once past the threshold the answer is known.
+    if (L >= 1e-9) return false;
+  }
+  return L < 1e-9;
+}
+
 /**
  * How the joint places a line: size and mirror, then turned and moved so that
  * the attached end sits on the joint. "Liscio": the line leaves in the
@@ -405,13 +417,18 @@ interface Messa {
 function messaSulGiunto(p: PuntoLinea[], grandezza: number, specchio: number, posa: Posa): Messa {
   const sx = grandezza;
   const sy = grandezza * specchio;
-  const q = p.map((r) => ({ x: r.x * sx, y: r.y * sy }));
+  // Only the end on the joint and the three points beside it are needed here, at the size of the
+  // copy: the whole line is not copied for this (same numbers as scaling every point first).
+  const scalato = (i: number): Punto => ({ x: p[i].x * sx, y: p[i].y * sy });
   const alContrario = posa.capo === 'fine';
-  const o = alContrario ? q[q.length - 1] : q[0];
-  const L = lunghezza(q);
+  const n = p.length;
+  const o = n > 0 ? scalato(alContrario ? n - 1 : 0) : { x: 0, y: 0 };
   let giro0: number;
-  if (posa.continuita === 'spigolo' || L < 1e-9) giro0 = posa.ang - (alContrario ? Math.PI : 0);
-  else giro0 = posa.ang - (direzioneAlCapo(q, alContrario) + (alContrario ? Math.PI : 0));
+  if (posa.continuita === 'spigolo' || lineaSenzaLunghezza(p, sx, sy)) giro0 = posa.ang - (alContrario ? Math.PI : 0);
+  else {
+    const capo = alContrario ? [scalato(Math.max(0, n - 3)), scalato(n - 2), scalato(n - 1)].slice(n < 3 ? 1 : 0) : [scalato(0), scalato(1), scalato(Math.min(n - 1, 2))].slice(0, Math.min(n, 3));
+    giro0 = posa.ang - (direzioneAlCapo(capo, alContrario) + (alContrario ? Math.PI : 0));
+  }
   const c = Math.cos(giro0);
   const z = Math.sin(giro0);
   return {
@@ -706,7 +723,7 @@ function valutaLinea(giro: Giro, def: Linea, posa: Posa, ctx0: Contesto, rits: R
   // When the joint reshapes the attached end, the spine is the truth and the dense line follows it.
   if (posa.attaccata && rifinisciIlCapo(spina, posa)) p = campionaSpina(spina);
   const alContrario = posa.capo === 'fine';
-  const lut = buildSpineArcLut(spina, 24);
+  const lut = buildSpineArcLut(spina, PASSI_DELLA_MISURA);
   const primo = spina[0];
   const ultimo = spina[spina.length - 1];
   const braccio = (a: Punto, b: Punto, riserva: number): number =>

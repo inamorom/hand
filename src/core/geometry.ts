@@ -147,11 +147,23 @@ export function evalCubicCurvature(seg: CubicBezier, t: number): number {
 function gl8PanelLength(seg: CubicBezier, a: number, b: number): number {
   const half = 0.5 * (b - a);
   const mid = 0.5 * (a + b);
+  // The first derivative, written out with the same arithmetic as `evalCubicDeriv1` (same
+  // numbers to the last bit) but without making a point for each of the eight nodes: this
+  // is the innermost loop of every length measured in the project.
+  const ax = seg.p1.x - seg.p0.x;
+  const bx = seg.p2.x - seg.p1.x;
+  const cx = seg.p3.x - seg.p2.x;
+  const ay = seg.p1.y - seg.p0.y;
+  const by = seg.p2.y - seg.p1.y;
+  const cy = seg.p3.y - seg.p2.y;
   let sum = 0;
   for (let i = 0; i < 8; i++) {
     const t = mid + half * GL8_NODES[i];
-    const d1 = evalCubicDeriv1(seg, t);
-    sum += GL8_WEIGHTS[i] * Math.hypot(d1.x, d1.y);
+    const mt = 1 - t;
+    const w0 = 3 * mt * mt;
+    const w1 = 6 * mt * t;
+    const w2 = 3 * t * t;
+    sum += GL8_WEIGHTS[i] * Math.hypot(w0 * ax + w1 * bx + w2 * cx, w0 * ay + w1 * by + w2 * cy);
   }
   return half * sum;
 }
@@ -199,6 +211,81 @@ export interface SpineArcLut {
 
 const LUT_STEPS_PER_SEG = 64;
 
+/**
+ * The lengths of the small steps of one segment, remembered on the segment itself: the same
+ * segment is measured again and again (while fitting, for the openings, by the pen), and the
+ * measure is by far the most expensive thing done to it. The eight coordinates are checked
+ * at every use, so a segment that was moved is measured anew; the numbers are the same to
+ * the last bit as measuring from scratch.
+ */
+interface SegmentPanels {
+  steps: number;
+  coords: Float64Array;
+  panels: Float64Array;
+}
+
+const SEGMENT_PANELS = new WeakMap<CubicBezier, SegmentPanels[]>();
+/** Step counts remembered per segment: the grammar measures with 24, the pen with 64. */
+const SEGMENT_PANELS_KEPT = 2;
+
+function sameCoords(seg: CubicBezier, c: Float64Array): boolean {
+  return (
+    c[0] === seg.p0.x && c[1] === seg.p0.y && c[2] === seg.p1.x && c[3] === seg.p1.y &&
+    c[4] === seg.p2.x && c[5] === seg.p2.y && c[6] === seg.p3.x && c[7] === seg.p3.y
+  );
+}
+
+function segmentPanels(seg: CubicBezier, steps: number): Float64Array {
+  let kept = SEGMENT_PANELS.get(seg);
+  if (kept) {
+    for (let i = 0; i < kept.length; i++) {
+      if (kept[i].steps === steps && sameCoords(seg, kept[i].coords)) return kept[i].panels;
+    }
+  }
+  const panels = new Float64Array(steps);
+  for (let k = 0; k < steps; k++) panels[k] = gl8PanelLength(seg, k / steps, (k + 1) / steps);
+  const entry: SegmentPanels = {
+    steps,
+    coords: Float64Array.of(seg.p0.x, seg.p0.y, seg.p1.x, seg.p1.y, seg.p2.x, seg.p2.y, seg.p3.x, seg.p3.y),
+    panels,
+  };
+  if (!kept) {
+    kept = [];
+    SEGMENT_PANELS.set(seg, kept);
+  }
+  // A measure taken before the segment was moved is of no use any more.
+  const still = kept.filter((e) => e.steps !== steps && sameCoords(seg, e.coords));
+  still.push(entry);
+  kept.length = 0;
+  kept.push(...still.slice(-SEGMENT_PANELS_KEPT));
+  return panels;
+}
+
+/**
+ * A copy of a spine (new segments, new points) that keeps the measures already taken on the
+ * original: for a spine that is handed out more than once and may be reshaped by who gets it.
+ */
+export function cloneSpineKeepingLengths(spine: CubicBezier[]): CubicBezier[] {
+  const out: CubicBezier[] = new Array(spine.length);
+  for (let i = 0; i < spine.length; i++) {
+    const seg = spine[i];
+    const copy: CubicBezier = {
+      p0: { x: seg.p0.x, y: seg.p0.y },
+      p1: { x: seg.p1.x, y: seg.p1.y },
+      p2: { x: seg.p2.x, y: seg.p2.y },
+      p3: { x: seg.p3.x, y: seg.p3.y },
+    };
+    const kept = SEGMENT_PANELS.get(seg);
+    if (kept) {
+      const valid = kept.filter((e) => sameCoords(seg, e.coords));
+      // Coordinates and panels are never written after they are made: the copy can share them.
+      if (valid.length > 0) SEGMENT_PANELS.set(copy, valid.slice());
+    }
+    out[i] = copy;
+  }
+  return out;
+}
+
 export function buildSpineArcLut(
   spine: CubicBezier[],
   stepsPerSeg = LUT_STEPS_PER_SEG,
@@ -212,11 +299,9 @@ export function buildSpineArcLut(
   let acc = 0;
   let idx = 1;
   for (let s = 0; s < nSeg; s++) {
-    const seg = spine[s];
+    const panels = segmentPanels(spine[s], steps);
     for (let k = 0; k < steps; k++) {
-      const t0 = k / steps;
-      const t1 = (k + 1) / steps;
-      acc += gl8PanelLength(seg, t0, t1);
+      acc += panels[k];
       cumS[idx++] = acc;
     }
   }
@@ -268,6 +353,47 @@ function resolveSegmentTangent(
     }
   }
   return { x: 1, y: 0 };
+}
+
+/**
+ * Only the point of `evalSpineAtArcLength`, the same to the last bit: for who compares a spine
+ * with many points and has no use for direction and curvature at each of them.
+ */
+export function spinePointAtArcLength(
+  spine: CubicBezier[],
+  lut: SpineArcLut,
+  targetS: number,
+): Vec2 {
+  const { stepsPerSeg, cumS, totalLen } = lut;
+  const clampedS =
+    totalLen <= 0 ? 0 : Math.max(0, Math.min(totalLen, targetS));
+  if (spine.length === 0) return { x: 0, y: 0 };
+  if (clampedS <= 0 || totalLen <= EPS) return { x: spine[0].p0.x, y: spine[0].p0.y };
+  if (clampedS >= totalLen) {
+    const last = spine[spine.length - 1];
+    return { x: last.p3.x, y: last.p3.y };
+  }
+  let lo = 0;
+  let hi = cumS.length - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (cumS[mid] <= clampedS) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  while (lo + 1 < cumS.length - 1 && cumS[lo + 1] <= clampedS && cumS[lo + 1] === cumS[lo]) {
+    lo++;
+  }
+  const segIdx = Math.min(spine.length - 1, Math.floor(lo / stepsPerSeg));
+  const k = lo - segIdx * stepsPerSeg;
+  const s0 = cumS[lo];
+  const s1 = cumS[lo + 1];
+  const ds = s1 - s0;
+  const frac = ds > EPS ? (clampedS - s0) / ds : 0;
+  const t = Math.max(0, Math.min(1, (k + frac) / stepsPerSeg));
+  return evalCubic(spine[segIdx], t);
 }
 
 export function evalSpineAtArcLength(
