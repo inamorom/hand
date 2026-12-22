@@ -2,6 +2,9 @@
   --blu: #2a3be0;
   --chiaro: #8c97ff;
   --velo: rgba(42, 59, 224, 0.12);
+  /* Blu = la forma. Arancione = come varia. Sempre, dappertutto. */
+  --varia: #d9480f;
+  --varia-velo: rgba(240, 100, 20, 0.13);
   --nero: #111214;
   --grigio: #6b6e76;
   --riga: #e4e5ea;
@@ -25,59 +28,90 @@ i { font-style: normal; }
 .testa .lato { display: flex; align-items: center; gap: 4px; }
 .testa .lato:first-child { grid-area: 1 / 1; justify-self: start; padding: 6px 8px; min-width: 0; z-index: 2; }
 .testa .lato.fine { grid-area: 1 / 1; justify-self: end; padding: 6px 8px; z-index: 2; background: linear-gradient(90deg, transparent, #fff 18px); padding-left: 26px; }
-.nome, .chi input { border: 0; background: none; border-radius: 8px; padding: 6px 8px; min-width: 0; text-overflow: ellipsis; user-select: text; -webkit-user-select: text; }
+.nome { border: 0; background: none; border-radius: 8px; padding: 6px 8px; min-width: 0; text-overflow: ellipsis; user-select: text; -webkit-user-select: text; }
 .nome { width: 40vw; max-width: 260px; font-weight: 600; font-size: 15px; }
 .salvato { color: var(--grigio); font-size: 12px; white-space: nowrap; }
 
-/* Le cinque fasi: sempre in vista, si toccano in qualsiasi ordine. */
-.fasi { grid-area: 4 / 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 5px 6px calc(5px + var(--sicuro)); background: #fff; border-top: 1px solid var(--riga); z-index: 3; }
+/* Le quattro fasi: sempre in vista, si toccano in qualsiasi ordine. */
+.fasi { grid-area: 4 / 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 5px 6px calc(5px + var(--sicuro)); background: #fff; border-top: 1px solid var(--riga); z-index: 3; }
 .fasi button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 5px; border-radius: 12px; font-size: 12px; color: var(--grigio); }
 .fasi svg { width: 24px; height: 24px; }
 .fasi .su { background: var(--nero); color: #fff; }
 
-.mezzo { grid-area: 2 / 1; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; position: relative; }
+.mezzo { grid-area: 2 / 1; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; position: relative; }
 .palco { position: relative; overflow: hidden; touch-action: none; min-height: 0; background: #fff; cursor: crosshair; }
-[data-fase='foglio'] .palco, [data-fase='inchiostro'] .palco, [data-fase='esporta'] .palco { background: #dfe1e8; cursor: default; }
-[data-fase='oggetto'] .palco { cursor: default; }
+[data-fase='tela'] .palco, [data-fase='inchiostro'] .palco, [data-fase='esporta'] .palco { cursor: grab; }
 .palco > svg, .palco > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.palco > canvas { transform-origin: 0 0; }
 .palco > svg { pointer-events: none; stroke: none; }
+
+/* L'oggetto che varia di continuo: a destra sul computer, un riquadro sul telefono che un tocco ingrandisce. */
 .accanto { display: none; }
+[data-fase='oggetto'][data-vuoto='false'] .accanto { display: flex; flex-direction: column; position: absolute; z-index: 2; right: 8px; top: 48px; width: 118px; height: 136px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1.5px var(--riga), 0 4px 16px rgba(17, 18, 20, 0.08); }
+.accanto canvas { flex: 1; min-height: 0; height: 0; width: 100%; cursor: pointer; }
+.accanto .riga { padding: 0 4px 0 11px; gap: 0; height: 30px; color: var(--varia); font-size: 12px; white-space: nowrap; }
+.accanto .riga b { font-weight: 600; }
+.accanto .t { display: none; width: 36px; height: 34px; }
+.accanto .t.su { background: var(--varia); }
+[data-grande='true'][data-fase='oggetto'][data-vuoto='false'] .accanto { left: 8px; width: auto; height: min(62dvh, calc(100% - 56px)); }
+[data-grande='true'] .accanto .riga { height: 44px; font-size: 14px; }
+[data-grande='true'] .accanto .t { display: grid; }
+
 
 .sopra { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: flex-start; padding: 4px 8px; pointer-events: none; gap: 8px; }
 .sopra > div { pointer-events: auto; display: flex; align-items: center; gap: 4px; min-width: 0; }
-.chi input { color: var(--grigio); max-width: 44vw; }
-.sopra .p, .sopra .t { background: rgba(255, 255, 255, 0.86); }
-.scuro .chi input { color: #fff; }
-.voce { position: absolute; left: 0; top: 0; pointer-events: none; font-size: 13px; }
-.voce.su { width: 104px; height: 38px; color: var(--blu); text-align: center; line-height: 17px; padding-top: 2px; }
-.voce.su b { display: block; font-weight: 600; }
-.voce.avviso { left: 50%; top: auto; bottom: 28px; translate: -50% 0; width: max-content; max-width: calc(100% - 32px); background: var(--nero); color: #fff; padding: 9px 14px; border-radius: 12px; }
+.sopra .p, .sopra .t { background: rgba(255, 255, 255, 0.88); }
+.sopra .p.su { background: var(--blu); }
+.chi .p { display: flex; align-items: center; gap: 4px; font-weight: 600; max-width: 46vw; overflow: hidden; padding-right: 7px; }
+.chi .p.su { padding: 0 12px 0 6px; }
+.chi .p svg { width: 18px; height: 18px; flex: none; }
+.avviso { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; width: max-content; max-width: calc(100% - 32px); background: var(--nero); color: #fff; padding: 9px 14px; border-radius: 12px; pointer-events: none; z-index: 3; }
 
 /* Il disegno. */
-.linee path { fill: var(--nero); }
-.linee.chiare path { fill: #f4f1ea; }
-.linee path.scelta { fill: var(--blu); }
-.linee path.sotto { fill: none; stroke: var(--velo); stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; }
 .traccia { stroke: #b9bbc4; stroke-width: 2.4; stroke-dasharray: 0.1 8; stroke-linecap: round; }
+.linea-di-prima { stroke: #c4c6d0; stroke-width: 3; stroke-linecap: round; }
+.nome-di-prima { fill: var(--grigio); font-size: 12px; }
 .gesto { stroke: var(--blu); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .alone { fill: var(--velo); }
 .maniglia { fill: var(--blu); stroke: #fff; stroke-width: 2.4; }
 .partenza { fill: #fff; stroke: var(--nero); stroke-width: 1.8; }
-.punta { fill: none; stroke: var(--blu); stroke-width: 1.8; stroke-dasharray: 3 3.4; }
+.partenza.grossa { stroke: var(--blu); stroke-width: 2.4; }
+.pieno-blu { fill: var(--blu); }
+/* Come varia: l'area di ogni punto, leggera; quella della mossa toccata si vede bene e si tira. */
+.area-varia { fill: var(--varia); fill-opacity: 0.07; }
+.area-varia.su { fill-opacity: 0.17; stroke: var(--varia); stroke-width: 1.3; stroke-dasharray: 3 3.5; }
+.area-varia.su.mia { stroke-dasharray: none; }
+.tira circle { fill: #fff; stroke: var(--varia); stroke-width: 1.8; }
+.tira path { stroke: var(--varia); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.braccio-attacco { stroke: var(--blu); stroke-width: 2; }
+/* Un valore della penna, lungo la linea. */
+.fascia-valore { fill: var(--blu); fill-opacity: 0.08; }
+.fascia-valore.su { fill-opacity: 0.18; }
+.onda-valore { stroke: var(--blu); stroke-width: 1.2; stroke-opacity: 0.45; }
+.onda-valore.su { stroke-width: 1.8; stroke-opacity: 1; }
+.nodo-qui { fill: #fff; stroke: var(--blu); stroke-width: 2.2; }
+.nodo-qui.su { fill: var(--blu); }
+.anello-qui { stroke: var(--blu); stroke-width: 1.2; }
+.penna-qui { stroke: var(--grigio); stroke-width: 1.4; stroke-linecap: round; stroke-opacity: 0.55; }
+.penna-qui.su { stroke: var(--nero); stroke-width: 2; stroke-opacity: 1; }
+.penna-capo { fill: var(--grigio); fill-opacity: 0.55; }
+.penna-capo.su { fill: var(--nero); fill-opacity: 1; }
+/* Il foglio inquadra la tela: fuori si vede, ma non esce. */
+.fuori { fill: #e3e5ec; fill-opacity: 0.62; }
+.cornice { stroke: #9a9da8; stroke-width: 1.2; }
+.nome-foglio rect { fill: var(--nero); }
+.nome-foglio text { fill: #fff; font-size: 12px; font-weight: 600; }
 .filo { stroke: var(--blu); stroke-width: 1.2; stroke-dasharray: 2 3; }
-.palco:has(.voce.avviso)::after { display: none; }
 .posto circle { fill: #fff; stroke: var(--blu); stroke-width: 1.8; }
 .posto path { stroke: var(--blu); stroke-width: 2; stroke-linecap: round; }
 .posto.su circle, .posto.pieno circle { fill: var(--blu); }
 .posto.su path, .posto.pieno path { stroke: #fff; }
-.carta { filter: drop-shadow(0 1px 3px rgba(17, 18, 20, 0.18)); }
 .terra { stroke: var(--blu); stroke-width: 2.4; }
 .fascia { fill: var(--velo); stroke: var(--blu); stroke-dasharray: 4 5; }
 .inchiostra::after { content: 'la penna sta disegnando'; position: absolute; left: 50%; bottom: 12px; translate: -50% 0; background: var(--nero); color: #fff; font-size: 12px; padding: 6px 12px; border-radius: 99px; }
 
 /* Il banco sotto il disegno. */
 .banco { grid-area: 3 / 1; background: #fff; border-top: 1px solid var(--riga); padding: 8px 0; display: flex; flex-direction: column; gap: 8px; max-height: 52dvh; overflow-y: auto; overscroll-behavior: contain; z-index: 2; }
-[data-fase='segno'] .banco { background: var(--nero); color: #fff; border: 0; border-radius: 18px 18px 0 0; margin-top: -14px; }
 .riga { display: flex; align-items: center; gap: 6px; padding: 0 10px; min-width: 0; flex: none; }
 .scorri { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
 .scorri::-webkit-scrollbar { display: none; }
@@ -88,7 +122,6 @@ i { font-style: normal; }
 .piano { color: var(--grigio); font-weight: 500; }
 .nota { color: var(--grigio); font-size: 13px; margin: 0; padding: 0 2px; }
 .riga > .nota { white-space: nowrap; }
-[data-fase='segno'] .banco :is(.piano, .nota) { color: #a5a8b2; }
 .banco > .nota, .cassetto > .nota { padding: 0 12px; }
 .invito { padding: 2px 14px 0; }
 .invito p { margin: 0 0 2px; font-size: 16px; }
@@ -110,53 +143,64 @@ i { font-style: normal; }
 .conta b { min-width: 26px; text-align: center; font-size: 16px; font-weight: 600; }
 .grande { height: 48px; padding: 0 28px; border-radius: 14px; background: var(--blu); color: #fff; font-size: 16px; font-weight: 600; }
 
-[data-fase='segno'] .banco :is(.p, .n, .conta, .num, .cosa) { background: #26282e; }
-[data-fase='segno'] .banco :is(.p.su, .n.su) { background: #fff; color: var(--nero); }
-[data-fase='segno'] .banco .t.su { background: var(--chiaro); color: var(--nero); }
 
 .num { display: inline-flex; align-items: center; background: var(--fondo); border-radius: 11px; height: 38px; padding: 0 9px 0 3px; flex: none; }
 .num input { width: 52px; border: 0; background: none; text-align: right; padding: 0 4px; height: 100%; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; user-select: text; -webkit-user-select: text; font-size: 16px; }
 .num input::-webkit-inner-spin-button { display: none; }
 .num span { color: var(--grigio); font-size: 13px; }
+/* Il numero e il suo ± stanno attaccati: a sinistra quanto, a destra di quanto cambia. */
+.num:has(+ .varia) { border-radius: 11px 0 0 11px; }
+.num.varia { background: var(--varia-velo); color: var(--varia); border-radius: 0 11px 11px 0; margin-left: -5px; padding-left: 7px; }
+.num.varia input { width: 38px; padding: 0 2px; font-weight: 600; }
+.num.varia.auto input { font-weight: 500; opacity: 0.75; }
+.num.varia span { color: inherit; }
+.num.varia b { font-weight: 600; }
+.num.largo { flex: 1; min-width: 160px; }
+.num.largo input { width: 100%; text-align: left; }
 .q4 { display: inline-flex; align-items: center; gap: 2px; }
 .q4.parole { gap: 5px; }
 .q4 i, .gruppo i { font-size: 12px; color: var(--grigio); margin-right: 6px; white-space: nowrap; }
-[data-fase='segno'] .q4 i { color: #a5a8b2; }
 
 .cur { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; font-size: 13px; }
 .cur input { flex: 1; min-width: 60px; accent-color: var(--blu); height: 34px; }
 .cur output { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; color: var(--grigio); white-space: nowrap; }
+.riga.varia { color: var(--varia); font-weight: 600; }
+.riga.varia input { accent-color: var(--varia); }
+.riga.varia output { color: inherit; }
 .manopole { padding: 0 14px; display: grid; gap: 0 26px; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
 .manopole .cur > span { width: 128px; flex: none; }
 
 /* La partitura. */
 .lane { padding: 0 6px; flex: none; }
 .partitura { width: 100%; height: 62px; touch-action: none; stroke: none; cursor: pointer; }
-.banco:has(.corsie) .partitura { height: 128px; }
-.zero { stroke: #4a4d57; stroke-width: 1; }
-.barra { fill: #fff; }
-.barra.caso { fill: #d6d9ff; }
-.barra.scelta { fill: var(--chiaro); }
-.barra.fondo { fill-opacity: 0.4; }
+.banco:has(.schede .su[data-fa^='corsia']) .partitura { height: 118px; }
+.lane { background: var(--fondo); border-radius: 12px; margin: 0 10px; padding: 0; }
+.zero { stroke: #c4c6d0; stroke-width: 1; }
+.barra { fill: #b4b7c3; }
+.barra.scelta { fill: var(--blu); }
+.barra.fondo { fill-opacity: 0.16; }
+.baffo-varia { stroke: var(--varia); stroke-width: 1.6; }
 .presa { fill: #fff; stroke: var(--blu); stroke-width: 2.5; }
-.glifo { stroke: #fff; stroke-width: 2; stroke-linecap: round; fill: none; }
-.glifo-pieno { fill: #fff; }
-.spento { opacity: 0.4; }
-.giunto { fill: var(--nero); stroke: #fff; stroke-width: 1.8; }
+.glifo { stroke: var(--nero); stroke-width: 1.8; stroke-linecap: round; fill: none; }
+.glifo-pieno { fill: var(--nero); }
+.spento { opacity: 0.35; }
+.giunto { fill: #fff; stroke: var(--nero); stroke-width: 1.8; }
 .giunto.aperto { stroke-dasharray: 2.5 2.5; }
-.giunto.scelto { fill: var(--chiaro); }
-.rametti { stroke: var(--chiaro); stroke-width: 2; stroke-linecap: round; fill: none; }
-.campo { fill: #24262f; }
-.area { fill: #fff; fill-opacity: 0.09; }
-.area.su { fill: var(--chiaro); fill-opacity: 0.22; }
-.onda { fill: none; stroke: #8b8e99; stroke-width: 1.6; }
-.onda.su { stroke: #fff; stroke-width: 2.4; }
+.giunto.scelto { fill: var(--blu); }
+.rametti { stroke: var(--blu); stroke-width: 2; stroke-linecap: round; fill: none; }
+.campo { fill: #fff; }
+.area { fill: var(--nero); fill-opacity: 0.06; }
+.area.su { fill: var(--blu); fill-opacity: 0.15; }
+.onda { fill: none; stroke: #9a9da8; stroke-width: 1.6; }
+.onda.su { stroke: var(--blu); stroke-width: 2.4; }
 .onda.piatta { stroke-dasharray: 4 5; }
-.nodo { fill: var(--nero); stroke: #fff; stroke-width: 2.2; }
-.nodo.scelto { fill: var(--chiaro); }
-.anello { fill: none; stroke: #fff; stroke-width: 1.2; }
+.nodo { fill: #fff; stroke: var(--blu); stroke-width: 2.2; }
+.nodo.scelto { fill: var(--blu); }
+.anello { fill: none; stroke: var(--blu); stroke-width: 1.2; }
 .braccio { stroke: var(--chiaro); stroke-width: 1.5; }
 .mano { fill: var(--chiaro); }
+.schede .p { padding: 0 11px; }
+.taglio { width: 1.5px; height: 22px; background: var(--riga); }
 .tasti { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
 .tasti .n { min-width: 0; }
 
@@ -168,15 +212,20 @@ i { font-style: normal; }
 .cosa > button:first-child { width: 100%; padding: 4px 3px 6px; display: flex; flex-direction: column; align-items: center; font-size: 12px; border-radius: 12px; }
 .cosa span:not(.mini) { max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cosa.su { background: var(--blu); color: #fff; }
+.cosa.nuova { box-shadow: inset 0 0 0 1.5px var(--blu); color: var(--blu); }
+.partenze .cosa { width: 92px; }
+.partenze .cosa .mini { width: 78px; height: 78px; }
+.partenze .cosa span:not(.mini) { max-width: 86px; }
+.griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; padding: 0 12px; }
+.griglia .cosa { width: auto; }
+.griglia .mini { width: 72px; height: 72px; }
+.nota.posa { max-width: 190px; white-space: normal !important; }
 .peso { position: absolute; right: 2px; top: 2px; background: #fff; color: var(--blu); border-radius: 9px; font-size: 12px; min-width: 28px; height: 24px; }
 .vassoio { display: flex; gap: 16px; padding: 0 10px; flex: none; }
 .gruppo > div { display: flex; gap: 6px; }
 .gruppo i { display: block; margin: 0 0 3px 2px; }
 .ambiti { display: grid; grid-template-columns: repeat(4, 1fr); }
 .pieno { stroke-width: 2 !important; }
-.tiro { border-radius: 10px; background: var(--fondo); padding: 1px; }
-.tiro .mini { width: 50px; height: 50px; stroke-width: 0.9; }
-.tiro.su { box-shadow: 0 0 0 2.5px var(--blu); }
 .prima { gap: 12px; }
 
 .penna { width: 104px; border-radius: 12px; background: var(--fondo); padding: 4px 4px 7px; font-size: 12px; }
@@ -211,12 +260,11 @@ i { font-style: normal; }
 [data-provenance-view='on'] [data-prov='user-inherited'] { outline-color: #4338ca; }
 
 @media (hover: hover) {
-  .nome:hover, .chi input:hover, .t:not(.su, .blu):hover:not(:disabled) { background: var(--fondo); }
-  [data-fase='segno'] .banco .t:not(.su):hover:not(:disabled) { background: #33363e; }
+  .nome:hover, .t:not(.su, .blu):hover:not(:disabled) { background: var(--fondo); }
   .p:not(.su):hover, .n:not(.su, .fermo):hover, .cosa:not(.su):hover { box-shadow: inset 0 0 0 1.5px #d3d5dd; }
 }
 
-/* Computer: le fasi in alto, il foglio sempre accanto. */
+/* Computer: le fasi in alto, l'oggetto che varia sempre accanto. */
 @media (min-width: 900px) {
   #hand { grid-template-rows: auto minmax(0, 1fr) auto; }
   .fasi { grid-area: 1 / 1; justify-self: center; border: 0; padding: 7px; display: flex; gap: 4px; }
@@ -224,12 +272,12 @@ i { font-style: normal; }
   .fasi button:not(.su):hover { background: var(--fondo); }
   .mezzo { border-top: 1px solid var(--riga); }
   .nome { width: 200px; }
-  [data-fase='segno'] .mezzo, [data-fase='oggetto'] .mezzo { grid-template-columns: minmax(0, 1fr) 280px; }
-  [data-fase='segno'] .accanto, [data-fase='oggetto'] .accanto { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-left: 1px solid var(--riga); cursor: pointer; color: var(--grigio); font-size: 13px; background: var(--fondo); }
-  .accanto .mini { width: 256px; height: 256px; stroke-width: 0.9; color: var(--nero); }
-  [data-fase='segno'] .banco { border-radius: 0; margin-top: 0; }
+  [data-fase='oggetto'][data-vuoto='false'] .mezzo { grid-template-columns: minmax(0, 1fr) clamp(280px, 27vw, 420px); }
+  [data-fase='oggetto'][data-vuoto='false'] .accanto { position: relative; inset: auto; width: auto; height: auto; border-radius: 0; box-shadow: none; border-left: 1px solid var(--riga); }
+  .accanto canvas { cursor: default; }
+  .accanto .riga { height: 48px; padding: 0 10px 0 16px; font-size: 14px; }
+  .accanto .t { display: grid; }
   .banco { padding: 12px 8px; max-height: 46dvh; }
-  .banco:has(.corsie) .partitura { height: 150px; }
   .tasti { display: flex; justify-content: center; }
   .tasti .n { min-width: 78px; }
   .cassetto { inset: 62px auto auto 12px; width: 440px; max-height: calc(100dvh - 90px); border-radius: 18px; }

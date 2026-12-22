@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { arco, arcoVerso } from '../src/segno/arco';
-import { calcolaFoglio, calcolaSegno } from '../src/segno/calcolo';
+import { area } from '../src/segno/area';
+import { calcolaSegno } from '../src/segno/calcolo';
 import { TASTI, TUTTE_LE_COSE } from '../src/segno/cose';
+import { ESEMPI } from '../src/segno/esempi';
+import { POSATE, Tela, calcolaFoglio } from '../src/segno/foglio';
 import { leggiGesto } from '../src/segno/mano';
 import {
-  PARTENZE, aggiungi, conFerma, conForma, conGrafico, conPassaggio, conRami, conScelte, conValore, conVolte, curva, daElenco, dividi, graficoDi, mosse, riunisci, separa, togli, type Mossa, type Rami,
+  aggiungi, cheStaFermo, cheVaria, conAttacco, conCaso, conFerma, conForma, conGrafico, conPassaggio, conRami, conScelte, conValore, conVolte, corona, curva, daElenco, dividi, graficoDi, mosse, riunisci, separa, togli, type Mossa, type Rami,
 } from '../src/segno/modello';
 import { LIBRERIA } from '../src/segno/pezzi';
-import { Memoria, Storia, foglioNuovo, lavoroNuovo, leggiLavoro, libreriaDi, rinomina, scrivi, usatoDa } from '../src/segno/stato';
+import { Memoria, Storia, accogli, foglioNuovo, lavoroNuovo, leggiLavoro, libreriaDi, rinomina, scrivi, usatoDa } from '../src/segno/stato';
 
 const calcola = (o: Parameters<typeof mosse>[1], lib = LIBRERIA) => calcolaSegno(lib, o);
 const mossa = (o: Parameters<typeof mosse>[1], id: string): Mossa => mosse(LIBRERIA, o).find((m) => m.id === id) as Mossa;
@@ -16,11 +19,13 @@ const vicini = (a: Array<{ x: number; y: number }>, b: Array<{ x: number; y: num
   expect(b.length).toBe(a.length);
   expect(Math.max(...a.map((p, i) => Math.hypot(p.x - b[i].x, p.y - b[i].y)))).toBeLessThan(entro);
 };
-const RAMI: Rami = { quante: 5, scelte: [['Rosetta', 1]], modo: 'caso', quali: 'tutte', angolo: 55, alterni: true, da: 15, a: 85, grandezza: 1 };
+const RAMI: Rami = { quante: 5, scelte: [['Rosetta', 1]], modo: 'caso', quali: 'tutte', angolo: 55, alterni: true, da: 15, a: 85, grandezza: 1, distanza: 0, casoA: null, casoK: null };
+/** Uno stelo con la testa: l'esempio piu' semplice. */
+const fiore = () => ESEMPI[0].oggetti()['Fiore aperto'];
 
 describe('la partitura e\' una vista sulla grammatica', () => {
-  it('ogni tasto, ogni partenza e ogni cosa pronta disegna senza problemi', () => {
-    for (const p of PARTENZE) expect(calcola(p.segno()).problemi, p.nome).toEqual([]);
+  it('ogni tasto, ogni esempio e ogni cosa pronta disegna senza problemi', () => {
+    for (const e of ESEMPI) expect(calcola(e.oggetti()[e.nome], { ...LIBRERIA, ...e.oggetti() }).problemi, e.nome).toEqual([]);
     for (const t of TASTI) expect(calcola(daElenco([curva(30, 20), t.regola(20)])).problemi, t.nome).toEqual([]);
     for (const [, nomi] of TUTTE_LE_COSE) for (const n of nomi) {
       const s = calcola(daElenco([curva(30, 20), { cosa: n }]));
@@ -135,6 +140,65 @@ describe('cosa cresce lungo una linea', () => {
   });
 });
 
+describe('come varia', () => {
+  /** Il punto e' dentro il contorno. */
+  const dentro = (p: { x: number; y: number }, c: Array<{ x: number; y: number }>): boolean => {
+    let si = false;
+    for (let i = 0, j = c.length - 1; i < c.length; j = i++) if (c[i].y > p.y !== c[j].y > p.y && p.x < ((c[j].x - c[i].x) * (p.y - c[i].y)) / (c[j].y - c[i].y) + c[i].x) si = !si;
+    return si;
+  };
+  it('l\'area disegnata e\' quella vera: il punto ci cade dentro, e la riempie', () => {
+    for (const [l, g] of [[50, 30], [40, -120], [60, 0]]) {
+      const s = daElenco([curva(l, g)]);
+      const m = mosse(LIBRERIA, s)[0];
+      const forma = area(calcola(s), m, 0.6, false)?.forme[0] ?? [];
+      const v = cheVaria(LIBRERIA, s, 0.6);
+      const p = Array.from({ length: 200 }, (_, i) => calcolaSegno(LIBRERIA, v, undefined, `prova ${i}`).capi.get(m.id)?.fine as { x: number; y: number });
+      const [cx, cy] = [forma.reduce((a, q) => a + q.x, 0) / forma.length, forma.reduce((a, q) => a + q.y, 0) / forma.length];
+      // Un decimo di mm di margine: il contorno e' fatto di quaranta punti.
+      expect(p.filter((q) => dentro(q, forma) || dentro({ x: q.x + (cx - q.x) * 0.02, y: q.y + (cy - q.y) * 0.02 }, forma)).length, `${l} ${g}`).toBe(200);
+      const largo = (c: Array<{ x: number; y: number }>): number => Math.max(...c.map((q) => q.x)) - Math.min(...c.map((q) => q.x));
+      expect(largo(p)).toBeGreaterThan(largo(forma) * 0.7);
+    }
+  });
+  it('la forma definita non si muove; quella che varia cambia', () => {
+    const v = cheVaria(LIBRERIA, fiore(), 0.5);
+    const con = (o: typeof v, seme: string) => calcolaSegno(LIBRERIA, o, undefined, seme).tratti.map((t) => t.punti);
+    expect(con(cheStaFermo(v), 'a')).toEqual(con(cheStaFermo(v), 'b'));
+    vicini(con(cheStaFermo(v), 'a').flat(), con(fiore(), 'a').flat());
+    expect(con(v, 'a')).not.toEqual(con(v, 'b'));
+  });
+  it('quello che decide Gio per una mossa vince su quanto varia l\'oggetto, anche zero', () => {
+    const s = daElenco([curva(50, 30), curva(20, 10)]);
+    const [a, b] = mosse(LIBRERIA, s);
+    const fermo = conCaso(LIBRERIA, s, a, { l: 0, g: 0 });
+    const v = cheVaria(LIBRERIA, fermo, 1);
+    const fini = (id: string) => ['a', 'b', 'c'].map((q) => calcolaSegno(LIBRERIA, v, undefined, q).capi.get(id)?.fine.x ?? 0);
+    expect(Math.max(...fini(a.id)) - Math.min(...fini(a.id))).toBeLessThan(1e-6);
+    expect(Math.max(...fini(b.id)) - Math.min(...fini(b.id))).toBeGreaterThan(0.1);
+    expect(mossa(conCaso(LIBRERIA, fermo, mossa(fermo, a.id), { l: null, g: null }), a.id).caso).toMatchObject({ l: null, g: null });
+  });
+});
+
+describe('come si attacca', () => {
+  const s = daElenco([curva(40, 20), curva(20, -30)]);
+  const b = mosse(LIBRERIA, s)[1];
+  it('in fuori si stacca, girato fa spigolo, rimesso dritto torna liscio', () => {
+    const via = conAttacco(s, b, 8, 40);
+    expect(mossa(via, b.id)).toMatchObject({ passaggio: 'stacco', distanza: 8, angolo: 40 });
+    const spigolo = conAttacco(via, mossa(via, b.id), 0, 40);
+    expect(mossa(spigolo, b.id)).toMatchObject({ passaggio: 'spigolo', distanza: 0, angolo: 40 });
+    const liscio = conAttacco(spigolo, mossa(spigolo, b.id), 0, 2);
+    expect(mossa(liscio, b.id)).toMatchObject({ passaggio: 'liscio', angolo: 0 });
+    vicini(punti(s), punti(liscio));
+  });
+  it('attorno a un punto ci sta il numero giusto di oggetti, interi', () => {
+    const c = calcola(daElenco([curva(20, 0), corona('Petalo tondo', 7)]));
+    expect(c.problemi).toEqual([]);
+    expect(new Set(c.tratti.filter((t) => t.ramo).map((t) => t.punto)).size).toBe(7);
+  });
+});
+
 describe('le mani', () => {
   it('tirare la punta porta la curva sotto il dito', () => {
     const da = { x: 3, y: -2, dir: 1.1 };
@@ -159,17 +223,33 @@ describe('le mani', () => {
 });
 
 describe('il foglio', () => {
-  const segno = PARTENZE[1].segno();
+  const segno = fiore();
   const f = { ...foglioNuovo(), quante: 6 };
-  const calc = (x: typeof f, o = segno) => calcolaFoglio(LIBRERIA, { Segno: o }, x);
-  it('le teste non si toccano e nessuna esce', () => {
-    const c = calc(f).copie;
+  const calc = (x: typeof f, o = segno) => calcolaFoglio({ ...LIBRERIA, Segno: o }, ['Segno'], x);
+  it('le teste non si toccano, e con "dentro il foglio" nessuna esce', () => {
+    const c = calc({ ...f, dentro: true }).copie;
     expect(c.length).toBe(6);
     for (const a of c) {
       expect(a.testa.x - a.testa.r).toBeGreaterThan(0);
       expect(a.testa.x + a.testa.r).toBeLessThan(210);
       for (const b of c) if (a !== b) expect(Math.hypot(a.testa.x - b.testa.x, a.testa.y - b.testa.y)).toBeGreaterThan(a.testa.r + b.testa.r - 0.5);
     }
+  });
+  it('ricalcolare poco alla volta arriva allo stesso foglio', () => {
+    const lib = { ...LIBRERIA, Segno: segno };
+    const t = new Tela();
+    let giri = 0;
+    do t.aggiorna(lib, segno, ['Segno'], f, undefined, 0);
+    while (t.daFinire && ++giri < 50);
+    expect(t.daFinire).toBe(false);
+    expect(giri).toBeGreaterThan(0);
+    expect(t.copie.map((c) => c.tratti.map((q) => q.punti))).toEqual(calc(f).copie.map((c) => c.tratti.map((q) => q.punti)));
+  });
+  it('una copia posata a mano sta dove l\'ho messa, e le altre non cambiano', () => {
+    const c = calc({ ...f, siScansano: false, copie: { [POSATE]: { posata: { oggetto: 'Segno', x: 400, y: -50 } } } }).copie;
+    expect(c.length).toBe(7);
+    expect(c.find((q) => q.k === POSATE)?.base).toMatchObject({ x: 400, y: -50 });
+    expect(c.slice(0, 6).map((q) => q.testa)).toEqual(calc({ ...f, siScansano: false }).copie.map((q) => q.testa));
   });
   it('una testa messa a mano ci resta, anche se cambiano il numero e i vicini', () => {
     const mano = { ...f, copie: { 2: { base: 80, testa: [100, 240] as [number, number] } } };
@@ -195,7 +275,7 @@ describe('il foglio', () => {
 describe('il lavoro', () => {
   const pieno = () => {
     const d = lavoroNuovo();
-    return { ...d, oggetti: { [d.aperto]: { ...PARTENZE[1].segno(), nome: d.aperto } } };
+    return { ...d, oggetti: { [d.aperto]: { ...fiore(), nome: d.aperto } } };
   };
   it('salvare e riaprire ridanno lo stesso lavoro', () => {
     const d = pieno();
@@ -227,6 +307,14 @@ describe('il lavoro', () => {
     const r = rinomina(con, 'Coda', 'Coda lunga');
     expect(usatoDa(r, 'Coda lunga')).toEqual(['Fiore']);
     expect(calcolaSegno(libreriaDi(r), r.oggetti.Fiore).problemi).toEqual([]);
+  });
+  it('un oggetto arrivato con un nome gia\' preso non copre il mio, e chi lo usa lo segue', () => {
+    const ramo = ESEMPI[5].oggetti();
+    const uno = accogli(pieno(), ramo);
+    const due = accogli(uno.d, ramo);
+    expect(Object.keys(due.d.oggetti).length).toBe(5);
+    expect(due.d.oggetti['Foglia a punta']).toEqual(uno.d.oggetti['Foglia a punta']);
+    expect(usatoDa(due.d, due.nomi['Foglia a punta'])).toEqual([due.nomi['Ramo con foglie']]);
   });
   it('la memoria tiene i lavori separati, e dice quando non riesce', () => {
     const c = new Map<string, string>();

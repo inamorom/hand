@@ -9,29 +9,34 @@ import { provAttrs } from '../studio/provenance';
 import { MATERIAL_SLIDERS, WIDTH_DYNAMICS_SLIDERS } from '../studio/views/trattoLab';
 import type { FeatureProvenanceId } from '../core/types';
 import { CORSIE, corsia } from './partitura';
-import { TASTI, TESTE, TUTTE_LE_COSE } from './cose';
-import { PARTENZE, graficoDi, leggiValore, numero, valoreAlGiunto, type Modo, type Mossa, type Pesata } from './modello';
-import { FOGLI, eVuoto, usa, usatoDa } from './stato';
-import { F, S, doc, lib, memoria, miniatura, miniaturaFoglio, mossa, segno, ui, type Ambito } from './ui';
+import { TASTI, TUTTE_LE_COSE } from './cose';
+import { ESEMPI } from './esempi';
+import { POSATE } from './foglio';
+import { casoDeiRami, casoVero, graficoDi, leggiValore, numero, valoreAlGiunto, type Modo, type Mossa, type Pesata } from './modello';
+import { FOGLI, eVuoto, quantoVaria, usa, usatoDa } from './stato';
+import { S, doc, eLinea, lib, memoria, miniatura, mossa, segno, tela, ui, type Ambito, type Scheda } from './ui';
 import { IC, esc } from './vista';
 
 const p = (id: FeatureProvenanceId, perche: string): string => provAttrs(id, perche);
 
 export const tasto = (fa: string, nome: string, ic = '', cl = '', extra = ''): string =>
   `<button type="button" class="t ${cl}" data-fa="${esc(fa)}" title="${esc(nome)}" aria-label="${esc(nome)}" ${extra}>${ic}</button>`;
-const parola = (fa: string, nome: string, su = false, cl = ''): string =>
+export const parola = (fa: string, nome: string, su = false, cl = ''): string =>
   `<button type="button" class="p ${su ? 'su' : ''} ${cl}" data-fa="${esc(fa)}" aria-pressed="${su}">${esc(nome)}</button>`;
 const conNome = (fa: string, nome: string, ic: string, su = false): string =>
   `<button type="button" class="n ${su ? 'su' : ''}" data-fa="${esc(fa)}" aria-pressed="${su}">${ic}<span>${esc(nome)}</span></button>`;
 export const numeroIn = (id: string, v: number, unita: string, nome: string, passo = 1): string =>
   `<label class="num" title="${esc(nome)}"><input type="number" inputmode="decimal" data-in="${esc(id)}" value="${passo < 1 ? Math.round(v * 100) / 100 : Math.abs(v) < 10 ? Math.round(v * 10) / 10 : Math.round(v)}" step="${passo}" aria-label="${esc(nome)}"><span>${unita}</span></label>`;
+/** Il ± di un numero: sempre accanto al numero, sempre nel colore di quello che varia. */
+const piuOMeno = (id: string, v: number, unita: string, nome: string, mio: boolean, passo = 1): string =>
+  `<label class="num varia ${mio ? '' : 'auto'}" title="${esc(nome)}: quanto varia da una copia all'altra"><b>±</b><input type="number" inputmode="decimal" min="0" data-in="${esc(id)}" value="${passo < 1 ? Math.round(v * 100) / 100 : v < 10 ? Math.round(v * 10) / 10 : Math.round(v)}" step="${passo}" aria-label="${esc(nome)}: più o meno"><span>${unita}</span></label>`;
 const cursore = (id: string, nome: string, v: number, min: number, max: number, passo: number, testo: string): string =>
   `<label class="cur"><span>${esc(nome)}</span><input type="range" data-in="${esc(id)}" min="${min}" max="${max}" step="${passo}" value="${v}" aria-label="${esc(nome)}"><output>${testo}</output></label>`;
 const contatore = (fa: string, v: number, nome: string): string =>
   `<div class="conta" role="group" aria-label="${esc(nome)}">${tasto(`${fa}:-1`, `meno ${nome}`, '−')}<b>${v}</b>${tasto(`${fa}:1`, `più ${nome}`, '+')}</div>`;
 
 export const nomeMossa = (m: Mossa): string =>
-  m.tipo === 'curva' ? (Math.abs(m.g) < 3 ? 'dritto' : 'curva') : m.tipo === 'occhiello' ? (m.volte > 1 ? `${m.volte} occhielli` : 'occhiello') : m.tipo === 'salto' ? 'penna alzata' : m.tipo === 'oggetto' ? (m.scelte.length > 1 ? 'uno a caso' : m.cosa) : m.tipo;
+  m.tipo === 'curva' ? (Math.abs(m.g) < 3 ? 'dritto' : 'curva') : m.tipo === 'occhiello' ? (m.volte > 1 ? `${m.volte} occhielli` : 'occhiello') : m.tipo === 'salto' ? 'penna alzata' : m.tipo === 'corona' ? `${m.rami?.quante ?? 0} in giro` : m.tipo === 'oggetto' ? (m.scelte.length > 1 ? 'uno a caso' : m.cosa) : m.tipo;
 
 export const misura = (m: Mossa): string => (m.tipo === 'curva' || m.tipo === 'occhiello' ? `${Math.round(m.l)} mm, ${Math.round(Math.abs(m.g))}°` : m.tipo === 'salto' ? `${Math.round(m.distanza)} mm` : m.grandezza !== 1 ? `×${m.grandezza.toFixed(2)}` : '');
 
@@ -49,72 +54,131 @@ const MODI: Array<[Modo, string]> = [['caso', 'a caso'], ['turno', 'a turno'], [
 const modi = (fa: string, scelte: Pesata[], modo: Modo): string =>
   scelte.length < 2 ? '' : `<div class="riga scorri" data-scorri="${fa}" ${p('user-explicit', 'La scelta dell\'oggetto a ogni attacco: fissa, a caso con i pesi, a turno (#57, #50).')}><span class="q4 parole"><i>quale</i>${MODI.map(([id, nome]) => parola(`${fa}:${id}`, nome, modo === id)).join('')}</span></div>`;
 
+const NOMI_CURVE: Record<string, string> = { 'Cubic Bézier (Control Points)': 'Bézier', 'Hobby G2 Tension Spline': 'Hobby', 'Centripetal Catmull-Rom (α=0 5)': 'Catmull-Rom', 'Clamped B-Spline NURBS': 'NURBS', 'Cesàro Intrinsic κ(s) (RK4)': 'Cesàro', 'Parametric & Polar Equations': 'Formula polare', '2D Vector Field Streamline (RK4)': 'Campo di vettori', 'Pythagorean-Hodograph (PH)': 'Odografa pitagorica' };
+export const nomeCosa = (n: string): string => NOMI_CURVE[n] ?? n;
+
+/** Da dove si prende cio' che si attacca: disegnarne uno nuovo viene prima di tutto, poi i miei, poi le linee pronte. */
 function vassoio(fa: string, scelte: Pesata[], conNiente: boolean, conPesi = true): string {
   const d = doc();
   const suo = (n: string): boolean => n !== d.aperto && !eVuoto(d.oggetti[n]) && !usa(lib(), n).has(d.aperto);
-  const gruppi: Array<[string, string[]]> = [['i tuoi', Object.keys(d.oggetti).filter(suo)], ...TUTTE_LE_COSE];
+  const gruppi: Array<[string, string[]]> = [['i tuoi oggetti', Object.keys(d.oggetti).filter(suo)], ...TUTTE_LE_COSE];
   const peso = (n: string | null): number | undefined => scelte.find(([k]) => k === n)?.[1];
   const una = (n: string): string => {
     const w = peso(n);
-    return `<div class="cosa ${w !== undefined ? 'su' : ''}"><button type="button" data-fa="${esc(`${fa}:${n}`)}" aria-pressed="${w !== undefined}">${miniatura(n)}<span>${esc(n)}</span></button>${w !== undefined && scelte.length > 1 && conPesi ? `<button type="button" class="peso" data-fa="${esc(`${fa}-peso:${n}`)}" title="Quanto spesso esce">×${w}</button>` : ''}</div>`;
+    return `<div class="cosa ${w !== undefined ? 'su' : ''}"><button type="button" data-fa="${esc(`${fa}:${n}`)}" aria-pressed="${w !== undefined}">${miniatura(n)}<span>${esc(nomeCosa(n))}</span></button>${w !== undefined && scelte.length > 1 && conPesi ? `<button type="button" class="peso" data-fa="${esc(`${fa}-peso:${n}`)}" title="Quanto spesso esce">×${w}</button>` : ''}</div>`;
   };
-  return `<div class="vassoio scorri" data-scorri="${fa}">${conNiente ? `<div class="gruppo"><i>&nbsp;</i><div><div class="cosa ${peso(null) !== undefined ? 'su' : ''}"><button type="button" data-fa="${fa}:"><svg viewBox="0 0 56 56" class="mini"><path d="M18 38L38 18"/></svg><span>niente</span></button>${peso(null) !== undefined && scelte.length > 1 && conPesi ? `<button type="button" class="peso" data-fa="${fa}-peso:" title="Quanto spesso esce">×${peso(null)}</button>` : ''}</div></div></div>` : ''}${gruppi
+  return `<div class="vassoio scorri" data-scorri="${fa}" ${p('user-explicit', 'Non capivi come si creano gli oggetti: disegnarne uno sta davanti a quelli pronti.')}><div class="gruppo"><i>&nbsp;</i><div><div class="cosa nuova"><button type="button" data-fa="${fa}-nuovo"><span class="mini piu">${IC.piu}</span><span>disegnalo</span></button></div>${conNiente ? `<div class="cosa ${peso(null) !== undefined ? 'su' : ''}"><button type="button" data-fa="${fa}:"><svg viewBox="0 0 56 56" class="mini"><path d="M18 38L38 18"/></svg><span>niente</span></button>${peso(null) !== undefined && scelte.length > 1 && conPesi ? `<button type="button" class="peso" data-fa="${fa}-peso:" title="Quanto spesso esce">×${peso(null)}</button>` : ''}</div>` : ''}</div></div>${gruppi
     .filter(([, l]) => l.length)
     .map(([nome, l]) => `<div class="gruppo"><i>${nome}</i><div>${l.map(una).join('')}</div></div>`)
     .join('')}</div>`;
 }
 
-// --- 1 · Segno ----------------------------------------------------------------------
+// --- 1 · Oggetto --------------------------------------------------------------------
 
-export function pannelloSegno(): string {
+const quantoVariaRiga = (): string => {
+  const q = quantoVaria(doc(), doc().aperto);
+  return `<div class="riga varia" ${p('user-explicit', 'Vuoi vedere e gestire a mano come varia: questo cursore vale per tutto l\'oggetto, le aree arancioni per un punto solo.')}>${cursore('varia', 'quanto varia', q, 0, 1, 0.01, `${Math.round(q * 100)}%`)}</div>`;
+};
+
+export function pannelloOggetto(): string {
   const elenco = S().mosse;
-  if (elenco.length === 0) {
-    return `<div class="invito"><p>Disegna sul foglio, con il dito o con la penna.</p><p class="piano">Oppure parti da uno di questi, o da una mossa.</p></div>
-      <div class="riga scorri partenze" data-scorri="partenze" ${p('user-inherited', 'Segni di partenza scritti nella grammatica; il fiore a occhielli viene dai tuoi disegni.')}>${PARTENZE.map((q, i) => `<div class="cosa"><button type="button" data-fa="parti:${i}">${miniaturaPartenza(i)}<span>${q.nome}</span></button></div>`).join('')}</div>${tasti()}`;
+  if (elenco.length === 0 && !ui.punta) {
+    return `<div class="invito"><p>Disegna un oggetto qui sopra, con il dito o con la penna.</p><p class="piano">Oppure apri un esempio e cambialo.</p></div>
+      <div class="riga scorri partenze" data-scorri="partenze" ${p('user-inherited', 'Esempi fatti con le stesse mosse che hai tu, a partire dai tuoi disegni.')}>${ESEMPI.map(unEsempio).join('')}</div>${tasti()}`;
   }
+  if (ui.punta) return `<div class="riga testata"><b>in punta</b><span class="piano">cosa ci attacchi?</span><span class="molla"></span>${tasto('punta', 'Chiudi', IC.chiudi)}</div>${vassoio('in-punta', [], false)}${tasti()}`;
   const m = mossa();
-  const g = ui.giunto ? elenco.find((q) => q.id === ui.giunto) : undefined;
-  const c = ui.corsia;
-  const testata = g
-    ? `<b>passaggio</b><span class="riga q4">${c && c !== 'piega' ? quattroDelValore(g) : QUATTRO.map(([id, nome]) => tasto(`passaggio:${id}`, nome, IC[id as 'liscio'], g.passaggio === id ? 'su' : '')).join('')}</span>${!c && g.passaggio === 'stacco' ? numeroIn('giunto-distanza', g.distanza, 'mm', 'vuoto') : ''}${!c && g.passaggio !== 'liscio' && g.passaggio !== 'molto-liscio' ? numeroIn('giunto-angolo', g.angolo, '°', 'angolo') : ''}`
-    : m
-      ? `<b>${esc(nomeMossa(m))}</b>${m.tipo === 'curva' || m.tipo === 'occhiello' ? numeroIn('l', m.l, 'mm', 'lunghezza') + numeroIn('g', m.g, '°', 'quanto gira, + a sinistra e − a destra') : m.tipo === 'salto' ? numeroIn('giunto-distanza', m.distanza, 'mm', 'vuoto') + numeroIn('giunto-angolo', m.angolo, '°', 'angolo') : numeroIn('grandezza', m.grandezza, '×', 'grandezza', 0.1)}`
-      : `<b class="piano">la partitura</b>${ui.aperta ? `<span class="piano">parte a</span>${numeroIn('partenza', 90 + numero(segno().parti[0]?.angolo), '°', 'direzione di partenza: 90 è verso l\'alto')}` : `<span class="piano">${elenco.length} ${elenco.length === 1 ? 'mossa' : 'mosse'}</span>`}`;
-  return `<div class="riga testata" ${p('user-explicit', 'La partitura che hai scelto: lunghezze, giri e spessore sotto il disegno.')}>${testata}<span class="molla"></span>${m && !g ? tasto('togli', 'Togli questa mossa', IC.togli) : ''}${tasto('partitura', ui.aperta ? 'Chiudi la partitura' : 'Apri la partitura', ui.aperta ? IC.giu : IC.su)}</div>
-    ${ui.aperta ? `<div class="riga scorri corsie" data-scorri="corsie" ${p('user-explicit', 'Un grafico lungo la linea per ogni valore (#26), con la continuità a ogni nodo e tra i nodi (#30).')}>${parola('corsia:', 'curve', !c)}${CORSIE.map((q) => parola(`corsia:${q.id}`, q.nome, c === q.id)).join('')}</div>` : ''}
-    <div class="lane"><svg class="partitura" role="img" aria-label="partitura"></svg></div>
-    ${ui.aperta ? (c ? comandiNodo(m) : m && !g ? comandiMossa(m) : '') : ''}
-    ${ui.aperta || !m ? tasti() : ''}`;
+  if (!m) return `${partituraVuota()}${quantoVariaRiga()}${tasti()}`;
+  const scheda = schedaDi(m);
+  return `${testata(m)}${schede(m)}${scheda === 'cosa' || scheda === 'cresce' ? '' : partituraVuota()}${({ forma: comandiMossa, cosa: pannelloCosa, cresce: pannelloRami, attacco: pannelloAttacco, grafico: comandiNodo })[scheda](m)}`;
 }
 
-const miniaturaPartenza = (i: number): string => miniatura(`§partenza ${i}`);
+export const unEsempio = (e: (typeof ESEMPI)[number]): string => `<div class="cosa"><button type="button" data-fa="${esc(`esempio:${e.nome}`)}">${miniatura(`§esempio ${e.nome}`, 72)}<span>${esc(e.nome)}</span></button></div>`;
+
+const partituraVuota = (): string => `<div class="lane"><svg class="partitura" role="img" aria-label="partitura"></svg></div>`;
+
+/** Le schede che hanno senso per questa mossa. */
+function quali(m: Mossa): Array<[Scheda, string]> {
+  const linea = eLinea(m);
+  return [
+    ...(linea || m.tipo === 'salto' ? [['forma', 'forma'] as [Scheda, string]] : []),
+    ...(m.tipo === 'corona' ? [['cresce', 'cosa gira'] as [Scheda, string]] : !linea && m.tipo !== 'salto' ? [['cosa', 'cosa'] as [Scheda, string]] : []),
+    ...(m.sede === 'regola' ? [['attacco', 'attacco'] as [Scheda, string]] : []),
+    ...(linea ? [['cresce', 'cosa ci cresce'] as [Scheda, string]] : []),
+  ];
+}
+export function schedaDi(m: Mossa): Scheda {
+  if (ui.scheda === 'grafico' && ui.corsia && eLinea(m)) return 'grafico';
+  const sue = quali(m).map(([id]) => id);
+  return sue.includes(ui.scheda) ? ui.scheda : sue[0];
+}
+
+function schede(m: Mossa): string {
+  const ora = schedaDi(m);
+  return `<div class="riga scorri schede" data-scorri="schede" ${p('user-explicit', 'Forma, attacco e ogni valore della penna lungo la linea (#26), con la continuità a ogni nodo e tra i nodi (#30).')}>${quali(m).map(([id, nome]) => parola(`scheda:${id}`, nome, ora === id)).join('')}${eLinea(m) ? `<i class="taglio"></i>${CORSIE.map((q) => parola(`corsia:${q.id}`, q.nome, ora === 'grafico' && ui.corsia === q.id)).join('')}` : ''}</div>`;
+}
+
+function testata(m: Mossa): string {
+  const c = casoVero(m, quantoVaria(doc(), doc().aperto));
+  const numeri = eLinea(m)
+    ? numeroIn('l', m.l, 'mm', 'lunghezza') + piuOMeno('caso-l', c.l, '', 'lunghezza', m.caso.l !== null) + numeroIn('g', m.g, '°', 'quanto gira, + a sinistra e − a destra') + piuOMeno('caso-g', c.g, '°', 'quanto gira', m.caso.g !== null)
+    : m.tipo === 'salto'
+      ? numeroIn('giunto-distanza', m.distanza, 'mm', 'vuoto') + numeroIn('giunto-angolo', m.angolo, '°', 'angolo')
+      : numeroIn('grandezza', m.grandezza, '×', 'grandezza', 0.1) + piuOMeno('caso-k', c.k, '', 'grandezza', m.caso.k !== null, 0.05);
+  return `<div class="riga testata"><b>${esc(nomeMossa(m))}</b><span class="molla"></span>${numeri}</div>`;
+}
 
 const tasti = (): string =>
-  `<div class="riga tasti" ${p('user-explicit', 'Le mosse con cui si monta un segno, dal punto di partenza in avanti (#80).')}>${TASTI.map((t) => conNome(`mossa:${t.id}`, t.nome, `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${t.disegno}"/></svg>`)).join('')}</div>`;
+  `<div class="riga tasti" ${p('user-explicit', 'Le mosse con cui si monta un oggetto, dal punto di partenza in avanti (#80).')}>${TASTI.map((t) => conNome(`mossa:${t.id}`, t.nome, `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${t.disegno}"/></svg>`)).join('')}${conNome('punta', 'attacca', IC.piu)}</div>`;
 
 const quattroDelValore = (g: Mossa): string => {
   const ora = valoreAlGiunto(segno(), g, ui.corsia as 'width');
   return [['libero', 'riparte da capo', 'stacco'], ['spigolo', 'continua', 'spigolo'], ['liscio', 'continua anche la pendenza', 'liscio'], ['liscio-in-curvatura', 'molto liscio', 'molto-liscio']].map(([id, nome, ic]) => tasto(`valore-giunto:${id}`, `${corsia(ui.corsia as 'width').nome}: ${nome}`, IC[ic as 'liscio'], ora === id ? 'su' : '')).join('');
 };
 
+const ALTRO = '<svg viewBox="0 0 24 24"><path d="M5 8h8M17 8h2M5 16h2M11 16h8"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>';
+const volte = (m: Mossa): string => (m.sede === 'regola' && m.tipo !== 'salto' && m.tipo !== 'corona' ? `<div class="n fermo">${contatore('volte', m.volte, 'volte di seguito')}<span>volte</span></div>` : '');
+const suo = (m: Mossa): boolean => Object.values(m.caso).some((x) => x !== null);
+
 function comandiMossa(m: Mossa): string {
-  const linea = m.tipo === 'curva' || m.tipo === 'occhiello';
   return `<div class="riga scorri comandi" data-scorri="comandi">
-    ${linea ? conNome('specchia', 'gira di là', IC.specchia) : conNome('specchia', 'specchia', IC.specchia, m.specchiato)}
-    ${m.sede === 'regola' && m.tipo !== 'salto' ? `<div class="n fermo">${contatore('volte', m.volte, 'volte di seguito')}<span>volte</span></div>` : ''}
+    ${conNome('togli', 'togli', IC.togli)}
+    ${eLinea(m) ? conNome('specchia', 'gira di là', IC.specchia) : ''}${volte(m)}
     ${m.tipo === 'curva' && m.volte === 1 ? conNome('dividi', 'dividi', '<svg viewBox="0 0 24 24"><path d="M3 17c3-7 6-9 9-9M12 8c3 0 6 2 9 9M12 4v8"/></svg>') : ''}
-    ${linea ? conNome('fermo', m.bloccata ? 'rigida' : 'morbida', m.bloccata ? IC.ferma : IC.sciolta, m.bloccata) : ''}
-    ${conNome('caso', 'varia', IC.dado, m.caso)}
-    ${conNome('valori', 'altro', '<svg viewBox="0 0 24 24"><path d="M5 8h8M17 8h2M5 16h2M11 16h8"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>')}
+    ${suo(m) ? conNome('caso-via', 'varia col resto', IC.annulla) : conNome('caso-zero', 'non varia', IC.ferma)}
+    ${eLinea(m) ? conNome('fermo', m.bloccata ? 'rigida' : 'morbida', m.bloccata ? IC.ferma : IC.sciolta, m.bloccata) : ''}
+    ${separa(m)}${conNome('valori', 'altro', ALTRO)}
   </div>`;
+}
+const separa = (m: Mossa): string =>
+  m.sede !== 'regola' ? '' : m.scelte.length === 1 && m.cosa in doc().oggetti && m.volte === 1 ? conNome('riunisci', 'riunisci', '<svg viewBox="0 0 24 24"><path d="M4 12h6M14 12h6M7 9l3 3-3 3M17 9l-3 3 3 3"/></svg>') : conNome('separa', 'da qui è un pezzo', '<svg viewBox="0 0 24 24"><path d="M3 18c3-6 5-8 8-8M14 9c4-1 6-3 7-6"/><circle cx="12.500" cy="9.500" r="2"/></svg>');
+
+/** Un pezzo attaccato: quale, e si apre per cambiarlo. */
+function pannelloCosa(m: Mossa): string {
+  return `${vassoio('cosa', m.scelte, true, m.modo === 'caso')}${modi('modo', m.scelte, m.modo)}
+    <div class="riga scorri comandi" data-scorri="comandi">${apri(m.scelte)}${conNome('togli', 'togli', IC.togli)}${conNome('specchia', 'specchia', IC.specchia, m.specchiato)}${volte(m)}${suo(m) ? conNome('caso-via', 'varia col resto', IC.annulla) : conNome('caso-zero', 'non varia', IC.ferma)}${separa(m)}${conNome('valori', 'altro', ALTRO)}</div>`;
+}
+/** Un pezzo mio si apre com'e'; di uno pronto si apre una copia, che diventa mia. */
+const apri = (scelte: Pesata[]): string => {
+  const n = scelte.length === 1 ? scelte[0][0] : null;
+  return n ? conNome(`entra:${n}`, n in doc().oggetti ? 'aprilo' : 'cambialo', IC.oggetto) : '';
+};
+
+/** Come si attacca: i quattro passaggi, e i numeri che le maniglie sul disegno stanno cambiando. */
+function pannelloAttacco(m: Mossa): string {
+  const c = casoVero(m, 0);
+  const libero = m.passaggio === 'stacco' || m.passaggio === 'spigolo';
+  return `<div class="riga avvolgi" ${p('user-explicit', 'Come si attaccano gli oggetti: sul disegno si gira e si allontana, qui si sceglie il passaggio.')}><span class="q4">${QUATTRO.map(([id, nome]) => conNome(`passaggio:${id}`, nome, IC[id as 'liscio'], m.passaggio === id)).join('')}</span></div>
+    <div class="riga scorri" data-scorri="attacco">${m.passaggio === 'stacco' ? numeroIn('giunto-distanza', m.distanza, 'mm', 'vuoto') : ''}${numeroIn('giunto-angolo', libero ? m.angolo : 0, '°', 'di quanto gira dove si attacca')}${piuOMeno('caso-a', c.a, '°', 'angolo dell\'attacco', m.caso.a !== null)}<span class="nota">${libero ? 'Sul disegno: il braccio gira, tirandolo in fuori si stacca.' : 'Tira il braccio sul disegno per girarlo.'}</span></div>`;
 }
 
 function comandiNodo(m: Mossa | undefined): string {
   const c = ui.corsia;
-  if (!m || !c || (m.tipo !== 'curva' && m.tipo !== 'occhiello')) return '<p class="nota">Tocca una linea della fila per aprire il suo grafico.</p>';
+  if (!m || !c || !eLinea(m)) return '';
   const g = graficoDi(lib(), segno(), m, c);
   const n = ui.nodo !== null ? g?.[ui.nodo] : undefined;
-  if (!g || !n) return `<div class="riga"><p class="nota">Tocca il grafico per mettere un punto, poi tiralo.</p><span class="molla"></span>${g ? parola('piatto', c === 'piega' ? 'gira uguale' : 'come la penna') : ''}</div>`;
+  if (!g || !n)
+    return `<div class="riga"><p class="nota">Tocca la linea o il grafico per mettere un punto, poi tiralo.</p><span class="molla"></span>${g ? parola('piatto', c === 'piega' ? 'gira uguale' : 'come la penna') : ''}</div>${c !== 'piega' && m.sede === 'regola' ? `<div class="riga"><span class="q4"><i>dalla linea di prima</i>${quattroDelValore(m)}</span></div>` : ''}`;
   const k = resolveKnotContinuity(n);
   const s = resolveSpanMode(n);
   const ultimo = ui.nodo === g.length - 1;
@@ -125,96 +189,61 @@ function comandiNodo(m: Mossa | undefined): string {
     ${ui.nodo !== 0 && !ultimo ? tasto('nodo-togli', 'Togli il punto', IC.togli) : ''}</div>`;
 }
 
-// --- 2 · Oggetto ---------------------------------------------------------------------
-
-export function pannelloOggetto(): string {
-  const d = doc();
-  const elenco = S().mosse;
-  const miei = Object.keys(d.oggetti);
-  const lista = `<div class="riga scorri mieiRiga" data-scorri="miei" ${p('user-explicit', 'I tuoi pezzi, uno dentro l\'altro quanto vuoi (#4, #50).')}>${miei.map((n) => `<div class="cosa ${n === d.aperto ? 'su' : ''}"><button type="button" data-fa="${esc(`apri:${n}`)}">${miniatura(n) || '<svg class="mini" viewBox="0 0 56 56"></svg>'}<span>${esc(n)}</span></button></div>`).join('')}<div class="cosa"><button type="button" data-fa="nuovo"><span class="mini piu">${IC.piu}</span><span>nuovo</span></button></div></div>`;
-  const l = ui.luogo;
-  if (elenco.length === 0) return `<div class="invito"><p>Qui decidi cosa cresce su un segno.</p><p class="piano">Prima serve una linea: disegnala nella fase Segno, o apri un tuo pezzo.</p></div>${lista}`;
-  if (!l) {
-    const usi = usatoDa(d, d.aperto);
-    return `<div class="invito"><p>Tocca un <b class="blu">+</b> per farci crescere qualcosa, o un pezzo per cambiarlo.</p></div>
-      <div class="riga">${conNome('duplica', 'fanne un altro', IC.copia)}${conNome('elimina', 'butta', IC.togli)}<span class="molla"></span>${usi.length ? `<span class="nota">usato in ${usi.map(esc).join(', ')}</span>` : ''}</div>${lista}`;
-  }
-  if (l.tipo === 'lungo') return pannelloRami(l.id);
-  const m = l.tipo === 'mossa' ? mossa(l.id) : undefined;
-  if (l.tipo === 'punta' || !m) {
-    return `<div class="riga testata"><b>in punta</b><span class="piano">cosa cresce?</span><span class="molla"></span>${tasto('luogo:', 'Chiudi', IC.chiudi)}</div>${vassoio('in-punta', [], false)}<div class="riga">${conNome('disegna-qui', 'disegnalo tu', IC.segno)}</div>`;
-  }
-  const mio = m.scelte.length === 1 && m.cosa in d.oggetti;
-  const linea = m.tipo === 'curva' || m.tipo === 'occhiello';
-  return `<div class="riga testata"><b>${esc(nomeMossa(m))}</b><span class="piano">${misura(m)}</span><span class="molla"></span>${mio ? parola(`entra:${m.cosa}`, 'apri') : ''}${tasto('togli', 'Togli', IC.togli)}${tasto('luogo:', 'Chiudi', IC.chiudi)}</div>
-    ${m.sede === 'regola' && !linea && m.tipo !== 'salto' ? vassoio('cosa', m.scelte, true, m.modo === 'caso') + modi('modo', m.scelte, m.modo) : ''}
-    ${m.sede === 'regola' ? `<div class="riga scorri" data-scorri="attacco"><span class="q4"><i>come si attacca</i>${QUATTRO.map(([id, nome]) => tasto(`passaggio:${id}`, nome, IC[id as 'liscio'], m.passaggio === id ? 'su' : '')).join('')}</span>${m.passaggio === 'stacco' ? numeroIn('giunto-distanza', m.distanza, 'mm', 'vuoto') : ''}${m.passaggio === 'stacco' || m.passaggio === 'spigolo' ? numeroIn('giunto-angolo', m.angolo, '°', 'angolo') : ''}</div>` : ''}
-    <div class="riga scorri comandi" data-scorri="comandi2">
-      ${m.sede === 'regola' && m.tipo !== 'salto' ? `<div class="n fermo">${contatore('volte', m.volte, 'volte di seguito')}<span>volte</span></div>` : ''}
-      ${m.tipo === 'baffi' ? `<div class="n fermo">${contatore('baffi', m.n, 'baffi')}<span>baffi</span></div>` : ''}
-      ${linea ? conNome('fermo', m.bloccata ? 'rigida' : 'morbida', m.bloccata ? IC.ferma : IC.sciolta, m.bloccata) : numeroIn('grandezza', m.grandezza, '×', 'grandezza', 0.1)}
-      ${conNome('caso', 'varia', IC.dado, m.caso)}
-      ${linea ? conNome(`luogo:lungo:${m.id}`, m.rami ? 'cosa ci cresce' : 'fai crescere', IC.oggetto, !!m.rami) : ''}
-      ${m.sede === 'regola' ? (mio && m.volte === 1 ? conNome('riunisci', 'riunisci', '<svg viewBox="0 0 24 24"><path d="M4 12h6M14 12h6M7 9l3 3-3 3M17 9l-3 3 3 3"/></svg>') : conNome('separa', 'da qui è un pezzo', '<svg viewBox="0 0 24 24"><path d="M3 18c3-6 5-8 8-8M14 9c4-1 6-3 7-6"/><circle cx="12.500" cy="9.500" r="2"/></svg>')) : ''}
-      ${conNome('valori', 'altro', '<svg viewBox="0 0 24 24"><path d="M5 8h8M17 8h2M5 16h2M11 16h8"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>')}
-    </div>`;
-}
-
-function pannelloRami(id: string): string {
-  const m = mossa(id);
-  if (!m) return '';
+/** Quello che cresce lungo una linea, o in giro attorno alla punta. */
+function pannelloRami(m: Mossa): string {
   const r = m.rami;
-  const ogni = r && typeof r.quali === 'object' && !Array.isArray(r.quali) ? numero(r.quali.ogni) : 0;
-  const quali = r && typeof r.quali === 'string' ? r.quali : '';
-  const uno = ui.ramo !== null && r;
-  return `<div class="riga testata" ${p('user-explicit', 'Punti di attacco lungo la linea: quanti, su quali, cosa, a caso o fisso (#4, #50, #57).')}><b>${uno ? `il numero ${ui.ramo}` : 'lungo la linea'}</b><span class="piano">${r ? `${r.quante} punti` : 'cosa cresce?'}</span><span class="molla"></span>${r ? tasto(uno ? 'ramo-via' : 'rami-togli', uno ? 'Togli questo' : 'Togli tutto quello che cresce qui', IC.togli) : ''}${tasto('luogo:', 'Chiudi', IC.chiudi)}</div>
-    ${uno ? ambiti() : ''}
-    ${vassoio('rami', r?.scelte ?? [], !!r, r?.modo === 'caso')}${modi('rami-modo', r?.scelte ?? [], r?.modo ?? 'caso')}
-    ${
-      r
-        ? `<div class="riga scorri comandi" data-scorri="rami2">
-        <div class="n fermo">${contatore('rami-quante', r.quante, 'punti')}<span>punti</span></div>
-        <span class="q4 parole"><i>su quali</i>${[['tutte', 'tutti'], ['pari', 'i pari'], ['dispari', 'i dispari'], ['prima', 'il primo'], ['ultima', 'l\'ultimo']].map(([k, nome]) => parola(`rami-quali:${k}`, nome, quali === k)).join('')}${parola('rami-quali:3', 'uno ogni 3', ogni === 3)}</span>
-        </div>
-        <div class="riga scorri comandi" data-scorri="rami3">
-        ${numeroIn('rami-angolo', r.angolo, '°', 'angolo dalla linea')}
-        ${parola('rami-alterni', r.alterni ? 'di qua e di là' : 'da una parte', r.alterni)}
-        ${numeroIn('rami-da', r.da, '%', 'comincia da')}${numeroIn('rami-a', r.a, '%', 'finisce a')}
-        ${numeroIn('rami-grandezza', r.grandezza, '×', 'grandezza', 0.1)}</div>`
-        : ''
-    }`;
+  if (!r) return `<div class="riga"><p class="nota">Cosa cresce qui, dove hai toccato la linea?</p></div>${vassoio('rami', [], false)}`;
+  const giro = m.tipo === 'corona';
+  const ogni = typeof r.quali === 'object' && !Array.isArray(r.quali) ? numero(r.quali.ogni) : 0;
+  const q1 = typeof r.quali === 'string' ? r.quali : '';
+  const uno = ui.ramo !== null;
+  const c = casoDeiRami(r, quantoVaria(doc(), doc().aperto));
+  // Di uno solo si decide chi lo segue quando lo si tira; il resto vale per tutti.
+  if (uno) return `<div class="riga"><b>il numero ${ui.ramo}</b><span class="piano">tiralo sul disegno</span><span class="molla"></span>${tasto('ramo-via', 'Togli questo', IC.togli)}${tasto('ramo:', 'Torna a tutti', IC.chiudi)}</div>${ambiti()}`;
+  return `${vassoio('rami', r.scelte, true, r.modo === 'caso')}${modi('rami-modo', r.scelte, r.modo)}
+    <div class="riga scorri comandi" data-scorri="rami2">${apri(r.scelte)}
+      <div class="n fermo">${contatore('rami-quante', r.quante, 'quanti')}<span>quanti</span></div>
+      ${giro ? conNome('rami-alterni', 'uno sì uno no allo specchio', IC.specchia, r.alterni) : conNome('rami-alterni', r.alterni ? 'di qua e di là' : 'da una parte', IC.specchia, r.alterni)}
+      ${conNome('togli-rami', 'togli', IC.togli)}
+      <span class="q4 parole"><i>su quali</i>${[['tutte', 'tutti'], ['pari', 'i pari'], ['dispari', 'i dispari'], ['prima', 'il primo'], ['ultima', 'l\'ultimo']].map(([k, nome]) => parola(`rami-quali:${k}`, nome, q1 === k)).join('')}${parola('rami-quali:3', 'uno ogni 3', ogni === 3)}</span></div>
+    <div class="riga scorri" data-scorri="rami3">
+      ${etichetta(giro ? 'aperto' : 'angolo', numeroIn('rami-angolo', r.angolo, '°', giro ? 'quanto giro prendono: 360 = tutto' : 'angolo dalla linea') + piuOMeno('rami-caso-a', c.a, '°', 'direzione', r.casoA !== null))}
+      ${etichetta('grandi', numeroIn('rami-grandezza', r.grandezza, '×', 'grandezza', 0.1) + piuOMeno('rami-caso-k', c.k, '', 'grandezza', r.casoK !== null, 0.05))}
+      ${etichetta('vuoto', numeroIn('rami-distanza', r.distanza, 'mm', 'vuoto prima di cominciare', 0.1))}
+      ${giro ? '' : etichetta('da', numeroIn('rami-da', r.da, '%', 'comincia da')) + etichetta('a', numeroIn('rami-a', r.a, '%', 'finisce a'))}</div>`;
 }
+const etichetta = (nome: string, dentro: string): string => `<span class="q4"><i>${nome}</i>${dentro}</span>`;
 
-// --- 3 · Foglio ----------------------------------------------------------------------
+// --- 2 · Tela ------------------------------------------------------------------------
 
-export function pannelloFoglio(): string {
+export function pannelloTela(): string {
   const d = doc();
   const f = d.foglio;
   const pieni = Object.keys(d.oggetti).filter((n) => !eVuoto(d.oggetti[n]));
-  if (pieni.length === 0) return `<div class="invito"><p>Il foglio è bianco: non c'è ancora niente da farci crescere.</p></div><div class="riga">${parola('fase:segno', 'Disegna un segno', true)}${formato()}</div>`;
-  const c = ui.copia !== null ? F().copie.find((q) => q.k === ui.copia) : undefined;
+  if (pieni.length === 0) return `<div class="invito"><p>La tela è bianca: non c'è ancora niente da metterci.</p></div><div class="riga">${parola('fase:oggetto', 'Disegna un oggetto', true)}${formato()}</div>`;
+  const c = ui.copia !== null ? tela.copie.find((q) => q.k === ui.copia) : undefined;
   if (c) {
     const mano = f.copie[c.k];
-    return `<div class="riga testata"><b>${esc(c.segno)}</b><span class="piano">${mano ? 'messo a mano' : 'deciso dalla regola'}</span><span class="molla"></span>${parola(`entra:${c.segno}`, 'apri')}${tasto('copia-via', 'Togli dal foglio', IC.togli)}${tasto('copia:', 'Chiudi', IC.chiudi)}</div>
-      ${ambiti()}
-      <div class="riga scorri comandi" data-scorri="copia">${numeroIn('copia-grandezza', mano?.grandezza ?? 1, '×', 'grandezza', 0.1)}${conNome('copia-dado', 'un altro tiro', IC.dado)}${mano ? conNome('copia-regola', 'ridallo alla regola', IC.annulla) : ''}</div>`;
+    const posata = c.k >= POSATE;
+    return `<div class="riga testata"><b>${esc(c.segno)}</b><span class="piano">${posata ? 'posato da te' : mano ? 'messo a mano' : 'deciso dalla regola'}</span><span class="molla"></span>${parola(`entra:${c.segno}`, 'apri')}${tasto('copia-via', 'Togli', IC.togli)}${tasto('copia:', 'Chiudi', IC.chiudi)}</div>
+      ${posata ? '' : ambiti()}
+      <div class="riga scorri comandi" data-scorri="copia">${numeroIn('copia-grandezza', mano?.grandezza ?? 1, '×', 'grandezza', 0.1)}${numeroIn('copia-gira', mano?.gira ?? 0, '°', 'quanto è girato')}${conNome('copia-dado', 'un altro tiro', IC.dado)}${mano && !posata ? conNome('copia-regola', 'ridallo alla regola', IC.annulla) : ''}</div>`;
   }
-  const tolti = Object.values(f.copie).filter((q) => q.via).length;
   const insieme = f.insieme.filter((n) => pieni.includes(n));
   const scelti = insieme.length ? insieme : [d.aperto];
-  return `<div class="riga prima" ${p('user-explicit', 'Quanti, da dove e quanto diversi: tutto a regola, tutto ritoccabile a mano (#94, #97).')}>${contatore('quante', f.quante, 'copie')}${cursore('diversi', 'diversi', f.diversi, 0, 1, 0.01, `${Math.round(f.diversi * 100)}%`)}${tasto('dado', 'Un altro tiro', IC.dado, 'blu')}</div>
-    ${ui.tiri.length > 1 ? `<div class="riga scorri tiri" data-scorri="tiri">${ui.tiri.map((t) => `<button type="button" class="tiro ${t.seme === f.seme ? 'su' : ''}" data-fa="tiro:${t.seme}" aria-label="Torna a questo tiro">${t.svg}</button>`).join('')}</div>` : ''}
-    <div class="riga scorri mieiRiga" data-scorri="insieme">${pieni.map((n) => `<div class="cosa ${scelti.includes(n) ? 'su' : ''}"><button type="button" data-fa="${esc(`insieme:${n}`)}" aria-pressed="${scelti.includes(n)}">${miniatura(n)}<span>${esc(n)}</span></button></div>`).join('')}</div>
-    <div class="riga scorri" data-scorri="foglio">${formato()}${parola('scansa', f.siScansano ? 'le teste si scansano' : 'le teste si toccano', f.siScansano)}${parola('fascia', f.terra.alto > 0 ? 'nascono in una fascia' : 'nascono su una linea', f.terra.alto > 0)}${Object.keys(f.copie).length ? parola('rimetti', tolti ? `ridai tutto alla regola (${tolti} tolti)` : 'ridai tutto alla regola') : ''}</div>`;
+  const amano = Object.keys(f.copie).filter((k) => Number(k) < POSATE).length;
+  return `<div class="riga scorri mieiRiga" data-scorri="insieme" ${p('user-explicit', 'La tela non ha bordi: ci posi gli oggetti a mano o li fai crescere a regola (#94, #97).')}>${pieni.map((n) => `<div class="cosa ${ui.posa === n ? 'su' : ''}"><button type="button" data-fa="${esc(`posa:${n}`)}" aria-pressed="${ui.posa === n}">${miniatura(n)}<span>${esc(n)}</span></button></div>`).join('')}<span class="nota posa">${ui.posa ? 'Tocca la tela: ogni tocco ne posa uno.' : 'Scegline uno e toccalo sulla tela per posarlo.'}</span></div>
+    <div class="riga prima" ${p('user-explicit', 'Quanti, da dove e quanto diversi: tutto a regola, tutto ritoccabile a mano (#94, #97).')}><span class="q4"><i>in fila</i>${contatore('quante', f.quante, 'in fila')}</span>${cursore('diversi', 'disordine', f.diversi, 0, 1, 0.01, `${Math.round(f.diversi * 100)}%`)}${tasto('dado', 'Un altro tiro', IC.dado, 'blu')}</div>
+    <div class="riga scorri" data-scorri="foglio">${formato()}${pieni.length > 1 ? pieni.map((n) => parola(`insieme:${n}`, `in fila: ${n}`, scelti.includes(n))).join('') : ''}${parola('scansa', 'le teste si scansano', f.siScansano)}${parola('specchi', 'anche allo specchio', f.specchi ?? true)}${parola('fascia', 'nascono in una fascia', f.terra.alto > 0)}${parola('dentro', 'restano nel foglio', !!f.dentro)}${amano ? parola('rimetti', 'ridai la fila alla regola') : ''}</div>`;
 }
 
 export function formato(): string {
   const f = doc().foglio;
   const n = FOGLI.find((q) => (q.l === f.larghezza && q.a === f.altezza) || (q.a === f.larghezza && q.l === f.altezza));
-  return parola('cassetto:foglio', `${n ? n.nome : 'su misura'} ${f.larghezza}×${f.altezza}`);
+  return parola('cassetto:foglio', f.senza ? 'senza foglio' : `foglio ${n ? n.nome : 'su misura'} ${f.larghezza}×${f.altezza}`);
 }
 
-// --- 4 · Inchiostro -------------------------------------------------------------------
+// --- 3 · Inchiostro -------------------------------------------------------------------
 
 const NOMI_PENNE: Partial<Record<PenStrategyId, string>> = {
   's1-fineliner-308': 'Pigment liner 0.3', 's1-lumocolor-halo': 'Lumocolor F', 's2-pocket-brush': 'Pocket Brush', 's-pentel-hyperreal': 'Pocket Brush, 36 setole', 's3-woody-dry': 'Woody, di punta', 's3-woody-dry-side': 'Woody, di taglio', 's3-woody-wet': 'Woody bagnata', 's-bic-ballpoint': 'Bic', 's-gesso-pastel': 'Gesso', 's-gesso-conte': 'Gessetto Conté', 's4-quilted-exemplar': 'Tratto ricucito', 's-sumi-wick': 'Sumi', 's-sailor-fude': 'Sailor Fude', 's-kakimori-brass': 'Kakimori ottone', 's-pilot-parallel': 'Pilot Parallel', 's-ruling-pen': 'Tiralinee', 's5-broad-nib': 'Punta tronca', 's5-pointed-flex': 'Pennino flessibile', 's5-architect-nib': 'Punta architetto', 's-dip-quill': 'Pennino da incisione', 's-bamboo-reed': 'Calamo di bambù', 's-graphite-pencil': 'Matita 4B', 's-charcoal-vine': 'Carboncino', 's5-skeletal-brush': 'Pennello a scheletro', 's6-hybrid-grain': 'Grana ibrida', 's-ink-hatch': 'Tratteggio', 's-stipple-pointillism': 'Puntini', 's-engraving-burin': 'Bulino', 's-sketchy-multipass': 'Più passate', 's-calligraphic-ribbon-3d': 'Nastro 3D',
@@ -262,21 +291,21 @@ const DAVANTI: Record<string, string[]> = {
 export function pannelloInchiostro(campione: (id: PenStrategyId) => string): string {
   const i = doc().inchiostro;
   const davanti = ['baseWidthMm', ...(DAVANTI[PEN_PRESETS[i.penna].category] ?? [])];
-  return `<div class="riga scorri" data-scorri="gruppi">${GRUPPI_PENNE.map(([id, nome]) => parola(`gruppo:${id}`, nome, ui.gruppoPenne === id)).join('')}<span class="molla"></span>${parola('mostra', ui.mostra === 'foglio' ? 'sul foglio' : 'sul segno', false)}</div>
+  return `<div class="riga scorri" data-scorri="gruppi">${GRUPPI_PENNE.map(([id, nome]) => parola(`gruppo:${id}`, nome, ui.gruppoPenne === id)).join('')}<span class="molla"></span>${parola('mostra', ui.mostra === 'foglio' ? 'sulla tela' : 'su un oggetto solo', false)}</div>
     <div class="riga scorri penne" data-scorri="penne" ${p('user-explicit', 'Le tue penne e le altre (#15, #17, #18, #20).')}>${penneDelGruppo(ui.gruppoPenne).map((id) => `<button type="button" class="penna ${i.penna === id ? 'su' : ''}" data-fa="penna:${id}" aria-pressed="${i.penna === id}"><span class="prova" data-penna="${id}">${campione(id)}</span><span>${nomePenna(id)}</span></button>`).join('')}</div>
     <div class="manopole">${davanti.map(manopola).join('')}</div>
     <div class="riga scorri" data-scorri="carta" ${p('user-explicit', 'La carta la scegli tu (#20).')}>${conNome('cassetto:penna', 'tutti i valori', '<svg viewBox="0 0 24 24"><path d="M5 8h8M17 8h2M5 16h2M11 16h8"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>')}<span class="q4 parole"><i>carta</i>${CARTE.map(([id, nome]) => parola(`carta:${id}`, nome, i.carta === id)).join('')}</span><span class="q4"><i>tono</i>${TONI.map(([id, nome]) => `<button type="button" class="tono ${i.tono === id ? 'su' : ''}" data-fa="tono:${id}" title="${nome}" aria-label="carta ${nome}" style="background:${PAPER_SHEET_TONES[id as 'white'].hex}"></button>`).join('')}</span>${parola('nero', i.nero ? 'tutto nero' : 'colore della penna', !i.nero)}</div>`;
 }
 
-// --- 5 · Esporta ----------------------------------------------------------------------
+// --- 4 · Esporta ----------------------------------------------------------------------
 
 export function pannelloEsporta(): string {
   const u = ui.uscita;
   const f = doc().foglio;
   const px = (mm: number): number => Math.round((mm / 25.4) * u.dpi);
-  return `<div class="riga avvolgi"><span class="q4 parole"><i>cosa</i>${parola('mostra:foglio', 'tutto il foglio', ui.mostra === 'foglio')}${parola('mostra:segno', `solo ${doc().aperto}`, ui.mostra === 'segno')}</span></div>
+  return `<div class="riga avvolgi"><span class="q4 parole"><i>cosa</i>${parola('mostra:foglio', f.senza ? 'tutta la tela' : 'il foglio', ui.mostra === 'foglio')}${parola('mostra:segno', `solo ${doc().aperto}`, ui.mostra === 'segno')}</span></div>
     <div class="riga avvolgi"><span class="q4 parole"><i>in che forma</i>${parola('uscita:png', 'immagine PNG', u.tipo === 'png')}${parola('uscita:svg', 'SVG con la penna', u.tipo === 'svg')}${parola('uscita:linee', 'SVG linee pulite', u.tipo === 'linee')}</span></div>
-    <div class="riga avvolgi">${u.tipo === 'png' ? `<span class="q4 parole"><i>finezza</i>${[150, 300, 600].map((n) => parola(`dpi:${n}`, `${n} dpi`, u.dpi === n)).join('')}</span>` : ''}${u.tipo !== 'linee' ? parola('con-carta', u.carta ? 'con la carta' : 'senza carta', u.carta) : ''}<span class="nota">${ui.mostra === 'foglio' ? `${f.larghezza}×${f.altezza} mm${u.tipo === 'png' ? `, ${px(f.larghezza)}×${px(f.altezza)} pixel` : ''}` : 'grande al vero'}</span></div>
+    <div class="riga avvolgi">${u.tipo === 'png' ? `<span class="q4 parole"><i>finezza</i>${[150, 300, 600].map((n) => parola(`dpi:${n}`, `${n} dpi`, u.dpi === n)).join('')}</span>` : ''}${u.tipo !== 'linee' ? parola('con-carta', u.carta ? 'con la carta' : 'senza carta', u.carta) : ''}<span class="nota">${ui.mostra === 'foglio' && !f.senza ? `${f.larghezza}×${f.altezza} mm${u.tipo === 'png' ? `, ${px(f.larghezza)}×${px(f.altezza)} pixel` : ''}` : 'grande al vero'}</span></div>
     <div class="riga"><button type="button" class="grande" data-fa="scarica">Scarica</button>${parola('salva-file', 'Salva il lavoro come file')}</div>`;
 }
 
@@ -288,13 +317,20 @@ export function cassettoAperto(): string {
   if (ui.cassetto === 'lavori') {
     const altri = memoria.elenco();
     return `${testa('I tuoi lavori')}<div class="riga">${parola('lavoro-nuovo', 'Foglio nuovo', true)}${parola('apri-file', 'Apri un file')}${parola('salva-file', 'Salva come file')}</div>
-      <p class="nota">Si salva da solo a ogni mossa. Un foglio nuovo ritrova i tuoi pezzi.</p>
+      <p class="nota">Si salva da solo a ogni mossa. Un foglio nuovo ritrova i tuoi oggetti.</p>
       <ul class="lavori">${altri.map((v) => `<li class="${v.id === d.id ? 'su' : ''}"><button type="button" data-fa="lavoro:${esc(v.id)}">${esc(v.nome)}<small>${quando(v.quando)}</small></button>${v.id === d.id ? '' : tasto(`lavoro-butta:${v.id}`, `Butta ${v.nome}`, IC.togli)}</li>`).join('')}</ul>
       <div class="riga"><button type="button" class="p ${ui.provenienza ? 'su' : ''}" data-fa="provenienza" data-testid="toggle-provenance-xray" aria-pressed="${ui.provenienza}">chi ha chiesto cosa</button></div>`;
   }
+  if (ui.cassetto === 'oggetti') {
+    const usi = usatoDa(d, d.aperto);
+    return `${testa('I tuoi oggetti')}<div class="griglia" ${p('user-explicit', 'I tuoi pezzi, uno dentro l\'altro quanto vuoi (#4, #50).')}><div class="cosa nuova"><button type="button" data-fa="nuovo"><span class="mini piu">${IC.piu}</span><span>nuovo</span></button></div>${Object.keys(d.oggetti).map((n) => `<div class="cosa ${n === d.aperto ? 'su' : ''}"><button type="button" data-fa="${esc(`apri:${n}`)}">${miniatura(n, 72) || '<svg class="mini" viewBox="0 0 56 56"></svg>'}<span>${esc(n)}</span></button></div>`).join('')}</div>
+      <p class="nota">Nuovo = un foglio bianco: disegni, e quello che disegni è l'oggetto. Poi lo puoi attaccare a un altro.</p>
+      <div class="riga avvolgi"><label class="num largo"><input data-in="nome-oggetto" value="${esc(d.aperto)}" aria-label="Nome dell'oggetto aperto" autocomplete="off"></label>${conNome('duplica', 'fanne un altro', IC.copia)}${conNome('elimina', 'butta', IC.togli)}</div>${usi.length ? `<p class="nota">«${esc(d.aperto)}» è usato in ${usi.map(esc).join(', ')}: se lo cambi, cambia anche lì.</p>` : ''}
+      <div class="riga"><b>Esempi</b><span class="piano">si aprono e li cambi</span></div><div class="griglia">${ESEMPI.map(unEsempio).join('')}</div>`;
+  }
   if (ui.cassetto === 'foglio') {
     const f = d.foglio;
-    return `${testa('Il foglio')}<div class="riga formati">${FOGLI.map((q) => parola(`formato:${q.nome}`, `${q.nome} · ${q.l}×${q.a}`, q.l === f.larghezza && q.a === f.altezza)).join('')}${parola('gira-foglio', 'gira')}</div><div class="riga">${numeroIn('foglio-l', f.larghezza, 'mm', 'larghezza')}${numeroIn('foglio-a', f.altezza, 'mm', 'altezza')}</div>`;
+    return `${testa('Il foglio')}<p class="nota">La tela non finisce. Il foglio è l'inquadratura: decide cosa esce quando esporti. Sul disegno lo sposti dal nome e lo allarghi dall'angolo.</p><div class="riga">${parola('senza', 'nessun foglio', !!f.senza)}${parola('centra', 'mettilo attorno al disegno')}</div><div class="riga formati">${FOGLI.map((q) => parola(`formato:${q.nome}`, `${q.nome} · ${q.l}×${q.a}`, !f.senza && q.l === f.larghezza && q.a === f.altezza)).join('')}${parola('gira-foglio', 'gira')}</div><div class="riga">${numeroIn('foglio-l', f.larghezza, 'mm', 'larghezza')}${numeroIn('foglio-a', f.altezza, 'mm', 'altezza')}</div>`;
   }
   if (ui.cassetto === 'penna') {
     const i = d.inchiostro;
@@ -302,8 +338,7 @@ export function cassettoAperto(): string {
     return `${testa(nomePenna(i.penna))}<div class="riga" ${p('user-explicit', 'Rompere le penne per renderle non naturali (#43).')}>${parola('rompi', i.rotta ? 'penna rotta: senza limiti' : 'rompi la penna', i.rotta)}${parola('penna-nuova', 'com\'era')}</div><div class="manopole lunghe">${ha.map((q) => manopola(q.key)).join('')}</div>`;
   }
   if (ui.cassetto === 'valori') {
-    const id = ui.fase === 'oggetto' && ui.luogo?.tipo !== 'punta' ? ui.luogo?.id : ui.mossa;
-    const m = mossa(id ?? null);
+    const m = mossa();
     if (!m) return '';
     const linea = lib()[m.cosa]?.tipo === 'linea';
     const riga = (dove: string, nome: string, unita: string, partenza: number, min: number | undefined, max: number | undefined): string => {
@@ -336,5 +371,3 @@ function quando(t: number): string {
   const ora = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   return d.toDateString() === oggi.toDateString() ? `oggi alle ${ora}` : `${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}, ${ora}`;
 }
-
-export { TESTE, miniaturaFoglio };

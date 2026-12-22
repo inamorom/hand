@@ -8,7 +8,7 @@
 
 import { LIBRERIA } from './pezzi';
 import { segnoVuoto } from './modello';
-import type { Foglio } from './calcolo';
+import type { Foglio } from './foglio';
 import type { Libreria, Oggetto } from '../core/grammatica';
 import type { PaperKind, PaperSheetTone, PenParams, PenStrategyId } from '../core/types';
 
@@ -35,6 +35,8 @@ export interface Lavoro {
   oggetti: Record<string, Oggetto>;
   /** Quale si sta disegnando. */
   aperto: string;
+  /** Quanto varia ogni oggetto da una copia all'altra, 0…1. Vale dove una mossa non dice il suo ±. */
+  varia: Record<string, number>;
   foglio: Foglio;
   inchiostro: Inchiostro;
 }
@@ -59,6 +61,10 @@ export const foglioNuovo = (): Foglio => ({
   copie: {},
 });
 
+/** Quanto varia un oggetto appena nato. */
+export const VARIA = 0.35;
+export const quantoVaria = (d: Lavoro, nome: string): number => d.varia[nome] ?? VARIA;
+
 export const inchiostroNuovo = (): Inchiostro => ({ penna: 's1-fineliner-308', ritocchi: {}, carta: 'smooth', tono: 'white', nero: true, rotta: false });
 
 export function lavoroNuovo(oggetti: Record<string, Oggetto> = {}): Lavoro {
@@ -70,6 +76,7 @@ export function lavoroNuovo(oggetti: Record<string, Oggetto> = {}): Lavoro {
     nome: 'Senza nome',
     oggetti: { ...oggetti, [aperto]: { ...segnoVuoto(), nome: aperto } },
     aperto,
+    varia: {},
     foglio: foglioNuovo(),
     inchiostro: inchiostroNuovo(),
   };
@@ -122,7 +129,12 @@ export function rinomina(d: Lavoro, da: string, voluto: string): Lavoro {
   return {
     ...d,
     aperto: d.aperto === da ? a : d.aperto,
-    foglio: { ...d.foglio, insieme: d.foglio.insieme.map((n) => (n === da ? a : n)) },
+    varia: Object.fromEntries(Object.entries(d.varia).map(([k, v]) => [k === da ? a : k, v])),
+    foglio: {
+      ...d.foglio,
+      insieme: d.foglio.insieme.map((n) => (n === da ? a : n)),
+      copie: Object.fromEntries(Object.entries(d.foglio.copie).map(([k, c]) => [k, c.posata?.oggetto === da ? { ...c, posata: { ...c.posata, oggetto: a } } : c])),
+    },
     oggetti: Object.fromEntries(
       Object.entries(d.oggetti).map(([k, o]) => {
         const parti = o.parti.map((p) => (p.oggetto === da ? { ...p, oggetto: a } : p));
@@ -133,11 +145,26 @@ export function rinomina(d: Lavoro, da: string, voluto: string): Lavoro {
   };
 }
 
-/** I segni che crescono sul foglio: quelli scelti, o quello aperto. */
-export function sulFoglio(d: Lavoro): Record<string, Oggetto> {
+/** Fa posto a oggetti arrivati da fuori (un esempio, un pezzo pronto): chi ha un nome gia' preso ne prende un altro, dappertutto. */
+export function accogli(d: Lavoro, nuovi: Record<string, Oggetto>): { d: Lavoro; nomi: Record<string, string> } {
+  const oggetti = { ...d.oggetti };
+  const nomi: Record<string, string> = {};
+  for (const k of Object.keys(nuovi)) {
+    nomi[k] = nomeLibero(k, oggetti);
+    oggetti[nomi[k]] = nuovi[k];
+  }
+  for (const [k, a] of Object.entries(nomi)) {
+    let o: unknown = nuovi[k];
+    for (const [da, x] of Object.entries(nomi)) o = cambiaNomi(o, da, x);
+    oggetti[a] = { ...(o as Oggetto), nome: a };
+  }
+  return { d: { ...d, oggetti }, nomi };
+}
+
+/** Gli oggetti che la regola fa crescere sulla tela: quelli scelti, o quello aperto. */
+export function sulFoglio(d: Lavoro): string[] {
   const scelti = d.foglio.insieme.filter((n) => !eVuoto(d.oggetti[n]));
-  const nomi = scelti.length ? scelti : eVuoto(d.oggetti[d.aperto]) ? [] : [d.aperto];
-  return Object.fromEntries(nomi.map((n) => [n, d.oggetti[n]]));
+  return scelti.length ? scelti : eVuoto(d.oggetti[d.aperto]) ? [] : [d.aperto];
 }
 
 // --- File ----------------------------------------------------------------------
@@ -164,6 +191,8 @@ export function leggiLavoro(testo: string): Lavoro {
     nome: v.nome ?? base.nome,
     oggetti: aperto ? buoni : base.oggetti,
     aperto: aperto ?? base.aperto,
+    // Prima "quanto diversi" era uno solo per tutto il foglio.
+    varia: v.varia ?? (aperto && typeof f.diversi === 'number' ? Object.fromEntries(Object.keys(buoni).map((n) => [n, f.diversi as number])) : {}),
     foglio: { ...base.foglio, ...f, terra: { ...base.foglio.terra, ...(f.terra ?? {}) } },
     inchiostro: { ...base.inchiostro, ...(v.inchiostro ?? {}) },
   };

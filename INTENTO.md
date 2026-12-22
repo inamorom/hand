@@ -226,7 +226,7 @@
 
 ---
 
-### Tema 4d · Interfaccia nuova: chiara, con un percorso definito, potente e libera *(21/12/2026 · `#98–#105`)*
+### Tema 4d · Interfaccia nuova: chiara, con un percorso definito, potente e libera *(21–22/12/2026 · `#98–#106`)*
 
 - **`[#98]`** *(21/12/2026 — cerca dei problemi: almeno 50, su interfaccia, percorso, generalizzazione, esecuzione, bellezza)*:
   > Ora ti farò condividere tutto l'ultimo lavoro da Agy Continua con il lavoro. Fammi delle domande. Il nostro obiettivo è quello di... Cioè, trova almeno 50 problemi da risolvere. Non capisco se la interfaccia grafica è chiara. A me non sembra chiara. Trova 50 problemi da risolvere anche sull'interfaccia grafica, sul workflow, sulla chiarezza del workflow, sulla generalizzazione, sull'esecuzione, sulla bellezza, su tutto quello che vuoi. Estremizza la parallelizzazione dei problemi, vai, divertiti.
@@ -252,7 +252,10 @@
 - **`[#105]`** *(21/12/2026 — sulle cinque macrofasi segno, oggetto, foglio, inchiostro, esporta)*:
   > Per me così va bene per adesso. La parte disegno oggetto che non è ben chiara. Il punto che poi queste sono le macrofasi nel workflow. Tu devi avere delle idee precise di tutti i momenti in cui puoi decidere qualcosa.
 
-Su due schede con risposte pronte, lo stesso giorno, Gio ha scelto l'interfaccia "A con la partitura di B" (dita sul disegno, partitura sotto per la precisione) e "Sì, riparali" per i guasti che non chiedono scelte sue, in bozze separate: in `main` non entra niente senza di lui.
+- **`[#106]`** *(22/12/2026, dopo aver provato `segno.html` — la variazione si deve vedere e gestire a mano, segno e oggetto sono la stessa cosa, canvas infinito, pressione e inclinazione visibili, è lento)*:
+  > è ancora poco intuitivo non capisco come gestico la variazione manualmente, Immagino tipo che ci sia un cerchio che posso rendere più grande intorno ad ogni punto per dire a questo punto si può spostare in quest'area, o questo dico una cazzata, oppure dei fan che dicono ma questo è l'angolo in cui varia, cioè quello che voglio visualizzare è non solo la forma definita ma anche come varia. Quella che mi interessa di più vedere magari a destra, quindi per vedere un'animazione costante del jitter che il singolo oggetto ha. Poi tu mi dai già una libreria di oggetti predefiniti, ma che sono, a parte che sono brutti, ma poi non mi permette, non ho capito come li creo. E l'aggiunzione tra diversi oggetti deve essere studiata meglio, e non lo so, non sono sicuro della separazione delle prime due fasi tra segno e oggetto, quando nella mia testa sono la stessa cosa. La disposizione in un canvas mettila che è infinita, che magari poi puoi inquadrare con la dimensione di un foglio. Avevamo detto che anche i valori tipo di inclinazione, di pressione della penna poi sono parametrizzabili all'interno della curva, quindi anche quelli devo poter vedere. Per adesso questo già mi sembra tanto da fare, e poi è lento, ottimizzalo, rendilo più veloce.
+
+Su due schede con risposte pronte, il 21/12, Gio ha scelto l'interfaccia "A con la partitura di B" (dita sul disegno, partitura sotto per la precisione) e "Sì, riparali" per i guasti che non chiedono scelte sue, in bozze separate: in `main` non entra niente senza di lui.
 
 ---
 

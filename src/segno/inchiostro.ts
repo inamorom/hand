@@ -18,17 +18,25 @@ const cache = new Map<string, EvaluatedStroke>();
 
 export const PX_PER_MM = 14;
 
-function firma(s: Stroke, i: Inchiostro, finezza: number): string {
-  let h = 5381;
-  const t = JSON.stringify([s.spine, s.envelopes ?? 0, s.solvedEnvelopeSplines ?? 0, s.wobble ?? 0, s.penOverrides ?? 0, i.ritocchi[s.penId] ?? 0]);
-  let g = 52711;
-  for (let k = 0; k < t.length; k++) {
-    const c = t.charCodeAt(k);
-    h = Math.imul(h, 33) ^ c;
-    g = Math.imul(g, 31) + c;
+/** La forma di un tratto in due numeri: si calcola una volta, il tratto non cambia mai. */
+const forme = new WeakMap<Stroke, string>();
+function formaDi(s: Stroke): string {
+  let f = forme.get(s);
+  if (f === undefined) {
+    let h = 5381;
+    let g = 52711;
+    const t = JSON.stringify([s.spine, s.envelopes ?? 0, s.solvedEnvelopeSplines ?? 0, s.wobble ?? 0, s.penOverrides ?? 0]);
+    for (let k = 0; k < t.length; k++) {
+      const c = t.charCodeAt(k);
+      h = Math.imul(h, 33) ^ c;
+      g = Math.imul(g, 31) + c;
+    }
+    f = `${h}|${g}`;
+    forme.set(s, f);
   }
-  return `${s.penId}|${i.carta}|${i.tono}|${i.nero}|${finezza}|${s.id}|${s.seed}|${h}|${g}`;
+  return f;
 }
+const firma = (s: Stroke, i: Inchiostro, finezza: number): string => `${s.penId}|${i.carta}|${i.tono}|${i.nero}|${finezza}|${s.id}|${s.seed}|${JSON.stringify(i.ritocchi[s.penId] ?? 0)}|${formaDi(s)}`;
 
 /** Un tratto con la penna vera. */
 export function inchiostra(s: Stroke, i: Inchiostro, finezza = PX_PER_MM): EvaluatedStroke {

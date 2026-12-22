@@ -25,13 +25,24 @@ import type {
   Scelta,
 } from '../core/grammatica';
 
-export type TipoMossa = 'curva' | 'occhiello' | 'punto' | 'baffi' | 'oggetto' | 'salto';
+export type TipoMossa = 'curva' | 'occhiello' | 'punto' | 'baffi' | 'corona' | 'oggetto' | 'salto';
 /** Una scelta con il suo peso; `null` = niente. */
 export type Pesata = [string | null, number];
 /** Tra piu' cose: a caso, una per volta in giro, o dalla prima all'ultima. */
 export type Modo = 'caso' | 'turno' | 'ordine';
 /** I quattro modi di passare da una mossa alla prossima (regola 3): penna alzata, spigolo, liscio, molto liscio. */
 export type Passaggio4 = 'stacco' | 'spigolo' | 'liscio' | 'molto-liscio';
+
+export interface CasoDellaMossa {
+  /** ± mm sulla lunghezza. */
+  l: number | null;
+  /** ± gradi sul giro. */
+  g: number | null;
+  /** ± sulla grandezza (1 = il doppio e niente). */
+  k: number | null;
+  /** ± gradi su come si attacca. */
+  a: number | null;
+}
 
 export interface Mossa {
   /** Nome della regola, o della parte da cui il segno comincia. */
@@ -47,7 +58,8 @@ export interface Mossa {
   g: number;
   volte: number;
   grandezza: number;
-  caso: boolean;
+  /** Quanto varia da una copia all'altra, se l'ha deciso Gio per questa mossa; `null` = decide "quanto varia" dell'oggetto. */
+  caso: CasoDellaMossa;
   specchiato: boolean;
   passaggio: Passaggio4;
   distanza: number;
@@ -69,8 +81,13 @@ export interface Rami {
   modo: Modo;
   quali: Quali;
   angolo: number;
-  /** Tutti dalla stessa parte, o uno di qua e uno di la'. */
+  /** Tutti dalla stessa parte, o uno di qua e uno di la'. In una corona: tutti uguali, o uno si' e uno no allo specchio. */
   alterni: boolean;
+  /** Vuoto fra la linea e quello che cresce, mm. */
+  distanza: number;
+  /** ± gradi e ± grandezza da uno all'altro; `null` = come varia l'oggetto. */
+  casoA: number | null;
+  casoK: number | null;
   da: number;
   a: number;
   grandezza: number;
@@ -88,12 +105,20 @@ export const numero = (v: unknown, partenza = 0): number => {
   return partenza;
 };
 
-const casoDi = (v: unknown): number => (v && typeof v === 'object' && typeof (v as { caso?: unknown }).caso === 'number' ? (v as { caso: number }).caso : 0);
-
 /** Cambia il numero e lascia stare come varia da una copia all'altra. */
 const metti = (vecchio: unknown, n: number): Num => {
-  const c = casoDi(vecchio);
-  return c ? { fisso: n, caso: c } : n;
+  const c = casoScritto(vecchio);
+  return c === null ? n : { fisso: n, caso: c };
+};
+/** Il ± scritto in un valore. Anche 0 e' una decisione: "questo non varia". */
+export const casoScritto = (v: unknown): number | null => (v && typeof v === 'object' && typeof (v as { caso?: unknown }).caso === 'number' ? (v as { caso: number }).caso : null);
+/** Scrive o toglie il ±, e lascia stare chi va a turno, per ordine o a passi. */
+const conIlCaso = (v: unknown, partenza: number, c: number | null): Num => {
+  if (v && typeof v === 'object' && ('turno' in v || 'ordine' in v || 'passi' in v)) {
+    const { caso: _via, ...resto } = v as { caso?: number };
+    return (c === null ? resto : { ...resto, caso: c }) as Num;
+  }
+  return c === null ? numero(v, partenza) : { fisso: numero(v, partenza), caso: c };
 };
 
 export function scelteDi(s: Scelta<string | null>): Pesata[] {
@@ -128,7 +153,7 @@ const GIU: Record<Continuita, Passaggio4> = {
   'liscio-in-curvatura': 'molto-liscio',
 };
 
-const nomeDeiRami = (id: string): string => `${id} rami`;
+export const nomeDeiRami = (id: string): string => `${id} rami`;
 
 /** Le regole in catena, dalla partenza alla punta. */
 function catena(segno: Oggetto): Regola[] {
@@ -151,15 +176,17 @@ function leggi(lib: Libreria, segno: Oggetto, id: string, sede: 'parte' | 'regol
   const l = r['passaggi/allunga/di'] ?? delPasso(def, 'allunga', 'di') ?? 1;
   const g = r['passaggi/piega/gradi'] ?? delPasso(def, 'piega', 'gradi') ?? 0;
   const gradi = numero(g);
-  const tipo: TipoMossa = scelte.length === 1 && base ? (Math.abs(gradi) > 200 ? 'occhiello' : 'curva') : primo === 'Avvio' ? 'salto' : primo === 'Punto' ? 'punto' : primo === 'Baffi' && scelte.length === 1 ? 'baffi' : 'oggetto';
+  const tipo: TipoMossa = scelte.length === 1 && base ? (Math.abs(gradi) > 200 ? 'occhiello' : 'curva') : primo === 'Avvio' ? 'salto' : primo === 'Punto' ? 'punto' : primo === 'Baffi' && scelte.length === 1 ? 'baffi' : primo === 'Centro' && scelte.length === 1 ? 'corona' : 'oggetto';
   const ventaglio = r['parte/centro/aperture/ventaglio/direzione'] as { ordine?: Grafico } | undefined;
   const nodi = ventaglio?.ordine;
   const continuita = (typeof come.continuita === 'string' ? come.continuita : 'liscio') as Continuita;
   const ramo = segno.regole.find((q) => q.nome === nomeDeiRami(id));
-  const quante = Math.round(numero(r['aperture/rami/quante']));
+  const gruppo = tipo === 'corona' ? 'giro' : 'rami';
+  const quante = Math.round(numero(r[`aperture/${gruppo}/quante`]));
   const v = Math.max(1, Math.round(numero(volte, 1)));
   const bloccata = segno.etichette?.includes(ferma(id)) ?? false;
-  const direzione = r['aperture/rami/direzione'] as { turno?: number[] } | number | undefined;
+  const direzione = r[`aperture/${gruppo}/direzione`] as { turno?: number[]; ordine?: Grafico; anello?: boolean } | number | undefined;
+  const giro = typeof direzione === 'object' && direzione.ordine?.length ? (direzione.anello ? 360 : direzione.ordine[direzione.ordine.length - 1].v - direzione.ordine[0].v) : null;
   return {
     id,
     sede,
@@ -171,7 +198,12 @@ function leggi(lib: Libreria, segno: Oggetto, id: string, sede: 'parte' | 'regol
     g: gradi,
     volte: v,
     grandezza: numero(r['oggetto/grandezza'], 1),
-    caso: casoDi(r['passaggi/allunga/di']) > 0 || casoDi(r['oggetto/grandezza']) > 0,
+    caso: {
+      l: ((c) => (c === null ? null : c * (base ?? 0)))(casoScritto(r['passaggi/allunga/di'])),
+      g: casoScritto(r['passaggi/piega/gradi']),
+      k: casoScritto(r['oggetto/grandezza']),
+      a: casoScritto(come.angolo),
+    },
     specchiato: r['oggetto/specchiato'] === true,
     passaggio: come.stacco === true ? 'stacco' : GIU[continuita],
     distanza: numero(come.distanza),
@@ -187,8 +219,11 @@ function leggi(lib: Libreria, segno: Oggetto, id: string, sede: 'parte' | 'regol
             scelte: scelteDi(ramo.cosa),
             modo: modoDi(ramo.cosa),
             quali: ramo.dove.quali ?? 'tutte',
-            angolo: numero(direzione, 55),
-            alterni: direzione === undefined || (typeof direzione === 'object' && (direzione.turno?.length ?? 0) > 1),
+            angolo: giro ?? numero(direzione, 55),
+            alterni: tipo === 'corona' ? typeof ramo.ritocchi?.['oggetto/specchiato'] === 'object' : direzione === undefined || (typeof direzione === 'object' && (direzione.turno?.length ?? 0) > 1),
+            distanza: numero(ramo.come?.distanza),
+            casoA: casoScritto(ramo.come?.angolo),
+            casoK: casoScritto(ramo.ritocchi?.['oggetto/grandezza']),
             da: numero(r['aperture/rami/da'], 15),
             a: numero(r['aperture/rami/a'], 85),
             grandezza: numero(ramo.ritocchi?.['oggetto/grandezza'], 1),
@@ -308,6 +343,15 @@ export const conGiunto = (segno: Oggetto, m: Mossa, distanza: number, angolo: nu
     },
   }));
 
+/** Come si attacca, detto con la mano: tirato in fuori si stacca, girato fa spigolo, rimesso dritto torna liscio. */
+export function conAttacco(segno: Oggetto, m: Mossa, distanza: number, angolo: number): Oggetto {
+  const via = distanza > 0.3;
+  const dritto = !via && Math.abs(angolo) < 6 && !m.caso.a;
+  const p: Passaggio4 = via ? 'stacco' : dritto ? (m.passaggio === 'molto-liscio' ? 'molto-liscio' : 'liscio') : 'spigolo';
+  const s = p === m.passaggio ? segno : conPassaggio(segno, m, p);
+  return conGiunto(s, { ...m, passaggio: p }, distanza, dritto ? 0 : angolo);
+}
+
 /** Gira dall'altra parte. */
 export function specchiata(lib: Libreria, segno: Oggetto, m: Mossa): Oggetto {
   if (m.tipo === 'curva' || m.tipo === 'occhiello') return conForma(lib, segno, m, m.l, -m.g);
@@ -316,17 +360,70 @@ export function specchiata(lib: Libreria, segno: Oggetto, m: Mossa): Oggetto {
   });
 }
 
-/** Quanto cambia da una copia all'altra: si scrive nel valore stesso, come dappertutto nella grammatica. */
-export function conCaso(lib: Libreria, segno: Oggetto, m: Mossa, si: boolean): Oggetto {
+/** Quanto varia questa mossa da una copia all'altra: si scrive nei valori stessi. `null` = torna a decidere l'oggetto. */
+export function conCaso(lib: Libreria, segno: Oggetto, m: Mossa, c: Partial<CasoDellaMossa>): Oggetto {
   const def = lib[m.cosa];
-  return ritocca(segno, m.id, (r) => {
-    if (m.tipo === 'curva' || m.tipo === 'occhiello') {
-      const l = numero(r['passaggi/allunga/di'] ?? delPasso(def, 'allunga', 'di'), 1);
-      const g = numero(r['passaggi/piega/gradi'] ?? delPasso(def, 'piega', 'gradi'));
-      r['passaggi/allunga/di'] = si ? { fisso: l, caso: l * 0.32 } : l;
-      r['passaggi/piega/gradi'] = si ? { fisso: g, caso: Math.abs(g) * 0.15 + 8 } : g;
-    } else r['oggetto/grandezza'] = si ? { fisso: m.grandezza, caso: m.grandezza * 0.32 } : m.grandezza;
+  const base = basePiegata(def) ?? 10;
+  let s = ritocca(segno, m.id, (r) => {
+    if (c.l !== undefined) r['passaggi/allunga/di'] = conIlCaso(r['passaggi/allunga/di'] ?? delPasso(def, 'allunga', 'di'), 1, c.l === null ? null : stringi(c.l, 0, LUNGHEZZA.max) / base);
+    if (c.g !== undefined) r['passaggi/piega/gradi'] = conIlCaso(r['passaggi/piega/gradi'] ?? delPasso(def, 'piega', 'gradi'), 0, c.g === null ? null : stringi(c.g, 0, 360));
+    if (c.k !== undefined) r['oggetto/grandezza'] = conIlCaso(r['oggetto/grandezza'], 1, c.k === null ? null : stringi(c.k, 0, 3));
   });
+  if (c.a !== undefined) {
+    const a = c.a === null ? null : stringi(c.a, 0, 180);
+    s = cambiaRegola(s, m.id, (r) => {
+      const come = { ...(r.come ?? {}), angolo: conIlCaso(r.come?.angolo, 0, a) };
+      // Un attacco liscio segue la linea: per girare di qua e di la' deve poter fare spigolo.
+      if (a && come.stacco !== true && (come.continuita === undefined || come.continuita !== 'spigolo')) come.continuita = 'spigolo';
+      return { ...r, come };
+    });
+  }
+  return s;
+}
+
+/** Quanto varia davvero: quello scritto nella mossa, altrimenti quello che chiede "quanto varia" dell'oggetto (0…1). */
+export function casoVero(m: Mossa, quanto: number): { l: number; g: number; k: number; a: number } {
+  const linea = m.tipo === 'curva' || m.tipo === 'occhiello';
+  return {
+    l: m.caso.l ?? (linea ? m.l * 0.3 * quanto : 0),
+    g: m.caso.g ?? (linea ? (Math.abs(m.g) * 0.12 + 14) * quanto : 0),
+    k: m.caso.k ?? (linea || m.tipo === 'salto' ? 0 : m.grandezza * 0.3 * quanto),
+    a: m.caso.a ?? 0,
+  };
+}
+export const casoDeiRami = (r: Rami, quanto: number): { a: number; k: number } => ({ a: r.casoA ?? 16 * quanto, k: r.casoK ?? r.grandezza * 0.3 * quanto });
+
+/**
+ * Lo stesso oggetto con la variazione scritta dentro, valore per valore: e' quello
+ * che si vede muovere e quello che cresce sulla tela, quindi non possono dire cose diverse.
+ */
+export function cheVaria(lib: Libreria, segno: Oggetto, quanto: number): Oggetto {
+  let s = segno;
+  for (const m of mosse(lib, segno)) {
+    const c = casoVero(m, quanto);
+    if (m.tipo === 'curva' || m.tipo === 'occhiello') s = conCaso(lib, s, m, { l: c.l, g: c.g });
+    else if (m.tipo !== 'salto') s = conCaso(lib, s, m, { k: c.k });
+    const r = m.rami;
+    if (r) {
+      const v = casoDeiRami(r, quanto);
+      s = cambiaRegola(s, nomeDeiRami(m.id), (q) => ({
+        ...q,
+        come: { ...(q.come ?? {}), continuita: v.a ? 'spigolo' : (q.come?.continuita ?? 'liscio'), angolo: conIlCaso(q.come?.angolo, 0, v.a) },
+        ritocchi: { ...(q.ritocchi ?? {}), 'oggetto/grandezza': conIlCaso(q.ritocchi?.['oggetto/grandezza'], 1, v.k) },
+      }));
+    }
+  }
+  return s;
+}
+
+/** Lo stesso oggetto senza niente a caso: la forma definita, quella che si tocca e si tira. */
+export function cheStaFermo<T>(v: T): T {
+  if (Array.isArray(v)) return v.map(cheStaFermo) as T;
+  if (!v || typeof v !== 'object') return v;
+  const o = v as Record<string, unknown>;
+  const fuori: Record<string, unknown> = {};
+  for (const [k, x] of Object.entries(o)) if (!(k === 'caso' && typeof x === 'number')) fuori[k] = cheStaFermo(x);
+  return fuori as T;
 }
 
 let conta = 0;
@@ -338,7 +435,8 @@ const nomeNuovo = (segno: Oggetto): string => {
 };
 
 /** Una mossa nuova dopo un'altra (in punta, se non si dice dove). Restituisce anche il suo nome. */
-export function aggiungi(segno: Oggetto, dopo: string | null, nuova: Omit<Regola, 'nome' | 'dove'>): { segno: Oggetto; id: string } {
+export type MossaNuova = Omit<Regola, 'nome' | 'dove'> & { attorno?: Omit<Regola, 'nome' | 'dove'> };
+export function aggiungi(segno: Oggetto, dopo: string | null, { attorno, ...nuova }: MossaNuova): { segno: Oggetto; id: string } {
   const id = nomeNuovo(segno);
   const righe = catena(segno);
   const da = dopo ?? righe[righe.length - 1]?.nome ?? segno.parti[0].id;
@@ -347,6 +445,7 @@ export function aggiungi(segno: Oggetto, dopo: string | null, nuova: Omit<Regola
   const posto = seguente ? regole.findIndex((r) => r.nome === seguente.nome) : regole.length;
   // Le regole si calcolano nell'ordine in cui sono scritte: la nuova va prima di quella che la segue.
   regole.splice(posto, 0, { nome: id, dove: { parte: da, etichetta: 'fine', quali: 'ultima' }, ...nuova });
+  if (attorno) regole.push({ nome: nomeDeiRami(id), dove: { parte: id, etichetta: 'giro' }, ...attorno });
   return { segno: { ...segno, regole }, id };
 }
 
@@ -367,19 +466,59 @@ export function togli(segno: Oggetto, m: Mossa): Oggetto {
 /** Qualcosa che cresce lungo la mossa: un gruppo di aperture e una regola che ci attacca un oggetto. */
 export function conRami(segno: Oggetto, m: Mossa, rami: Mossa['rami']): Oggetto {
   const nome = nomeDeiRami(m.id);
+  const corona = m.tipo === 'corona';
+  const g = corona ? 'aperture/giro' : 'aperture/rami';
   const senza: Oggetto = { ...segno, regole: segno.regole.filter((r) => r.nome !== nome) };
   const conAperture = ritocca(senza, m.id, (r) => {
-    r['aperture/rami/quante'] = rami ? Math.round(stringi(rami.quante, 1, 40)) : undefined;
-    r['aperture/rami/direzione'] = rami ? (rami.alterni ? { turno: [rami.angolo, -rami.angolo] } : rami.angolo) : undefined;
-    r['aperture/rami/da'] = rami ? rami.da : undefined;
-    r['aperture/rami/a'] = rami ? rami.a : undefined;
+    r[`${g}/quante`] = rami ? Math.round(stringi(rami.quante, 1, 60)) : undefined;
+    if (corona) {
+      r[`${g}/direzione`] = rami ? aGiro(rami.angolo) : undefined;
+      return;
+    }
+    r[`${g}/direzione`] = rami ? (rami.alterni ? { turno: [rami.angolo, -rami.angolo] } : rami.angolo) : undefined;
+    r[`${g}/da`] = rami ? rami.da : undefined;
+    r[`${g}/a`] = rami ? rami.a : undefined;
   });
   if (!rami || rami.scelte.length === 0) return conAperture;
-  const regola: Regola = { nome, dove: { parte: m.id, etichetta: 'rami', quali: rami.quali }, cosa: sceltaDa(rami.scelte, rami.modo), come: { stacco: false, continuita: 'liscio' }, ritocchi: { 'oggetto/grandezza': rami.grandezza } };
   // Le altre variabili che qualcuno ha scritto sui rami restano.
   const vecchia = segno.regole.find((r) => r.nome === nome);
-  return { ...conAperture, regole: [...conAperture.regole, vecchia ? { ...vecchia, dove: { ...vecchia.dove, ...regola.dove }, cosa: regola.cosa, ritocchi: { ...vecchia.ritocchi, 'oggetto/grandezza': metti(vecchia.ritocchi?.['oggetto/grandezza'], rami.grandezza) } } : regola] };
+  const distanza = metti(vecchia?.come?.distanza, stringi(rami.distanza, 0, 120));
+  const regola: Regola = {
+    ...(vecchia ?? {}),
+    nome,
+    dove: { ...(vecchia?.dove ?? {}), parte: m.id, etichetta: corona ? 'giro' : 'rami', quali: rami.quali },
+    cosa: sceltaDa(rami.scelte, rami.modo),
+    come: { continuita: 'liscio', ...(vecchia?.come ?? {}), stacco: rami.distanza > 0, distanza },
+    ritocchi: { ...(vecchia?.ritocchi ?? {}), 'oggetto/grandezza': metti(vecchia?.ritocchi?.['oggetto/grandezza'], rami.grandezza) },
+  };
+  if (corona && regola.ritocchi) {
+    if (rami.alterni) regola.ritocchi['oggetto/specchiato'] = { turno: [false, true] };
+    else if (typeof regola.ritocchi['oggetto/specchiato'] === 'object') delete regola.ritocchi['oggetto/specchiato'];
+  }
+  return { ...conAperture, regole: [...conAperture.regole, regola] };
 }
+
+/** ± da un ramo all'altro. */
+export const conCasoDeiRami = (segno: Oggetto, m: Mossa, c: { a?: number | null; k?: number | null }): Oggetto =>
+  cambiaRegola(segno, nomeDeiRami(m.id), (r) => ({
+    ...r,
+    ...(c.a !== undefined ? { come: { ...(r.come ?? {}), ...(c.a ? { continuita: 'spigolo' as const } : {}), angolo: conIlCaso(r.come?.angolo, 0, c.a) } } : {}),
+    ...(c.k !== undefined ? { ritocchi: { ...(r.ritocchi ?? {}), 'oggetto/grandezza': conIlCaso(r.ritocchi?.['oggetto/grandezza'], 1, c.k) } } : {}),
+  }));
+
+/** Le direzioni attorno a un punto: tutto il giro, o un ventaglio aperto di tanto. */
+const aGiro = (gradi: number): Num => {
+  const a = stringi(gradi, 0, 360);
+  const retta = (da: number, fino: number): Grafico => [{ u: 0, v: da, continuity: 'C0', spanMode: 'linear' }, { u: 1, v: fino, continuity: 'C0', spanMode: 'linear' }];
+  return a >= 359.5 ? { ordine: retta(0, 360), anello: true } : { ordine: retta(-a / 2, a / 2) };
+};
+
+/** Una cosa ripetuta attorno alla punta: petali, raggi, baffi. */
+export const corona = (cosa: string, quante: number, gradi = 360, distanza = 0.6, altro: Ritocchi = {}, come: Partial<Giunto> = {}): MossaNuova => ({
+  cosa: 'Centro',
+  ritocchi: { 'aperture/giro/quante': quante, 'aperture/giro/direzione': aGiro(gradi) },
+  attorno: { cosa, come: { continuita: 'liscio', stacco: distanza > 0, distanza, ...come }, ritocchi: { 'oggetto/grandezza': 1, ...altro } },
+});
 
 const ritocchiDi = (segno: Oggetto, m: Pick<Mossa, 'id' | 'sede'>): Ritocchi =>
   (m.sede === 'parte' ? segno.parti.find((p) => p.id === m.id)?.ritocchi : segno.regole.find((q) => q.nome === m.id)?.ritocchi) ?? {};
@@ -468,16 +607,15 @@ export const conValoreAlGiunto = (segno: Oggetto, m: Mossa, c: Canale, v: Contin
   cambiaRegola(segno, m.id, (r) => ({ ...r, come: { ...(r.come ?? {}), valori: { ...(r.come?.valori ?? {}), [c]: v } } }));
 
 /** Le mosse nuove che la tastiera aggiunge. */
-export const TASTI: Array<{ id: string; nome: string; regola: (dopoG: number) => Omit<Regola, 'nome' | 'dove'> }> = [
+export const TASTI: Array<{ id: string; nome: string; regola: (dopoG: number) => MossaNuova }> = [
   { id: 'dritto', nome: 'dritto', regola: () => ({ cosa: 'Curva', ritocchi: { 'passaggi/allunga/di': 2.5, 'passaggi/piega/gradi': 0 } }) },
   { id: 'curva', nome: 'curva', regola: (g) => ({ cosa: 'Curva', ritocchi: { 'passaggi/allunga/di': 2.8, 'passaggi/piega/gradi': g > 0 ? -80 : 80 } }) },
-  { id: 'occhiello', nome: 'occhiello', regola: () => ({ cosa: 'Occhiello a goccia', ritocchi: { 'passaggi/allunga/di': 5.5, 'passaggi/piega/gradi': 292 } }) },
+  { id: 'occhiello', nome: 'occhiello', regola: () => ({ cosa: 'Occhiello schiacciato', ritocchi: { 'passaggi/allunga/di': 5.5, 'passaggi/piega/gradi': 335 } }) },
   { id: 'punto', nome: 'punto', regola: () => ({ cosa: 'Punto', come: { stacco: true, distanza: 2.6 } }) },
-  { id: 'baffi', nome: 'baffi', regola: () => ({ cosa: 'Baffi', come: { stacco: true, distanza: 0.4 } }) },
-  { id: 'oggetto', nome: 'oggetto', regola: () => ({ cosa: 'Gomitolo' }) },
+  { id: 'corona', nome: 'in giro', regola: () => corona('Petalo tondo', 6, 360, 2.4) },
 ];
 
-export function daElenco(lista: Array<Omit<Regola, 'nome' | 'dove'>>, angolo = 0): Oggetto {
+export function daElenco(lista: MossaNuova[], angolo = 0): Oggetto {
   let s = segnoVuoto();
   s.parti[0].angolo = angolo;
   for (const r of lista) s = aggiungi(s, null, r).segno;
@@ -492,18 +630,3 @@ export const curva = (l: number, g: number, angolo = 0): Omit<Regola, 'nome' | '
   ritocchi: { 'passaggi/allunga/di': l / 10, 'passaggi/piega/gradi': g },
   ...(angolo ? { come: { continuita: 'spigolo' as const, angolo } } : {}),
 });
-
-/** I segni da cui si puo' partire. */
-export const PARTENZE: Array<{ nome: string; segno: () => Oggetto }> = [
-  {
-    nome: 'Occhiello e baffi',
-    segno: () => daElenco([curva(46, -40), curva(40, 82), { cosa: 'Occhiello a goccia', ritocchi: { 'passaggi/allunga/di': 6.2, 'passaggi/piega/gradi': 292 } }, curva(30, 44), { cosa: 'Punto', come: { stacco: true, distanza: 2.6 } }, { cosa: 'Baffi', come: { stacco: true, distanza: 0.4 } }]),
-  },
-  { nome: 'Stelo e gomitolo', segno: () => daElenco([curva(44, -30), curva(42, 54), { cosa: 'Gomitolo' }]) },
-  { nome: 'Stelo e rosetta', segno: () => daElenco([curva(50, -36), curva(38, 62), { cosa: 'Rosetta', come: { stacco: true, distanza: 0.5 } }]) },
-  { nome: 'Occhielli in fila', segno: () => daElenco([curva(32, 40), { cosa: 'Occhiello a goccia', ritocchi: { 'passaggi/allunga/di': 3.4, 'passaggi/piega/gradi': 350 }, volte: 3 }, curva(28, -50), { cosa: 'Stella', come: { stacco: true, distanza: 2 } }]) },
-  { nome: 'Fiore a occhielli', segno: () => ({ ...segnoVuoto(), nome: 'Fiore a occhielli', parti: [{ id: 'stelo', oggetto: 'Stelo', ritocchi: { 'passaggi/allunga/di': 8.5, 'passaggi/piega/gradi': 14 } }], regole: [
-    { nome: 'occhiello', dove: { parte: 'stelo', etichetta: 'fine', quali: 'ultima' }, cosa: 'Occhiello', come: { continuita: 'spigolo', angolo: 0 }, ritocchi: { 'passaggi/allunga/di': 6.4, 'passaggi/piega/gradi': 460 } },
-    { nome: 'giro', dove: { parte: 'occhiello', etichetta: 'fine', quali: 'ultima' }, cosa: 'Giro', come: { continuita: 'spigolo', angolo: -145 }, ritocchi: { 'passaggi/allunga/di': 7.4, 'passaggi/piega/gradi': 345 } },
-  ] }) },
-];

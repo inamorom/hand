@@ -67,8 +67,8 @@ export function leggiGesto(punti: Punto[], pxPerMm: number): GestoLetto | null {
   let meglio: { pezzi: PezzoAMano[]; dir: number; scarto: number } | null = null;
   for (const [rapporto, quasi, finezza] of prove) {
     const r = prova(tagli(th, finezza), th, P, rapporto, quasi);
-    if (r && (!meglio || r.scarto < meglio.scarto * 0.6)) meglio = r;
-    if (meglio && meglio.scarto < 3.4) break;
+    if (r && (!meglio || r.scarto < meglio.scarto * 0.72)) meglio = r;
+    if (meglio && meglio.scarto < 1.7) break;
   }
   if (!meglio) return null;
   const inMm = UNITA_PX / pxPerMm;

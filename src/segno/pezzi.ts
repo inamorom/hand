@@ -51,6 +51,10 @@ export const PEZZI_DEL_SEGNO: Libreria = {
   },
   Curva: lineaPiegata('Curva', 3, -40),
   'Occhiello a goccia': lineaPiegata('Occhiello a goccia', 5.5, 292, GOCCIA),
+  // Come i petali di Gio: nasce a punta, si apre tondo, torna vicino a dove e' partito.
+  'Petalo tondo': lineaPiegata('Petalo tondo', 5.2, 262, fasce([0.12, 0.35, 0.9, 1.35, 1.55, 1.55, 1.4, 1.2, 0.9, 0.65])),
+  // Un occhiello largo e basso, non fatto col compasso.
+  'Occhiello schiacciato': lineaPiegata('Occhiello schiacciato', 5.5, 335, fasce([0.3, 0.6, 1.5, 2.1, 1.2, 0.55, 0.45, 0.9, 1.9, 1.5, 0.7, 0.3])),
   Punto: {
     tipo: 'linea',
     nome: 'Punto',
@@ -149,5 +153,3 @@ export const LIBRERIA: Libreria = Object.fromEntries(
   }),
 );
 
-/** Le teste mostrate per prime. Un segno salvato si aggiunge da solo in fondo. */
-export const TESTE = ['Stella', 'Gomitolo', 'Rosetta', 'Lobi', 'Colonna', 'Baffi', 'Anemone', 'Fiore a occhielli'];

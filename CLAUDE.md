@@ -58,12 +58,12 @@ Welcome, Claude Code! **Gio** (based in Italy) is building a unified parametric 
 ```text
 inamorom/hand/
 ├── CLAUDE.md                                # Auto-loaded project rules & PR workflow
-├── INTENTO.md                               # Gio's organized creative intent & literal messages (#1..#105)
+├── INTENTO.md                               # Gio's organized creative intent & literal messages (#1..#106)
 ├── PIANO.md                                 # Single living plan (where we are, decisions, open questions)
 ├── README.md                                # Quickstart, scripts, and system overview
 ├── index.html                               # Vite SPA shell (100% offline, 0 external CDNs)
 ├── prove.html                               # [S1/S2] Shell of the trial page (dev: /prove.html; `npm run build:prove` -> dist-prove/)
-├── segno.html                               # [S4] The one interface Gio chose: segno, oggetto, foglio, inchiostro, esporta (dev: /segno.html; `npm run build:segno` -> dist-segno/)
+├── segno.html                               # [S4] The one interface Gio chose, four phases: oggetto, tela, inchiostro, esporta (dev: /segno.html; `npm run build:segno` -> dist-segno/)
 ├── package.json                             # Vite + Vitest + TypeScript + polygon-clipping
 ├── docs/
 │   ├── handoff/                             # Reserved slot if Gio adds extra local excerpts
@@ -114,10 +114,11 @@ inamorom/hand/
 │   ├── prove/                               # [S2] Trial page (NOT the Studio): the map of each of Gio's drawings on the one grammar (#65).
 │   │                                        # modello.ts = the one list of variables (cards, rows, map; no DOM); nodi.ts (node map), disegno.ts (click on the drawing),
 │   │                                        # scheda.ts (the card), valoreUi.ts + graficoUi.ts (one control for every Valore, graphs with per-knot/per-span continuity)
-│   ├── segno/                               # [S4] Page segno.html. No model of its own: a sign is an `Oggetto` of core/grammatica, a "mossa" is one of its rules
-│   │                                        # modello.ts (edits write addresses, unknown ones survive), calcolo.ts (sign + sheet: heads avoid, soft stems bend),
-│   │                                        # mano.ts (freehand -> moves), stato.ts (document, undo, autosave, file), inchiostro.ts + esporta.ts (real pens, PNG/SVG),
-│   │                                        # palco.ts (drawing), partitura.ts (score + graphs), pannelli.ts (commands of the five phases), main.ts (hands and actions)
+│   ├── segno/                               # [S4] Page segno.html. No model of its own: a drawing is an `Oggetto` of core/grammatica, a "mossa" is one of its rules
+│   │                                        # modello.ts (edits write addresses, unknown ones survive; cheVaria/cheStaFermo), calcolo.ts (one object), foglio.ts (endless canvas, copies cached one by one),
+│   │                                        # area.ts (where each point can fall, and its orange handles), vivo.ts (the object that keeps varying), pittore.ts (quick lines), mano.ts (freehand -> moves),
+│   │                                        # stato.ts (document, undo, autosave, file), esempi.ts, inchiostro.ts + campioni.ts + esporta.ts (real pens, swatches, PNG/SVG),
+│   │                                        # palco.ts (drawing), partitura.ts (score + graphs), pannelli.ts (commands of the four phases), pagina.ts (DOM, view, redraw), azioni.ts (buttons), mani.ts (gestures), main.ts
 │   └── studio/                              # 6-tab offline Atelier Studio UI (`>=12px` typography)
 │       ├── app.ts                           # Header, Global Paper Bar, Monochrome/Slate, __HAND_APP__
 │       ├── camera.ts                        # Macro Microscope Zoom (0.75x–12x), Pan, 48px/mm re-eval

@@ -91,9 +91,9 @@ export const IC = {
   tutto: icona('M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'),
   copia: icona('M8 8h12v12H8zM4 16V4h12'),
   // Le fasi.
-  segno: icona('M5 20c1-7 9-6 9-11 0-4-6-3-5 1 1 5 7 1 9-6'),
+  pausa: icona('M9 6v12M15 6v12'),
   oggetto: icona('M12 21v-9M12 12c-5 0-6-6-3-7 2-1 3 2 3 7 0-5 1-8 3-7 3 1 2 7-3 7M12 17c2 0 4-1 5-3'),
-  foglio: icona('M6 3h12v18H6zM9 17v-5M12 17V9M15 17v-4'),
+  tela: icona('M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 16v-4M12 16V8M15 16v-3'),
   inchiostro: icona('M4 20l3-8L16 3l5 5-9 9zM7 12l5 5'),
   esporta: icona('M12 15V3M8 7l4-4 4 4M5 13v8h14v-8'),
   // I quattro passaggi tra una mossa e l'altra.

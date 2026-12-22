@@ -9,7 +9,7 @@
 
 import { ENVELOPE_CHANNEL_META, evaluateKnotGraph, resolveKnotContinuity, type EnvelopeKnot } from '../core/envelopes';
 import type { Grafico } from '../core/grammatica';
-import type { Corsia, Mossa } from './modello';
+import { casoVero, type Corsia, type Mossa } from './modello';
 
 export interface CasellaMossa {
   m: Mossa;
@@ -57,7 +57,7 @@ export function pentagramma(mosse: Mossa[], larghezza: number, altezza: number, 
     pesi[attiva] = Math.max(pesi[attiva], altre * 1.6);
   }
   const tot = pesi.reduce((a, b) => a + b, 0) || 1;
-  const k = Math.min(spazio / tot, 34);
+  const k = Math.min(spazio / tot, grande ? 110 : 34);
   let x = bordo;
   const caselle = mosse.map((m, i) => {
     const w = conLinea(m) ? pesi[i] * k : FISSA;
@@ -74,12 +74,13 @@ export const PX_PER_GRADO = (altezza: number): number => (altezza / 2 - 14) / 38
 const glifo = (m: Mossa, x: number, y: number): string => {
   const p = (d: string): string => `<path d="${d}" transform="translate(${x} ${y})" class="glifo"/>`;
   if (m.tipo === 'punto') return `<circle cx="${x}" cy="${y}" r="4" class="glifo-pieno"/>`;
+  if (m.tipo === 'corona') return `<g transform="translate(${x} ${y})" class="glifo">${[0, 60, 120, 180, 240, 300].map((a) => `<ellipse cy="-8.500" rx="3.200" ry="5" transform="rotate(${a})"/>`).join('')}</g>`;
   if (m.tipo === 'baffi') return p('M-8 0L10-14M-8 0H12M-8 0L10 14');
   if (m.tipo === 'salto') return p('M-9 6l4-4M9-6l-4 4M-1 1l2-2');
   return p('M0-3c-5-10 5-10 0 0c10-5 10 5 0 0M0 3c5 10-5 10 0 0c-10 5-10-5 0 0');
 };
 
-export function disegnaCurve(p: Pentagramma, scelta: string | null, giunto: string | null): string {
+export function disegnaCurve(p: Pentagramma, scelta: string | null, giunto: string | null, quanto: number): string {
   const m = p.altezza / 2;
   const g = PX_PER_GRADO(p.altezza);
   let s = `<line x1="0" x2="${p.larghezza}" y1="${m}" y2="${m}" class="zero"/>`;
@@ -93,8 +94,12 @@ export function disegnaCurve(p: Pentagramma, scelta: string | null, giunto: stri
       const parti = c.m.volte;
       for (let i = 0; i < parti; i++) {
         const w = (c.x1 - c.x0) / parti;
-        s += `<rect x="${(c.x0 + i * w + 1).toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(2, w - 2).toFixed(1)}" height="${alto.toFixed(1)}" rx="3" class="barra${su ? ' scelta' : ''}${c.m.caso ? ' caso' : ''}"/>`;
+        s += `<rect x="${(c.x0 + i * w + 1).toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(2, w - 2).toFixed(1)}" height="${alto.toFixed(1)}" rx="3" class="barra${su ? ' scelta' : ''}"/>`;
       }
+      // Di quanto puo' girare di piu' o di meno: lo stesso ± dell'area arancione sul disegno.
+      const dg = casoVero(c.m, quanto).g * g;
+      const fine = m - h;
+      if (dg > 1) s += `<path d="M${cx - 5} ${(fine - dg).toFixed(1)}h10M${cx} ${(fine - dg).toFixed(1)}V${(fine + dg).toFixed(1)}M${cx - 5} ${(fine + dg).toFixed(1)}h10" class="baffo-varia"/>`;
       if (su) s += `<circle cx="${cx}" cy="${h >= 0 ? y : y + alto}" r="7" class="presa"/>`;
     } else {
       if (su) s += `<rect x="${c.x0 + 1}" y="${m - 22}" width="${c.x1 - c.x0 - 2}" height="44" rx="8" class="barra scelta fondo"/>`;
