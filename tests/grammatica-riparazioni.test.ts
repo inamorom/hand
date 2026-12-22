@@ -4,8 +4,9 @@
  * Each test is the proof that found the breakdown, turned into a check.
  */
 import { describe, expect, it } from 'vitest';
-import { achievedBridgeContinuity, connectSocketsFair, evalCubicCurvature, evalCubicDeriv1, generateCurve, hashSeed, listCurveGenerators, mulberry32, spineArcLength, spineChains } from '../src/core';
+import { achievedBridgeContinuity, carryCommonCurveParams, commonCurveParam, connectSocketsFair, evalCubicCurvature, evalCubicDeriv1, generateCurve, hashSeed, listCurveGenerators, mulberry32, spineArcLength, spineChains } from '../src/core';
 import type { CubicBezier, SocketFrame } from '../src/core';
+import { tutteLeRighe } from '../src/prove/modello';
 import * as spineRules from '../src/core/spineRules';
 import { fitChainToLine, refitChainLink, spineDeviationMm, unlockLineIntoChain, unlockedLinkPrefix } from '../src/core/spineChainFit';
 import type { DerivativeDriveOrder } from '../src/core/spineChains';
@@ -860,5 +861,62 @@ describe('86 (G24, E23) · "Sblocca nel Grafico Libero" dà la stessa curva', ()
     const piena = structuredClone(spineChains.DERIVATIVE_CHAIN_PRESETS['chain-g2-g0-g3'].params);
     while (piena.links.length < 6) piena.links.push({ ...structuredClone(piena.links[0]), id: `in-piu-${piena.links.length}` });
     expect(unlockLineIntoChain(linee.getto.telemetry, 'curvature', { id: 'start-jet', label: 'Da Getto' }, piena, 'x').appended).toBe(false);
+  });
+});
+
+describe('149 (G28) · cambiando famiglia la linea tiene lunghezza e direzione di partenza', () => {
+  const famiglie = listCurveGenerators().map((d) => d.id);
+  const lunga = (id: string, parametri: Record<string, unknown>): number => spineArcLength(generateCurve(id, parametri, {}).spine);
+  const parteA = (id: string, parametri: Record<string, unknown>): number => {
+    const c = generateCurve(id, parametri, {}).spine[0];
+    return (Math.atan2(c.p1.y - c.p0.y, c.p1.x - c.p0.x) * 180) / Math.PI;
+  };
+
+  it('ogni famiglia dice qual è il suo numero per "quanto è lunga", qualunque nome gli dia', () => {
+    for (const id of famiglie) expect(commonCurveParam(id, 'length'), id).not.toBeNull();
+    expect(new Set(famiglie.map((id) => commonCurveParam(id, 'length'))).size).toBeGreaterThan(3);
+    expect(commonCurveParam('start-jet', 'startAngle')).toBe('startAngleDeg');
+    expect(commonCurveParam('heavy-elastica', 'startAngle')).toBe('rootAngleDeg');
+    expect(commonCurveParam('hobby-spline', 'startAngle')).toBeNull();
+    expect(commonCurveParam('famiglia-che-non-esiste', 'length')).toBeNull();
+  });
+
+  it('da un getto di 42 mm a 65°: ogni altra famiglia esce lunga 42 mm, e a 65° se ha una direzione di partenza', () => {
+    for (const id of famiglie) {
+      const tenuti = carryCommonCurveParams('start-jet', { lengthMm: 42, startAngleDeg: 65 }, id);
+      // Before, the new family started from its own numbers: 38 to 147 mm instead of 42.
+      expect(lunga(id, tenuti), id).toBeCloseTo(42, 0);
+      if (commonCurveParam(id, 'startAngle')) expect(parteA(id, tenuti), id).toBeCloseTo(65, 0);
+    }
+  });
+
+  it('da una famiglia che ha un\'ampiezza e non una lunghezza: conta la lunghezza sul foglio', () => {
+    const partenza = { scaleMm: 30 };
+    const sulFoglio = lunga('hobby-spline', partenza);
+    for (const id of ['start-jet', 'shape-traits', 'cesaro-curvature', 'two-end-bridge']) {
+      expect(lunga(id, carryCommonCurveParams('hobby-spline', partenza, id)), id).toBeCloseTo(sulFoglio, 0);
+    }
+    // A family resized whole keeps its shape: the two measures of the arch stay in the same ratio.
+    const arco = carryCommonCurveParams('start-jet', { lengthMm: 42 }, 'shape-traits') as { spanMm: number; archHeightMm: number };
+    const diSuo = Object.fromEntries(listCurveGenerators().find((d) => d.id === 'shape-traits')!.paramSchema.map((f) => [f.key, f.default])) as { spanMm: number; archHeightMm: number };
+    expect(arco.archHeightMm / arco.spanMm).toBeCloseTo(diSuo.archHeightMm / diSuo.spanMm, 2);
+  });
+
+  it('un valore che cambia da una copia all\'altra passa com\'è, e niente viene inventato', () => {
+    const cheVaria = { fisso: 50, caso: 10 };
+    expect(carryCommonCurveParams('start-jet', { lengthMm: cheVaria }, 'aesthetic-law')).toMatchObject({ lengthMm: cheVaria });
+    expect(carryCommonCurveParams('start-jet', { lengthMm: 42 }, 'famiglia-che-non-esiste')).toEqual({});
+    // Only length and direction are carried: nothing else of the old family leaks into the new one.
+    expect(Object.keys(carryCommonCurveParams('start-jet', { lengthMm: 42, swayCycles: 5 }, 'aesthetic-law')).sort()).toEqual(['lengthMm', 'startAngleDeg']);
+  });
+
+  it('nella pagina di prova: cambiare famiglia a una linea non le fa perdere lunghezza e direzione', () => {
+    const lib: Libreria = { L: { tipo: 'linea', nome: 'L', forma: { famiglia: 'start-jet', parametri: { lengthMm: 42, startAngleDeg: 65 } } } };
+    const riga = tutteLeRighe(lib, 'L').find((r) => r.indirizzo === 'forma/famiglia')!;
+    const dopo = riga.scrivi(lib, 'heavy-elastica');
+    const linea = dopo.L as Linea;
+    expect('famiglia' in linea.forma && linea.forma.famiglia).toBe('heavy-elastica');
+    expect('famiglia' in linea.forma && linea.forma.parametri).toMatchObject({ lengthMm: 42, rootAngleDeg: 65 });
+    expect(lunghezza(valuta(dopo, 'L').tratti[0].punti)).toBeCloseTo(42, 0);
   });
 });

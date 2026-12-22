@@ -13,7 +13,7 @@
  * cambiano come ci si arriva, non che cosa si regola.
  */
 
-import { ENVELOPE_CHANNEL_META, getCurveGenerator, grammatica as G, listCurveGenerators } from '../core';
+import { ENVELOPE_CHANNEL_META, carryCommonCurveParams, getCurveGenerator, grammatica as G, listCurveGenerators } from '../core';
 import { PEN_STRATEGY_ORDER } from '../pen/presets';
 
 type Libreria = G.Libreria;
@@ -509,7 +509,9 @@ function sezioneForma(id: string, def: Linea): Sezione {
     scrivi: (l, v) =>
       cambiaLinea(l, id, (d) => {
         if (v === 'punti' || v === undefined) return 'punti' in d.forma ? d : { ...d, forma: { punti: puntiDellaForma(l, id) } };
-        return { ...d, forma: { famiglia: String(v), parametri: {} } };
+        // Changing family keeps what every line has: its length and its starting direction (list 149).
+        const tenuti = 'famiglia' in d.forma ? carryCommonCurveParams(d.forma.famiglia, d.forma.parametri, String(v)) : {};
+        return { ...d, forma: { famiglia: String(v), parametri: tenuti as Record<string, G.ParametroDiFamiglia> } };
       }),
   };
   const righe: Riga[] = [nasce];
