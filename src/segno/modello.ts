@@ -420,7 +420,7 @@ export function separa(segno: Oggetto, m: Mossa, nome: string): { resto: Oggetto
   };
   const posto = segno.regole.indexOf(testa);
   const regole = segno.regole.filter((r) => !interne.includes(r));
-  regole.splice(Math.min(posto, regole.length), 0, { nome: testa.nome, dove: testa.dove, cosa: nome, ...(testa.come ? { come: testa.come } : {}) });
+  regole.splice(Math.min(posto, regole.length), 0, { nome: testa.nome, dove: testa.dove, cosa: nome, ...(testa.come ? { come: testa.come } : {}), tiriDelPadre: true });
   return { resto: { ...segno, regole }, pezzo };
 }
 
@@ -430,9 +430,10 @@ export function riunisci(segno: Oggetto, m: Mossa, pezzo: Oggetto): Oggetto | nu
   if (posto < 0 || m.volte !== 1 || pezzo.parti.length !== 1 || pezzo.parti[0].oggetto !== 'Avvio' || pezzo.regole.length === 0) return null;
   const esterna = segno.regole[posto];
   const nuovi = new Map<string, string>();
-  let finto = segno;
+  let finto: Oggetto = { ...segno, regole: segno.regole.filter((r) => r !== esterna) };
   for (const r of catena(pezzo)) {
-    const id = nomeNuovo(finto);
+    // Il nome di prima, se e' libero: dal nome dipendono anche i tiri di dado.
+    const id = finto.regole.some((x) => x.nome === r.nome || x.nome === nomeDeiRami(r.nome)) ? nomeNuovo(finto) : r.nome;
     nuovi.set(r.nome, id);
     finto = { ...finto, regole: [...finto.regole, { ...r, nome: id }] };
   }

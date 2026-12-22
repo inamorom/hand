@@ -57,7 +57,6 @@ describe('la partitura e\' una vista sulla grammatica', () => {
   });
 
   it('dividere non cambia la forma; separare e riunire nemmeno', () => {
-    // Pezzi senza dado: separando, un pezzo che varia a caso tira di nuovo (il caso dipende da dove sta).
     const s = daElenco([curva(50, 120), curva(30, -40), curva(12, 280)]);
     const [a, b] = mosse(LIBRERIA, s);
     const d = dividi(LIBRERIA, s, a, 0.5);
@@ -76,6 +75,22 @@ describe('la partitura e\' una vista sulla grammatica', () => {
     const u = riunisci(r.resto, m, r.pezzo);
     expect(u).not.toBeNull();
     if (u) vicini(punti(s), punti(u));
+  });
+
+  it('un pezzo che varia a caso resta com\'era quando lo separi e quando lo riunisci', () => {
+    let s = daElenco([curva(50, 120), curva(30, -40), curva(12, 280)]);
+    for (const m of mosse(LIBRERIA, s)) s = conValore(s, m, 'passaggi/piega/gradi', { valore: m.g, caso: 30 });
+    s = conRami(s, mosse(LIBRERIA, s)[1], { ...RAMI, scelte: [['Rosetta', 1], ['Lobi', 1]] });
+    const r = separa(s, mosse(LIBRERIA, s)[1], 'Pezzo');
+    expect(r).not.toBeNull();
+    if (!r) return;
+    const lib = { ...LIBRERIA, Pezzo: r.pezzo };
+    // Entro il puntino da cui parte ogni segno (0,01 mm).
+    vicini(punti(s), punti(r.resto, lib), 0.011);
+    const m = mosse(lib, r.resto).find((q) => q.cosa === 'Pezzo') as Mossa;
+    const u = riunisci(r.resto, m, r.pezzo);
+    expect(u).not.toBeNull();
+    if (u) vicini(punti(s), punti(u), 1e-6);
   });
 
   it('i grafici si scrivono e si tolgono per ogni corsia', () => {
