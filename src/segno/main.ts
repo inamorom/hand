@@ -691,7 +691,11 @@ function puntiPresi(r: Rami): number[] {
   const tutti = Array.from({ length: r.quante }, (_, i) => i + 1);
   const q1 = r.quali;
   if (Array.isArray(q1)) return q1;
-  if (typeof q1 === 'object') return tutti.filter((n) => n >= q1.da && (n - q1.da) % q1.ogni === 0);
+  if (typeof q1 === 'object') {
+    const da = Math.round(numero(q1.da, 1));
+    const ogni = Math.max(1, Math.round(numero(q1.ogni, 1)));
+    return tutti.filter((n) => n >= da && (n - da) % ogni === 0);
+  }
   return tutti.filter((n) => (q1 === 'pari' ? n % 2 === 0 : q1 === 'dispari' ? n % 2 === 1 : q1 === 'prima' ? n === 1 : q1 === 'ultima' ? n === r.quante : q1 === 'interne' ? n > 1 && n < r.quante : true));
 }
 

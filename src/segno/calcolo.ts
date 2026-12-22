@@ -49,7 +49,7 @@ export function calcolaSegno(lib: Libreria, segno: Oggetto, penna?: PenStrategyI
   const tratti = r.tratti.map((t) => ({ ...t, ...chiE(t.percorso, prefisso), punto: puntoDi(t.percorso) })).filter((t) => !t.costruzione);
   const capi: SegnoCalcolato['capi'] = new Map();
   const parte = r.tratti.find((t) => t.percorso.startsWith(prefisso));
-  let ultima: Posa = { x: parte?.punti[0]?.x ?? 0, y: parte?.punti[0]?.y ?? 0, dir: IN_SU * RAD + (segno.parti[0]?.angolo ?? 0) * RAD };
+  let ultima: Posa = { x: parte?.punti[0]?.x ?? 0, y: parte?.punti[0]?.y ?? 0, dir: IN_SU * RAD + numero(segno.parti[0]?.angolo) * RAD };
   for (const m of elenco) {
     // I giunti della catena dicono da dove parte la mossa (dopo lo stacco); con piu' volte conta la prima.
     const g = r.giunti.find((q) => q.padre === '§tavolo/segno' && q.regola === m.id);

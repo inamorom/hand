@@ -164,7 +164,7 @@ function pannelloRami(id: string): string {
   const m = mossa(id);
   if (!m) return '';
   const r = m.rami;
-  const ogni = r && typeof r.quali === 'object' && !Array.isArray(r.quali) ? r.quali.ogni : 0;
+  const ogni = r && typeof r.quali === 'object' && !Array.isArray(r.quali) ? numero(r.quali.ogni) : 0;
   const quali = r && typeof r.quali === 'string' ? r.quali : '';
   const uno = ui.ramo !== null && r;
   return `<div class="riga testata" ${p('user-explicit', 'Punti di attacco lungo la linea: quanti, su quali, cosa, a caso o fisso (#4, #50, #57).')}><b>${uno ? `il numero ${ui.ramo}` : 'lungo la linea'}</b><span class="piano">${r ? `${r.quante} punti` : 'cosa cresce?'}</span><span class="molla"></span>${r ? tasto(uno ? 'ramo-via' : 'rami-togli', uno ? 'Togli questo' : 'Togli tutto quello che cresce qui', IC.togli) : ''}${tasto('luogo:', 'Chiudi', IC.chiudi)}</div>

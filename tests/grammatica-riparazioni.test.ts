@@ -1,0 +1,529 @@
+/**
+ * Repairs of the grammar engine, one test per breakdown of the unified list
+ * of problems (numbers of the list, with the codes of the six searches).
+ * Each test is the proof that found the breakdown, turned into a check.
+ */
+import { describe, expect, it } from 'vitest';
+import { evalCubicCurvature, evalCubicDeriv1, listCurveGenerators } from '../src/core';
+import type { CubicBezier } from '../src/core';
+import { DISEGNI } from '../src/composition/disegni';
+import {
+  COPIE_AL_MASSIMO,
+  grafico,
+  indirizzoNoto,
+  leggiGrafico,
+  lettoreDiGrafico,
+  lunghezza,
+  valuta,
+  type Libreria,
+  type Linea,
+  type Oggetto,
+  type Risultato,
+} from '../src/core/grammatica';
+
+const GRADI = 180 / Math.PI;
+const dritta = (nome: string, mm = 10, altro: Partial<Linea> = {}): Linea => ({
+  tipo: 'linea',
+  nome,
+  forma: { punti: [{ x: 0, y: 0 }, { x: mm, y: 0 }] },
+  ...altro,
+});
+const oggetto = (nome: string, o: Partial<Oggetto>): Oggetto => ({ tipo: 'oggetto', nome, parti: [], regole: [], ...o });
+const giro = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) * GRADI;
+const direzione = (c: CubicBezier, t: number): number => {
+  const d = evalCubicDeriv1(c, t);
+  return Math.atan2(d.y, d.x);
+};
+/** The sharpest turn between two segments of a spine, in degrees. */
+const gomito = (spina: CubicBezier[]): number => {
+  let m = 0;
+  for (let i = 1; i < spina.length; i++) m = Math.max(m, giro(direzione(spina[i], 0), direzione(spina[i - 1], 1)));
+  return m;
+};
+const interi = (r: Risultato): boolean =>
+  r.strokes.every((s) => s.spine.every((c) => [c.p0, c.p1, c.p2, c.p3].every((q) => Number.isFinite(q.x) && Number.isFinite(q.y)))) &&
+  r.aperture.every((a) => Number.isFinite(a.pos.x) && Number.isFinite(a.pos.y) && Number.isFinite(a.dir));
+const testi = (r: Risultato): string => r.problemi.map((p) => p.testo).join(' | ');
+
+describe('94 (E21) · attaccare un oggetto a se stesso finisce, e dice dove si è fermato', () => {
+  it('ogni disegno di Gio attaccato a se stesso: un disegno, un avviso, niente blocco', () => {
+    for (const d of DISEGNI) {
+      const lib = structuredClone(d.libreria) as Libreria;
+      const radice = lib[d.radice];
+      if (radice.tipo !== 'oggetto') continue;
+      radice.regole = [...radice.regole, { nome: 'ancora', dove: {}, cosa: d.radice }];
+      const r = valuta(lib, d.radice, { massimoCopie: 300 });
+      expect(r.strokes.length, d.id).toBeGreaterThan(0);
+      expect(interi(r), d.id).toBe(true);
+      expect(r.problemi[0].testo, d.id).toContain('a se stesso');
+      expect(r.problemi[0].testo, d.id).toContain(`«${radice.nome}»`);
+    }
+  });
+
+  it('ogni ramo si ferma allo stesso giro: il limite non lo mangia il primo ramo', () => {
+    const lib: Libreria = {
+      Y: dritta('Y', 10, { fine: false, aperture: [{ etichetta: 'punta', quante: 2, da: 100, a: 100, direzione: { turno: [30, -30] } }] }),
+      Albero: oggetto('Albero', {
+        parti: [{ id: 'tronco', oggetto: 'Y' }],
+        regole: [{ nome: 'rami', dove: { parte: 'tronco', etichetta: 'punta' }, cosa: 'Albero', come: { continuita: 'spigolo' } }],
+      }),
+    };
+    const r = valuta(lib, 'Albero', { massimoCopie: 200 });
+    // A binary tree cut at the same turn on every branch: 2^k − 1 lines.
+    expect(Math.log2(r.strokes.length + 1) % 1).toBeCloseTo(0, 9);
+    expect(r.strokes.length).toBeGreaterThanOrEqual(15);
+    expect(r.problemi[0].testo).toMatch(/Ne disegno \d+ giri/);
+    // More room, more turns.
+    expect(valuta(lib, 'Albero', { massimoCopie: 2000 }).strokes.length).toBeGreaterThan(r.strokes.length);
+  });
+
+  it('A dopo A in fila (#4, #50) resta com\'era: 1:1 fino ai 16 livelli, senza toccare il limite', () => {
+    const lib: Libreria = {
+      L: dritta('L'),
+      Fila: oggetto('Fila', { parti: [{ id: 'l', oggetto: 'L' }], regole: [{ nome: 'ancora', dove: { parte: 'l', etichetta: 'fine' }, cosa: 'Fila' }] }),
+    };
+    const r = valuta(lib, 'Fila');
+    expect(r.strokes.length).toBe(16);
+    for (const t of r.tratti) expect(lunghezza(t.punti)).toBeCloseTo(10, 6);
+    expect(testi(r)).toContain('troppi oggetti');
+    expect(testi(r)).not.toContain('a se stesso');
+  });
+
+  it('un disegno senza oggetti dentro se stessi non viene mai tagliato', () => {
+    const lib: Libreria = {
+      P: dritta('P', 2),
+      Riga: dritta('Riga', 400, { aperture: [{ etichetta: 'g', quante: COPIE_AL_MASSIMO + 50, direzione: 90 }] }),
+      Pettine: oggetto('Pettine', { parti: [{ id: 'r', oggetto: 'Riga' }], regole: [{ nome: 'denti', dove: { etichetta: 'g' }, cosa: 'P', come: { stacco: true } }] }),
+    };
+    const r = valuta(lib, 'Pettine');
+    expect(r.strokes.length).toBe(COPIE_AL_MASSIMO + 51);
+    expect(r.problemi).toEqual([]);
+  });
+});
+
+describe('92 (G34) · "più o meno a caso" vale per ogni numero', () => {
+  const V = { fisso: 20, caso: 5 };
+  const base = (gruppo: object = {}, parte: object = {}, linea: Partial<Linea> = {}): Libreria => ({
+    L: dritta('L', 50, { aperture: [{ etichetta: 'g', quante: 3, direzione: 90, ...gruppo }], ...linea }),
+    M: dritta('M', 7),
+    O: oggetto('O', { parti: [{ id: 'l', oggetto: 'L', ...parte }], regole: [{ nome: 'r', dove: { etichetta: 'g' }, cosa: 'M' }] }),
+  });
+
+  it('da, a, irregolarità, attacchi, il posto di una sola apertura, x, y e angolo di una parte, ingombro', () => {
+    const casi: Array<[string, Libreria]> = [
+      ['da', base({ da: V })],
+      ['a', base({ a: { fisso: 80, caso: 10 } })],
+      ['irregolarita', base({ irregolarita: V })],
+      ['attacchi', base({ attacchi: { fisso: 2 } })],
+      ['singole.dove', base({ singole: { 2: { dove: V } } })],
+      ['singole.attacchi', base({ singole: { 2: { attacchi: { fisso: 2 } } } })],
+      ['parte.x', base({}, { x: V })],
+      ['parte.y', base({}, { y: V })],
+      ['parte.angolo', base({}, { angolo: V })],
+      ['ingombro', base({}, {}, { etichette: ['t'], ingombro: V })],
+      ['ritocco da fuori', base({}, { ritocchi: { 'aperture/g/da': V } })],
+    ];
+    for (const [nome, lib] of casi) {
+      const r = valuta(lib, 'O', 'seme');
+      expect(interi(r), nome).toBe(true);
+      expect(r.strokes.length, nome).toBe(4);
+      expect(r.problemi, nome).toEqual([]);
+      expect(r.ingombri.every((i) => Number.isFinite(i.raggio)), nome).toBe(true);
+    }
+  });
+
+  it('il numero cambia davvero da un seme all\'altro, e resta lo stesso con lo stesso seme', () => {
+    const dove = (seme: string) => valuta(base({ da: V }), 'O', seme).aperture.filter((a) => a.etichetta === 'g')[0].pos.x;
+    expect(dove('a')).toBe(dove('a'));
+    expect(new Set(['a', 'b', 'c', 'd'].map(dove)).size).toBeGreaterThan(2);
+    for (const s of ['a', 'b', 'c', 'd']) {
+      expect(dove(s)).toBeGreaterThanOrEqual(7.5 - 1e-9);
+      expect(dove(s)).toBeLessThanOrEqual(12.5 + 1e-9);
+    }
+    const x = (seme: string) => valuta(base({}, { x: V }), 'O', seme).tratti[0].punti[0].x;
+    expect(new Set(['a', 'b', 'c', 'd'].map(x)).size).toBeGreaterThan(2);
+  });
+
+  it('"una ogni N" con N scritto come Valore, capo e "rispetto a" scritti a turno', () => {
+    const ogni = base();
+    (ogni.O as Oggetto).regole[0].dove = { etichetta: 'g', quali: { ogni: { fisso: 2 }, da: 1 } };
+    expect(valuta(ogni, 'O').giunti.map((g) => g.apertura)).toEqual([1, 3]);
+    const capo = base();
+    (capo.O as Oggetto).regole[0].come = { continuita: 'spigolo', capo: { turno: ['inizio', 'fine'] } as never };
+    const r = valuta(capo, 'O');
+    // The first copy leaves the line from its start; the second is attached by its end, so it arrives there.
+    expect(r.tratti[1].punti[0].y).toBeCloseTo(0, 6);
+    expect(r.tratti[1].punti.at(-1)!.y).toBeCloseTo(7, 6);
+    expect(r.tratti[2].punti[0].y).toBeCloseTo(7, 6);
+    expect(r.tratti[2].punti.at(-1)!.y).toBeCloseTo(0, 6);
+  });
+
+  it('un numero che non è un numero viene detto con il motivo, e il resto del disegno c\'è', () => {
+    const storta: Libreria = { O: { tipo: 'linea', nome: 'O', forma: { punti: [{ x: 0, y: 0 }, { x: V as never, y: 3 }] } } };
+    const r = valuta(storta, 'O');
+    expect(interi(r)).toBe(true);
+    expect(r.strokes.length).toBe(1);
+    expect(testi(r)).toContain('non si può disegnare');
+    const giunto = base();
+    (giunto.O as Oggetto).regole[0].come = { distanza: Number.NaN };
+    const q = valuta(giunto, 'O');
+    expect(interi(q)).toBe(true);
+    expect(testi(q)).toContain('non si legge');
+  });
+});
+
+describe('151 (G36) · le variabili della mappa si raggiungono da fuori, e un refuso viene detto', () => {
+  const mk = (rit: Record<string, unknown>): Libreria => ({
+    L: dritta('L', 20, {
+      etichette: ['testa'],
+      aperture: [{ etichetta: 'lungo', quante: 4, da: 10, a: 90, direzione: 30, giunto: { distanza: 1, stacco: true } }],
+      passaggi: [{ tipo: 'piega', valori: { gradi: 10 } }],
+    }),
+    F: { tipo: 'linea', nome: 'F', forma: { famiglia: 'cesaro-curvature', parametri: { lengthMm: 30 } } },
+    M: dritta('M', 7, { etichette: ['testa'] }),
+    O: oggetto('O', {
+      etichette: ['corpo'],
+      parti: [{ id: 'l', oggetto: 'L' }, { id: 'm', oggetto: 'F', x: 5, y: -30 }],
+      regole: [{ nome: 'r', dove: { parte: 'l', etichetta: 'lungo', quali: 'pari' }, cosa: 'M' }],
+    }),
+    R: oggetto('R', { parti: [{ id: 'o', oggetto: 'O', ritocchi: rit }] }),
+  });
+  const impronta = (r: Risultato): string =>
+    JSON.stringify([r.strokes, r.aperture.map((a) => ({ ...a, tratto: 0 })), r.giunti.map((g) => ({ ...g, origine: 0 })), r.ingombri]);
+  const fermo = impronta(valuta(mk({}), 'R'));
+
+  it('gli indirizzi che prima venivano rifiutati ora cambiano il disegno, senza problemi', () => {
+    const indirizzi: Array<[string, unknown]> = [
+      ['parte/l/oggetto/etichette', ['x']],
+      ['parte/l/oggetto/ingombro', 30],
+      ['parte/l/forma/punti', [{ x: 0, y: 0 }, { x: 1, y: 9 }]],
+      ['parte/m/forma/famiglia', 'hobby-spline'],
+      ['parte/l/forma/famiglia', 'cesaro-curvature'],
+      ['parte/l/passaggi', []],
+      ['parte/m/passaggi/tira-verso-un-lato/forza', 0.5],
+      ['parte/l/passaggi/vector-field-warp/strengthMm', 2],
+      ['parte/l/penna/ritocchi', { widthMm: 2 }],
+      ['parte/l/penna/ritocchi/widthMm', 2],
+      ['parte/l/aperture/lungo/da', 30],
+      ['parte/l/aperture/lungo/a', 50],
+      ['parte/l/aperture/lungo/irregolarita', 30],
+      ['parte/l/aperture/lungo/visibile', false],
+      ['parte/l/aperture/lungo/singole', { 2: { dove: 55 } }],
+      ['parte/l/aperture/lungo/giunto/distanza', 4],
+      ['parte/l/aperture/lungo/passaggi/tira-verso-un-lato/forza', 1],
+      ['regole/r/dove/parte', 'm'],
+      ['regole/r/dove/etichetta', 'fine'],
+      ['regole/r/dove/quali', 'dispari'],
+      ['regole/r/dove/tranne', true],
+      ['regole/r/dove/lato', 'destra'],
+      ['regole/r/singoli', { 2: { 'giunto/angolo': 90 } }],
+      ['regole/r/come/passaggi/tira-verso-un-lato/forza', 1],
+      ['oggetto/etichette', ['k']],
+      ['oggetto/ingombro', 50],
+      ['oggetto/fuori', ['fine']],
+      ['parte/m/x', 50],
+      ['parte/m/y', 50],
+      ['parte/m/angolo', 50],
+      ['parte/m/oggetto', 'M'],
+    ];
+    const muti: string[] = [];
+    for (const [indirizzo, v] of indirizzi) {
+      expect(indirizzoNoto(indirizzo), indirizzo).toBe(true);
+      const r = valuta(mk({ [indirizzo]: v }), 'R');
+      // The part `m` has no openings `lungo`, the line has one `fine` only (none is "pari") and no opening
+      // on its right: the rule then attaches nothing and says so. Every other retouch draws without a word.
+      if (['regole/r/dove/parte', 'regole/r/dove/etichetta', 'regole/r/dove/lato'].includes(indirizzo)) expect(testi(r), indirizzo).toContain('Non attacca niente');
+      else expect(r.problemi, indirizzo).toEqual([]);
+      if (impronta(r) === fermo) muti.push(indirizzo);
+    }
+    expect(muti).toEqual([]);
+  });
+
+  it('un refuso nell\'indirizzo viene detto, con l\'indirizzo giusto più vicino', () => {
+    expect(indirizzoNoto('regole/r/come/distnza')).toBe('regole/r/come/distanza');
+    expect(indirizzoNoto('parte/l/pasaggi/piega/gradi')).toBe('parte/l/passaggi/piega/gradi');
+    expect(indirizzoNoto('parte/l/aperture/lungo/quannte')).toBe('parte/l/aperture/lungo/quante');
+    expect(indirizzoNoto('una/cosa/che/non/esiste')).toBeNull();
+    for (const sbagliato of ['regole/r/come/distnza', 'parte/l/pasaggi/piega/gradi', 'regole/r/cosa/ogetto/grandezza']) {
+      const r = valuta(mk({ [sbagliato]: 5 }), 'R');
+      expect(impronta(r), sbagliato).toBe(fermo);
+      expect(r.problemi, sbagliato).toHaveLength(1);
+      expect(r.problemi[0].testo, sbagliato).toContain('forse «');
+      expect(r.problemi[0].dove, sbagliato).toContain('parte «o»');
+    }
+    // Written in the rule itself, the same typo is said too.
+    const lib = mk({});
+    (lib.O as Oggetto).regole[0].come = { distnza: 5 } as never;
+    expect(testi(valuta(lib, 'R'))).toContain('«distnza» non è una variabile del giunto');
+  });
+
+  it('un passaggio del registro che la linea non ha scritto si accende con un ritocco, sempre nello stesso ordine', () => {
+    const a = valuta(mk({ 'parte/l/passaggi/tira-verso-un-lato/forza': 0.4, 'parte/l/passaggi/allunga/di': 2 }), 'R');
+    const b = valuta(mk({ 'parte/l/passaggi/allunga/di': 2, 'parte/l/passaggi/tira-verso-un-lato/forza': 0.4 }), 'R');
+    expect(impronta(a)).toBe(impronta(b));
+    expect(impronta(a)).not.toBe(fermo);
+    expect(testi(valuta(mk({ 'parte/l/passaggi/non-esiste/forza': 1 }), 'R'))).toContain('non trova niente da ritoccare');
+  });
+});
+
+describe('154 (G39) · una regola che non trova niente dice perché', () => {
+  const lib: Libreria = {
+    S: dritta('S'),
+    G: dritta('G', 4),
+    P: oggetto('P', { parti: [{ id: 'gambo', oggetto: 'S' }, { id: 'foglia', oggetto: 'S', y: 20 }] }),
+  };
+  const con = (dove: object, altro: object = {}): Risultato =>
+    valuta({ ...lib, O: oggetto('O', { parti: [{ id: 'pianta', oggetto: 'P' }], regole: [{ nome: 'r', dove, cosa: 'G', ...altro }] }) }, 'O');
+
+  it('"dove" accetta una parte interna: solo la punta della foglia', () => {
+    expect(con({ parte: 'pianta', etichetta: 'fine' }).giunti).toHaveLength(2);
+    const r = con({ parte: 'pianta/foglia', etichetta: 'fine' });
+    expect(r.problemi).toEqual([]);
+    expect(r.giunti).toHaveLength(1);
+    expect(r.giunti[0].pos.x).toBeCloseTo(10, 6);
+    expect(r.giunti[0].pos.y).toBeCloseTo(20, 6);
+    expect(con({ parte: 'pianta/gambo', etichetta: 'fine' }).giunti[0].pos.y).toBeCloseTo(0, 6);
+  });
+
+  it('una copia attaccata da una regola si sceglie allo stesso modo, tutte o una sola', () => {
+    const fila: Libreria = {
+      ...lib,
+      Riga: dritta('Riga', 30, { aperture: [{ etichetta: 'g', quante: 3, direzione: 90 }] }),
+      Pettine: oggetto('Pettine', { parti: [{ id: 'riga', oggetto: 'Riga' }], regole: [{ nome: 'denti', dove: { etichetta: 'g' }, cosa: 'S', come: { continuita: 'spigolo' } }] }),
+    };
+    const con2 = (parte: string): Risultato =>
+      valuta({ ...fila, O: oggetto('O', { parti: [{ id: 'p', oggetto: 'Pettine' }], regole: [{ nome: 'r', dove: { parte, etichetta: 'fine' }, cosa: 'G' }] }) }, 'O');
+    expect(con2('p/denti').giunti.filter((g) => g.regola === 'r')).toHaveLength(3);
+    const uno = con2('p/denti.0.1').giunti.filter((g) => g.regola === 'r');
+    expect(uno).toHaveLength(1);
+    expect(uno[0].pos.x).toBeCloseTo(15, 6);
+  });
+
+  it('parte scritta male, etichetta che non c\'è, apertura numero 7, lato vuoto, tutto occupato', () => {
+    const casi: Array<[object, RegExp]> = [
+      [{ parte: 'piannta', etichetta: 'fine' }, /Cerca la parte «piannta».*ci sono: pianta/],
+      [{ parte: 'foglia', etichetta: 'fine' }, /Cerca la parte «foglia»/],
+      [{ parte: 'pianta/fogglia', etichetta: 'fine' }, /Sulla parte «pianta\/fogglia» non trova aperture/],
+      [{ etichetta: 'punta' }, /Non trova aperture «punta».*ci sono: inizio, fine/],
+      [{ parte: 'pianta', etichetta: 'fine', quali: [7] }, /apertura numero 7.*sono 2/],
+      [{ parte: 'pianta', etichetta: 'fine', lato: 'sinistra' }, /Nessuna delle aperture che guarda è dal lato «sinistra»/],
+      [{ parte: 'pianta', etichetta: 'fine', quali: 'interne' }, /nessuna è tra «interne»/],
+    ];
+    for (const [dove, atteso] of casi) {
+      const r = con(dove);
+      expect(r.giunti, JSON.stringify(dove)).toHaveLength(0);
+      expect(r.problemi, JSON.stringify(dove)).toHaveLength(1);
+      expect(r.problemi[0].testo, JSON.stringify(dove)).toMatch(atteso);
+      expect(r.problemi[0].dove).toContain('regola «r»');
+    }
+    const due = valuta(
+      { ...lib, O: oggetto('O', { parti: [{ id: 's', oggetto: 'S' }], regole: [{ nome: 'a', dove: { etichetta: 'fine' }, cosa: 'G' }, { nome: 'b', dove: { parte: 's', etichetta: 'fine' }, cosa: 'G' }] }) },
+      'O',
+    );
+    expect(testi(due)).toContain('già tutte occupate');
+  });
+
+  it('scegliere "niente" non è un guasto, e i disegni di Gio restano senza problemi', () => {
+    expect(con({ parte: 'pianta', etichetta: 'fine' }, { cosa: null }).problemi).toEqual([]);
+    for (const d of DISEGNI) expect(valuta(d.libreria, d.radice).problemi, d.id).toEqual([]);
+  });
+});
+
+describe('153 (G38) · due "non si toccano" si sommano, in qualsiasi ordine', () => {
+  const T = dritta('T', 6, {
+    forma: { punti: [{ x: 0, y: 0 }, { x: 6, y: 0 }, { x: 6, y: 6 }] },
+    etichette: ['testa'],
+    passaggi: [{ tipo: 'allunga', valori: { di: { fisso: 3, caso: 2.8 } } }],
+  });
+  const n1 = { tipo: 'non-si-toccano', nome: 'n1', valori: { etichetta: 'testa', margine: 0, tentativi: 40 } };
+  const n2 = { tipo: 'non-si-toccano', nome: 'n2', valori: { etichetta: 'foglia', margine: 0, tentativi: 40 } };
+  const foglio = (passaggi: object[], seme: string): Risultato =>
+    valuta(
+      {
+        T,
+        F: { ...T, etichette: ['foglia'] },
+        B: dritta('B', 90, { aperture: [{ etichetta: 'g', quante: 6, direzione: 90 }] }),
+        C1: oggetto('C1', { parti: [{ id: 't', oggetto: 'T' }], regole: [{ nome: 'f', dove: { etichetta: 'inizio' }, cosa: 'F', come: { continuita: 'spigolo' } }] }),
+        O: oggetto('O', { parti: [{ id: 'b', oggetto: 'B' }], regole: [{ nome: 'r', dove: { etichetta: 'g' }, cosa: 'C1' }], passaggi: passaggi as never }),
+      },
+      'O',
+      { seme },
+    );
+  const toccano = (r: Risultato): number => {
+    const teste = r.ingombri.filter((q) => q.etichetta === 'testa');
+    let c = 0;
+    for (let a = 0; a < teste.length; a++) {
+      for (let b = 0; b < a; b++) c += Math.max(0, teste[a].raggio + teste[b].raggio - Math.hypot(teste[a].centro.x - teste[b].centro.x, teste[a].centro.y - teste[b].centro.y));
+    }
+    return c;
+  };
+
+  it('la seconda ricerca non disfa la prima, e quel che resta viene detto', () => {
+    const semi = Array.from({ length: 16 }, (_, i) => `s${i}`);
+    let senzaNiente = 0;
+    for (const seme of semi) {
+      if (toccano(foglio([], seme)) > 0.05) senzaNiente++;
+      for (const ordine of [[n1, n2], [n2, n1]]) {
+        const r = foglio(ordine, seme);
+        if (toccano(r) > 0.05) expect(testi(r), seme).toContain('«testa»');
+      }
+    }
+    // Without the search the heads do touch: the search is doing the work.
+    expect(senzaNiente).toBeGreaterThan(semi.length / 2);
+    const ancora = (ordine: object[]) => semi.filter((seme) => toccano(foglio(ordine, seme)) > 0.05).length;
+    expect(ancora([n1, n2])).toBeLessThanOrEqual(1);
+    expect(ancora([n2, n1])).toBeLessThanOrEqual(1);
+  });
+
+  it('due parti sciolte che si toccano vengono dette (prima tacevano)', () => {
+    const r = valuta(
+      { T, O: oggetto('O', { parti: [{ id: 'a', oggetto: 'T' }, { id: 'b', oggetto: 'T', x: 1 }], passaggi: [{ tipo: 'non-si-toccano', valori: { margine: 2 } }] }) },
+      'O',
+    );
+    expect(testi(r)).toContain('«testa» tocca ancora');
+  });
+
+  it('una parte sciolta con un posto a caso viene rimescolata finché non tocca', () => {
+    const r = valuta(
+      {
+        T: dritta('T', 6, { etichette: ['testa'] }),
+        O: oggetto('O', {
+          parti: [{ id: 'a', oggetto: 'T' }, { id: 'b', oggetto: 'T', x: { fisso: 0, caso: 40 }, y: { fisso: 0, caso: 40 } }],
+          passaggi: [{ tipo: 'non-si-toccano', valori: { margine: 1, tentativi: 40 } }],
+        }),
+      },
+      'O',
+    );
+    expect(r.problemi).toEqual([]);
+    expect(toccano(r)).toBe(0);
+  });
+});
+
+describe('155 (G41) · un comportamento del registro non cancella gli spigoli', () => {
+  const conSpigolo = (passaggi: object[]): Libreria => ({
+    L: {
+      tipo: 'linea',
+      nome: 'L',
+      forma: { punti: [{ x: 0, y: 0 }, { x: 12, y: 8, continuita: 'spigolo' }, { x: 25, y: 0 }, { x: 40, y: 6 }] },
+      passaggi: passaggi as never,
+    },
+  });
+  const prima = gomito(valuta(conSpigolo([]), 'L').strokes[0].spine);
+
+  it('"tira verso un lato": lo spigolo tiene il suo angolo a ogni forza', () => {
+    expect(prima).toBeGreaterThan(85);
+    for (const forza of [0.01, 0.05, 0.2, 0.8]) {
+      const r = valuta(conSpigolo([{ tipo: 'tira-verso-un-lato', valori: { forza } }]), 'L');
+      expect(r.problemi, String(forza)).toEqual([]);
+      expect(gomito(r.strokes[0].spine), String(forza)).toBeCloseTo(prima, 0);
+    }
+  });
+
+  it('la linea si piega comunque verso il lato, e parte dallo stesso punto', () => {
+    const fine = (forza: number) => valuta(conSpigolo(forza ? [{ tipo: 'tira-verso-un-lato', valori: { forza, verso: 90 } }] : []), 'L').tratti[0].punti.at(-1)!;
+    expect(fine(0.8).y).toBeGreaterThan(fine(0).y + 3);
+    expect(valuta(conSpigolo([{ tipo: 'tira-verso-un-lato', valori: { forza: 0.8 } }]), 'L').tratti[0].punti[0]).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it('una linea senza spigoli resta com\'era', () => {
+    const liscia = (passaggi: object[]): Libreria => ({
+      L: { tipo: 'linea', nome: 'L', forma: { punti: [{ x: 0, y: 0 }, { x: 12, y: 8 }, { x: 25, y: 0 }, { x: 40, y: 6 }] }, passaggi: passaggi as never },
+    });
+    const r = valuta(liscia([{ tipo: 'tira-verso-un-lato', valori: { forza: 0.3 } }]), 'L');
+    expect(gomito(r.strokes[0].spine)).toBeLessThan(2.5);
+  });
+});
+
+describe('89 (G31) · "liscio in curvatura" non crea un gomito dopo il nodo', () => {
+  const famiglie = listCurveGenerators().map((d) => d.id);
+  const pezzi: Libreria = {
+    'mano-dritta': dritta('mano-dritta'),
+    'mano-corta': dritta('mano-corta', 3),
+    'mano-S': { tipo: 'linea', nome: 'mano-S', forma: { punti: [{ x: 0, y: 0 }, { x: 10, y: 6 }, { x: 20, y: 0 }, { x: 30, y: 5 }] } },
+  };
+  for (const f of famiglie) pezzi[f] = { tipo: 'linea', nome: f, forma: { famiglia: f } };
+  const nomi = Object.keys(pezzi);
+
+  it('ogni linea attaccata a ogni altra, per l\'inizio e per la fine: stessa direzione, stessa curvatura, nessun gomito nuovo', () => {
+    expect(nomi.length).toBeGreaterThanOrEqual(11);
+    let coppie = 0;
+    for (const capo of ['inizio', 'fine'] as const) {
+      for (const a of nomi) {
+        for (const b of nomi) {
+          const lib: Libreria = {
+            A: pezzi[a],
+            B: pezzi[b],
+            O: oggetto('O', { parti: [{ id: 'a', oggetto: 'A' }], regole: [{ nome: 'r', dove: { parte: 'a', etichetta: 'fine' }, cosa: 'B', come: { continuita: 'liscio-in-curvatura', capo } }] }),
+          };
+          const r = valuta(lib, 'O');
+          const [sa, sb] = r.strokes;
+          const qui = `${a} → ${b} (${capo})`;
+          const daSola = gomito(valuta(lib, 'B').strokes[0].spine);
+          // No new elbow inside the attached line (the old proof looked at the knot only).
+          expect(gomito(sb.spine) - daSola, qui).toBeLessThan(0.5);
+          // At the knot: same direction and same curvature as the parent.
+          const fineA = sa.spine[sa.spine.length - 1];
+          const capoB = capo === 'inizio' ? sb.spine[0] : sb.spine[sb.spine.length - 1];
+          const dirB = capo === 'inizio' ? direzione(capoB, 0) : direzione(capoB, 1) + Math.PI;
+          expect(giro(direzione(fineA, 1), dirB), qui).toBeLessThan(0.01);
+          const kB = capo === 'inizio' ? evalCubicCurvature(capoB, 0) : -evalCubicCurvature(capoB, 1);
+          expect(Math.abs(evalCubicCurvature(fineA, 1) - kB), qui).toBeLessThan(1e-6);
+          coppie++;
+        }
+      }
+    }
+    expect(coppie).toBe(2 * nomi.length * nomi.length);
+  });
+
+  it('la linea attaccata parte dove partiva, è lunga uguale e più in là tiene la sua forma, girata di poco', () => {
+    const lib = (continuita: 'liscio' | 'liscio-in-curvatura', morbidezza = 1): Libreria => ({
+      A: { tipo: 'linea', nome: 'A', forma: { famiglia: 'cesaro-curvature' } },
+      B: pezzi['mano-S'],
+      O: oggetto('O', { parti: [{ id: 'a', oggetto: 'A' }], regole: [{ nome: 'r', dove: { parte: 'a', etichetta: 'fine' }, cosa: 'B', come: { continuita, morbidezza } }] }),
+    });
+    const liscio = valuta(lib('liscio'), 'O').tratti[1].punti;
+    const curvo = valuta(lib('liscio-in-curvatura'), 'O').tratti[1].punti;
+    expect(curvo[0].x).toBeCloseTo(liscio[0].x, 6);
+    expect(curvo[0].y).toBeCloseTo(liscio[0].y, 6);
+    expect(lunghezza(curvo) / lunghezza(liscio)).toBeCloseTo(1, 2);
+    // Past the short stretch the line is the same shape, carried by one small turn: the far
+    // end and the point at two thirds are as far from each other as they were.
+    const corda = (p: Array<{ x: number; y: number }>): number => {
+      const meta = (lunghezza(p) * 2) / 3;
+      let fatto = 0;
+      let a = p[0];
+      for (let i = 1; i < p.length && fatto < meta; i++) {
+        const passo = Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y);
+        const f = Math.min(1, (meta - fatto) / Math.max(1e-12, passo));
+        a = { x: p[i - 1].x + (p[i].x - p[i - 1].x) * f, y: p[i - 1].y + (p[i].y - p[i - 1].y) * f };
+        fatto += passo;
+      }
+      const b = p[p.length - 1];
+      return Math.hypot(b.x - a.x, b.y - a.y);
+    };
+    expect(Math.abs(corda(curvo) - corda(liscio))).toBeLessThan(0.05);
+    const verso = (p: Array<{ x: number; y: number }>): number => Math.atan2(p[p.length - 1].y - p[p.length - 4].y, p[p.length - 1].x - p[p.length - 4].x);
+    const girata = giro(verso(curvo), verso(liscio));
+    expect(girata).toBeGreaterThan(1);
+    expect(girata).toBeLessThanOrEqual(45.5);
+    // A softer joint takes longer to come back to its own turning, so the line turns more; a tauter one less.
+    const conMorbidezza = (m: number): number => giro(verso(valuta(lib('liscio-in-curvatura', m), 'O').tratti[1].punti), verso(valuta(lib('liscio', m), 'O').tratti[1].punti));
+    expect(conMorbidezza(0.4)).toBeLessThan(girata);
+  });
+});
+
+describe('velocità · un grafico letto a ogni punto della linea si prepara una volta sola', () => {
+  it('lettoreDiGrafico dà gli stessi numeri di leggiGrafico, con ogni continuità', () => {
+    const grafici = [
+      grafico([[0, 0], [0.3, 2], [1, -1]]),
+      [{ u: 0, v: 1, continuity: 'C2' as const }, { u: 0.4, v: 3, continuity: 'C1' as const }, { u: 0.7, v: 0, continuity: 'step' as const }, { u: 1, v: 2, continuity: 'C0' as const }],
+      [{ u: 0.2, v: 5 }, { u: 0.8, v: -2, spanMode: 'smooth' as const }],
+      [{ u: 0.5, v: 4 }],
+      [],
+    ];
+    for (const g of grafici) {
+      const leggi = lettoreDiGrafico(g, 7);
+      for (let i = -2; i <= 22; i++) expect(leggi(i / 20)).toBe(leggiGrafico(g, i / 20, 7));
+    }
+  });
+});

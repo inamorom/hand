@@ -138,19 +138,22 @@ export const VARIABILI: Variabile[] = [
   riga('linea', 'Penna', 'penna/colore', 'colore', 'colore', 'nero', NO, agente('C\'era già.'), gio([23], 'Per adesso sfondo bianco e tratto nero (regola 2).')),
   riga('linea', 'Penna', 'penna/verso', 'verso del tracciato', 'avanti · indietro', 'avanti', NO, agente('C\'era già: da che capo parte la penna.')),
   riga('linea', 'Penna', 'penna/ritocchi', 'ritocchi ai parametri della penna', 'quelli del Tratto', 'nessuno', NO, gio([43])),
+  riga('linea', 'Penna', 'penna/ritocchi/<parametro>', 'un parametro solo della penna', 'quello del Tratto', 'quello della penna', NO, gio([43], 'Uno alla volta, per indirizzo, è una proposta dell\'agente.')),
   riga('linea', 'Penna', 'penna/tremolio', 'tremolio del tratto', 'mm', '0', SI, agente('C\'era già; è del tratto e non della forma, quindi sta nella Penna.')),
 
   // --- Gruppo di aperture --------------------------------------------------------
   riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/etichetta', 'etichetta', 'testo', 'inizio, fine', NO, gio([50])),
   riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/quante', 'quante', 'numero intero', '0 (1 per inizio e fine)', SI, gio([4, 50], 'Che sia un Valore è una proposta dell\'agente.')),
-  riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/da', 'da', '% della lunghezza', '0', NO, gio([4])),
-  riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/a', 'a', '% della lunghezza', '100', NO, gio([4])),
-  riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/irregolarita', 'irregolarità', '± % dello spazio tra due aperture', '0', NO, agente('Nota dei giudici su S1: le partenze erano tutte alla stessa distanza.')),
+  riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/da', 'da', '% della lunghezza', '0', SI, gio([4], 'Che sia un Valore è una proposta dell\'agente: ogni numero lo è.')),
+  riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/a', 'a', '% della lunghezza', '100', SI, gio([4], 'Che sia un Valore è una proposta dell\'agente: ogni numero lo è.')),
+  riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/irregolarita', 'irregolarità', '± % dello spazio tra due aperture', '0', SI, agente('Nota dei giudici su S1: le partenze erano tutte alla stessa distanza.')),
   riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/direzione', 'direzione', '° dalla direzione della linea in quel punto', '0', SI, gio([2, 4], 'Gio parla di regole al giunto e di rami a ogni punto; la direzione in gradi come variabile è una scelta dell\'agente.')),
-  riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/attacchi', 'quanti attacchi regge', 'numero intero', '1', NO, agente('C\'era già.')),
+  riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/attacchi', 'quanti attacchi regge', 'numero intero', '1', SI, agente('C\'era già.')),
   riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/visibile', 'visibile da fuori', 'sì · no', 'sì', NO, agente('C\'era già: un\'apertura interna non esce dall\'oggetto.')),
   riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/continuitaPermesse', 'continuità permesse', 'elenco', 'tutte', NO, gio([50])),
   riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/passaggi/<nome>/<valore>', 'passaggi sulle aperture', 'dello schema', 'vuoto', SI, gio([52], 'Che i passaggi abbiano un posto anche sulle aperture è una proposta dell\'agente.')),
+  riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/passaggi', 'elenco dei passaggi sulle aperture', 'dal registro aperto', 'vuoto', NO, gio([52], 'Che i passaggi abbiano un posto anche sulle aperture è una proposta dell\'agente.')),
+  riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/giunto/<variabile>', 'il giunto di partenza per ciò che si attacca qui', 'le variabili del giunto', 'nessun ritocco', SI, agente('C\'era già: è il primo gradino del giunto, quello dell\'apertura.')),
   riga('gruppo', 'Gruppo di aperture', 'aperture/<etichetta>/singole', 'ritocco di una sola apertura', 'posto, direzione, attacchi, giunto', 'nessuno', NO, agente('C\'era già; serve ai disegni ricalcati.')),
 
   // --- Giunto ------------------------------------------------------------------
@@ -162,6 +165,7 @@ export const VARIABILI: Variabile[] = [
   riga('giunto', 'Giunto', 'giunto/capo', 'capo dell\'oggetto attaccato', 'inizio · fine', 'inizio', NO, agente('C\'era già.')),
   riga('giunto', 'Giunto', 'giunto/morbidezza', 'morbidezza del raccordo', '×', '1', SI, agente('C\'era già (lunghezza del braccio); chiesta dal giudice Potenza.')),
   riga('giunto', 'Giunto', 'giunto/valori', 'valori al giunto, per ogni canale lungo la linea', 'libero · spigolo · liscio · liscio in curvatura', 'libero', NO, gio([26])),
+  riga('giunto', 'Giunto', 'giunto/passaggi', 'elenco dei passaggi sul giunto', 'dal registro aperto', 'vuoto', NO, gio([52], 'Che i passaggi abbiano un posto anche sul giunto è una proposta dell\'agente.')),
   riga('giunto', 'Giunto', 'giunto/passaggi/<nome>/<valore>', 'passaggi sul giunto', 'dello schema', 'vuoto', SI, gio([52], 'Che i passaggi abbiano un posto anche sul giunto è una proposta dell\'agente.')),
 
   // --- Regola ------------------------------------------------------------------
@@ -180,9 +184,14 @@ export const VARIABILI: Variabile[] = [
   // --- Oggetto -----------------------------------------------------------------
   ...diOgniOggetto('oggetto'),
   riga('oggetto', 'Parti', 'parte/<id>', 'parti: linee o altri oggetti, con la loro posa (x, y in mm, angolo in °)', 'elenco', '—', NO, gio([50])),
+  riga('oggetto', 'Parti', 'parte/<id>/x', 'dove sta la parte: x', 'mm', '0', SI, agente('C\'era già come numero fisso; è un Valore perché ogni numero lo è.')),
+  riga('oggetto', 'Parti', 'parte/<id>/y', 'dove sta la parte: y', 'mm', '0', SI, agente('C\'era già come numero fisso; è un Valore perché ogni numero lo è.')),
+  riga('oggetto', 'Parti', 'parte/<id>/angolo', 'come è girata la parte', '°', '0', SI, agente('C\'era già come numero fisso; è un Valore perché ogni numero lo è.')),
+  riga('oggetto', 'Parti', 'parte/<id>/oggetto', 'quale linea o oggetto è la parte', 'un nome della libreria', '—', NO, gio([50])),
   riga('oggetto', 'Parti', 'parte/<id>/<indirizzo>', 'ritocchi a una parte', 'qualsiasi variabile, per indirizzo', 'nessuno', SI, gio([50])),
   riga('oggetto', 'Regole', 'regole', 'regole, in ordine', 'elenco', 'vuoto', NO, gio([50])),
   riga('oggetto', 'Valori con un nome', 'valori/<nome>', 'un numero solo per copia, dato a più posti', 'la sua', '—', SI, agente('Proposta dell\'architettura dopo il prato: due archi uno sotto l\'altro devono restare larghi uguale.')),
+  riga('oggetto', 'Passaggi', 'passaggi', 'elenco dei passaggi sull\'oggetto', 'dal registro aperto', 'vuoto', NO, gio([1], 'Che sia un passaggio del registro è una proposta dell\'agente.')),
   riga('oggetto', 'Passaggi', 'passaggi/<nome>/<valore>', 'passaggi sull\'oggetto ("non si toccano")', 'dello schema', 'vuoto', SI, gio([1], 'Che sia un passaggio del registro è una proposta dell\'agente.')),
   riga('oggetto', 'Verso fuori', 'oggetto/fuori', 'aperture viste da fuori', 'in automatico · queste etichette', 'in automatico', NO, agente('C\'era già.')),
 ];
@@ -212,4 +221,76 @@ export function chiInParole(chi: Chi): string {
   if (chi.da === 'gio') return `Chiesto da Gio (${chi.messaggi.map((n) => `#${n}`).join(', ')})${chi.nota ? `. ${chi.nota}` : ''}`;
   if (chi.da === 'foto') return `Dalle foto di Gio. ${chi.nota}`;
   return `Proposta dell'agente. ${chi.perche}`;
+}
+
+// --- The table as the one list of addresses (engine and page) -------------------
+
+const distanza = (a: string, b: string): number => {
+  const riga0 = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prima = riga0[0];
+    riga0[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const sopra = riga0[j];
+      riga0[j] = Math.min(riga0[j] + 1, riga0[j - 1] + 1, prima + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prima = sopra;
+    }
+  }
+  return riga0[b.length];
+};
+
+const INDIRIZZI_DEL_GIUNTO = VARIABILI.filter((v) => v.cosa === 'giunto').map((v) => v.indirizzo);
+const noti = new Map<string, true | string | null>();
+
+/**
+ * Is this the address of a variable of the map? The engine asks it for every
+ * retouch, so a typo is said at once instead of doing nothing in silence.
+ * Answers `true`, or the nearest address of the map when there is one within
+ * two letters (`regole/r/come/distnza` → `regole/r/come/distanza`), or `null`.
+ * A retouch goes as deep as it likes: `parte/<id>/…` and `regole/<nome>/cosa/…`
+ * are followed down to the variable they name.
+ */
+export function indirizzoNoto(indirizzo: string): true | string | null {
+  const gia = noti.get(indirizzo);
+  if (gia !== undefined) return gia;
+  const risposta = cercaIndirizzo(indirizzo);
+  noti.set(indirizzo, risposta);
+  return risposta;
+}
+
+function cercaIndirizzo(indirizzo: string): true | string | null {
+  const dentro = /^(parte\/[^/]+\/|regole\/[^/]+\/cosa\/)(.+)$/.exec(indirizzo);
+  if (dentro) {
+    if (dentro[1].startsWith('parte/') && ['x', 'y', 'angolo', 'oggetto'].includes(dentro[2])) return true;
+    const sotto = indirizzoNoto(dentro[2]);
+    return typeof sotto === 'string' ? dentro[1] + sotto : sotto;
+  }
+  const come = /^(regole\/[^/]+\/come\/|aperture\/[^/]+\/giunto\/)(.+)$/.exec(indirizzo);
+  if (come) {
+    const delGiunto = cercaTra(`giunto/${come[2]}`, INDIRIZZI_DEL_GIUNTO);
+    return typeof delGiunto === 'string' ? come[1] + delGiunto.slice('giunto/'.length) : delGiunto;
+  }
+  return cercaTra(
+    indirizzo,
+    VARIABILI.filter((v) => v.cosa !== 'valore').map((v) => v.indirizzo),
+  );
+}
+
+function cercaTra(indirizzo: string, modelli: string[]): true | string | null {
+  if (modelli.some((m) => combacia(m, indirizzo))) return true;
+  // The nearest address with the same number of steps: names chosen in the drawing stay as written.
+  const b = indirizzo.split('/');
+  let meglio: string | null = null;
+  let quanto = 3;
+  for (const m of modelli) {
+    const a = m.split('/');
+    if (a.length !== b.length || a[a.length - 1] === '<indirizzo>') continue;
+    let d = 0;
+    for (let i = 0; i < a.length; i++) if (!a[i].startsWith('<')) d += distanza(a[i], b[i]);
+    if (d < quanto) {
+      quanto = d;
+      meglio = a.map((passo, i) => (passo.startsWith('<') ? b[i] : passo)).join('/');
+    }
+  }
+  return meglio;
 }
