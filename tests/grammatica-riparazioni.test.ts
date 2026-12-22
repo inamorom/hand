@@ -1011,3 +1011,81 @@ describe('i tiri a caso restano fermi quando un pezzo diventa un oggetto a sé (
     expect(scarto(rami(dopo) as Risultato, senza)).toBeLessThan(1e-9);
   });
 });
+
+describe('i tiri a caso restano fermi quando una catena di regole diventa un oggetto a sé (scritto dalla pagina nuova)', () => {
+  // What the new page does with "da qui è un pezzo": the rules from one point on move into an
+  // object of their own, which starts from a tiny invisible start, and one rule with the same name
+  // takes their place and says `tiriDelPadre`.
+  const punta = [{ etichetta: 'punta', quante: 1, da: 1, a: 1 }];
+  const avvio: Linea = { tipo: 'linea', nome: 'Avvio', forma: { punti: [{ x: 0, y: 0 }, { x: 0.01, y: 0 }] }, aperture: punta };
+  const pezzo: Linea = {
+    tipo: 'linea',
+    nome: 'R',
+    forma: { famiglia: 'start-jet', parametri: { lengthMm: { fisso: 14, caso: 6 }, swayAmpDegPerCm: 30 } },
+    passaggi: [{ tipo: 'piega', valori: { gradi: { fisso: 20, caso: 40 } } }, { tipo: 'tremolio', valori: { forza: 0.4 } }],
+    aperture: punta,
+  };
+  const foglia: Linea = dritta('F', 6, { passaggi: [{ tipo: 'piega', valori: { gradi: { fisso: 0, caso: 80 } } }] });
+  const gira = { angolo: { fisso: 25, caso: 30 } };
+  const a = { nome: 'a', dove: { parte: 'avvio', etichetta: 'punta' }, cosa: 'R', come: gira };
+  const b = { nome: 'b', dove: { parte: 'a', etichetta: 'punta' }, cosa: 'R', come: gira };
+  const c = { nome: 'c', dove: { parte: 'b', etichetta: 'punta' }, cosa: 'F', come: gira };
+  const base = { Avvio: avvio, R: pezzo, F: foglia };
+  const insieme: Libreria = { ...base, O: oggetto('O', { parti: [{ id: 'avvio', oggetto: 'Avvio' }], regole: [a, b, c] }) };
+  const separato = (tiriDelPadre: boolean | undefined): Libreria => ({
+    ...base,
+    P: oggetto('P', { parti: [{ id: 'avvio', oggetto: 'Avvio' }], regole: [{ ...b, dove: { parte: 'avvio', etichetta: 'punta' }, come: { continuita: 'liscio' } }, c] }),
+    O: oggetto('O', {
+      parti: [{ id: 'avvio', oggetto: 'Avvio' }],
+      regole: [a, { nome: 'b', dove: b.dove, cosa: 'P', come: gira, ...(tiriDelPadre === undefined ? {} : { tiriDelPadre }) }],
+    }),
+  });
+  /** The drawn lines, without the tiny starts; the start of the piece moves everything by its own hundredth of a millimetre. */
+  const linee = (r: Risultato): { x: number; y: number }[][] => r.tratti.filter((t) => !t.costruzione && lunghezza(t.punti) > 1).map((t) => t.punti);
+  const scarto = (p: Risultato, q: Risultato): number => {
+    const lp = linee(p);
+    const lq = linee(q);
+    if (lp.length !== lq.length) return Infinity;
+    let peggio = 0;
+    lp.forEach((t, i) => {
+      if (t.length !== lq[i].length) peggio = Infinity;
+      else t.forEach((v, j) => (peggio = Math.max(peggio, Math.hypot(v.x - lq[i][j].x, v.y - lq[i][j].y))));
+    });
+    return peggio;
+  };
+
+  it('senza dirlo la catena separata cambia; con "tira come il padre" resta dov\'era, con ogni seme', () => {
+    for (const seme of ['a', 'b', 'gio', '7']) {
+      const prima = valuta(insieme, 'O', seme);
+      expect(prima.problemi).toEqual([]);
+      expect(linee(prima)).toHaveLength(3);
+      const dopo = valuta(separato(true), 'O', seme);
+      expect(dopo.problemi).toEqual([]);
+      expect(scarto(prima, dopo), seme).toBeLessThan(0.05);
+    }
+    expect(scarto(valuta(insieme, 'O'), valuta(separato(undefined), 'O'))).toBeGreaterThan(1);
+  });
+
+  it('si può dire anche da fuori, con un ritocco', () => {
+    const fuori = (lib: Libreria, ritocchi?: Record<string, unknown>): Libreria => ({ ...lib, X: oggetto('X', { parti: [{ id: 'o', oggetto: 'O', ...(ritocchi ? { ritocchi } : {}) }] }) });
+    const prima = valuta(fuori(insieme), 'X');
+    const dopo = valuta(fuori(separato(undefined), { 'regole/b/tiriDelPadre': true }), 'X');
+    expect(dopo.problemi).toEqual([]);
+    expect(scarto(prima, dopo)).toBeLessThan(0.05);
+  });
+
+  it('vale per la prima copia: su più aperture le altre tirano per conto loro e non vengono uguali', () => {
+    const stelo: Linea = dritta('S', 60, { aperture: [{ etichetta: 'punta', quante: 4, da: 0.2, a: 0.9 }] });
+    const lib: Libreria = {
+      ...base,
+      S: stelo,
+      P: oggetto('P', { parti: [{ id: 'avvio', oggetto: 'Avvio' }], regole: [{ nome: 'b', dove: { parte: 'avvio', etichetta: 'punta' }, cosa: 'R', come: { continuita: 'liscio' } }] }),
+      O: oggetto('O', { parti: [{ id: 's', oggetto: 'S' }], regole: [{ nome: 'b', dove: { parte: 's', etichetta: 'punta' }, cosa: 'P', come: { angolo: 40 }, tiriDelPadre: true }] }),
+    };
+    const r = valuta(lib, 'O');
+    expect(r.problemi).toEqual([]);
+    const rami = r.tratti.filter((t) => t.percorso.includes('/b') && lunghezza(t.punti) > 1);
+    expect(rami).toHaveLength(4);
+    expect(new Set(rami.map((t) => lunghezza(t.punti).toFixed(3))).size).toBe(4);
+  });
+});

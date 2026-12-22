@@ -1066,6 +1066,13 @@ function schedaRegola(lib: Libreria, id: string, def: Oggetto, nome: string, ape
       partenza: 1,
       nota: 'Ripete la regola su ciò che ha appena attaccato: fa una catena.',
     }),
+    riga(id, [...via, 'tiriDelPadre'], {
+      nome: 'ciò che attacca tira i numeri a caso come questo oggetto',
+      indirizzo: `${base}/tiriDelPadre`,
+      controllo: { t: 'si-no' },
+      partenza: false,
+      nota: 'Per un pezzo separato in un oggetto a sé: i suoi numeri a caso restano quelli di prima. Vale per la prima copia.',
+    }),
   ];
 
   const singoli = regola.singoli ?? {};
