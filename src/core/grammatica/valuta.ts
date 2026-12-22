@@ -1247,7 +1247,8 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
               curvatura: curvaturaPrima,
               genitore: continua && ap.tratto?.stroke ? { id: ap.tratto.stroke.id, valori: g.valori ?? {} } : undefined,
             },
-            { ...ctxR, tentativo },
+            // A piece separated from its object throws the dice from where it was: only the first copy, or all would be equal.
+            { ...ctxR, dadi: regola.tiriDelPadre === true && volta === 0 && k === 0 ? dadiDi(ctx) : ctxR.dadi, tentativo },
             copri(giro, copri(giro, suoiRitocchi, cosaDaFuori), Object.fromEntries(Object.entries(diQuestaCopia).filter(([indirizzo]) => !indirizzo.startsWith('giunto/')))),
             profondita + 1,
           );
