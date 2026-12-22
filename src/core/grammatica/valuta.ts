@@ -13,7 +13,7 @@
 
 import { createDefaultEnvelope, enforceEnvelopeChainContinuity, type EnvelopeContinuity } from '../envelopes';
 import { buildSpineArcLut, evalSpineAtArcLength, spineArcLength } from '../geometry';
-import { connectSocketsFair } from '../socket';
+import { achievedBridgeContinuity, connectSocketsFair } from '../socket';
 import type { Continuity, CubicBezier, PenParams, PenStrategyId, SocketFrame, Stroke } from '../types';
 import {
   campionaSpina,
@@ -217,6 +217,15 @@ function dichiara(giro: Giro, r: Ritocchi | undefined, dove: string): Rits {
     fuori[indirizzo] = { v, chiave };
   }
   return fuori;
+}
+
+const VOCI_DEL_VALORE = ['fisso', 'turno', 'ordine', 'anello', 'passi', 'caso', 'tendenza', 'intero'];
+
+/** A Valore written out (`{ fisso, caso… }`), as against a list or a record that is a parameter of its own. */
+function eUnValore(v: unknown): boolean {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
+  const voci = Object.keys(v);
+  return voci.length > 0 && voci.every((k) => VOCI_DEL_VALORE.includes(k));
 }
 
 /** Nearest wins and replaces: what `sopra` covers counts as seen. */
@@ -482,6 +491,62 @@ function rifinisciIlCapo(spina: CubicBezier[], posa: Posa): boolean {
   return cambiata;
 }
 
+/** The frame a curve arrives with: where, in what direction, turning how much. */
+function telaioAllaFine(c: CubicBezier): SocketFrame {
+  const d1 = { x: 3 * (c.p3.x - c.p2.x), y: 3 * (c.p3.y - c.p2.y) };
+  const d2 = { x: 6 * (c.p3.x - 2 * c.p2.x + c.p1.x), y: 6 * (c.p3.y - 2 * c.p2.y + c.p1.y) };
+  const v = Math.hypot(d1.x, d1.y);
+  return {
+    pos: { x: c.p3.x, y: c.p3.y },
+    tangent: v > 1e-9 ? { x: d1.x / v, y: d1.y / v } : { x: 1, y: 0 },
+    curvature: v > 1e-9 ? (d1.x * d2.y - d1.y * d2.x) / (v * v * v) : 0,
+    heightClass: 'free',
+    continuity: 'G2',
+  };
+}
+
+/**
+ * The joining curve the engine draws when the pen stays down across a gap.
+ * One curve when one is enough. For "liscio in curvatura", where no single
+ * cubic can leave with the curvature of the parent and still arrive in the
+ * right direction (always, when the gap is straight ahead of a curved line),
+ * the bridge is two curves. The first lets the curvature of the parent die
+ * out: it leaves along the parent, turning as much as the parent was turning,
+ * and after a part of the gap it is heading the same way again, a hair to the
+ * side. The second goes from there to the arrival. No corner anywhere, the
+ * curvature is the parent's at the departure and does not jump in between.
+ */
+function raccorda(esce: SocketFrame, entra: SocketFrame, continuita: Continuita): CubicBezier[] {
+  const sola = connectSocketsFair(esce, entra, SIGLA[continuita]);
+  if (continuita !== 'liscio-in-curvatura' || achievedBridgeContinuity(sola, esce, entra) === 'G2') return [sola];
+  const k = esce.curvature;
+  const corda = Math.hypot(entra.pos.x - esce.pos.x, entra.pos.y - esce.pos.y);
+  const v = Math.hypot(esce.tangent.x, esce.tangent.y);
+  if (!Number.isFinite(k) || Math.abs(k) < 1e-9 || corda < 1e-6 || v < 1e-9) return [sola];
+  const t = { x: esce.tangent.x / v, y: esce.tangent.y / v };
+  const n = { x: -t.y, y: t.x };
+  for (const quota of [1 / 2, 1 / 3, 1 / 4]) {
+    const avanti = corda * quota;
+    // The handle that gives exactly the curvature `k` for a step aside of `diLato`: diLato = 1.5·k·h².
+    // The step aside stays under a twelfth of the way forward, so the first curve never looks like a bump.
+    const manico = Math.min(0.4 * avanti, Math.sqrt((avanti / 12) / (1.5 * Math.abs(k))));
+    const diLato = 1.5 * k * manico * manico;
+    const coda = 0.4 * avanti;
+    const fine = { x: esce.pos.x + t.x * avanti + n.x * diLato, y: esce.pos.y + t.y * avanti + n.y * diLato };
+    const prima: CubicBezier = {
+      p0: { x: esce.pos.x, y: esce.pos.y },
+      p1: { x: esce.pos.x + t.x * manico, y: esce.pos.y + t.y * manico },
+      p2: { x: fine.x - t.x * coda, y: fine.y - t.y * coda },
+      p3: fine,
+    };
+    const daQui = telaioAllaFine(prima);
+    const poi = connectSocketsFair(daQui, entra, 'G2');
+    if (achievedBridgeContinuity(poi, daQui, entra) !== 'G2') continue;
+    return [prima, poi];
+  }
+  return [sola];
+}
+
 /** How long, in mm, an attached line takes to go from the curvature of its parent back to its own, when the joint is as soft as 1. */
 const PASSAGGIO_DI_CURVATURA_MM = 5;
 
@@ -590,11 +655,14 @@ function valutaLinea(giro: Giro, def: Linea, posa: Posa, ctx0: Contesto, rits: R
     for (const chiave of chiavi) {
       const indirizzo = `forma/${chiave}`;
       const proprio = scritti[chiave];
-      const crudo = lettore.crudo(indirizzo, proprio).v;
-      parametri[chiave] =
-        typeof crudo === 'string' || typeof crudo === 'boolean'
-          ? lettore.fisso<string | boolean>(indirizzo, undefined, crudo)
-          : lettore.num(indirizzo, proprio as Num, 0);
+      const crudo = lettore.crudo<unknown>(indirizzo, proprio).v;
+      if (crudo === undefined || crudo === null) continue;
+      if (typeof crudo === 'string' || typeof crudo === 'boolean') parametri[chiave] = lettore.fisso<string | boolean>(indirizzo, undefined, crudo);
+      else if (typeof crudo === 'number' || eUnValore(crudo)) parametri[chiave] = lettore.num(indirizzo, proprio as Num, 0);
+      // Graphs, points and lists of stretches (the chain drawn with graphs, the points of a spline) go to the
+      // family as they are: they are not numbers that change from copy to copy, they are the drawing itself.
+      else if (typeof crudo === 'object') parametri[chiave] = lettore.fisso<unknown>(indirizzo, undefined, crudo);
+      else problema(giro, dove, `Il parametro «${chiave}» di «${def.nome}» non si legge: la famiglia usa il suo valore di partenza.`);
     }
     try {
       const nata = formaDaFamiglia(famiglia, parametri, `${ctx.seme}|${ctx.percorso}`);
@@ -1106,27 +1174,45 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
 
         // Pen down and a distance: the engine draws the joining curve itself.
         let ponte: Tratto | undefined;
+        // What the attached thing continues: the parent at the opening, or the end of the bridge when there is one.
+        let velocitaPrima = ap.velocita;
+        let curvaturaPrima = ap.curvatura * (Math.cos(dir - ap.tangente) >= 0 ? 1 : -1);
         if (!stacco && distanza > 1e-6 && ap.tratto && !ap.tratto.costruzione) {
-          const telaio = (qui: Punto, verso: number): SocketFrame => ({
+          const telaio = (qui: Punto, verso: number, curvatura: number): SocketFrame => ({
             pos: qui,
             tangent: { x: Math.cos(verso), y: Math.sin(verso) },
-            curvature: 0,
+            curvature: curvatura,
             heightClass: 'free',
             continuity: SIGLA[continuita],
           });
-          const curva = connectSocketsFair(telaio(ap.pos, ap.dir), telaio(pos, dir), SIGLA[continuita]);
+          // The bridge leaves with the curvature of the parent only when it leaves along the parent's own direction.
+          const lungoIlPadre = Math.abs(Math.sin(ap.dir - ap.tangente)) < 1e-6;
+          const esce = telaio(ap.pos, ap.dir, lungoIlPadre ? ap.curvatura * (Math.cos(ap.dir - ap.tangente) >= 0 ? 1 : -1) : 0);
+          const entra1 = telaio(pos, dir, 0);
+          const curve = raccorda(esce, entra1, continuita);
+          if (continuita === 'liscio-in-curvatura' && curve.length === 1 && achievedBridgeContinuity(curve[0], esce, entra1) !== 'G2') {
+            problema(giro, ctxR.percorso, `Il raccordo «liscio in curvatura» della regola «${regola.nome}» qui non riesce: è liscio (stessa direzione ai due capi), ma la curvatura salta alla partenza.`);
+          }
+          const curva = curve[curve.length - 1];
+          const arrivo = { x: 3 * (curva.p3.x - curva.p2.x), y: 3 * (curva.p3.y - curva.p2.y) };
+          const piega = { x: 6 * (curva.p3.x - 2 * curva.p2.x + curva.p1.x), y: 6 * (curva.p3.y - 2 * curva.p2.y + curva.p1.y) };
+          const v1 = Math.hypot(arrivo.x, arrivo.y);
+          if (v1 > 1e-9) {
+            velocitaPrima = v1;
+            curvaturaPrima = (arrivo.x * piega.y - arrivo.y * piega.x) / (v1 * v1 * v1);
+          }
           const id = `${ctxR.percorso}/raccordo`;
           ponte = {
             id,
             linea: 'raccordo',
             percorso: id,
-            punti: campionaSpina([curva]).map((q) => ({ x: q.x, y: q.y })),
+            punti: campionaSpina(curve).map((q) => ({ x: q.x, y: q.y })),
             legatoInizio: true,
             legatoFine: true,
             costruzione: false,
             stroke: {
               id,
-              spine: [curva],
+              spine: curve,
               direction: 1,
               order: 0,
               seed: `${ctx.seme}|${id}`,
@@ -1141,7 +1227,6 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
         // A construction line leaves no ink: what hangs from it starts with the pen in the air.
         const legato = !stacco && !!ap.tratto && !ap.tratto.costruzione;
         const continua = legato && distanza <= 1e-6 && ap.tratto?.stroke && ap.u >= 0.999;
-        const versoConcorde = Math.cos(dir - ap.tangente) >= 0 ? 1 : -1;
         const attacca = (tentativo: number): Parziale =>
           istanzia(
             giro,
@@ -1156,8 +1241,8 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
               scala,
               specchio,
               morbidezza,
-              velocita: ap.velocita,
-              curvatura: ap.curvatura * versoConcorde,
+              velocita: velocitaPrima,
+              curvatura: curvaturaPrima,
               genitore: continua && ap.tratto?.stroke ? { id: ap.tratto.stroke.id, valori: g.valori ?? {} } : undefined,
             },
             { ...ctxR, tentativo },

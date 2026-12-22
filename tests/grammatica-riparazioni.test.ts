@@ -4,11 +4,12 @@
  * Each test is the proof that found the breakdown, turned into a check.
  */
 import { describe, expect, it } from 'vitest';
-import { evalCubicCurvature, evalCubicDeriv1, listCurveGenerators } from '../src/core';
-import type { CubicBezier } from '../src/core';
+import { achievedBridgeContinuity, connectSocketsFair, evalCubicCurvature, evalCubicDeriv1, generateCurve, hashSeed, listCurveGenerators, mulberry32, spineArcLength, spineChains } from '../src/core';
+import type { CubicBezier, SocketFrame } from '../src/core';
 import { DISEGNI } from '../src/composition/disegni';
 import {
   COPIE_AL_MASSIMO,
+  continuitaAlNodo,
   grafico,
   indirizzoNoto,
   leggiGrafico,
@@ -524,6 +525,207 @@ describe('velocità · un grafico letto a ogni punto della linea si prepara una 
     for (const g of grafici) {
       const leggi = lettoreDiGrafico(g, 7);
       for (let i = -2; i <= 22; i++) expect(leggi(i / 20)).toBe(leggiGrafico(g, i / 20, 7));
+    }
+  });
+});
+
+describe('84 (E26) · i modi C0, C1 e C2 di un nodo cambiano la curva (regola 3)', () => {
+  // A graph as the page gives it at birth: straight spans, sharp knots.
+  const nato = grafico([[0, 0], [0.5, 1], [1, 0]]);
+  const letto = (g: typeof nato): number[] => [0.1, 0.3, 0.45, 0.55, 0.7, 0.9].map((u) => leggiGrafico(g, u));
+
+  it('scegliendo C1 o C2 i due tratti accanto tornano ad "auto", e la curva cambia', () => {
+    const spigolo = letto(continuitaAlNodo(nato, 1, 'C0'));
+    const liscio = letto(continuitaAlNodo(nato, 1, 'C1'));
+    const inCurvatura = letto(continuitaAlNodo(nato, 1, 'C2'));
+    expect(spigolo).toEqual(letto(nato));
+    expect(liscio).not.toEqual(spigolo);
+    expect(inCurvatura).not.toEqual(spigolo);
+    expect(inCurvatura).not.toEqual(liscio);
+    const fatto = continuitaAlNodo(nato, 1, 'C1');
+    expect(fatto.map((k) => k.spanMode)).toEqual(['auto', 'auto', 'linear']);
+    expect(fatto.map((k) => k.continuity)).toEqual(['C0', 'C1', 'C0']);
+  });
+
+  it('un tratto messo a mano "a gradino" resta com\'è, e il grafico di partenza non viene toccato', () => {
+    const conGradino = nato.map((k, i) => (i === 0 ? { ...k, spanMode: 'step' as const } : k));
+    expect(continuitaAlNodo(conGradino, 1, 'C2').map((k) => k.spanMode)).toEqual(['step', 'auto', 'linear']);
+    expect(nato.map((k) => k.spanMode)).toEqual(['linear', 'linear', 'linear']);
+    // The value at the knot itself never moves.
+    for (const modo of ['step', 'C0', 'C1', 'C2'] as const) expect(leggiGrafico(continuitaAlNodo(nato, 1, modo), 0.5)).toBeCloseTo(1, 9);
+  });
+});
+
+describe('88 (G26) · le curve disegnate coi grafici restano tali dentro un fiore', () => {
+  const chiavi = Object.keys(spineChains.DERIVATIVE_CHAIN_PRESETS);
+  const intera = structuredClone(spineChains.DERIVATIVE_CHAIN_PRESETS[chiavi[chiavi.length - 1]].params) as { startAngleDeg: number; links: Array<{ lengthMm: number }> };
+  const linea = (parametri: object): Libreria => ({ L: { tipo: 'linea', nome: 'L', forma: { famiglia: 'derivative-graph-chain', parametri: parametri as never } } });
+
+  it('la catena di grafici è una famiglia del motore, e i suoi tratti arrivano alla famiglia', () => {
+    expect(listCurveGenerators().map((d) => d.id)).toContain('derivative-graph-chain');
+    const corta = structuredClone(intera);
+    corta.links = corta.links.slice(0, 1);
+    corta.links[0].lengthMm = 33;
+    const r = valuta(linea(corta), 'L');
+    expect(r.problemi).toEqual([]);
+    // Before, the chain of 33 mm came out as long as the starting one, with no warning.
+    expect(lunghezza(r.tratti[0].punti)).toBeCloseTo(33, 0);
+    expect(lunghezza(r.tratti[0].punti)).toBeCloseTo(spineArcLength(generateCurve('derivative-graph-chain', corta, {}).spine), 0);
+    expect(lunghezza(valuta(linea(intera), 'L').tratti[0].punti)).toBeGreaterThan(60);
+  });
+
+  it('anche da fuori, con un ritocco; e i punti di una spline arrivano uguali', () => {
+    const corta = structuredClone(intera);
+    corta.links = corta.links.slice(0, 1);
+    corta.links[0].lengthMm = 33;
+    const lib: Libreria = { ...linea(intera), O: oggetto('O', { parti: [{ id: 'l', oggetto: 'L', ritocchi: { 'forma/links': corta.links } }] }) };
+    const r = valuta(lib, 'O');
+    expect(r.problemi).toEqual([]);
+    expect(lunghezza(r.tratti[0].punti)).toBeCloseTo(33, 0);
+    const punti = [{ x: 0, y: 0 }, { x: 30, y: 40 }, { x: 80, y: 10 }, { x: 120, y: 60 }];
+    const hobby: Libreria = { H: { tipo: 'linea', nome: 'H', forma: { famiglia: 'hobby-spline', parametri: { waypoints: punti } } } };
+    const dalRegistro = spineArcLength(generateCurve('hobby-spline', { waypoints: punti }, {}).spine);
+    expect(lunghezza(valuta(hobby, 'H').tratti[0].punti) / dalRegistro).toBeCloseTo(1, 2);
+    expect(dalRegistro).toBeGreaterThan(150);
+  });
+
+  it('un numero resta un Valore: cambia da una copia all\'altra, un elenco no', () => {
+    const lib: Libreria = { L: { tipo: 'linea', nome: 'L', forma: { famiglia: 'cesaro-curvature', parametri: { lengthMm: { fisso: 30, caso: 10 } } } } };
+    const lunghe = ['a', 'b', 'c', 'd'].map((seme) => Math.round(lunghezza(valuta(lib, 'L', seme).tratti[0].punti)));
+    expect(new Set(lunghe).size).toBeGreaterThan(2);
+  });
+});
+
+describe('146 (E39) · un raccordo "in curvatura" non arriva mai con uno spigolo', () => {
+  const telaio = (x: number, y: number, a: number, curvatura: number): SocketFrame => ({
+    pos: { x, y },
+    tangent: { x: Math.cos(a), y: Math.sin(a) },
+    curvature: curvatura,
+    heightClass: 'free',
+    continuity: 'G2',
+  });
+
+  it('tremila raccordi a caso: direzione giusta ai due capi sempre; dove la curvatura non riesce, lo si sa', () => {
+    const rng = mulberry32(hashSeed('raccordi'));
+    let veri = 0;
+    let lisci = 0;
+    for (let i = 0; i < 3000; i++) {
+      const esce = telaio(0, 0, rng() * Math.PI * 2, (rng() * 2 - 1) * 0.3);
+      const entra = telaio((rng() * 2 - 1) * 30, (rng() * 2 - 1) * 30, rng() * Math.PI * 2, 0);
+      const curva = connectSocketsFair(esce, entra, 'G2');
+      const ottenuta = achievedBridgeContinuity(curva, esce, entra);
+      expect(ottenuta, `raccordo ${i}`).not.toBe('G0');
+      if (ottenuta === 'G2') veri++;
+      else lisci++;
+    }
+    expect(veri).toBeGreaterThan(1500);
+    expect(lisci).toBeGreaterThan(0);
+  });
+
+  it('nella grammatica: il raccordo parte con la curvatura del padre, la linea attaccata continua il raccordo, e un ripiego viene detto', () => {
+    const arco: Linea = dritta('A', 20, { passaggi: [{ tipo: 'piega', valori: { gradi: 60 } }] });
+    const con = (angolo: number): Risultato =>
+      valuta(
+        { A: arco, B: dritta('B', 15), O: oggetto('O', { parti: [{ id: 'a', oggetto: 'A' }], regole: [{ nome: 'r', dove: { parte: 'a', etichetta: 'fine' }, cosa: 'B', come: { continuita: 'liscio-in-curvatura', distanza: 6, angolo } }] }) },
+        'O',
+      );
+    const r = con(0);
+    const padre = r.strokes.find((s) => s.id === 'O/a')!.spine;
+    const ponte = r.strokes.find((s) => s.meta?.role === 'raccordo')!.spine;
+    const figlia = r.strokes.find((s) => s.meta?.role === 'B')!.spine;
+    expect(r.problemi).toEqual([]);
+    // Parent → bridge: same direction, same curvature.
+    expect(giro(direzione(padre[padre.length - 1], 1), direzione(ponte[0], 0))).toBeLessThan(0.01);
+    expect(evalCubicCurvature(ponte[0], 0)).toBeCloseTo(evalCubicCurvature(padre[padre.length - 1], 1), 4);
+    // Straight ahead of a curved line no single cubic can do it: the bridge is two curves, with no corner between them.
+    expect(ponte).toHaveLength(2);
+    expect(gomito(ponte)).toBeLessThan(0.01);
+    // Bridge → attached line: same direction, same curvature.
+    const arrivo = ponte[ponte.length - 1];
+    expect(giro(direzione(arrivo, 1), direzione(figlia[0], 0))).toBeLessThan(0.01);
+    expect(evalCubicCurvature(figlia[0], 0)).toBeCloseTo(evalCubicCurvature(arrivo, 1), 4);
+    expect(gomito(figlia)).toBeLessThan(0.5);
+    // Whatever the angle, the bridge never arrives with a corner; when the curvature gives way it is said.
+    for (const angolo of [20, 60, 110, 170, -140]) {
+      const q = con(angolo);
+      const p = q.strokes.find((s) => s.meta?.role === 'raccordo')!.spine;
+      const f = q.strokes.find((s) => s.meta?.role === 'B')!.spine;
+      expect(giro(direzione(p[p.length - 1], 1), direzione(f[0], 0)), String(angolo)).toBeLessThan(0.01);
+      expect(gomito(p), String(angolo)).toBeLessThan(0.01);
+      for (const problema of q.problemi) expect(problema.testo).toContain('raccordo «liscio in curvatura»');
+    }
+  });
+});
+
+describe('145 (G25, E38) · un giunto G2 o G3 di una catena di grafici lo è davvero, o dice che cosa ha ottenuto', () => {
+  const nodi = (valori: number[]) => valori.map((v, i) => ({ u: i / (valori.length - 1), v, continuity: 'C2' as const, spanMode: 'auto' as const }));
+  const catena = (giunto: 'G1' | 'G2' | 'G3', secondo: 'angle' | 'curvature', altro: object = {}) =>
+    spineChains.generateDerivativeChainSpine({
+      startAngleDeg: 0,
+      links: [
+        { id: 'a', label: 'a', lengthMm: 40, driveOrder: 'curvature', scale: 1, knots: nodi([10, 30, 45]), joinContinuity: 'G1' },
+        { id: 'b', label: 'b', lengthMm: 40, driveOrder: secondo, scale: 1, knots: secondo === 'angle' ? nodi([0, -20, -70]) : nodi([5, -20, 10]), joinContinuity: giunto, ...altro },
+      ],
+    });
+  const salti = (r: ReturnType<typeof catena>): { curvatura: number; tasso: number } => {
+    const b = r.linkBoundaries[0];
+    return { curvatura: Math.abs(b.kappaRadMm - (b.prevKappaRadMm ?? 0)), tasso: Math.abs(b.dkappaDsRadMm2 - (b.prevDkappaDsRadMm2 ?? 0)) };
+  };
+  const fine = (r: ReturnType<typeof catena>) => r.telemetry[r.telemetry.length - 1];
+
+  it('tratto guidato dall\'angolo: G1, G2 e G3 non danno più la stessa linea, e la curvatura non salta', () => {
+    const [g1, g2, g3] = (['G1', 'G2', 'G3'] as const).map((g) => catena(g, 'angle'));
+    // Before: the three joins drew the same line, with the same jump of about 50 °/cm.
+    expect(salti(g1).curvatura).toBeGreaterThan(0.05);
+    expect(salti(g2).curvatura).toBeLessThan(1e-6);
+    expect(salti(g2).tasso).toBeGreaterThan(1e-4);
+    expect(salti(g3).curvatura).toBeLessThan(1e-6);
+    expect(salti(g3).tasso).toBeLessThan(1e-7);
+    expect([g1, g2, g3].map((r) => r.linkBoundaries[0].achievedContinuity)).toEqual(['G1', 'G2', 'G3']);
+    expect(Math.hypot(fine(g2).x - fine(g1).x, fine(g2).y - fine(g1).y)).toBeGreaterThan(0.1);
+    // The link goes back to its own graph: same direction at the end, whatever the join.
+    expect(fine(g2).thetaRad).toBeCloseTo(fine(g1).thetaRad, 6);
+    expect(fine(g3).thetaRad).toBeCloseTo(fine(g1).thetaRad, 6);
+    // And after the blend (5 mm) the direction along the link is the graph's again.
+    const dopo = (r: ReturnType<typeof catena>) => r.telemetry.find((p) => p.linkIndex === 1 && p.sMm >= 40 + 6)!;
+    expect(dopo(g3).thetaRad).toBeCloseTo(dopo(g1).thetaRad, 6);
+  });
+
+  it('tratto guidato dalla curvatura: chiesto G3, anche il tasso di curvatura continua', () => {
+    const g2 = catena('G2', 'curvature');
+    const g3 = catena('G3', 'curvature');
+    expect(salti(g2).curvatura).toBeLessThan(1e-6);
+    expect(salti(g2).tasso).toBeGreaterThan(1e-4);
+    expect(g2.linkBoundaries[0].achievedContinuity).toBe('G2');
+    expect(salti(g3).tasso).toBeLessThan(1e-7);
+    expect(g3.linkBoundaries[0].achievedContinuity).toBe('G3');
+  });
+
+  it('dove la linea fa meno di quanto chiesto, il giunto lo dice (anche sul disegno)', () => {
+    // The blend switched off: the join keeps only what the graph carries.
+    const spenta = catena('G3', 'angle', { joinBlendMm: 0 });
+    expect(spenta.linkBoundaries[0].joinContinuity).toBe('G3');
+    expect(spenta.linkBoundaries[0].achievedContinuity).toBe('G1');
+    // A graph left absolute: the direction itself jumps.
+    const assoluta = spineChains.generateDerivativeChainSpine({
+      startAngleDeg: 0,
+      links: [
+        { id: 'a', label: 'a', lengthMm: 40, driveOrder: 'curvature', scale: 1, knots: nodi([10, 30, 45]), joinContinuity: 'G1' },
+        { id: 'b', label: 'b', lengthMm: 40, driveOrder: 'angle', scale: 1, knots: nodi([30, 0, -40]), joinContinuity: 'G2', anchorGraphToJoin: false },
+      ],
+    });
+    expect(assoluta.linkBoundaries[0].achievedContinuity).toBe('G0');
+    // Never shown higher than asked: a G1 join that happens to be smoother stays G1.
+    for (const r of [catena('G1', 'angle'), catena('G1', 'curvature')]) expect(r.linkBoundaries[0].achievedContinuity).toBe('G1');
+    // The badge on the drawing carries both: what was asked and what the line does.
+    const guide = spenta.guides.filter((g) => g.kind === 'point' && g.role === 'junction');
+    expect(guide).toHaveLength(1);
+    expect(guide[0]).toMatchObject({ label: 'G3', junctionAchieved: 'G1' });
+  });
+
+  it('gli esempi della catena ottengono tutti quello che chiedono', () => {
+    for (const [nome, esempio] of Object.entries(spineChains.DERIVATIVE_CHAIN_PRESETS)) {
+      for (const b of spineChains.generateDerivativeChainSpine(esempio.params).linkBoundaries) expect(b.achievedContinuity, `${nome}, tratto ${b.linkIndex}`).toBe(b.joinContinuity);
     }
   });
 });

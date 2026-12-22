@@ -138,6 +138,8 @@ export type SpineConstructionGuide =
       handle?: SpineHandleMeta;
       junctionLinkIndex?: number;
       junctionAnchored?: boolean;
+      /** Continuity the line really has at this junction; the pill shows it when it is less than the one asked (`label`). */
+      junctionAchieved?: 'G0' | 'G1' | 'G2' | 'G3';
       linkIndex?: number;
     }
   | {

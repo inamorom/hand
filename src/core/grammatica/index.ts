@@ -4,7 +4,7 @@
  * precedence. See `tipi.ts`.
  */
 export * from './tipi';
-export { caso01, fasce, grafico, leggiGrafico, lettoreDiGrafico, pesiInPercento, scegli, tDi, val, type Contesto } from './valore';
+export { caso01, continuitaAlNodo, fasce, grafico, leggiGrafico, lettoreDiGrafico, pesiInPercento, scegli, tDi, val, type Contesto } from './valore';
 export {
   elencoPassaggi,
   passaggio,

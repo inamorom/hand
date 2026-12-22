@@ -19,6 +19,9 @@ import {
 } from '../geometry';
 import type { CubicBezier } from '../types';
 import type { Grafico, Punto, PuntoForma } from './tipi';
+// The chain drawn with graphs of θ, κ, κ′, κ″ (INTENTO #80) joins the curve registry when its module is loaded:
+// the grammar loads it, so the family is there for a flower as it is in the Spine Lab.
+import '../spineChains';
 import { lettoreDiGrafico } from './valore';
 
 export interface PuntoLinea extends Punto {
