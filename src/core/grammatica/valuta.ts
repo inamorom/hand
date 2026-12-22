@@ -18,13 +18,18 @@ import type { Continuity, CubicBezier, PenParams, PenStrategyId, SocketFrame, St
 import {
   campionaSpina,
   direzioneAlCapo,
+  direzioneIn,
   formaDaFamiglia,
   formaDaPunti,
   lunghezza,
+  lunghezze,
   PASSI_DELLA_MISURA,
   spinaDa,
+  spostaIPunti,
+  tornaAlPosto,
   velocitaIn,
   type PuntoLinea,
+  type PuntoSpostato,
 } from './forma';
 import {
   elencoPassaggi,
@@ -35,6 +40,7 @@ import {
 } from './passaggi';
 import type {
   AperturaPosata,
+  AperturaSingola,
   Canale,
   Continuita,
   ContinuitaValore,
@@ -160,6 +166,13 @@ interface Posa {
   curvatura?: number;
   /** The stroke this one continues, for the continuity of the values along the line. */
   genitore?: { id: string; valori: Partial<Record<Canale, ContinuitaValore>> };
+  /**
+   * For a line attached to a point that has moved in its circle (`Gruppo.area`): where the
+   * joint would put it with no circle. The line starts where the point is and comes back to this.
+   */
+  naturale?: { pos: Punto; ang: number };
+  /** Over how many mm it comes back; not there: over its whole length. */
+  portata?: number;
 }
 
 interface Giro {
@@ -646,6 +659,31 @@ function cerchio(punti: Punto[]): { centro: Punto; raggio: number } {
 
 // --- Linea -------------------------------------------------------------------
 
+/** Where the k-th opening of a group sits along its line (0…1, not yet clamped): regular, then irregular, then placed by hand. */
+function postoDellApertura(k: number, n: number, da: number, a: number, irregolarita: number, sola: AperturaSingola | undefined, ctxK: Contesto, base: string): number {
+  let u = n === 1 ? (da + a) / 2 : da + ((a - da) * k) / (n - 1);
+  if (irregolarita && n > 1) u += ((irregolarita / 100) * (a - da) * (caso01(ctxK, 'irregolarita') * 2 - 1)) / (n - 1);
+  if (sola?.dove !== undefined) u = val(sola.dove, ctxK, `${base}/singole/dove`, u * 100) / 100;
+  return u;
+}
+
+/** A point of a line with a circle (`Gruppo.area`): one opening that may move, read before the line is placed. */
+interface Cerchio {
+  gruppo: Gruppo;
+  k: number;
+  /** Where it sits along the line with no circle, 0…1. */
+  u: number;
+  /** On the sheet, mm. */
+  raggio: number;
+  schiacciata: number;
+  alCentro: number;
+  portata: number;
+  ctxK: Contesto;
+  base: string;
+  /** Where it sits along the line once it has moved. */
+  uDopo?: number;
+}
+
 function valutaLinea(giro: Giro, def: Linea, posa: Posa, ctx0: Contesto, rits: Rits): Parziale {
   const qui = `Linea «${def.nome}»`;
   const seme0 = new Lettore(giro, rits, ctx0, qui).fisso('oggetto/seme', def.seme, ctx0.seme);
@@ -716,9 +754,102 @@ function valutaLinea(giro: Giro, def: Linea, posa: Posa, ctx0: Contesto, rits: R
     } else p = dopo;
   }
 
+  // The groups of openings: "inizio" and "fine" are always there (they can be switched off), then the line's own.
+  const gruppi: Gruppo[] = [];
+  if (def.inizio !== false) gruppi.push({ etichetta: 'inizio', quante: 1, da: 0, a: 0, direzione: 180, ...(def.inizio ?? {}) });
+  for (const g of def.aperture ?? []) gruppi.push(g);
+  if (def.fine !== false) gruppi.push({ etichetta: 'fine', quante: 1, da: 100, a: 100, direzione: 0, ...(def.fine ?? {}) });
+
+  // I cerchi: which points of the line may move in an area, and where each sits along it.
+  // A line with no circle skips all of this and is read exactly as before.
+  const cerchi: Cerchio[] = [];
+  for (const g of gruppi) {
+    const base = `aperture/${g.etichetta}`;
+    const singole = lettore.crudo<Gruppo['singole']>(`${base}/singole`, g.singole).v;
+    const unCerchio = g.area !== undefined || lettore.ha(`${base}/area`) || (singole !== undefined && Object.values(singole).some((q) => q?.area !== undefined));
+    if (!unCerchio) continue;
+    // Where the openings are is read here without leaving a trace: the openings read it again, in their own place.
+    const leggi = (variabile: 'quante' | 'da' | 'a' | 'irregolarita', partenza: number): number =>
+      val(lettore.crudo<Num | undefined>(`${base}/${variabile}`, g[variabile]).v, ctx, `${base}/${variabile}`, partenza);
+    const n = Math.max(0, Math.round(leggi('quante', 0)));
+    const da = leggi('da', 0) / 100;
+    const a = leggi('a', 100) / 100;
+    const irregolarita = leggi('irregolarita', 0);
+    const portataScritta = lettore.crudo<Num | undefined>(`${base}/areaPortata`, g.areaPortata).v;
+    const portata = portataScritta === undefined ? Infinity : Math.max(0, lettore.num(`${base}/areaPortata`, g.areaPortata, 0)) * Math.abs(grandezza);
+    const schiacciata = lettore.num(`${base}/areaSchiacciata`, g.areaSchiacciata, 0);
+    const alCentro = lettore.num(`${base}/areaAlCentro`, g.areaAlCentro, 1);
+    for (let k = 0; k < n; k++) {
+      const ctxK: Contesto = { ...ctx, percorso: `${ctx.percorso}/${base}/${k}`, dadi: `${dadiDi(ctx)}/${base}/${k}`, ord: { k, n } };
+      const sola = singole?.[k + 1];
+      const raggio = lettore.num(`${base}/area`, sola?.area ?? g.area, 0, ctxK) * Math.abs(grandezza);
+      if (!(raggio > 0) || !Number.isFinite(raggio)) continue;
+      const u = postoDellApertura(k, n, da, a, irregolarita, sola, ctxK, base);
+      if (!Number.isFinite(u)) continue;
+      cerchi.push({ gruppo: g, k, u: Math.max(0, Math.min(1, u)), raggio, schiacciata, alCentro, portata, ctxK, base });
+    }
+  }
+
   // 3. Placement on the joint.
-  p = messaSulGiunto(p, grandezza, specchio, posa).avanti(p);
+  const formaSua = p;
+  p = messaSulGiunto(formaSua, grandezza, specchio, posa).avanti(formaSua);
+  // A line that continues from a point moved in its circle starts there and comes back to where it would have been.
+  if (posa.attaccata && posa.naturale) {
+    const alSuoPosto = messaSulGiunto(formaSua, grandezza, specchio, { ...posa, pos: posa.naturale.pos, ang: posa.naturale.ang }).avanti(formaSua);
+    p = tornaAlPosto(p, alSuoPosto, posa.portata ?? Infinity, posa.capo === 'fine');
+  }
   if (posa.attaccata) p = prendeLaCurvatura(p, posa);
+
+  // I cerchi, on the sheet: each point moves by its own throw, and the line with it.
+  let senzaCerchi: { p: PuntoLinea[]; spina: CubicBezier[]; lut: ReturnType<typeof buildSpineArcLut> } | undefined;
+  if (cerchi.length > 0) {
+    const s = lunghezze(p);
+    const L = s[s.length - 1];
+    // The end by which the line is attached is its parent's point: it does not move from here.
+    const fermo = posa.attaccata ? (posa.capo === 'fine' ? 1 : 0) : -1;
+    const vivi = cerchi.filter((c) => {
+      if (fermo < 0 || Math.abs(c.u - fermo) > 1e-9) return true;
+      problema(giro, dove, `Il punto «${c.gruppo.etichetta}» di «${def.nome}» è quello con cui la linea è attaccata: il suo cerchio non lo sposta (lo sposta il cerchio del punto a cui è attaccata).`);
+      return false;
+    });
+    if (vivi.length > 0 && L > 1e-9) {
+      const spinaPrima = spinaDa(p);
+      if (posa.attaccata) rifinisciIlCapo(spinaPrima, posa);
+      senzaCerchi = { p, spina: spinaPrima, lut: buildSpineArcLut(spinaPrima, PASSI_DELLA_MISURA) };
+      // Each point adapts the line as far as its neighbours with a circle, or the ends: so it lands in its own circle whatever the others do.
+      const posti = [...new Set(vivi.map((c) => c.u * L))].sort((x, y) => x - y);
+      const spostati: PuntoSpostato[] = vivi.map((c) => {
+        const s0 = c.u * L;
+        const i = posti.indexOf(s0);
+        const t = direzioneIn(p, s, s0);
+        const verso = caso01(c.ctxK, `${c.base}/area/verso`) * 2 * Math.PI;
+        // 0.5: anywhere in the circle with the same chance; above, more often near the centre.
+        const quanto = Math.pow(caso01(c.ctxK, `${c.base}/area/dove`), 0.5 + 0.5 * Math.max(0, c.alCentro));
+        const q = Math.max(-1, Math.min(1, c.schiacciata));
+        const lungo = c.raggio * (1 - Math.max(0, q)) * quanto * Math.cos(verso);
+        const diLato = c.raggio * (1 - Math.max(0, -q)) * quanto * Math.sin(verso) * specchio;
+        return {
+          s: s0,
+          dx: Math.cos(t) * lungo - Math.sin(t) * diLato,
+          dy: Math.sin(t) * lungo + Math.cos(t) * diLato,
+          prima: Math.min(c.portata, s0 - (i > 0 ? posti[i - 1] : 0)),
+          dopo: Math.min(c.portata, (i < posti.length - 1 ? posti[i + 1] : L) - s0),
+        };
+      });
+      const mossa = spostaIPunti(p, s, spostati);
+      const sDopo = lunghezze(mossa);
+      const LDopo = sDopo[sDopo.length - 1] || 1;
+      vivi.forEach((c, j) => {
+        // Where the moved point is along the line as it is now.
+        const s0 = spostati[j].s;
+        let i = 1;
+        while (i < s.length - 1 && s[i] < s0) i++;
+        const f = (s0 - s[i - 1]) / Math.max(1e-12, s[i] - s[i - 1]);
+        c.uDopo = Math.max(0, Math.min(1, (sDopo[i - 1] + (sDopo[i] - sDopo[i - 1]) * f) / LDopo));
+      });
+      p = mossa;
+    }
+  }
   const spina = spinaDa(p);
   // When the joint reshapes the attached end, the spine is the truth and the dense line follows it.
   if (posa.attaccata && rifinisciIlCapo(spina, posa)) p = campionaSpina(spina);
@@ -784,12 +915,13 @@ function valutaLinea(giro: Giro, def: Linea, posa: Posa, ctx0: Contesto, rits: R
   const fuori = vuoto();
   fuori.tratti.push(tratto);
 
-  // 5. Aperture: "inizio" and "fine" are always there (they can be switched off), then the groups.
-  const gruppi: Gruppo[] = [];
-  if (def.inizio !== false) gruppi.push({ etichetta: 'inizio', quante: 1, da: 0, a: 0, direzione: 180, ...(def.inizio ?? {}) });
-  for (const g of def.aperture ?? []) gruppi.push(g);
-  if (def.fine !== false) gruppi.push({ etichetta: 'fine', quante: 1, da: 100, a: 100, direzione: 0, ...(def.fine ?? {}) });
-
+  // 5. Aperture: the groups listed above.
+  const capiNaturali = senzaCerchi
+    ? {
+        inizio: braccio(senzaCerchi.spina[0].p0, senzaCerchi.spina[0].p1, direzioneAlCapo(senzaCerchi.p)),
+        fine: braccio(senzaCerchi.spina[senzaCerchi.spina.length - 1].p2, senzaCerchi.spina[senzaCerchi.spina.length - 1].p3, direzioneAlCapo(senzaCerchi.p, true)),
+      }
+    : undefined;
   for (const g of gruppi) {
     const base = `aperture/${g.etichetta}`;
     const n = Math.max(0, Math.round(lettore.num(`${base}/quante`, g.quante, 0)));
@@ -809,9 +941,7 @@ function valutaLinea(giro: Giro, def: Linea, posa: Posa, ctx0: Contesto, rits: R
       // Order is counted inside the nearest repetition: here, the group.
       const ctxK: Contesto = { ...ctx, percorso: `${ctx.percorso}/${base}/${k}`, dadi: `${dadiDi(ctx)}/${base}/${k}`, ord: { k, n } };
       const sola = singole?.[k + 1];
-      let u = n === 1 ? (da + a) / 2 : da + ((a - da) * k) / (n - 1);
-      if (irregolarita && n > 1) u += ((irregolarita / 100) * (a - da) * (caso01(ctxK, 'irregolarita') * 2 - 1)) / (n - 1);
-      if (sola?.dove !== undefined) u = val(sola.dove, ctxK, `${base}/singole/dove`, u * 100) / 100;
+      let u = postoDellApertura(k, n, da, a, irregolarita, sola, ctxK, base);
       if (!Number.isFinite(u)) {
         problema(giro, dove, `L'apertura ${k + 1} di «${g.etichetta}» su «${def.nome}» ha un posto che non è un numero: la metto a metà linea.`);
         u = 0.5;
@@ -823,6 +953,21 @@ function valutaLinea(giro: Giro, def: Linea, posa: Posa, ctx0: Contesto, rits: R
       const gradi = lettore.num(`${base}/direzione`, sola?.direzione ?? g.direzione, 0, ctxK) * specchio;
       const seno = Math.sin(regolare * specchio * RAD);
       const lato: Lato | 'centro' = Math.abs(seno) < 1e-6 ? 'centro' : seno > 0 ? 'sinistra' : 'destra';
+      // A point that has moved in its circle is read where it is now; where it would have been goes with it.
+      const cerchio = senzaCerchi ? cerchi.find((c) => c.gruppo === g && c.k === k && c.uDopo !== undefined) : undefined;
+      let naturale: AperturaPosata['naturale'];
+      if (cerchio && senzaCerchi && capiNaturali) {
+        const era = evalSpineAtArcLength(senzaCerchi.spina, senzaCerchi.lut, u * senzaCerchi.lut.totalLen);
+        const tangenteEra = u >= 1 ? capiNaturali.fine : u <= 0 ? capiNaturali.inizio : Math.atan2(era.tangent.y, era.tangent.x);
+        naturale = {
+          pos: { x: era.pos.x, y: era.pos.y },
+          dir: tangenteEra + gradi * RAD,
+          tangente: tangenteEra,
+          velocita: velocitaIn(senzaCerchi.spina, u, senzaCerchi.lut),
+          curvatura: era.curvature,
+        };
+        u = cerchio.uDopo ?? u;
+      }
       // Position, direction and curvature are read on the spine: what the pen will follow.
       const qui = evalSpineAtArcLength(spina, lut, u * lut.totalLen);
       const tangente = u >= 1 ? fineSpina : u <= 0 ? inizioSpina : Math.atan2(qui.tangent.y, qui.tangent.x);
@@ -847,6 +992,7 @@ function valutaLinea(giro: Giro, def: Linea, posa: Posa, ctx0: Contesto, rits: R
         velocita: velocitaIn(spina, u, lut),
         curvatura: qui.curvature,
         livello: 0,
+        ...(naturale ? { naturale, ...(cerchio && Number.isFinite(cerchio.portata) ? { portata: cerchio.portata } : {}) } : {}),
       });
     }
     for (const pronto of preparaPassaggi(giro, lettore, g.passaggi, 'aperture', `${base}/passaggi`, dove)) {
@@ -1185,12 +1331,24 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
         for (const r of [comeDaFuori, soloGiunto]) {
           for (const [chiave, ritocco] of Object.entries(r)) if (!(chiave in GIUNTO_DI_PARTENZA) || chiave === 'passaggi') delGiunto[`giunto/${chiave}`] = ritocco;
         }
+        // A point that has moved in its circle: a line that carries the line on from its end, pen down, comes back
+        // to where the same joint would have put it with no circle, so what follows does not move. A branch from
+        // a point along the line, an object, or anything with the pen lifted, goes with the point as it is.
+        const inCapo = ap.u >= 0.999 || ap.u <= 0.001;
+        const era = !stacco && inCapo && giro.lib[figlio]?.tipo === 'linea' ? ap.naturale : undefined;
+        let dirEra = era ? (rispettoA === 'foglio' ? angolo : (rispettoA === 'oggetto' ? posa.ang : era.dir) + angolo * specchio) : dir;
+        let posEra = era ? { x: era.pos.x + Math.cos(dirEra) * distanza, y: era.pos.y + Math.sin(dirEra) * distanza } : pos;
         const lettoreG = new Lettore(giro, delGiunto, ctxR, quiRegola);
         for (const pronto of preparaPassaggi(giro, lettoreG, g.passaggi, 'giunto', 'giunto/passaggi', ctxR.percorso)) {
           if (!pronto.def.giunto) continue;
           const mossa = pronto.def.giunto({ pos, dir }, pronto.valori, pronto.aiuti);
           pos = mossa.pos;
           dir = mossa.dir;
+          if (era) {
+            const mossaEra = pronto.def.giunto({ pos: posEra, dir: dirEra }, pronto.valori, pronto.aiuti);
+            posEra = mossaEra.pos;
+            dirEra = mossaEra.dir;
+          }
         }
 
         // Pen down and a distance: the engine draws the joining curve itself.
@@ -1265,6 +1423,7 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
               velocita: velocitaPrima,
               curvatura: curvaturaPrima,
               genitore: continua && ap.tratto?.stroke ? { id: ap.tratto.stroke.id, valori: g.valori ?? {} } : undefined,
+              ...(era ? { naturale: { pos: posEra, ang: dirEra }, ...(ap.portata !== undefined ? { portata: ap.portata } : {}) } : {}),
             },
             // A piece separated from its object throws the dice from where it was: only the first copy, or all would be equal.
             { ...ctxR, dadi: tiriDelPadre && volta === 0 && k === 0 ? dadiDi(ctx) : ctxR.dadi, tentativo },
