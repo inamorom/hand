@@ -1,16 +1,17 @@
-/** Cosa esce dalla pagina: un SVG pulito in millimetri, un PNG con la carta o senza. */
+/** Cosa esce dalla pagina: le linee pure scritte qui, il resto con l'esportazione comune. */
 
-import type { EvaluatedStroke, Stroke } from '../core/types';
-import { contoursToSvgPath } from '../pen/exportSvg';
-import { stendi } from './inchiostro';
+import type { Stroke } from '../core/types';
+import type { SceneExportRequest } from '../pen/exportScene';
+import { inchiostra } from './inchiostro';
+import type { Inchiostro } from './stato';
 import type { Riquadro } from './vista';
 
 const n = (x: number): string => (Math.round(x * 1000) / 1000).toString();
 
-const testa = (r: Riquadro, titolo: string, carta: string | null): string => {
+const testa = (r: Riquadro, titolo: string): string => {
   const l = r.x1 - r.x0;
   const a = r.y1 - r.y0;
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${n(l)}mm" height="${n(a)}mm" viewBox="0 0 ${n(l)} ${n(a)}">\n<title>${titolo.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</title>\n${carta ? `<rect width="${n(l)}" height="${n(a)}" fill="${carta}"/>\n` : ''}`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${n(l)}mm" height="${n(a)}mm" viewBox="0 0 ${n(l)} ${n(a)}">\n<title>${titolo.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</title>\n`;
 };
 
 /** Le linee pure: una curva di Bézier per tratto, per Rhino, Illustrator o un plotter. */
@@ -24,42 +25,36 @@ export function svgLinee(strokes: Stroke[], r: Riquadro, titolo: string, larghez
       for (const b of s.spine) d += `C${X(b.p1.x)} ${Y(b.p1.y)} ${X(b.p2.x)} ${Y(b.p2.y)} ${X(b.p3.x)} ${Y(b.p3.y)}`;
       return `<path d="${d}" stroke-width="${n(larghezza(s))}"/>`;
     });
-  return `${testa(r, titolo, null)}<g fill="none" stroke="#111214" stroke-linecap="round" stroke-linejoin="round">\n${corpo.join('\n')}\n</g>\n</svg>\n`;
+  return `${testa(r, titolo)}<g fill="none" stroke="#111214" stroke-linecap="round" stroke-linejoin="round">\n${corpo.join('\n')}\n</g>\n</svg>\n`;
 }
 
-/** Il contorno vero della penna. Le penne a grana portano con se' un'immagine. */
-export function svgPenna(ev: EvaluatedStroke[], r: Riquadro, titolo: string, carta: string | null): string {
-  const corpo = ev.map((e) => {
-    const pezzi = e.rasterLayers.map((l) => {
-      const c = document.createElement('canvas');
-      c.width = l.widthPx;
-      c.height = l.heightPx;
-      c.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(l.rgba), l.widthPx, l.heightPx), 0, 0);
-      const b = l.boundsMm;
-      return `<image x="${n(b.x - r.x0)}" y="${n(r.y1 - b.y - b.height)}" width="${n(b.width)}" height="${n(b.height)}" preserveAspectRatio="none" href="${c.toDataURL('image/png')}"${l.blendMode === 'normal' ? '' : ' style="mix-blend-mode:multiply"'}/>`;
-    });
-    for (const c of e.contours) {
-      const d = contoursToSvgPath(c.rings.map((q) => q.map((p) => ({ x: p.x - r.x0, y: p.y }))), 3, r.y1);
-      if (d) pezzi.push(`<path d="${d}" fill="${c.fill}"${c.opacity < 0.999 ? ` fill-opacity="${n(c.opacity)}"` : ''}${c.blendMode === 'multiply' ? ' style="mix-blend-mode:multiply"' : ''}/>`);
-    }
-    return `<g>${pezzi.join('')}</g>`;
-  });
-  return `${testa(r, titolo, carta)}${corpo.join('\n')}\n</svg>\n`;
-}
-
-/** Il disegno su una tela, alla grandezza vera: `pxPerMm` pixel per millimetro. */
-export function tela(ev: EvaluatedStroke[], r: Riquadro, pxPerMm: number, carta: string | null): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = Math.round((r.x1 - r.x0) * pxPerMm);
-  c.height = Math.round((r.y1 - r.y0) * pxPerMm);
-  const ctx = c.getContext('2d');
-  if (!ctx) return c;
-  if (carta) {
-    ctx.fillStyle = carta;
-    ctx.fillRect(0, 0, c.width, c.height);
-  }
-  stendi(ctx, ev, (x) => (x - r.x0) * pxPerMm, (y) => (r.y1 - y) * pxPerMm, pxPerMm);
-  return c;
+/**
+ * Il lavoro come lo vuole l'esportazione comune (`src/pen/exportScene.ts`), la stessa di
+ * tutte le pagine: SVG in millimetri con immagini compresse, PNG con i dpi scritti dentro.
+ * Il foglio esce grande com'e'; un segno da solo prende la grandezza del suo inchiostro.
+ */
+export function richiesta(q: { nome: string; tratti: Stroke[]; riquadro: Riquadro; intero: boolean; inchiostro: Inchiostro; carta: boolean; dpi: number; saltati?: Set<string> }): SceneExportRequest {
+  const { x0, y0, x1, y1 } = q.riquadro;
+  return {
+    name: q.nome,
+    scene: { id: 'hand', title: q.nome, subtitle: '', boundsMm: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }, strokes: q.tratti.map((s, order) => ({ ...s, order })) },
+    evaluate: (finezza) =>
+      q.tratti.flatMap((s) => {
+        try {
+          return [inchiostra(s, q.inchiostro, finezza)];
+        } catch (e) {
+          console.warn('tratto saltato', s.id, e);
+          q.saltati?.add(s.id);
+          return [];
+        }
+      }),
+    sheetTone: q.inchiostro.tono,
+    paperConfig: { kind: q.inchiostro.carta, sheetTone: q.inchiostro.tono },
+    dpi: q.dpi,
+    paddingMm: q.intero ? 0 : 8,
+    frame: q.intero ? 'sheet' : 'ink',
+    paper: q.carta,
+  };
 }
 
 interface Scaricatore {
@@ -91,6 +86,3 @@ export async function scarica(nome: string, dati: Blob | string, tipo = 'text/pl
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   return true;
 }
-
-/** Un nome di file che ogni computer accetta. */
-export const nomeFile = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'hand';

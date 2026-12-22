@@ -8,14 +8,13 @@
 
 import { evaluateKnotGraph } from '../core/envelopes';
 import type { Punto, Tratto } from '../core/grammatica';
-import type { EvaluatedStroke, PenStrategyId, RasterStampLayer, Stroke } from '../core/types';
-import { PAPER_SHEET_TONES } from '../pen/pigment';
+import type { EvaluatedStroke, PenStrategyId, Stroke } from '../core/types';
+import { isDarkSheetTone, resolveVisibleInkColor } from '../pen/inkRules';
 import { getPenParams } from '../pen/presets';
 import { evaluateStrokeGeometry } from '../pen/renderer';
 import type { Inchiostro } from './stato';
 
 const cache = new Map<string, EvaluatedStroke>();
-const tele = new WeakMap<RasterStampLayer, HTMLCanvasElement>();
 
 export const PX_PER_MM = 14;
 
@@ -37,11 +36,11 @@ export function inchiostra(s: Stroke, i: Inchiostro, finezza = PX_PER_MM): Evalu
   const gia = cache.get(k);
   if (gia) return gia;
   const colore = getPenParams(s.penId).defaultInkColor;
-  const v = evaluateStrokeGeometry({ ...s, inkColor: i.nero ? '#111214' : colore }, i.ritocchi[s.penId], {
+  // Le regole del colore sulla carta sono quelle comuni: sull'ardesia il gesso nero diventa chiaro (regola 2).
+  const v = evaluateStrokeGeometry({ ...s, inkColor: resolveVisibleInkColor(s.penId, i.nero ? '#111214' : colore, i.tono, i.nero) }, i.ritocchi[s.penId], {
     rasterPxPerMm: finezza,
     paperConfig: { kind: i.carta, sheetTone: i.tono },
-    // Sulla carta scura il nero non si vedrebbe (regola 2): li' il gesso tiene il suo colore.
-    monochromeBlack: i.nero && !PAPER_SHEET_TONES[i.tono].isDark,
+    monochromeBlack: i.nero && !isDarkSheetTone(i.tono),
   });
   if (cache.size > 5000) cache.clear();
   cache.set(k, v);
@@ -49,46 +48,6 @@ export function inchiostra(s: Stroke, i: Inchiostro, finezza = PX_PER_MM): Evalu
 }
 
 export const giaInchiostrato = (s: Stroke, i: Inchiostro, finezza = PX_PER_MM): boolean => cache.has(firma(s, i, finezza));
-
-function telaDi(l: RasterStampLayer): HTMLCanvasElement | null {
-  const gia = tele.get(l);
-  if (gia) return gia;
-  if (l.widthPx <= 0 || l.heightPx <= 0) return null;
-  const c = document.createElement('canvas');
-  c.width = l.widthPx;
-  c.height = l.heightPx;
-  c.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(l.rgba), l.widthPx, l.heightPx), 0, 0);
-  tele.set(l, c);
-  return c;
-}
-
-/** Disegna tratti gia' calcolati: `x`, `y` portano i mm in pixel. */
-export function stendi(ctx: CanvasRenderingContext2D, ev: EvaluatedStroke[], x: (mm: number) => number, y: (mm: number) => number, scala: number): void {
-  for (const e of ev) {
-    for (const l of e.rasterLayers) {
-      const tela = telaDi(l);
-      if (!tela) continue;
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = l.blendMode === 'normal' ? 'source-over' : 'multiply';
-      ctx.drawImage(tela, x(l.boundsMm.x), y(l.boundsMm.y + l.boundsMm.height), l.boundsMm.width * scala, l.boundsMm.height * scala);
-    }
-    for (const c of e.contours) {
-      ctx.globalAlpha = Math.max(0, Math.min(1, c.opacity));
-      ctx.globalCompositeOperation = c.blendMode === 'multiply' ? 'multiply' : 'source-over';
-      ctx.fillStyle = c.fill;
-      ctx.beginPath();
-      for (const r of c.rings) {
-        if (r.length < 3) continue;
-        ctx.moveTo(x(r[0].x), y(r[0].y));
-        for (let i = 1; i < r.length; i++) ctx.lineTo(x(r[i].x), y(r[i].y));
-        ctx.closePath();
-      }
-      ctx.fill('nonzero');
-    }
-  }
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'source-over';
-}
 
 // --- La linea veloce --------------------------------------------------------------
 

@@ -20,6 +20,8 @@ export interface Inchiostro {
   tono: PaperSheetTone;
   /** Tutto nero (regola 2), o il colore di ogni penna. */
   nero: boolean;
+  /** Il nero l'ha spento la carta scura, non Gio: torna con la carta chiara. */
+  neroSospeso?: boolean;
   /** Limiti fisici tolti. */
   rotta: boolean;
 }

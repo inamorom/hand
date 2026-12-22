@@ -2,12 +2,15 @@ import './segno.css';
 import type { Grafico, Punto, Quali, Ritocchi } from '../core/grammatica';
 import type { KnotContinuity, SpanInterpMode } from '../core/envelopes';
 import type { PaperKind, PaperSheetTone, PenParams, PenStrategyId, Stroke } from '../core/types';
+import { buildScenePngFile, buildSceneSvgFile, rasterPxPerMmForDpi, workFileStem } from '../pen/exportScene';
+import { inkModeAfterToneChange, isDarkSheetTone } from '../pen/inkRules';
 import { PAPER_SHEET_TONES } from '../pen/pigment';
+import { paintInk, paintSheet } from '../pen/renderer';
 import { PROVENANCE_MAP } from '../studio/provenance';
 import { arcoVerso, versoTra } from './arco';
 import { TASTI } from './cose';
-import { nomeFile, scarica, svgLinee, svgPenna, tela } from './esporta';
-import { giaInchiostrato, inchiostra, larghezzaPenna, stendi } from './inchiostro';
+import { richiesta, scarica, svgLinee } from './esporta';
+import { giaInchiostrato, inchiostra, larghezzaPenna } from './inchiostro';
 import { leggiGesto } from './mano';
 import {
   PARTENZE, aggiungi, conBaffi, conCaso, conFerma, conForma, conGiunto, conGrafico, conGrandezza, conPassaggio, conRami, conScelte, conValore, conValoreAlGiunto, conVolte, curva, dividi,
@@ -247,18 +250,16 @@ function inchiostroSu(): void {
     ctx.clearRect(0, 0, w, h);
     if (!suSegno()) {
       const f = doc().foglio;
-      ctx.fillStyle = PAPER_SHEET_TONES[i.tono].hex;
-      ctx.fillRect(X(v, 0), Y(v, f.altezza), f.larghezza * v.k, f.altezza * v.k);
+      paintSheet(ctx, { x: X(v, 0), y: Y(v, f.altezza), width: f.larghezza * v.k, height: f.altezza * v.k }, i.tono, i.carta);
       ctx.save();
       ctx.beginPath();
       ctx.rect(X(v, 0), Y(v, f.altezza), f.larghezza * v.k, f.altezza * v.k);
       ctx.clip();
     } else {
-      ctx.fillStyle = PAPER_SHEET_TONES[i.tono].hex;
-      ctx.fillRect(0, 0, w, h);
+      paintSheet(ctx, { x: 0, y: 0, width: w, height: h }, i.tono, i.carta);
       ctx.save();
     }
-    stendi(ctx, lista.filter((s) => giaInchiostrato(s, i)).map((s) => inchiostra(s, i)), (x) => X(v, x), (y) => Y(v, y), v.k);
+    paintInk(ctx, lista.filter((s) => giaInchiostrato(s, i)).map((s) => inchiostra(s, i)), (x) => X(v, x), (y) => Y(v, y), v.k, isDarkSheetTone(i.tono));
     ctx.restore();
   };
   stendiTutto();
@@ -314,7 +315,15 @@ function prossimoCampione(): void {
     spine: [{ p0: { x: 3, y: 5 }, p1: { x: 7, y: 15 }, p2: { x: 13, y: 14 }, p3: { x: 13, y: 9 } }, { p0: { x: 13, y: 9 }, p1: { x: 13, y: 4 }, p2: { x: 19, y: 3 }, p3: { x: 25, y: 12 } }],
   } as unknown as Stroke;
   try {
-    campioni.set(k, tela([inchiostra(s, i, 9)], { x0: 0, y0: 0, x1: 28, y1: 18 }, 7, PAPER_SHEET_TONES[i.tono].hex).toDataURL());
+    const c = document.createElement('canvas');
+    c.width = 28 * 7;
+    c.height = 18 * 7;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      paintSheet(ctx, { x: 0, y: 0, width: c.width, height: c.height }, i.tono, i.carta);
+      paintInk(ctx, [inchiostra(s, i, 9)], (x) => x * 7, (y) => (18 - y) * 7, 7, isDarkSheetTone(i.tono));
+    }
+    campioni.set(k, c.toDataURL());
   } catch {
     campioni.set(k, 'data:,');
   }
@@ -641,9 +650,13 @@ const AZIONI: Record<string, (a: string) => void> = {
   },
   penna: (a) => cambiaInchiostro((i) => ({ ...i, penna: a as PenStrategyId })),
   carta: (a) => cambiaInchiostro((i) => ({ ...i, carta: a as PaperKind })),
-  // Sulla carta scura il nero non si vedrebbe: si passa al colore della penna (regola 2).
-  tono: (a) => cambiaInchiostro((i) => ({ ...i, tono: a as PaperSheetTone, nero: PAPER_SHEET_TONES[a as PaperSheetTone].isDark ? false : i.nero })),
-  nero: () => cambiaInchiostro((i) => ({ ...i, nero: !i.nero })),
+  // Sulla carta scura il nero non si vedrebbe: si passa al colore della penna (regola 2), e tornando alla carta chiara il nero torna.
+  tono: (a) =>
+    cambiaInchiostro((i) => {
+      const m = inkModeAfterToneChange({ monochromeBlack: i.nero, suspendedByDarkPaper: i.neroSospeso ?? false }, a as PaperSheetTone);
+      return { ...i, tono: a as PaperSheetTone, nero: m.monochromeBlack, neroSospeso: m.suspendedByDarkPaper };
+    }),
+  nero: () => cambiaInchiostro((i) => ({ ...i, nero: !i.nero, neroSospeso: false })),
   rompi: () => cambiaInchiostro((i) => ({ ...i, rotta: !i.rotta })),
   'penna-nuova': () => cambiaInchiostro((i) => ({ ...i, ritocchi: { ...i.ritocchi, [i.penna]: undefined } })),
   mostra: (a) => {
@@ -660,7 +673,7 @@ const AZIONI: Record<string, (a: string) => void> = {
     ui.uscita.carta = !ui.uscita.carta;
   },
   scarica: () => void esci(),
-  'salva-file': () => void scarica(`${nomeFile(doc().nome)}.hand.json`, scrivi(doc()), 'application/json'),
+  'salva-file': () => void scarica(`${workFileStem(doc().nome)}.hand.json`, scrivi(doc()), 'application/json'),
   'apri-file': () => file.click(),
   'lavoro-nuovo': () => apriLavoro({ ...lavoroNuovo({ ...memoria.miei(), ...Object.fromEntries(Object.entries(doc().oggetti).filter(([, o]) => !eVuoto(o))) }), foglio: foglioNuovo(), nome: nomeLavoroLibero() }),
   lavoro: (a) => {
@@ -738,39 +751,46 @@ async function esci(): Promise<void> {
   if (lista.length === 0) return avviso('Non c\'è ancora niente da far uscire.');
   avviso('Preparo il file…');
   await new Promise((r) => setTimeout(r, 40));
-  const nome = `${nomeFile(d.nome)}${ui.mostra === 'segno' ? `-${nomeFile(d.aperto)}` : ''}`;
+  const nome = `${d.nome}${ui.mostra === 'segno' ? ` ${d.aperto}` : ''}`;
   let r: Riquadro = { x0: 0, y0: 0, x1: d.foglio.larghezza, y1: d.foglio.altezza };
   if (ui.mostra === 'segno') {
     const b = riquadro(S().tratti.map((t) => t.punti)) ?? r;
-    r = { x0: b.x0 - 8, y0: b.y0 - 8, x1: b.x1 + 8, y1: b.y1 + 8 };
+    r = u.tipo === 'linee' ? { x0: b.x0 - 8, y0: b.y0 - 8, x1: b.x1 + 8, y1: b.y1 + 8 } : b;
   }
   const no = 'Il file non è stato salvato.';
   if (u.tipo === 'linee') {
-    const si = await scarica(`${nome}-linee.svg`, svgLinee(lista, r, d.nome, (s) => larghezzaPenna(d.inchiostro, s.penId)), 'image/svg+xml');
+    const si = await scarica(`${workFileStem(nome)}-linee.svg`, svgLinee(lista, r, nome, (s) => larghezzaPenna(d.inchiostro, s.penId)), 'image/svg+xml');
     return avviso(si ? 'Fatto: linee pulite, in millimetri veri.' : no);
   }
-  const carta = u.carta ? PAPER_SHEET_TONES[d.inchiostro.tono].hex : null;
-  const pxPerMm = u.dpi / 25.4;
-  const ev = [];
+  // La penna passa un tratto alla volta, cosi' la pagina resta viva; poi il file li trova gia' pronti.
+  const finezza = rasterPxPerMmForDpi(u.dpi);
   for (const s of lista) {
     try {
-      ev.push(inchiostra(s, d.inchiostro, Math.max(14, Math.min(24, pxPerMm))));
-    } catch (e) {
-      console.warn('tratto saltato', s.id, e);
+      inchiostra(s, d.inchiostro, finezza);
+    } catch {
+      // Lo conta `saltati`, quando si scrive il file.
     }
     await new Promise((x) => setTimeout(x, 0));
   }
-  if (ev.length < lista.length) avviso(`${lista.length - ev.length} tratti non sono usciti con questa penna.`);
+  const saltati = new Set<string>();
+  const q1 = richiesta({ nome, tratti: lista, riquadro: r, intero: ui.mostra !== 'segno', inchiostro: d.inchiostro, carta: u.carta, dpi: u.dpi, saltati });
   let si: boolean;
-  if (u.tipo === 'svg') si = await scarica(`${nome}.svg`, svgPenna(ev, r, d.nome, carta), 'image/svg+xml');
-  else {
-    const c = tela(ev, r, pxPerMm, carta);
-    const b = await new Promise<Blob | null>((x) => c.toBlob(x, 'image/png'));
-    if (!b) return avviso('Il browser non regge un\'immagine così grande: prova con meno dpi.');
-    si = await scarica(`${nome}.png`, b);
+  let nota = '';
+  try {
+    if (u.tipo === 'svg') {
+      const f = await buildSceneSvgFile(q1);
+      si = await scarica(f.filename, f.text, 'image/svg+xml');
+    } else {
+      const f = await buildScenePngFile(q1);
+      if (f.plan.reducedFromDpi) nota = ` Il foglio è grande: ${Math.round(f.plan.dpi)} dpi invece di ${u.dpi}.`;
+      si = await scarica(f.filename, new Blob([f.bytes as BlobPart], { type: 'image/png' }));
+    }
+  } catch (e) {
+    console.warn('file non scritto', e);
+    return avviso('Il browser non regge un\'immagine così grande: prova con meno dpi.');
   }
-  if (!si) avviso(no);
-  else if (ev.length === lista.length) avviso('Fatto.');
+  if (saltati.size) nota += ` ${saltati.size} tratti non sono usciti con questa penna.`;
+  avviso(si ? `Fatto.${nota}` : no);
 }
 
 // --- Comandi scritti -----------------------------------------------------------------
