@@ -269,6 +269,12 @@ export interface Regola {
   singoli?: Record<number, Ritocchi>;
   /** How many times: repeats the rule on what it has just attached (a chain). */
   volte?: Num;
+  /**
+   * What this rule attaches draws its random numbers as this object would, as `Parte.tiriDelPadre`
+   * does for a part: for rules moved into an object of their own, which keep every throw where it
+   * was. It holds for the first copy only: the others need dice of their own.
+   */
+  tiriDelPadre?: boolean;
 }
 
 // --- Oggetto -----------------------------------------------------------------
