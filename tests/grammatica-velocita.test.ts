@@ -11,6 +11,7 @@ import {
   evalSpineAtArcLength,
   hashSeed,
   hashSeedContinue,
+  hypot2,
   mulberry32,
   spinePointAtArcLength,
 } from '../src/core';
@@ -177,6 +178,24 @@ describe('i tiri a caso letti a pezzi', () => {
     for (let giro = 0; giro < 3; giro++) {
       for (const c of copie) for (const indirizzo of indirizzi) expect(caso01(c, indirizzo), `${c.percorso} ${indirizzo}`).toBe(vecchio(c, indirizzo));
       for (const indirizzo of indirizzi) for (const c of copie) expect(caso01(c, indirizzo), `${c.percorso} ${indirizzo}`).toBe(vecchio(c, indirizzo));
+    }
+  });
+});
+
+describe('la lunghezza di un passo, contata in linea', () => {
+  it('è il numero di Math.hypot fino all\'ultimo bit: mezzo milione di coppie, grandi, piccole e strane', () => {
+    const rng = mulberry32(hashSeed('hypot'));
+    let diversi = 0;
+    for (let i = 0; i < 500_000; i++) {
+      const x = (rng() * 2 - 1) * Math.pow(10, Math.floor(rng() * 80) - 40) * (rng() < 0.05 ? 0 : 1);
+      const y = (rng() * 2 - 1) * Math.pow(10, Math.floor(rng() * 80) - 40) * (rng() < 0.05 ? 0 : 1);
+      if (!Object.is(hypot2(x, y), Math.hypot(x, y))) diversi++;
+    }
+    expect(diversi).toBe(0);
+    // Round lengths, where the last bit decides how many steps a line is cut into.
+    for (let a = 0; a <= 60; a++) for (let b = 0; b <= 60; b++) expect(Object.is(hypot2(a / 4, b / 4), Math.hypot(a / 4, b / 4)), `${a / 4}, ${b / 4}`).toBe(true);
+    for (const [x, y] of [[NaN, 1], [1, NaN], [Infinity, NaN], [-Infinity, 2], [0, 0], [-0, -0], [-0, 5], [1e308, 1e308], [5e-324, 5e-324], [1e-200, 1e-200]]) {
+      expect(Object.is(hypot2(x, y), Math.hypot(x, y)), `${x}, ${y}`).toBe(true);
     }
   });
 });

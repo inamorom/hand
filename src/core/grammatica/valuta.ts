@@ -12,7 +12,7 @@
  */
 
 import { createDefaultEnvelope, enforceEnvelopeChainContinuity, type EnvelopeContinuity } from '../envelopes';
-import { buildSpineArcLut, evalSpineAtArcLength, spineArcLength } from '../geometry';
+import { buildSpineArcLut, evalSpineAtArcLength, hypot2, spineArcLength } from '../geometry';
 import { achievedBridgeContinuity, connectSocketsFair } from '../socket';
 import type { Continuity, CubicBezier, PenParams, PenStrategyId, SocketFrame, Stroke } from '../types';
 import {
@@ -401,7 +401,7 @@ interface Messa {
 function lineaSenzaLunghezza(p: PuntoLinea[], sx: number, sy: number): boolean {
   let L = 0;
   for (let i = 1; i < p.length; i++) {
-    L += Math.hypot(p[i].x * sx - p[i - 1].x * sx, p[i].y * sy - p[i - 1].y * sy);
+    L += hypot2(p[i].x * sx - p[i - 1].x * sx, p[i].y * sy - p[i - 1].y * sy);
     // Lengths only add up: once past the threshold the answer is known.
     if (L >= 1e-9) return false;
   }
@@ -462,7 +462,7 @@ function rifinisciIlCapo(spina: CubicBezier[], posa: Posa): boolean {
   let p1 = allaFine ? seg.p2 : seg.p1;
   const p2 = allaFine ? seg.p1 : seg.p2;
   const p3 = allaFine ? seg.p0 : seg.p3;
-  let braccio = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+  let braccio = hypot2(p1.x - p0.x, p1.y - p0.y);
   if (braccio < 1e-9) return false;
   let cambiata = false;
   if (posa.morbidezza !== 1 && posa.morbidezza > 0) {
@@ -482,7 +482,7 @@ function rifinisciIlCapo(spina: CubicBezier[], posa: Posa): boolean {
     // the first segment. The second half follows it without a corner and reaches the next knot
     // as it did before, in place and in direction: no elbow is born there.
     const [vicino, lontano] = dividiAMeta(pezzi[0]);
-    const b = Math.hypot(vicino.p1.x - vicino.p0.x, vicino.p1.y - vicino.p0.y);
+    const b = hypot2(vicino.p1.x - vicino.p0.x, vicino.p1.y - vicino.p0.y);
     if (b > 1e-9) {
       // Curvature of a cubic at its start: (2/3) · h / b², with h the side step of p2 from the starting tangent.
       const lungo = (vicino.p2.x - vicino.p1.x) * t.x + (vicino.p2.y - vicino.p1.y) * t.y;
@@ -490,8 +490,8 @@ function rifinisciIlCapo(spina: CubicBezier[], posa: Posa): boolean {
       vicino.p2 = { x: vicino.p1.x + t.x * lungo + n.x * h, y: vicino.p1.y + t.y * lungo + n.y * h };
       // The second half leaves the middle in the direction the first half now arrives with.
       const arrivo = { x: vicino.p3.x - vicino.p2.x, y: vicino.p3.y - vicino.p2.y };
-      const quanto = Math.hypot(arrivo.x, arrivo.y);
-      const parte = Math.hypot(lontano.p1.x - lontano.p0.x, lontano.p1.y - lontano.p0.y);
+      const quanto = hypot2(arrivo.x, arrivo.y);
+      const parte = hypot2(lontano.p1.x - lontano.p0.x, lontano.p1.y - lontano.p0.y);
       if (quanto > 1e-9) {
         lontano.p1 = { x: lontano.p0.x + (arrivo.x / quanto) * parte, y: lontano.p0.y + (arrivo.y / quanto) * parte };
       }
@@ -512,7 +512,7 @@ function rifinisciIlCapo(spina: CubicBezier[], posa: Posa): boolean {
 function telaioAllaFine(c: CubicBezier): SocketFrame {
   const d1 = { x: 3 * (c.p3.x - c.p2.x), y: 3 * (c.p3.y - c.p2.y) };
   const d2 = { x: 6 * (c.p3.x - 2 * c.p2.x + c.p1.x), y: 6 * (c.p3.y - 2 * c.p2.y + c.p1.y) };
-  const v = Math.hypot(d1.x, d1.y);
+  const v = hypot2(d1.x, d1.y);
   return {
     pos: { x: c.p3.x, y: c.p3.y },
     tangent: v > 1e-9 ? { x: d1.x / v, y: d1.y / v } : { x: 1, y: 0 },
@@ -537,8 +537,8 @@ function raccorda(esce: SocketFrame, entra: SocketFrame, continuita: Continuita)
   const sola = connectSocketsFair(esce, entra, SIGLA[continuita]);
   if (continuita !== 'liscio-in-curvatura' || achievedBridgeContinuity(sola, esce, entra) === 'G2') return [sola];
   const k = esce.curvature;
-  const corda = Math.hypot(entra.pos.x - esce.pos.x, entra.pos.y - esce.pos.y);
-  const v = Math.hypot(esce.tangent.x, esce.tangent.y);
+  const corda = hypot2(entra.pos.x - esce.pos.x, entra.pos.y - esce.pos.y);
+  const v = hypot2(esce.tangent.x, esce.tangent.y);
   if (!Number.isFinite(k) || Math.abs(k) < 1e-9 || corda < 1e-6 || v < 1e-9) return [sola];
   const t = { x: esce.tangent.x / v, y: esce.tangent.y / v };
   const n = { x: -t.y, y: t.x };
@@ -585,7 +585,7 @@ function prendeLaCurvatura(p: PuntoLinea[], posa: Posa): PuntoLinea[] {
   if (!propria) return p;
   const d1 = { x: 3 * (propria.p1.x - propria.p0.x), y: 3 * (propria.p1.y - propria.p0.y) };
   const d2 = { x: 6 * (propria.p2.x - 2 * propria.p1.x + propria.p0.x), y: 6 * (propria.p2.y - 2 * propria.p1.y + propria.p0.y) };
-  const v = Math.hypot(d1.x, d1.y);
+  const v = hypot2(d1.x, d1.y);
   if (v < 1e-9) return p;
   const scarto = posa.curvatura - (d1.x * d2.y - d1.y * d2.x) / (v * v * v);
   if (!Number.isFinite(scarto) || Math.abs(scarto) < 1e-6) return p;
@@ -602,7 +602,7 @@ function prendeLaCurvatura(p: PuntoLinea[], posa: Posa): PuntoLinea[] {
   for (let i = 1; i < q.length; i++) {
     const dx = q[i].x - q[i - 1].x;
     const dy = q[i].y - q[i - 1].y;
-    const passo = Math.hypot(dx, dy);
+    const passo = hypot2(dx, dy);
     const a = girato(s + passo / 2);
     s += passo;
     const c = Math.cos(a);
@@ -640,7 +640,7 @@ function cerchio(punti: Punto[]): { centro: Punto; raggio: number } {
   }
   const centro = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
   let raggio = 0;
-  for (const p of punti) raggio = Math.max(raggio, Math.hypot(p.x - centro.x, p.y - centro.y));
+  for (const p of punti) raggio = Math.max(raggio, hypot2(p.x - centro.x, p.y - centro.y));
   return { centro, raggio };
 }
 
@@ -727,7 +727,7 @@ function valutaLinea(giro: Giro, def: Linea, posa: Posa, ctx0: Contesto, rits: R
   const primo = spina[0];
   const ultimo = spina[spina.length - 1];
   const braccio = (a: Punto, b: Punto, riserva: number): number =>
-    Math.hypot(b.x - a.x, b.y - a.y) > 1e-9 ? Math.atan2(b.y - a.y, b.x - a.x) : riserva;
+    hypot2(b.x - a.x, b.y - a.y) > 1e-9 ? Math.atan2(b.y - a.y, b.x - a.x) : riserva;
   const inizioSpina = braccio(primo.p0, primo.p1, direzioneAlCapo(p));
   const fineSpina = braccio(ultimo.p2, ultimo.p3, direzioneAlCapo(p, true) );
 
@@ -1217,7 +1217,7 @@ function valutaOggetto(giro: Giro, def: Oggetto, posa: Posa, ctx0: Contesto, rit
           const curva = curve[curve.length - 1];
           const arrivo = { x: 3 * (curva.p3.x - curva.p2.x), y: 3 * (curva.p3.y - curva.p2.y) };
           const piega = { x: 6 * (curva.p3.x - 2 * curva.p2.x + curva.p1.x), y: 6 * (curva.p3.y - 2 * curva.p2.y + curva.p1.y) };
-          const v1 = Math.hypot(arrivo.x, arrivo.y);
+          const v1 = hypot2(arrivo.x, arrivo.y);
           if (v1 > 1e-9) {
             velocitaPrima = v1;
             curvaturaPrima = (arrivo.x * piega.y - arrivo.y * piega.x) / (v1 * v1 * v1);

@@ -15,6 +15,7 @@ import {
   evalCubicDeriv1,
   fitHobbySpline,
   hobbyVelocity,
+  hypot2,
   spinePointAtArcLength,
   type SpineArcLut,
 } from '../geometry';
@@ -37,8 +38,8 @@ const ang = (dx: number, dy: number): number => Math.atan2(dy, dx);
 /** Samples a spine into the polyline; a visible break of direction between two segments becomes a corner. */
 export function campionaSpina(spina: CubicBezier[], fuori: PuntoLinea[] = []): PuntoLinea[] {
   spina.forEach((c, j) => {
-    const corda = Math.hypot(c.p3.x - c.p0.x, c.p3.y - c.p0.y);
-    const braccia = Math.hypot(c.p1.x - c.p0.x, c.p1.y - c.p0.y) + Math.hypot(c.p3.x - c.p2.x, c.p3.y - c.p2.y);
+    const corda = hypot2(c.p3.x - c.p0.x, c.p3.y - c.p0.y);
+    const braccia = hypot2(c.p1.x - c.p0.x, c.p1.y - c.p0.y) + hypot2(c.p3.x - c.p2.x, c.p3.y - c.p2.y);
     const n = Math.max(4, Math.ceil((Math.max(corda, braccia) * 1.6) / FITTEZZA_MM));
     if (j > 0 && fuori.length > 0) {
       const prima = spina[j - 1];
@@ -63,7 +64,7 @@ function conDirezione(segs: CubicBezier[], k: number, dir: number): void {
   const rifai = (s: CubicBezier, dir0: number, dir1: number): void => {
     const dx = s.p3.x - s.p0.x;
     const dy = s.p3.y - s.p0.y;
-    const corda = Math.hypot(dx, dy);
+    const corda = hypot2(dx, dy);
     const a = ang(dx, dy);
     const th = Math.atan2(Math.sin(dir0 - a), Math.cos(dir0 - a));
     const ph = Math.atan2(Math.sin(a - dir1), Math.cos(a - dir1));
@@ -127,13 +128,13 @@ export function formaDaFamiglia(
 
 export function lunghezze(p: Punto[]): number[] {
   const s = [0];
-  for (let i = 1; i < p.length; i++) s.push(s[i - 1] + Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y));
+  for (let i = 1; i < p.length; i++) s.push(s[i - 1] + hypot2(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y));
   return s;
 }
 
 export function lunghezza(p: Punto[]): number {
   let L = 0;
-  for (let i = 1; i < p.length; i++) L += Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y);
+  for (let i = 1; i < p.length; i++) L += hypot2(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y);
   return L;
 }
 
@@ -143,7 +144,7 @@ export function infittisci(p: PuntoLinea[]): PuntoLinea[] {
   for (let i = 0; i < p.length; i++) {
     if (i > 0) {
       const a = p[i - 1];
-      const d = Math.hypot(p[i].x - a.x, p[i].y - a.y);
+      const d = hypot2(p[i].x - a.x, p[i].y - a.y);
       const n = Math.ceil(d / (FITTEZZA_MM * 1.25));
       for (let j = 1; j < n; j++) fuori.push({ x: a.x + ((p[i].x - a.x) * j) / n, y: a.y + ((p[i].y - a.y) * j) / n });
     }
@@ -174,8 +175,8 @@ export function direzioneAlCapo(p: Punto[], allaFine = false): number {
   const a = Math.atan2((q[1].y - q[0].y) * segno, (q[1].x - q[0].x) * segno);
   if (n < 3) return a;
   const b = Math.atan2((q[2].y - q[1].y) * segno, (q[2].x - q[1].x) * segno);
-  const d1 = Math.hypot(q[1].x - q[0].x, q[1].y - q[0].y);
-  const d2 = Math.hypot(q[2].x - q[1].x, q[2].y - q[1].y);
+  const d1 = hypot2(q[1].x - q[0].x, q[1].y - q[0].y);
+  const d2 = hypot2(q[2].x - q[1].x, q[2].y - q[1].y);
   if (d1 < 1e-9 || d2 < 1e-9) return a;
   const delta = Math.atan2(Math.sin(b - a), Math.cos(b - a));
   // Chord angles sit at the middle of each chord: step back half a chord.
@@ -270,7 +271,7 @@ export function tremolio(p: PuntoLinea[], mm: number, ondaMm: number, caso: (i: 
   return p.map((q, i) => {
     const a = p[Math.max(0, i - 1)];
     const b = p[Math.min(p.length - 1, i + 1)];
-    const lung = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const lung = hypot2(b.x - a.x, b.y - a.y) || 1;
     const nx = -(b.y - a.y) / lung;
     const ny = (b.x - a.x) / lung;
     const entra = morbido(Math.min(1, s[i] / (onda * 1.5)));
@@ -325,7 +326,7 @@ export function scartoDallaSpina(p: Punto[], spina: CubicBezier[]): number {
   let peggio = 0;
   for (let i = 0; i < p.length; i++) {
     const q = spinePointAtArcLength(spina, lut, (s[i] / L) * lut.totalLen);
-    peggio = Math.max(peggio, Math.hypot(q.x - p[i].x, q.y - p[i].y));
+    peggio = Math.max(peggio, hypot2(q.x - p[i].x, q.y - p[i].y));
   }
   return peggio;
 }
@@ -499,5 +500,5 @@ export function velocitaIn(spina: CubicBezier[], u: number, lut0?: SpineArcLut):
   const seg = Math.min(spina.length - 1, Math.floor(i / passi));
   const t = Math.min(1, (i - seg * passi) / passi);
   const d = evalCubicDeriv1(spina[seg], u >= 1 ? 1 : t);
-  return Math.hypot(d.x, d.y);
+  return hypot2(d.x, d.y);
 }
