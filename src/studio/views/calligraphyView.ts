@@ -192,6 +192,7 @@ export function createCalligraphyView(
           <div class="canvas-wrap" data-role="cal-canvas-wrap">
             <canvas data-testid="calligraphy-canvas"></canvas>
           </div>
+          <div class="missing-glyph-notice" data-testid="calligraphy-missing-glyphs" role="status" hidden></div>
           <div class="canvas-frame-footer">
             <span>Grid: asc 700 · cap 620 · x/alta 400 · bassa 100 · base 0 · desc -300</span>
             <span data-role="cal-foot-r">—</span>
@@ -239,6 +240,9 @@ export function createCalligraphyView(
   const calSubtitle = container.querySelector<HTMLElement>('[data-role="cal-subtitle"]')!;
   const calPerf = container.querySelector<HTMLElement>('[data-role="cal-perf"]')!;
   const calFootR = container.querySelector<HTMLElement>('[data-role="cal-foot-r"]')!;
+  const missingNotice = container.querySelector<HTMLElement>(
+    '[data-testid="calligraphy-missing-glyphs"]',
+  )!;
 
   const playBtn = container.querySelector<HTMLButtonElement>('[data-role="cal-play"]')!;
   const replayBtn = container.querySelector<HTMLButtonElement>('[data-role="cal-replay"]')!;
@@ -390,6 +394,16 @@ export function createCalligraphyView(
     calSubtitle.textContent = `${preset.shortLabel} · ${CALLIGRAPHY_SCALES[scale].label} · ${continuity} · ${slantDeg.toFixed(1)}°`;
     calPerf.textContent = `${lastEvaluated.length} strokes · ${totalNodes} nodes · ${totalMs.toFixed(1)} ms`;
     calFootR.textContent = `${lastScene.boundsMm.width.toFixed(1)} × ${lastScene.boundsMm.height.toFixed(1)} mm · ${activeRasterPxPerMm} px/mm`;
+
+    // Say plainly which characters have no shape yet: they are drawn as a crossed box.
+    const missing = Array.isArray(lastScene.metadata?.missingChars)
+      ? (lastScene.metadata.missingChars as string[])
+      : [];
+    missingNotice.hidden = missing.length === 0;
+    missingNotice.textContent =
+      missing.length === 0
+        ? ''
+        : `No shape yet for: ${missing.join('  ')}  — drawn as a crossed box, not as a letter.`;
 
     syncInkUi();
     renderCanvasOnly();

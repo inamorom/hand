@@ -320,6 +320,20 @@ textarea {
   min-width: 44px;
 }
 
+.missing-glyph-notice {
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--amber);
+  background: var(--amber-soft);
+  border-top: 1px solid var(--amber-border);
+}
+
+.missing-glyph-notice[hidden] {
+  display: none;
+}
+
 .paper-check-inline {
   display: inline-flex;
   align-items: center;

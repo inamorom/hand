@@ -18,8 +18,10 @@ import {
   HIGH_EXIT_LETTERS,
   OVAL_ENTRY_LETTERS,
   SEGNO_B1_METRICS,
+  MISSING_GLYPH_NAME,
   buildGlyphRecipe,
   getTestFontGlyphSpines,
+  isGlyphAvailable,
   synthesizeCalligraphy,
 } from '../src/calligraphy/index';
 import {
@@ -208,6 +210,77 @@ describe('Calligraphy Metrics & Glyphs (Segno B1)', () => {
     expect(baseLines).toHaveLength(2);
     expect(baseLines[0].y).toBeGreaterThan(baseLines[1].y);
     expect(scene.sockets?.length).toBeGreaterThan(10);
+  });
+});
+
+describe('letters that do not exist yet (lista 144, E36)', () => {
+  const shapeOf = (ch: string): string =>
+    JSON.stringify(buildGlyphRecipe(ch, { seed: 'manca' }).strokes.map((st) => st.spine));
+
+  it('digits and symbols are drawn as the missing-letter sign, not as a wave that looks like a letter', () => {
+    for (const ch of ['1', '8', '@', '#', '€', '!', '?', ':', ';', 'ß']) {
+      expect(isGlyphAvailable(ch)).toBe(false);
+      const recipe = buildGlyphRecipe(ch, { seed: 'manca' });
+      expect(recipe.missing).toBe(true);
+      expect(recipe.glyphName).toBe(MISSING_GLYPH_NAME);
+      expect(recipe.exit.heightClass).toBe('free');
+      expect(recipe.strokes.every((st) => st.role === 'missing' && st.penUpBefore)).toBe(true);
+    }
+    // The sign is a box with straight sides, taller than the x-height: nothing like a letter
+    const sign = buildGlyphRecipe('7', { seed: 'manca' });
+    const ys = sign.strokes.flatMap((st) => st.spine.flatMap((seg) => [seg.p0.y, seg.p3.y]));
+    expect(Math.max(...ys)).toBeGreaterThan(SEGNO_B1_METRICS.xHeight + 100);
+    expect(shapeOf('7')).not.toBe(shapeOf('n'));
+    expect(shapeOf('7')).toBe(shapeOf('@'));
+  });
+
+  it('every real letter keeps its own shape', () => {
+    for (const ch of 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZàèéìòù·.,-') {
+      expect(isGlyphAvailable(ch)).toBe(true);
+      expect(buildGlyphRecipe(ch, { seed: 'manca' }).missing).toBeUndefined();
+    }
+  });
+
+  it('accented capitals are the capital with the accent above it', () => {
+    for (const [accented, base] of [['À', 'A'], ['È', 'E'], ['É', 'E'], ['Ì', 'I'], ['Ò', 'O'], ['Ù', 'U']]) {
+      const withAccent = buildGlyphRecipe(accented, { seed: 'manca' });
+      const plain = buildGlyphRecipe(base, { seed: 'manca' });
+      expect(withAccent.missing).toBeUndefined();
+      const accents = withAccent.strokes.filter((st) => st.role === 'accent');
+      expect(accents).toHaveLength(1);
+      // The letter under the accent is the capital itself
+      expect(JSON.stringify(withAccent.strokes[0].spine)).toBe(JSON.stringify(plain.strokes[0].spine));
+      // The accent sits above the top of the capital, not through it
+      const capTop = Math.max(
+        ...withAccent.strokes
+          .filter((st) => st.role !== 'accent')
+          .flatMap((st) => st.spine.flatMap((seg) => [seg.p0.y, seg.p3.y])),
+      );
+      const accentBottom = Math.min(...accents[0].spine.flatMap((seg) => [seg.p0.y, seg.p3.y]));
+      expect(accentBottom).toBeGreaterThan(capTop);
+      expect(withAccent.strokes.some((st) => st.role === 'dot')).toBe(false);
+    }
+    expect(shapeOf('È')).not.toBe(shapeOf('É'));
+    expect(shapeOf('À')).not.toBe(shapeOf('Ò'));
+  });
+
+  it('the text says which characters are missing, and the sign never joins a word', () => {
+    const scene = synthesizeCalligraphy('ÀÈÉ 12 @#€ ora 1829', { seed: 'manca' });
+    expect(scene.metadata?.missingChars).toEqual(['1', '2', '@', '#', '€', '8', '9']);
+    const joins = scene.strokes.filter((st) => st.meta?.role === 'connector');
+    for (const join of joins) {
+      expect(String(join.meta?.glyph)).not.toContain(MISSING_GLYPH_NAME);
+    }
+    const signs = scene.strokes.filter((st) => st.meta?.role === 'missing');
+    expect(signs.length).toBe(2 * 9); // box and slash for each of the 9 missing characters
+    // A text with every letter present carries no list at all
+    const whole = synthesizeCalligraphy('fiore · gambo', { seed: 'manca' });
+    expect(whole.metadata?.missingChars).toBeUndefined();
+  });
+
+  it('a letter after a missing one starts on its own, without a connector from the sign', () => {
+    const scene = synthesizeCalligraphy('a1a', { seed: 'manca' });
+    expect(scene.strokes.filter((st) => st.meta?.role === 'connector')).toHaveLength(0);
   });
 });
 
