@@ -346,6 +346,40 @@ describe('lista 56: il file è quello che si vede a schermo', () => {
   });
 });
 
+describe('un foglio che esce grande com\'è, con la carta o senza', () => {
+  const lunga: Stroke = { ...makeTestStroke('s1-fineliner-308', 'retta'), spine: [line(-10, 5, 100, 5)] };
+  const richiesta = {
+    name: 'Foglio',
+    scene: sceneOf([lunga], { x: 0, y: 0, width: 84, height: 50 }),
+    evaluate: () => [evaluateStrokeGeometry(lunga)],
+    sheetTone: 'kraft' as const,
+    paddingMm: 0,
+  };
+
+  it("con frame 'sheet' il file ha la misura del foglio anche se una linea va oltre il bordo", async () => {
+    const svg = await buildSceneSvgFile({ ...richiesta, frame: 'sheet' });
+    expect(svg.text).toContain('width="84mm" height="50mm"');
+    const plan = planScenePng(richiesta.scene, richiesta.evaluate(), { dpi: 254, paddingMm: 0, frame: 'sheet' });
+    expect([plan.widthPx, plan.heightPx]).toEqual([840, 500]);
+    expect((await buildSceneSvgFile(richiesta)).text).not.toContain('width="84mm"');
+  });
+
+  it("con frame 'sheet' e nessun margine chiesto il foglio esce alla sua misura; chi chiede un margine lo ottiene", async () => {
+    const { paddingMm: _nessuno, ...senzaMargine } = richiesta;
+    expect((await buildSceneSvgFile({ ...senzaMargine, frame: 'sheet' })).text).toContain('width="84mm" height="50mm"');
+    const plan = planScenePng(richiesta.scene, richiesta.evaluate(), { dpi: 254, frame: 'sheet' });
+    expect([plan.widthPx, plan.heightPx]).toEqual([840, 500]);
+    expect((await buildSceneSvgFile({ ...senzaMargine, frame: 'sheet', paddingMm: 5 })).text).toContain('width="94mm" height="60mm"');
+    // Senza frame resta il margine di sempre, 6 mm
+    expect(planScenePng(richiesta.scene, richiesta.evaluate(), { dpi: 254 }).paddingMm).toBe(6);
+  });
+
+  it('con paper: false nel file resta solo l\'inchiostro', async () => {
+    expect((await buildSceneSvgFile(richiesta)).text).toContain('<rect');
+    expect((await buildSceneSvgFile({ ...richiesta, paper: false })).text).not.toContain('<rect');
+  });
+});
+
 describe('lista 57: un solo "Esporta" con il nome del lavoro', () => {
   it('i tre file prendono il nome del lavoro', () => {
     expect(workFileNames('Anemone di Gio')).toEqual({
