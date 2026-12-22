@@ -4,8 +4,12 @@
  * Each test is the proof that found the breakdown, turned into a check.
  */
 import { describe, expect, it } from 'vitest';
-import { achievedBridgeContinuity, connectSocketsFair, evalCubicCurvature, evalCubicDeriv1, generateCurve, hashSeed, listCurveGenerators, mulberry32, spineArcLength, spineChains } from '../src/core';
+import { achievedBridgeContinuity, carryCommonCurveParams, commonCurveParam, connectSocketsFair, evalCubicCurvature, evalCubicDeriv1, generateCurve, hashSeed, listCurveGenerators, mulberry32, spineArcLength, spineChains } from '../src/core';
 import type { CubicBezier, SocketFrame } from '../src/core';
+import { tutteLeRighe } from '../src/prove/modello';
+import * as spineRules from '../src/core/spineRules';
+import { fitChainToLine, refitChainLink, spineDeviationMm, unlockLineIntoChain, unlockedLinkPrefix } from '../src/core/spineChainFit';
+import type { DerivativeDriveOrder } from '../src/core/spineChains';
 import { DISEGNI } from '../src/composition/disegni';
 import {
   COPIE_AL_MASSIMO,
@@ -727,5 +731,192 @@ describe('145 (G25, E38) · un giunto G2 o G3 di una catena di grafici lo è dav
     for (const [nome, esempio] of Object.entries(spineChains.DERIVATIVE_CHAIN_PRESETS)) {
       for (const b of spineChains.generateDerivativeChainSpine(esempio.params).linkBoundaries) expect(b.achievedContinuity, `${nome}, tratto ${b.linkIndex}`).toBe(b.joinContinuity);
     }
+  });
+});
+
+describe('85 (E22) · cambiare il grafico che guida un tratto non cambia la curva', () => {
+  const ORDINI: DerivativeDriveOrder[] = ['angle', 'curvature', 'curvature-rate', 'curvature-accel'];
+
+  it('ogni esempio della catena, ogni tratto, verso ogni grafico: la linea resta entro 0,3 mm', () => {
+    for (const [nome, esempio] of Object.entries(spineChains.DERIVATIVE_CHAIN_PRESETS)) {
+      const prima = spineChains.generateDerivativeChainSpine(esempio.params);
+      esempio.params.links.forEach((tratto, i) => {
+        for (const ordine of ORDINI) {
+          if (ordine === tratto.driveOrder) continue;
+          const r = refitChainLink(esempio.params, i, ordine);
+          const dopo = spineChains.generateDerivativeChainSpine(r.params);
+          expect(r.withinTolerance, `${nome}, tratto ${i}, ${tratto.driveOrder} → ${ordine}: ${r.errorMm.toFixed(2)} mm`).toBe(true);
+          expect(r.params.links[i].driveOrder).toBe(ordine);
+          // The distance it reports is the distance of the drawing, measured again here.
+          expect(spineDeviationMm(prima.telemetry, dopo.telemetry)).toBeLessThanOrEqual(0.3);
+          // The chain given is not touched.
+          expect(esempio.params.links[i].driveOrder).toBe(tratto.driveOrder);
+        }
+      });
+    }
+  });
+
+  it('andata e ritorno (κ″ e poi κ): l\'occhiello resta un occhiello', () => {
+    // Before: one click on κ″ and one on κ turned a loop of 288° into a spiral of 647°.
+    const esempio = spineChains.DERIVATIVE_CHAIN_PRESETS['teardrop-loop'].params;
+    const prima = spineChains.generateDerivativeChainSpine(esempio);
+    const andata = refitChainLink(esempio, 0, 'curvature-accel');
+    const ritorno = refitChainLink(andata.params, 0, 'curvature');
+    const dopo = spineChains.generateDerivativeChainSpine(ritorno.params);
+    expect(spineDeviationMm(prima.telemetry, dopo.telemetry)).toBeLessThan(0.6);
+    const giro = (r: typeof prima) => Math.abs(r.telemetry[r.telemetry.length - 1].thetaRad - r.telemetry[0].thetaRad);
+    expect(giro(dopo)).toBeCloseTo(giro(prima), 1);
+  });
+
+  it('quando un grafico non può ridisegnare la linea, lo dice con la distanza e non finge', () => {
+    // Two knots only: a loop cannot be an angle graph with two knots.
+    const esempio = spineChains.DERIVATIVE_CHAIN_PRESETS['teardrop-loop'].params;
+    const r = refitChainLink(esempio, 0, 'angle', { maxKnots: 2 });
+    expect(r.withinTolerance).toBe(false);
+    expect(r.errorMm).toBeGreaterThan(1);
+    expect(Number.isFinite(r.errorMm)).toBe(true);
+  });
+});
+
+describe('86 (G24, E23) · "Sblocca nel Grafico Libero" dà la stessa curva', () => {
+  const linee: Record<string, spineRules.PureSpineResult> = {
+    getto: spineRules.generateStartJetSpine(),
+    'getto con cinque onde': spineRules.generateStartJetSpine({ swayAmpDegPerCm: 80, swayCycles: 5, kappaRateDegPerCm2: 0, kappaAccelDegPerCm3: 0, lengthMm: 120 }),
+    'legge estetica': spineRules.generateAestheticLawSpine(),
+    elastica: spineRules.generateHeavyElasticaSpine(),
+    'verso un punto': spineRules.generateHomingSteeringSpine(),
+    'orbita di 320 mm': spineRules.generateHomingSteeringSpine({ maxLengthMm: 320, orbitBias: 1 }),
+    ponte: spineRules.generateTwoEndBridgeSpine(),
+    'ponte a due archi': spineRules.generateTwoEndBridgeSpine({ solver: 'biarc' }),
+    'tratti di forma': spineRules.generateShapeTraitsSpine(),
+    corridoio: spineRules.generateCorridorGlideSpine(),
+    'corridoio di 320 mm': spineRules.generateCorridorGlideSpine({ lengthMm: 320 }),
+  };
+  const lungo = (r: { telemetry: spineRules.SpineTelemetryPoint[] }): number =>
+    r.telemetry.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - r.telemetry[i].x, p.y - r.telemetry[i].y), 0);
+
+  it('ogni metodo, dal grafico della curvatura e da quello del suo tasso: la linea resta entro 0,3 mm', () => {
+    for (const [nome, linea] of Object.entries(linee)) {
+      for (const chiesto of ['curvature', 'curvature-rate'] as const) {
+        const r = unlockLineIntoChain(linea.telemetry, chiesto, { id: 'm', label: nome }, null, 'x');
+        const dopo = spineChains.generateDerivativeChainSpine(r.params);
+        expect(r.withinTolerance, `${nome}, ${chiesto}: ${r.errorMm.toFixed(2)} mm`).toBe(true);
+        expect(spineDeviationMm(linea.telemetry, dopo.telemetry), nome).toBeLessThanOrEqual(0.3);
+        // Before, a line of 320 mm came out 200 mm long.
+        expect(Math.abs(lungo(dopo) - lungo(linea)), nome).toBeLessThan(0.3);
+      }
+    }
+  });
+
+  it('una linea più lunga di un tratto viene tagliata in più tratti, non accorciata', () => {
+    const r = unlockLineIntoChain(linee['orbita di 320 mm'].telemetry, 'curvature', { id: 'm', label: 'orbita' }, null, 'x');
+    expect(r.params.links).toHaveLength(2);
+    for (const tratto of r.params.links) expect(tratto.lengthMm).toBeLessThanOrEqual(240);
+    expect(r.params.links.reduce((s, l) => s + l.lengthMm, 0)).toBeCloseTo(lungo(linee['orbita di 320 mm']), 1);
+  });
+
+  it('usa il grafico chiesto quando tiene la linea, altrimenti quello che la tiene, e lo dice', () => {
+    expect(unlockLineIntoChain(linee.getto.telemetry, 'curvature-rate', { id: 'm', label: 'g' }, null, 'x').order).toBe('curvature-rate');
+    const difficile = unlockLineIntoChain(linee['corridoio di 320 mm'].telemetry, 'curvature-rate', { id: 'm', label: 'c' }, null, 'x');
+    expect(fitChainToLine(linee['corridoio di 320 mm'].telemetry, 'curvature-rate', { id: 'm', label: 'c' }).withinTolerance).toBe(false);
+    expect(difficile.order).not.toBe('curvature-rate');
+    expect(difficile.withinTolerance).toBe(true);
+  });
+
+  it('la catena già costruita resta, e la linea le si aggiunge dopo con la sua forma', () => {
+    const mia = structuredClone(spineChains.DERIVATIVE_CHAIN_PRESETS['chain-g2-g0-g3'].params);
+    mia.links = mia.links.slice(0, 2);
+    const primaDi = spineChains.generateDerivativeChainSpine(mia);
+    const r = unlockLineIntoChain(linee.elastica.telemetry, 'curvature', { id: 'heavy-elastica', label: 'Da Elastica' }, mia, 'a1');
+    expect(r.appended).toBe(true);
+    expect(r.firstNewLink).toBe(2);
+    expect(r.params.links.slice(0, 2)).toEqual(mia.links);
+    expect(r.params.startAngleDeg).toBe(mia.startAngleDeg);
+    const tutta = spineChains.generateDerivativeChainSpine(r.params);
+    // What was there is where it was.
+    const vecchia = tutta.telemetry.filter((p) => (p.linkIndex ?? 0) < 2);
+    expect(spineDeviationMm(primaDi.telemetry, vecchia)).toBeLessThan(1e-6);
+    // The new piece follows the direction of the chain (no corner) and has the shape of the line: same turning along it.
+    const b = tutta.linkBoundaries.find((x) => x.linkIndex === 2)!;
+    expect(Math.abs(b.thetaDeg - (b.prevThetaRad! * 180) / Math.PI)).toBeLessThan(1e-6);
+    const nuova = tutta.telemetry.filter((p) => p.linkIndex === 2);
+    const gira = (pp: spineRules.SpineTelemetryPoint[]) => pp[pp.length - 1].thetaRad - pp[0].thetaRad;
+    expect(gira(nuova)).toBeCloseTo(gira(linee.elastica.telemetry), 2);
+    expect(lungo({ telemetry: nuova })).toBeCloseTo(lungo(linee.elastica), 1);
+
+    // Unlocking again from the same method replaces its piece instead of piling up a copy.
+    const ancora = unlockLineIntoChain(linee.elastica.telemetry, 'curvature', { id: 'heavy-elastica', label: 'Da Elastica' }, r.params, 'a2');
+    expect(ancora.params.links).toHaveLength(3);
+    expect(ancora.params.links[2].id.startsWith(unlockedLinkPrefix('heavy-elastica'))).toBe(true);
+    // From another method it is added after: pieces of different methods in one chain (87, in part).
+    const poi = unlockLineIntoChain(linee.getto.telemetry, 'curvature', { id: 'start-jet', label: 'Da Getto' }, r.params, 'b1');
+    expect(poi.params.links).toHaveLength(4);
+    expect(poi.firstNewLink).toBe(3);
+  });
+
+  it('un esempio non toccato viene sostituito; una catena piena pure, perché non c\'è posto', () => {
+    const r = unlockLineIntoChain(linee.getto.telemetry, 'curvature', { id: 'start-jet', label: 'Da Getto' }, null, 'x');
+    expect(r.appended).toBe(false);
+    expect(r.firstNewLink).toBe(0);
+    const piena = structuredClone(spineChains.DERIVATIVE_CHAIN_PRESETS['chain-g2-g0-g3'].params);
+    while (piena.links.length < 6) piena.links.push({ ...structuredClone(piena.links[0]), id: `in-piu-${piena.links.length}` });
+    expect(unlockLineIntoChain(linee.getto.telemetry, 'curvature', { id: 'start-jet', label: 'Da Getto' }, piena, 'x').appended).toBe(false);
+  });
+});
+
+describe('149 (G28) · cambiando famiglia la linea tiene lunghezza e direzione di partenza', () => {
+  const famiglie = listCurveGenerators().map((d) => d.id);
+  const lunga = (id: string, parametri: Record<string, unknown>): number => spineArcLength(generateCurve(id, parametri, {}).spine);
+  const parteA = (id: string, parametri: Record<string, unknown>): number => {
+    const c = generateCurve(id, parametri, {}).spine[0];
+    return (Math.atan2(c.p1.y - c.p0.y, c.p1.x - c.p0.x) * 180) / Math.PI;
+  };
+
+  it('ogni famiglia dice qual è il suo numero per "quanto è lunga", qualunque nome gli dia', () => {
+    for (const id of famiglie) expect(commonCurveParam(id, 'length'), id).not.toBeNull();
+    expect(new Set(famiglie.map((id) => commonCurveParam(id, 'length'))).size).toBeGreaterThan(3);
+    expect(commonCurveParam('start-jet', 'startAngle')).toBe('startAngleDeg');
+    expect(commonCurveParam('heavy-elastica', 'startAngle')).toBe('rootAngleDeg');
+    expect(commonCurveParam('hobby-spline', 'startAngle')).toBeNull();
+    expect(commonCurveParam('famiglia-che-non-esiste', 'length')).toBeNull();
+  });
+
+  it('da un getto di 42 mm a 65°: ogni altra famiglia esce lunga 42 mm, e a 65° se ha una direzione di partenza', () => {
+    for (const id of famiglie) {
+      const tenuti = carryCommonCurveParams('start-jet', { lengthMm: 42, startAngleDeg: 65 }, id);
+      // Before, the new family started from its own numbers: 38 to 147 mm instead of 42.
+      expect(lunga(id, tenuti), id).toBeCloseTo(42, 0);
+      if (commonCurveParam(id, 'startAngle')) expect(parteA(id, tenuti), id).toBeCloseTo(65, 0);
+    }
+  });
+
+  it('da una famiglia che ha un\'ampiezza e non una lunghezza: conta la lunghezza sul foglio', () => {
+    const partenza = { scaleMm: 30 };
+    const sulFoglio = lunga('hobby-spline', partenza);
+    for (const id of ['start-jet', 'shape-traits', 'cesaro-curvature', 'two-end-bridge']) {
+      expect(lunga(id, carryCommonCurveParams('hobby-spline', partenza, id)), id).toBeCloseTo(sulFoglio, 0);
+    }
+    // A family resized whole keeps its shape: the two measures of the arch stay in the same ratio.
+    const arco = carryCommonCurveParams('start-jet', { lengthMm: 42 }, 'shape-traits') as { spanMm: number; archHeightMm: number };
+    const diSuo = Object.fromEntries(listCurveGenerators().find((d) => d.id === 'shape-traits')!.paramSchema.map((f) => [f.key, f.default])) as { spanMm: number; archHeightMm: number };
+    expect(arco.archHeightMm / arco.spanMm).toBeCloseTo(diSuo.archHeightMm / diSuo.spanMm, 2);
+  });
+
+  it('un valore che cambia da una copia all\'altra passa com\'è, e niente viene inventato', () => {
+    const cheVaria = { fisso: 50, caso: 10 };
+    expect(carryCommonCurveParams('start-jet', { lengthMm: cheVaria }, 'aesthetic-law')).toMatchObject({ lengthMm: cheVaria });
+    expect(carryCommonCurveParams('start-jet', { lengthMm: 42 }, 'famiglia-che-non-esiste')).toEqual({});
+    // Only length and direction are carried: nothing else of the old family leaks into the new one.
+    expect(Object.keys(carryCommonCurveParams('start-jet', { lengthMm: 42, swayCycles: 5 }, 'aesthetic-law')).sort()).toEqual(['lengthMm', 'startAngleDeg']);
+  });
+
+  it('nella pagina di prova: cambiare famiglia a una linea non le fa perdere lunghezza e direzione', () => {
+    const lib: Libreria = { L: { tipo: 'linea', nome: 'L', forma: { famiglia: 'start-jet', parametri: { lengthMm: 42, startAngleDeg: 65 } } } };
+    const riga = tutteLeRighe(lib, 'L').find((r) => r.indirizzo === 'forma/famiglia')!;
+    const dopo = riga.scrivi(lib, 'heavy-elastica');
+    const linea = dopo.L as Linea;
+    expect('famiglia' in linea.forma && linea.forma.famiglia).toBe('heavy-elastica');
+    expect('famiglia' in linea.forma && linea.forma.parametri).toMatchObject({ lengthMm: 42, rootAngleDeg: 65 });
+    expect(lunghezza(valuta(dopo, 'L').tratti[0].punti)).toBeCloseTo(42, 0);
   });
 });
