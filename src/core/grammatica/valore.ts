@@ -1,24 +1,48 @@
 /** The Valore: one way to say how a number or a choice changes from copy to copy. */
 
-import { evaluateKnotGraph } from '../envelopes';
-import { hashSeed, mulberry32 } from '../prng';
+import { compileKnotGraph, evaluateKnotGraph } from '../envelopes';
+import { HASH_SEED_START, hashSeedContinue, mulberry32 } from '../prng';
 import type { Grafico, Num, Ordine, Scelta } from './tipi';
 
 export interface Contesto {
   seme: string;
-  /** Path of the copy: keeps random numbers stable and independent. */
+  /** Path of the copy: its name on the sheet, and, unless `dadi` says otherwise, what keeps its random numbers stable and independent. */
   percorso: string;
+  /**
+   * Path the random numbers are drawn from, when it is not the path of the copy: a part that
+   * draws "as its parent" (`Parte.tiriDelPadre`) has its own name on the sheet but not in the
+   * dice, so separating a piece into an object of its own does not reshuffle it.
+   */
+  dadi?: string;
   ord: Ordine;
   /** Attempt of the "non si toccano" search: reshuffles the randomness of this branch. */
   tentativo: number;
 }
+
+/** The path the random numbers of a copy are drawn from. */
+export function dadiDi(ctx: Contesto): string {
+  return ctx.dadi ?? ctx.percorso;
+}
+
+let semeLetto: string | undefined;
+let dadiLetti: string | undefined;
+let finQui = HASH_SEED_START;
 
 /**
  * A number between 0 and 1, always the same for the same seed, copy and
  * variable address: touching one variable never reshuffles the others.
  */
 export function caso01(ctx: Contesto, indirizzo: string): number {
-  const rng = mulberry32(hashSeed(`${ctx.seme}|${ctx.percorso}|${indirizzo}|${ctx.tentativo}`));
+  // The seed is the hash of `seme|dadi|indirizzo|tentativo`. A copy throws many numbers one
+  // after the other, and the first two (long) pieces are the same for all of them: their part
+  // of the hash is kept from one throw to the next. The number thrown is the same.
+  const dadi = dadiDi(ctx);
+  if (ctx.seme !== semeLetto || dadi !== dadiLetti) {
+    semeLetto = ctx.seme;
+    dadiLetti = dadi;
+    finQui = hashSeedContinue(HASH_SEED_START, `${ctx.seme}|${dadi}|`);
+  }
+  const rng = mulberry32(hashSeedContinue(hashSeedContinue(finQui, indirizzo), `|${ctx.tentativo}`) >>> 0);
   rng();
   return rng();
 }
@@ -26,6 +50,23 @@ export function caso01(ctx: Contesto, indirizzo: string): number {
 /** A graph made of straight spans through (t, v) pairs, sharp at every knot. */
 export function grafico(punti: Array<[number, number]>): Grafico {
   return punti.map(([u, v]) => ({ u, v, continuity: 'C0', spanMode: 'linear' }));
+}
+
+/**
+ * Sets the continuity of one knot of a graph so that it shows (CLAUDE.md rule 3).
+ * A span drawn as a straight ramp wins over its knots: asking a knot to be smooth
+ * (`C1`) or smooth in curvature (`C2`) would change nothing. So the two spans beside
+ * the knot go from `linear` to `auto`; a span set to `step` or `smooth` by hand stays.
+ */
+export function continuitaAlNodo(g: Grafico, i: number, modo: NonNullable<Grafico[number]['continuity']>): Grafico {
+  const curva = modo === 'C1' || modo === 'C2';
+  return g.map((k, j) => {
+    let nodo = k;
+    if (j === i) nodo = { ...nodo, continuity: modo, handleMode: 'auto' };
+    // The span after knot j is written on knot j: the spans beside knot i are those of i − 1 and of i.
+    if (curva && (j === i || j === i - 1) && nodo.spanMode === 'linear') nodo = { ...nodo, spanMode: 'auto' };
+    return nodo;
+  });
 }
 
 /** Equal bands along the line or along the order: one value per band, read at its middle. */
@@ -37,6 +78,14 @@ export function leggiGrafico(g: Grafico | undefined, t: number, partenza = 0): n
   if (!g || g.length === 0) return partenza;
   if (g.length === 1) return g[0].v;
   return evaluateKnotGraph(g, Math.max(0, Math.min(1, t)), partenza);
+}
+
+/** `leggiGrafico` for a graph that is read at every point of a line: prepared once, same numbers. */
+export function lettoreDiGrafico(g: Grafico | undefined, partenza = 0): (t: number) => number {
+  if (!g || g.length === 0) return () => partenza;
+  if (g.length === 1) return () => g[0].v;
+  const leggi = compileKnotGraph(g, partenza);
+  return (t) => leggi(Math.max(0, Math.min(1, t)));
 }
 
 /** Where a copy sits between the first (0) and the last (1) of its repetition. */

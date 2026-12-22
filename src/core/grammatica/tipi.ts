@@ -134,25 +134,27 @@ export interface Giunto {
 /** What can be retouched for one opening of a group (number from 1). */
 export interface AperturaSingola {
   /** % of the line's length. */
-  dove?: number;
+  dove?: Num;
   direzione?: Num;
-  attacchi?: number;
+  attacchi?: Num;
   giunto?: Partial<Giunto>;
+  /** The circle of this one point (see `Gruppo.area`). */
+  area?: Num;
 }
 
 /** A group of openings on a line. Always the same variables. */
 export interface Gruppo {
   etichetta: string;
   quante: Num;
-  /** From … to, in % of the line's length. */
-  da?: number;
-  a?: number;
+  /** From … to, in % of the line's length. Every number of the group is a Valore. */
+  da?: Num;
+  a?: Num;
   /** ± % of the gap between two openings. */
-  irregolarita?: number;
+  irregolarita?: Num;
   /** Degrees from the direction of the line at that point. */
   direzione?: Num;
   /** How many attachments each opening holds. */
-  attacchi?: number;
+  attacchi?: Num;
   /** Visible from outside the object that owns the line. */
   visibile?: boolean;
   /** Starting joint for whatever attaches here (first step of the joint's precedence). */
@@ -161,6 +163,27 @@ export interface Gruppo {
   continuitaPermesse?: Continuita[];
   passaggi?: Passaggio[];
   singole?: Record<number, AperturaSingola>;
+  /**
+   * The circle (Gio, 22/12: «un cerchio che posso rendere più grande intorno ad ogni punto per
+   * dire a questo punto si può spostare in quest'area»). Radius, in mm, of the area each point
+   * of the group may move in; 0, or not written, and the point stays where it is. Only that
+   * point moves: the line adapts before and after it without a corner (direction and curvature
+   * at the point are kept). A line that carries the line on from its end, pen down, comes back
+   * to where it would have been, so what follows does not move. A branch from a point along
+   * the line, an object, or anything attached with the pen lifted, goes with the point, in its
+   * own shape. The point by which a line is attached is its parent's to move, not its own.
+   */
+  area?: Num;
+  /**
+   * How far (mm) before and after the point the line adapts. Not written: as far as the next
+   * point with a circle on each side, or the end of the line; then every point lands exactly
+   * in its own circle, whatever the others do.
+   */
+  areaPortata?: Num;
+  /** Shape of the area: 0 round; towards 1 flat along the line (the point moves across it); towards −1 the other way. */
+  areaSchiacciata?: Num;
+  /** Where in the area: 1 more often near the centre, 0 anywhere in the circle, more than 1 closer and closer to the centre. */
+  areaAlCentro?: Num;
 }
 
 // --- Linea -------------------------------------------------------------------
@@ -170,14 +193,22 @@ export interface PuntoForma extends Punto {
   continuita?: ContinuitaPunto;
 }
 
+/**
+ * A parameter of a family of curves: a number (a Valore, so it can change from copy to
+ * copy), a text, a yes/no, or a piece of the drawing itself that the family reads as it
+ * is: a graph, a list of points, the stretches of a chain drawn with graphs (#80).
+ */
+export type ParametroDiFamiglia = Num | string | boolean | readonly unknown[] | { readonly [chiave: string]: unknown };
+
 /** Where the shape comes from: points placed by hand, or a family of the curve registry. */
 export type Forma =
   | { punti: PuntoForma[] }
-  | { famiglia: string; parametri?: Record<string, Num | string | boolean> };
+  | { famiglia: string; parametri?: Record<string, ParametroDiFamiglia> };
 
 /** A value that lives along the line: a graph (u from 0 to 1) and a per-copy multiplier. */
 export interface LungoLaLinea {
-  grafico: Grafico;
+  /** With no graph the channel is flat: 1 everywhere, so only `scala` counts. */
+  grafico?: Grafico;
   /** Multiplies the whole graph for this copy (a Valore: fixed, ± at random…). */
   scala?: Num;
 }
@@ -209,7 +240,7 @@ export interface Linea {
   specchiato?: Scelta<boolean>;
   seme?: string;
   /** Radius in mm used by "non si toccano"; automatic when missing. */
-  ingombro?: number;
+  ingombro?: Num;
 }
 
 // --- Regola ------------------------------------------------------------------
@@ -222,14 +253,17 @@ export type Quali =
   | 'pari'
   | 'dispari'
   /** One every N starting from number `da` (counted from 1). */
-  | { ogni: number; da: number }
+  | { ogni: Num; da: Num }
   /** A list of numbers (from 1). */
   | number[];
 
 export type Lato = 'sinistra' | 'destra';
 
 export interface Dove {
-  /** A part id, or the name of the rule that attached the thing. Missing: every part. */
+  /**
+   * A part id, or the name of the rule that attached the thing. Missing: every part.
+   * A path goes inside: `pianta/foglia` is the part `foglia` of the part `pianta`.
+   */
   parte?: string;
   etichetta?: string;
   quali?: Quali;
@@ -258,6 +292,12 @@ export interface Regola {
   singoli?: Record<number, Ritocchi>;
   /** How many times: repeats the rule on what it has just attached (a chain). */
   volte?: Num;
+  /**
+   * What this rule attaches draws its random numbers as this object would, as `Parte.tiriDelPadre`
+   * does for a part: for rules moved into an object of their own, which keep every throw where it
+   * was. It holds for the first copy only: the others need dice of their own.
+   */
+  tiriDelPadre?: boolean;
 }
 
 // --- Oggetto -----------------------------------------------------------------
@@ -265,10 +305,19 @@ export interface Regola {
 export interface Parte {
   id: string;
   oggetto: string;
-  x?: number;
-  y?: number;
-  angolo?: number;
+  /** Where the part sits, mm and degrees: Valori, so a loose part can move from copy to copy. */
+  x?: Num;
+  y?: Num;
+  angolo?: Num;
   ritocchi?: Ritocchi;
+  /**
+   * The part draws its random numbers as its parent would: its name does not enter the path
+   * the dice are thrown from. For a piece that was inside an object and becomes an object of
+   * its own: written on the one part that holds what was there, it keeps every throw where it
+   * was, so separating the piece does not change the drawing. Two parts of one object should
+   * not both have it, or they would throw the same dice.
+   */
+  tiriDelPadre?: boolean;
 }
 
 export interface Oggetto {
@@ -283,7 +332,7 @@ export interface Oggetto {
   seme?: string;
   /** Openings seen from outside: automatic (all the visible ones) or these labels. */
   fuori?: string[];
-  ingombro?: number;
+  ingombro?: Num;
   passaggi?: Passaggio[];
   /**
    * Values of the object with a name: read once for each copy of the object and handed,
@@ -347,6 +396,13 @@ export interface AperturaPosata {
   curvatura: number;
   /** How many objects deep it has travelled (internal). */
   livello: number;
+  /**
+   * For a point that has moved in its circle (`Gruppo.area`): where it would be, and how the
+   * line would run there, with no circle. A line that carries the line on from its end comes back to that.
+   */
+  naturale?: { pos: Punto; dir: number; tangente: number; velocita: number; curvatura: number };
+  /** How far (mm) a line that continues from a moved point takes to come back; not there: its whole length. */
+  portata?: number;
 }
 
 /**
@@ -370,6 +426,20 @@ export interface GiuntoPosato {
   apertura: number;
   /** For each variable somebody wrote, the step it came from; missing = starting value. */
   origine: Partial<Record<string, Gradino>>;
+  /** Label of the opening and library key of what was attached (`''` when the choice was "nothing"). */
+  etichetta: string;
+  cosa: string;
+  /** The object that owns the rule: the path of its copy and its library key. */
+  padre: string;
+  oggetto: string;
+}
+
+/** One copy on the sheet: which thing of the library it is. Its path says who put it there. */
+export interface Copia {
+  percorso: string;
+  /** Key in the library. */
+  id: string;
+  tipo: 'linea' | 'oggetto';
 }
 
 export interface Ingombro {
@@ -412,4 +482,6 @@ export interface Risultato {
   problemi: Problema[];
   /** Filled when the evaluation is asked to explain itself. */
   valori: ValoreSpiegato[];
+  /** Every copy of a line or of an object, the root first. */
+  copie: Copia[];
 }

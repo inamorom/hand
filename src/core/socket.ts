@@ -436,52 +436,38 @@ export function connectSocketsFair(
     }
   }
 
-  // Regime C: General G2 fallback preserving exact exit G1 + exact exit G2 curvature
-  const makeG2Fallback = (a: number, alongFrac: number): CubicBezier => {
-    const h0 = a * dist;
-    const p1 = addVec(p0, scaleVec(t0, h0));
-    const lat = 1.5 * kappa0 * h0 * h0;
-    const p2 = addVec(
-      p1,
-      addVec(scaleVec(t0, alongFrac * dist), scaleVec(n0, lat)),
-    );
-    return { p0, p1, p2, p3 };
+  // Regime C: no single cubic leaves with this curvature AND arrives in the entry direction.
+  // The old fallback kept the curvature and gave up the direction of arrival without a word:
+  // one bridge in four arrived with a visible corner. A corner is seen, a jump of curvature
+  // hardly: so here the bridge goes back to G1 (both directions exact), and whoever needs to
+  // know asks `achievedBridgeContinuity`.
+  return connectSocketsFair(exit, entry, 'G1', archBiasMm);
+}
+
+/**
+ * The continuity a bridge really has at its two ends, measured on the curve:
+ * `G2` when it leaves in the exit direction with the exit curvature and arrives
+ * in the entry direction, `G1` when only the two directions hold, `G0` when it
+ * turns a corner at one end. For whoever asked for `G2` and wants to say what
+ * was obtained instead of what was asked.
+ */
+export function achievedBridgeContinuity(
+  curve: CubicBezier,
+  exit: SocketFrame,
+  entry: SocketFrame,
+  angleTolRad = 1e-3,
+  curvatureTol = 1e-4,
+): 'G0' | 'G1' | 'G2' {
+  const turn = (a: Vec2, b: Vec2): number => {
+    if (lenVec(a) < 1e-12 || lenVec(b) < 1e-12) return 0;
+    return Math.abs(Math.atan2(crossVec(a, b), dotVec(a, b)));
   };
-
-  let bestA = clamp(baseFrac, aMin, Math.min(aMax, 0.95));
-  const nominalP2 = subVec(p3, scaleVec(t1, bestA * dist));
-  const baseP1 = addVec(p0, scaleVec(t0, bestA * dist));
-  let bestAlong = dotVec(subVec(nominalP2, baseP1), t0) / dist;
-  let bestVal = cubicFairingEnergy(makeG2Fallback(bestA, bestAlong), dist);
-
-  const alongLo = bestAlong - 0.35;
-  const alongHi = bestAlong + 0.35;
-
-  for (let cycle = 0; cycle < 2; cycle++) {
-    const optA = goldenMinimize(
-      (a) => cubicFairingEnergy(makeG2Fallback(a, bestAlong), dist),
-      aMin,
-      Math.min(aMax, 0.95),
-      14,
-    );
-    if (optA.val < bestVal) {
-      bestA = optA.x;
-      bestVal = optA.val;
-    }
-
-    const optAlong = goldenMinimize(
-      (al) => cubicFairingEnergy(makeG2Fallback(bestA, al), dist),
-      alongLo,
-      alongHi,
-      14,
-    );
-    if (optAlong.val < bestVal) {
-      bestAlong = optAlong.x;
-      bestVal = optAlong.val;
-    }
-  }
-
-  return bestVal <= baselineEnergy
-    ? makeG2Fallback(bestA, bestAlong)
-    : baseline;
+  const leaves = lenVec(subVec(curve.p1, curve.p0)) > 1e-9 ? subVec(curve.p1, curve.p0) : subVec(curve.p2, curve.p0);
+  const arrives = lenVec(subVec(curve.p3, curve.p2)) > 1e-9 ? subVec(curve.p3, curve.p2) : subVec(curve.p3, curve.p1);
+  if (turn(leaves, exit.tangent) > angleTolRad || turn(arrives, entry.tangent) > angleTolRad) return 'G0';
+  const h0 = lenVec(subVec(curve.p1, curve.p0));
+  if (h0 < 1e-9) return 'G1';
+  const kappa0 = ((2 / 3) * crossVec(subVec(curve.p1, curve.p0), subVec(curve.p2, curve.p1))) / (h0 * h0 * h0);
+  const asked = Number.isFinite(exit.curvature) ? exit.curvature : 0;
+  return Math.abs(kappa0 - asked) <= curvatureTol ? 'G2' : 'G1';
 }

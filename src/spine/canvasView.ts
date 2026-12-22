@@ -2231,7 +2231,9 @@ export function mountSpineCanvasView(
 
         const anchorGlyph =
           g.junctionAnchored === true ? ' ⚓' : g.junctionAnchored === false ? ' ≠' : '';
-        const pillText = `${g.label || 'G2'}${anchorGlyph}`;
+        // When the line does less than the label asks, the pill says what it got (list 145).
+        const gotLess = g.junctionAchieved && g.label && g.junctionAchieved !== g.label ? ` → ${g.junctionAchieved}` : '';
+        const pillText = `${g.label || 'G2'}${gotLess}${anchorGlyph}`;
         const pillW = Math.max(38, Math.round(pillText.length * 7.4 + 14));
         const pillH = 22;
 

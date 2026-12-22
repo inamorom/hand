@@ -68,7 +68,7 @@
 - **`[#57]`** *(scelta parametrica / casuale dell'oggetto alla connessione)*:
   > i also want the choiche at the connection to be parametric i can be able to choose randomly what object
 
-- **`[#75]`** *(16/12/2026, 11:25 UTC, quindi prima di `[#65]`; ha il numero 75 perché è stato trascritto dopo. Risposte `1–3` alle domande della guida del compositore sul piano: le uscite, l'intento, le informazioni)*:
+- **`[#75]`** *(16/12/2026, 11:25 UTC, quindi prima di `[#65]`; ha il numero 75 perché è stato trascritto dopo. Risposte `1–3` alle tre domande della guida del compositore sul piano: quali uscite servono, come guidare il disegno, che posto hanno i fiori)*:
   > 1. non pensiamo troppo ora all'output a patto che non sia fondamentale pensarci ora, ma mi immagino dei raster/ pdf/ svg... niente di troppo coomplicato per ora
   > 2. questa domanda mi sembra che non hai capito bene l'intento del progetto
   > 3. ribadisco che forse non hai tutte le info di cui hai bisogno

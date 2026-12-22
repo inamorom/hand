@@ -2,14 +2,16 @@
  * Deterministic PRNG (FNV-1a + Mulberry32) and smooth value / fBm noise helpers.
  */
 
-export function hashSeed(input: string | number): number {
-  const str =
-    typeof input === 'string'
-      ? input
-      : Object.is(input, -0)
-        ? '0'
-        : String(input);
-  let hash = 0x811c9dc5;
+/** The state a seed hash starts from (FNV-1a). */
+export const HASH_SEED_START = 0x811c9dc5;
+
+/**
+ * Carries a seed hash on over more text: `hashSeed(a + b)` is
+ * `hashSeedContinue(hashSeedContinue(HASH_SEED_START, a), b) >>> 0`. For seeds that share a
+ * long beginning (the path of a copy), which is then read once and not at every throw.
+ */
+export function hashSeedContinue(state: number, str: string): number {
+  let hash = state;
   for (let i = 0; i < str.length; i++) {
     const code = str.charCodeAt(i);
     hash ^= code & 0xff;
@@ -19,7 +21,17 @@ export function hashSeed(input: string | number): number {
       hash = Math.imul(hash, 0x01000193);
     }
   }
-  return hash >>> 0;
+  return hash;
+}
+
+export function hashSeed(input: string | number): number {
+  const str =
+    typeof input === 'string'
+      ? input
+      : Object.is(input, -0)
+        ? '0'
+        : String(input);
+  return hashSeedContinue(HASH_SEED_START, str) >>> 0;
 }
 
 export function mulberry32(seed: number): () => number {

@@ -20,13 +20,14 @@ import {
   allunga,
   campionaSpina,
   diLato,
+  direzioneAlCapo,
   piega,
   spinaDa,
   tremolio,
   type PuntoLinea,
 } from './forma';
 import type { AperturaPosata, Grafico, Ingombro, Posto, Punto } from './tipi';
-import type { Contesto } from './valore';
+import { dadiDi, type Contesto } from './valore';
 
 export interface SchemaValore {
   chiave: string;
@@ -117,27 +118,57 @@ function dalRegistroDeiNodi(tipo: string): DefPassaggio | undefined {
     })),
     linea: (p, v, aiuti) => {
       if (p.length < 2) return p;
-      const prima = p[0];
-      const dopo = applyNodeBehaviorChain(
-        createNodeBehaviorContext({
-          nodeId: aiuti.ctx.percorso,
-          seed: `${aiuti.ctx.seme}|${aiuti.ctx.percorso}|${tipo}|${aiuti.ctx.tentativo}`,
-          instanceIndex: aiuti.ctx.ord.k,
-          spine: spinaDa(p),
-          lockedSockets: { entry: true, exit: false },
-        }),
-        [{ id: tipo, behaviorId: tipo, enabled: true, params: v }],
-      );
-      for (const w of dopo.warnings) aiuti.avvisa(w);
-      const q = campionaSpina(dopo.spine);
-      if (q.length < 2 || q.some((r) => !Number.isFinite(r.x) || !Number.isFinite(r.y))) {
-        aiuti.avvisa(`«${def.name}» ha restituito una linea vuota: la linea tiene la forma che aveva.`);
-        return p;
+      const applica = (pezzo: PuntoLinea[], quale: number): PuntoLinea[] => {
+        const prima = pezzo[0];
+        const dopo = applyNodeBehaviorChain(
+          createNodeBehaviorContext({
+            nodeId: aiuti.ctx.percorso,
+            seed: `${aiuti.ctx.seme}|${dadiDi(aiuti.ctx)}|${tipo}|${aiuti.ctx.tentativo}${quale > 0 ? `|${quale}` : ''}`,
+            instanceIndex: aiuti.ctx.ord.k,
+            spine: spinaDa(pezzo),
+            lockedSockets: { entry: true, exit: false },
+          }),
+          [{ id: tipo, behaviorId: tipo, enabled: true, params: v }],
+        );
+        for (const w of dopo.warnings) aiuti.avvisa(w);
+        const q = campionaSpina(dopo.spine);
+        if (q.length < 2 || q.some((r) => !Number.isFinite(r.x) || !Number.isFinite(r.y))) {
+          aiuti.avvisa(`«${def.name}» ha restituito una linea vuota: la linea tiene la forma che aveva.`);
+          return pezzo;
+        }
+        // The attached end never moves.
+        const dx = prima.x - q[0].x;
+        const dy = prima.y - q[0].y;
+        return q.map((r) => ({ ...r, x: r.x + dx, y: r.y + dy }));
+      };
+      const spigoli: number[] = [];
+      for (let i = 1; i < p.length - 1; i++) if (p[i].spigolo) spigoli.push(i);
+      if (spigoli.length === 0) return applica(p, 0);
+      // A behaviour works on a smooth run and would round a corner away. So a line with corners
+      // is worked one run at a time, from corner to corner: each run starts where the one before
+      // ended, turned as much as that one turned at its end, and the corner keeps its angle.
+      const limiti = [0, ...spigoli, p.length - 1];
+      const fuori: PuntoLinea[] = [];
+      let giro = 0;
+      let inizio = { x: p[0].x, y: p[0].y };
+      for (let r = 0; r < limiti.length - 1; r++) {
+        const pezzo = p.slice(limiti[r], limiti[r + 1] + 1);
+        const o = pezzo[0];
+        const c = Math.cos(giro);
+        const z = Math.sin(giro);
+        const messo = pezzo.map((q) => ({
+          x: inizio.x + (q.x - o.x) * c - (q.y - o.y) * z,
+          y: inizio.y + (q.x - o.x) * z + (q.y - o.y) * c,
+        }));
+        const dopo = applica(messo, r);
+        giro += direzioneAlCapo(dopo, true) - direzioneAlCapo(messo, true);
+        if (fuori.length > 0) {
+          fuori[fuori.length - 1].spigolo = true;
+          fuori.push(...dopo.slice(1));
+        } else fuori.push(...dopo);
+        inizio = { x: fuori[fuori.length - 1].x, y: fuori[fuori.length - 1].y };
       }
-      // The attached end never moves.
-      const dx = prima.x - q[0].x;
-      const dy = prima.y - q[0].y;
-      return q.map((r) => ({ ...r, x: r.x + dx, y: r.y + dy }));
+      return fuori;
     },
   };
 }
